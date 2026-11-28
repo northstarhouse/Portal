@@ -10,6 +10,7 @@ import { VolunteerHoursView } from './volunteer-hours.jsx';
 import { ConstantContactView } from './constant-contact.jsx';
 import { PersonalViewsView } from './personal-views.jsx';
 import { HumanResourcesView } from './human-resources.jsx';
+import { MyChecklistCard, isChecklistOwner } from './my-checklist.jsx';
 import { printForm } from './print-form.js';
 import { VenueFollowingView } from './venue-following.jsx';
 import { InquiryFlagNotes } from './flag-notes.jsx';
@@ -1291,6 +1292,8 @@ function HomeView({ navigate }) {
       </div>
 
       <div style={{ marginBottom: 14, border: '1px solid #e8dcc3', borderRadius: 8, overflow: 'hidden' }}><RsvpBar /></div>
+
+      {isChecklistOwner() && <MyChecklistCard />}
 
       {(function() {
         var next = nextUpcomingDue();
