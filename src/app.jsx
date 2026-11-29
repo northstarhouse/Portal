@@ -5990,8 +5990,13 @@ function DonorsView({ navigate }) {
                   ) : sortedDonors.map(function(d){
                     var tierInfo=nshGetTier(d.membership_year_total);
                     var isSelected=selected&&selected.id===d.id;
+                    // A sponsor's gifts are listed one by one under its row, newest first (in the year chosen, if one is).
+                    var sponsorGifts=d.donorKind==='sponsor'?(d.donations||[]).filter(function(x){return x.type==='Sponsorship'&&(filters.year==='all'||(x.date||'').startsWith(filters.year));}).sort(function(x,y){return (y.date||'')>(x.date||'')?1:(y.date||'')<(x.date||'')?-1:0;}):[];
+                    var giftKind=function(x){var n=String(x.donation_notes||'');return /^In-Kind \(Work\):/i.test(n)?'In-kind work':/^Discount:/i.test(n)?'Discount':'Monetary';};
+                    var giftNote=function(x){return String(x.donation_notes||'').replace(/^(In-Kind \(Work\)|Discount):\s*/i,'').trim();};
                                     return (
-                      <tr key={d.id} onClick={function(){setSelected(d);setEditDon(null);}}
+                      <React.Fragment key={d.id}>
+                      <tr onClick={function(){setSelected(d);setEditDon(null);}}
                         style={{borderBottom:'0.5px solid #f3eee4',cursor:'pointer',background:isSelected?'#faf4e8':'#fff',transition:'background 0.12s',opacity:d.deceased?0.55:1}}
                         onMouseEnter={function(e){if(!isSelected)e.currentTarget.style.background='#fdfaf4';}} onMouseLeave={function(e){e.currentTarget.style.background=isSelected?'#faf4e8':'#fff';}}>
                         <td style={{padding:'14px 18px'}}>
@@ -6024,6 +6029,21 @@ function DonorsView({ navigate }) {
                           {fmtDate(d.last_gift_date)}
                         </td>
                       </tr>
+                      {sponsorGifts.map(function(x){
+                        var kind=giftKind(x), note=giftNote(x);
+                        return (
+                          <tr key={x.id} onClick={function(){setSelected(d);setEditDon(null);}} style={{borderBottom:'0.5px solid #f6f2ea',cursor:'pointer',background:isSelected?'#fdf8ee':'#fcfaf6'}}>
+                            <td style={{padding:'8px 18px 8px 34px',fontSize:13,color:'#5c5448'}}>
+                              <span style={{color:'#c9b28c',marginRight:8}}>↳</span>{note||'Sponsorship gift'}
+                            </td>
+                            <td style={{padding:'8px 18px',fontSize:11.5,color:'#8a7556',fontWeight:600,letterSpacing:0.3}}>{kind}</td>
+                            <td style={{padding:'8px 18px',fontSize:13.5,color:'#2a2a2a'}}>{Number(x.amount)>0?fmtAmt(Number(x.amount)):<span style={{color:'#aaa',fontSize:12}}>no cash value</span>}</td>
+                            <td style={{padding:'8px 18px'}}></td>
+                            <td style={{padding:'8px 18px',color:'#8a8478',fontSize:12.5,whiteSpace:'nowrap'}}>{fmtDate(x.date)}</td>
+                          </tr>
+                        );
+                      })}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
