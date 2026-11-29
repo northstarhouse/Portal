@@ -452,9 +452,24 @@ Deno.serve(async req => {
       if (couple.emails.length) await mailTo(couple.emails, 'Extra Hours Added to Your Rental Day', 'Extra Hours Added',
         `<p style="margin:0 0 16px;">Hi ${esc(couple.firsts.join(' & ') || 'there')}!</p><p style="margin:0 0 16px;">We've added <b>${hours} extra hour${hours === 1 ? '' : 's'}</b> to your rental day on ${esc(longDate(inq.event_date))}. Your expected time on site is now <b>${esc(when)}</b>.</p><p style="margin:0;">${esc(money(cents))} has been added to your invoice as its own payment. You'll see the updated balance on your client portal.</p>`,
         `We've added ${hours} extra hour(s) to your rental day on ${longDate(inq.event_date)}. Your expected time on site is now ${when}. ${money(cents)} has been added to your invoice; see your client portal for the updated balance.`);
+      // If a site manager is already assigned to this event, they get the new time on site too.
+      let smNote = 'No site manager is assigned to this event yet, so remember to share the new time once one is.';
+      try {
+        const a2 = (await rest(`nsh_form_responses?select=answers&id=eq.${inq.prebooking_form_response_id}`))?.[0]?.answers || {};
+        const smName = String(a2.__venue_checklist?.site_manager?.name || '').trim();
+        if (smName) {
+          const sm = (await rest(`venue_site_managers?select=name,email&name=eq.${encodeURIComponent(smName)}`))?.[0];
+          if (sm?.email) {
+            await mailTo([sm.email], `Extra hours added: ${inq.name} (${longDate(inq.event_date)})`, 'Extra Hours Added',
+              `<p style="margin:0 0 16px;">Hi ${esc(smName)}!</p><p style="margin:0 0 16px;"><b>${esc(inq.name)}</b> added <b>${hours} extra hour${hours === 1 ? '' : 's'}</b> to their rental day on ${esc(longDate(inq.event_date))}.</p><p style="margin:0;">New expected time on site: <b>${esc(when)}</b> (${total} hours). The venue calendar has been updated.</p>`,
+              `Hi ${smName}! ${inq.name} added ${hours} extra hour(s) to their rental day on ${longDate(inq.event_date)}. New expected time on site: ${when} (${total} hours). The venue calendar has been updated.`, false);
+            smNote = `${smName}, the site manager for this event, was emailed the new time.`;
+          } else smNote = `${smName} is the site manager for this event but has no email on file, so please let them know the new time.`;
+        }
+      } catch (e) { console.error('client-pay: site manager not emailed', (e as Error).message); smNote = 'The site manager could not be emailed automatically, so please let them know the new time.'; }
       await mailTo(['venue@thenorthstarhouse.org'], `Extra hours added: ${inq.name} (${longDate(inq.event_date)})`, 'Extra Hours Added',
-        `<p style="margin:0 0 16px;"><b>${esc(inq.name)}</b> added <b>${hours} extra hour${hours === 1 ? '' : 's'}</b> (${esc(money(cents))}) from the client portal.</p><p style="margin:0;">New expected time on site: <b>${esc(when)}</b> (${total} hours). It was added to their invoice, and the venue calendar was updated automatically. Please let the site manager know.</p>`,
-        `${inq.name} added ${hours} extra hour(s) (${money(cents)}). New expected time on site: ${when} (${total} hours). Added to their invoice; the venue calendar was updated automatically. Please tell the site manager.`, false);
+        `<p style="margin:0 0 16px;"><b>${esc(inq.name)}</b> added <b>${hours} extra hour${hours === 1 ? '' : 's'}</b> (${esc(money(cents))}) from the client portal.</p><p style="margin:0 0 16px;">New expected time on site: <b>${esc(when)}</b> (${total} hours). It was added to their invoice, and the venue calendar was updated automatically.</p><p style="margin:0;">${esc(smNote)}</p>`,
+        `${inq.name} added ${hours} extra hour(s) (${money(cents)}). New expected time on site: ${when} (${total} hours). Added to their invoice; the venue calendar was updated automatically. ${smNote}`, false);
       await rest('activity_log', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ action: 'extra_hours_added', tag: 'Venue', description: `Extra hours added by ${inq.name}: ${hours} hour(s), ${money(cents)}, on site ${when}` }) }).catch(() => {});
       const fresh = (await rest(`venue_inquiries?select=${INQUIRY_SELECT}&id=eq.${inq.id}`))[0];
       let shown = fresh;
