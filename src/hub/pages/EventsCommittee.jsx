@@ -5,7 +5,7 @@ import { useVol } from '../App.jsx';
 import {
   insertReimbursement, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
   fetchAllActiveVolunteers, syncInHouseEvent, logActivity, fetchEventMarketingNA, setEventMarketingNA, fetchHiddenCommitteeEvents, syncOverviewCardsFromCommittee,
-  fetchEventFeedback, insertEventFeedback, updateEventFeedback, deleteEventFeedback, SOLD_OUT_FLAG_STYLE,
+  fetchEventFeedback, insertEventFeedback, updateEventFeedback, deleteEventFeedback, SOLD_OUT_RIBBON_WRAP, SOLD_OUT_RIBBON_BAND,
 } from '../lib/db.js';
 import AreasTab, { PLANNING_PROMPTS, NSH_SPACES, MARKETING_CHANNELS, channelLabel, eventDetailsText, copyText, ChamberDraftButton, CHAMBER_CHANNEL } from './eventsCommitteeAreas.jsx';
 import EventOverviews from './EventOverviews.jsx';
@@ -194,7 +194,7 @@ function EventFlyerCard({ c, onOpen, onMerge }) {
       {cancelled && (
         <div style={{ position: 'absolute', top: 8, right: 8, background: style.bg, color: style.fg, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, textTransform: 'uppercase', letterSpacing: 0.4, zIndex: 1 }}>{style.label}</div>
       )}
-      {!cancelled && c.sold_out && <div style={SOLD_OUT_FLAG_STYLE}>Sold Out</div>}
+      {!cancelled && c.sold_out && <div style={SOLD_OUT_RIBBON_WRAP}><div style={SOLD_OUT_RIBBON_BAND}>Sold Out</div></div>}
       <div style={{
         width: '100%', aspectRatio: '3/4', backgroundColor: 'var(--light)',
         backgroundImage: c.image_url ? `url(${c.image_url})` : 'linear-gradient(135deg,var(--light),#e4d9c6)',

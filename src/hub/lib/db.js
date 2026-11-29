@@ -1576,11 +1576,7 @@ export async function saveOnboardingDoc(packetId, docKey, pdfBase64) {
   return r.ok;
 }
 
-// The "Sold Out" flag in the top corner of an event card (Hub, Portal and committee grids share this look).
-export const SOLD_OUT_FLAG_STYLE = {
-  position: 'absolute', top: 10, right: 10, zIndex: 2,
-  background: 'rgba(44, 36, 24, 0.86)', color: '#f5f0e8',
-  border: '0.5px solid rgba(201, 178, 140, 0.7)', borderRadius: 2,
-  padding: '4px 10px', fontSize: 9.5, fontWeight: 600, letterSpacing: 1.6, textTransform: 'uppercase',
-  fontFamily: "'Lato', system-ui, sans-serif", boxShadow: '0 1px 6px rgba(0,0,0,0.18)', pointerEvents: 'none',
-};
+// The "Sold Out" ribbon across the top-left corner of an event card (Hub, Portal and committee grids share this look).
+// Markup: <div style={SOLD_OUT_RIBBON_WRAP}><div style={SOLD_OUT_RIBBON_BAND}>Sold Out</div></div> inside a card with position: relative.
+export const SOLD_OUT_RIBBON_WRAP = { position: 'absolute', top: 0, left: 0, width: 104, height: 104, overflow: 'hidden', zIndex: 2, pointerEvents: 'none' };
+export const SOLD_OUT_RIBBON_BAND = { position: 'absolute', top: 26, left: -38, width: 156, transform: 'rotate(-45deg)', textAlign: 'center', padding: '5px 0 4px', background: 'linear-gradient(180deg, #9a7c52 0%, #886c44 55%, #735a35 100%)', color: '#faf8f4', borderTop: '1px solid rgba(250, 248, 244, 0.55)', borderBottom: '1px solid rgba(250, 248, 244, 0.55)', boxShadow: '0 3px 8px rgba(44, 36, 24, 0.35)', fontFamily: "'Cormorant Garamond', Georgia, serif", fontSize: 12.5, fontWeight: 600, letterSpacing: 2.6, textTransform: 'uppercase', lineHeight: 1.2 };
