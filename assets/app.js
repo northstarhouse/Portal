@@ -406,13 +406,15 @@ Add them?`)){oe("Adding\u2026");try{let te=await hd(e.name).catch(()=>null),ve=!
 }
 @media (max-width: 640px) {
 .hub-scope .ec-item { flex-wrap: wrap !important; }
-.hub-scope .ec-item > button[title="Edit item"] { flex: 1 1 calc(100% - 44px) !important; }
 .hub-scope .ec-who { width: auto !important; flex: 1 1 140px !important; }
 .hub-scope .ec-cat, .hub-scope .ec-item .ec-when { width: auto !important; }
 }
 @media (max-width: 640px) {
-.hub-scope .planning-final .ec-item { row-gap: 2px !important; column-gap: 14px !important; }
-.hub-scope .planning-final .ec-item > button[title="Edit item"] + * { margin-left: 32px !important; }
+.hub-scope .ec-item { padding-left: 46px !important; row-gap: 8px !important; column-gap: 12px !important; align-items: center !important; }
+.hub-scope .ec-item > button[role=checkbox] { position: absolute; left: 14px; top: 12px; }
+.hub-scope .ec-item > button[title="Edit item"] { flex: 1 1 100% !important; }
+.hub-scope .ec-who { flex: 0 1 auto !important; }
+.hub-scope button[title="Add a progress update"], .hub-scope button[title="Put your name on this"] { min-height: 38px; font-size: 13.5px !important; padding: 8px 20px !important; }
 }
 @media (max-width: 640px) {
 .hub-scope .ec-hero { flex-direction: column !important; gap: 14px !important; }
@@ -533,7 +535,13 @@ Add them?`)){oe("Adding\u2026");try{let te=await hd(e.name).catch(()=>null),ve=!
 .hub-scope .planning-final .ec-who { width: auto !important; flex: 0 1 auto !important; min-width: 0; }
 .hub-scope .planning-final .ec-who select { max-width: 170px; }
 .hub-scope .planning-final .ec-item > span[style*="width: 152"] { width: auto !important; padding-left: 0 !important; }
-.hub-scope .planning-final .ec-cat::after { content: none; }`;function lA(){let[e,t]=React.useState(null);return React.useEffect(function(){let n="";try{n=(localStorage.getItem("nsh-app-email")||"").trim()}catch(i){}if(!n)return;let o=!0;return fetch("https://uvzwhhwzelaelfhfkvdb.supabase.co/rest/v1/"+encodeURIComponent("2026 Volunteers")+"?select=*&Email=ilike."+encodeURIComponent(n)+"&limit=1",{headers:{apikey:"sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do",Authorization:"Bearer sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do"}}).then(function(i){return i.ok?i.json():[]}).then(function(i){o&&i&&i[0]&&i[0].id!=null&&t(i[0])}).catch(function(){}),function(){o=!1}},[]),e}function Xh({navigate:e}){let t=lA(),n=React.useMemo(function(){return{signedInVolunteer:t,volunteer:{id:null,"First Name":"A Portal","Last Name":"user",Team:"Staff"},session:{user:{id:null}},currentCommitteeEvent:null,setCurrentCommitteeEvent:function(){},setView:function(){},navigate:e}},[e,t]);return React.createElement("div",{className:"hub-scope",style:{margin:"-4px -4px 0"}},React.createElement("style",null,gk),React.createElement(yh.Provider,{value:n},React.createElement(Qh,null)))}var dA=`You are an experienced SEO content writer creating a publish-ready blog for the company below.
+.hub-scope .planning-final .ec-cat::after { content: none; }
+.hub-scope button[title="Add a progress update"], .hub-scope button[title="Put your name on this"] {
+  display: inline-flex !important; align-items: center; justify-content: center; min-height: 32px;
+  font-size: 12.5px !important; padding: 6px 16px !important; border-radius: 999px !important; line-height: 1;
+}
+.hub-scope .planning-final .ec-who select { flex: 0 1 auto !important; width: auto !important; max-width: 170px; }
+.hub-scope .planning-final .ec-cat { display: none !important; }`;function lA(){let[e,t]=React.useState(null);return React.useEffect(function(){let n="";try{n=(localStorage.getItem("nsh-app-email")||"").trim()}catch(i){}if(!n)return;let o=!0;return fetch("https://uvzwhhwzelaelfhfkvdb.supabase.co/rest/v1/"+encodeURIComponent("2026 Volunteers")+"?select=*&Email=ilike."+encodeURIComponent(n)+"&limit=1",{headers:{apikey:"sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do",Authorization:"Bearer sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do"}}).then(function(i){return i.ok?i.json():[]}).then(function(i){o&&i&&i[0]&&i[0].id!=null&&t(i[0])}).catch(function(){}),function(){o=!1}},[]),e}function Xh({navigate:e}){let t=lA(),n=React.useMemo(function(){return{signedInVolunteer:t,volunteer:{id:null,"First Name":"A Portal","Last Name":"user",Team:"Staff"},session:{user:{id:null}},currentCommitteeEvent:null,setCurrentCommitteeEvent:function(){},setView:function(){},navigate:e}},[e,t]);return React.createElement("div",{className:"hub-scope",style:{margin:"-4px -4px 0"}},React.createElement("style",null,gk),React.createElement(yh.Provider,{value:n},React.createElement(Qh,null)))}var dA=`You are an experienced SEO content writer creating a publish-ready blog for the company below.
 
 WEBSITE:
 northstarhouse.org
