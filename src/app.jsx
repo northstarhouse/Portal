@@ -794,6 +794,7 @@ function suNormalizeFields(fields) {
       var base = { id: q.id, type: q.type, label: (q.label || '').trim(), required: !!q.required };
       if (q.section) base.section = q.section;
       if (q.section && q.sectionEmail) base.sectionEmail = q.sectionEmail;
+      if (q.type === 'date' && q.fixed_month) base.fixed_month = q.fixed_month; // keeps a form's date locked to one month
       if (q.type === 'group') {
         base.parts = (q.parts || [])
           .filter(function(p) { return p.label.trim(); })
