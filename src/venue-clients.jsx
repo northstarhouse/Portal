@@ -1203,7 +1203,8 @@ export function ClientStats({ clients, allClients, onClose }) {
     return { total, deposit, paid, noDeposit: Math.max(0, total - deposit), paidNoDeposit: Math.max(0, paid - depositPaid), depositPaid };
   };
   // Booked = at least one payment has come in. A soft hold that has not paid is not counted anywhere on this page.
-  const isBooked = c => (c.paid || 0) > 0;
+  // The Empire Club events are always counted as booked: they are confirmed but the club is slow to pay.
+  const isBooked = c => (c.paid || 0) > 0 || /^s*empire club/i.test(c.name || '');
   const bookedAll = (allClients || clients).filter(isBooked);
   // Everything in the money cards, the by-type table and the availability table is the paid events dated in the chosen year.
   const bookedYear = bookedAll.filter(c => c.eventDate && c.eventDate.slice(0, 4) === String(year));
