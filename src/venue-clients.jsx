@@ -1102,9 +1102,11 @@ function AvailabilityStats({ clients, year, title }) {
     {(() => {
       // The two earlier years come from the venue team's yearly numbers when we have them (BOOKED_FIXED), otherwise from the portal's bookings.
       const eventsIn = (y, m) => clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
-      const prevVal = (y, r) => BOOKED_FIXED[y] ? BOOKED_FIXED[y][r.m] : eventsIn(y, r.m);
+      // The venue team's yearly numbers do not include the Empire Club events, so those are added on top for the months they fall in.
+      const empireIn = (y, m) => clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && /^\s*empire club/i.test(c.name || '') && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
+      const prevVal = (y, r) => BOOKED_FIXED[y] ? BOOKED_FIXED[y][r.m] + empireIn(y, r.m) : eventsIn(y, r.m);
       const prevTot = y => rows.reduce((t, r) => t + prevVal(y, r), 0);
-      const curVal = r => BOOKED_FIXED[year] ? BOOKED_FIXED[year][r.m] : eventsIn(year, r.m);
+      const curVal = r => BOOKED_FIXED[year] ? BOOKED_FIXED[year][r.m] + empireIn(year, r.m) : eventsIn(year, r.m);
       const curTot = rows.reduce((t, r) => t + curVal(r), 0);
       const deltaText = d => <><span style={{ display: 'inline-block', width: '0.8em', textAlign: 'right' }}>{d > 0 ? '+' : d < 0 ? '−' : ''}</span><span style={{ display: 'inline-block', width: '1.4em', textAlign: 'left' }}>{Math.abs(d)}</span></>;
       const deltaColor = d => d > 0 ? '#2e7d32' : d < 0 ? '#b3261e' : '#999';
