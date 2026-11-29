@@ -1092,7 +1092,7 @@ function AvailabilityStats({ clients, year, title }) {
   const chip = on => ({ border: '1px solid ' + (on ? '#886c44' : '#e0d8cc'), background: on ? '#886c44' : '#fff', color: on ? '#fff' : '#886c44', borderRadius: 999, padding: '3px 9px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: SANS });
   return <div>
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 6, marginBottom: 10 }}>
-      <div style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#4a4742', display: 'flex', alignItems: 'center', gap: 12 }}><StatStar />{title}</div>
+      <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#4a4742', display: 'flex', alignItems: 'center', gap: 12 }}><StatStar />{title}</div>
       <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label="Event type" style={{ border: '1px solid #886c44', borderRadius: 999, padding: '4px 12px', fontSize: 12, fontWeight: 600, color: '#886c44', background: '#fff', fontFamily: 'inherit', cursor: 'pointer' }}>
         <option value="all">All events</option>
         {typeNames.map(t => <option key={t} value={t}>{t}</option>)}
@@ -1199,11 +1199,11 @@ export function ClientStats({ clients, allClients, onClose }) {
   const lab = { fontFamily: SANS, fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: '#886c44', marginBottom: 4 };
   const th = { textAlign: 'center', fontSize: 12, color: '#8a8478', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', padding: '6px 8px 10px' };
   const td = { textAlign: 'center', padding: '12px 8px', borderTop: '1px solid #ebe5da', fontSize: 15, color: '#2a2a2a' };
-  return <div onClick={e => { if (e.target === e.currentTarget) onClose(); }} style={{ position: 'fixed', inset: 0, background: 'rgba(40,30,15,.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-    <style>{`.vc-statband > :nth-child(n+2){margin-left:32px}.vc-statband > table{width:calc(100% - 32px) !important}.vc-statband-wrap > div > :nth-child(n+2){margin-left:32px}.vc-statband-wrap > div > :nth-child(n+2) table{width:100%}`}</style>
-    <div role="dialog" aria-label="Current stats" style={{ fontFamily: SANS, background: '#fff', borderRadius: 14, maxWidth: 900, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 22 }}>
+  return <div onClick={e => { if (e.target === e.currentTarget) onClose(); }} style={{ position: 'fixed', inset: 0, background: 'rgba(40,30,15,.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }} className="vc-cs-wrap">
+    <style>{`.vc-statband > :nth-child(n+2){margin-left:32px}.vc-statband > table{width:calc(100% - 32px) !important}.vc-statband-wrap > div > :nth-child(n+2){margin-left:32px}.vc-statband-wrap > div > :nth-child(n+2) table{width:100%}@media(max-width:640px){.vc-cs-wrap{padding:0!important;align-items:stretch!important}.vc-cs{max-height:none!important;height:100%;border-radius:0!important;padding:16px 16px calc(16px + env(safe-area-inset-bottom))!important;-webkit-overflow-scrolling:touch}.vc-cs .vc-statband{margin-left:-16px!important;margin-right:-16px!important;padding:24px 16px 26px!important}.vc-cs .vc-cs-last{margin-bottom:-16px!important}.vc-cs .vc-statband > :nth-child(n+2),.vc-cs .vc-statband-wrap > div > :nth-child(n+2){margin-left:0!important}.vc-cs .vc-statband > table{width:100%!important}.vc-cs-title{font-size:26px!important}.vc-cs-h{font-size:21px!important;gap:8px!important;line-height:1.2}.vc-cs-grid{gap:20px 14px!important}.vc-cs-big{font-size:24px!important;overflow-wrap:anywhere}.vc-cs-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px 14px!important}.vc-cs table{font-size:13px!important}.vc-cs th{font-size:10px!important;padding:4px 3px 8px!important;white-space:normal!important;letter-spacing:.02em!important;line-height:1.3}.vc-cs td{font-size:14px!important;padding:10px 3px!important}.vc-cs th:first-child,.vc-cs td:first-child{padding-left:0!important}}@media(max-width:380px){.vc-cs-grid{grid-template-columns:1fr!important}}`}</style>
+    <div role="dialog" aria-label="Current stats" className="vc-cs" style={{ fontFamily: SANS, background: '#fff', borderRadius: 14, maxWidth: 900, width: '100%', maxHeight: '92vh', overflowY: 'auto', padding: 22 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
-        <div style={{ fontSize: 30, fontWeight: 700, color: '#886c44', fontFamily: 'Cardo,serif' }}>Current stats</div>
+        <div className="vc-cs-title" style={{ fontSize: 30, fontWeight: 700, color: '#886c44', fontFamily: 'Cardo,serif' }}>Current stats</div>
         <a onClick={onClose} style={{ cursor: 'pointer', color: '#886c44', fontSize: 13, fontWeight: 600 }}>Close ×</a>
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 6px' }}>
@@ -1211,26 +1211,26 @@ export function ClientStats({ clients, allClients, onClose }) {
         <span style={{ fontSize: 12.5, color: '#8a8478' }}>Paid, confirmed events dated in {year}</span>
       </div>
       <div className="vc-statband" style={{ background: '#f7f4ef', margin: '0 -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
-      <div style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Bookings &amp; Revenue · {year}</div>
-      <div style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '26px 32px' }}>
-        <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Bookings</div><div style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{all.n}</div></div>
-        <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Total booked</div><div style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{money(all.total)}</div><div className="vc-muted">with deposits</div></div>
-        <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Earnings without deposits</div><div style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{money(all.noDeposit)}</div><div className="vc-muted">{money(all.deposit)} in refundable deposits removed</div></div>
-        <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Collected so far</div><div style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{money(all.paid)}</div><div className="vc-muted">{money(all.paidNoDeposit)} without deposits</div></div>
+      <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Bookings &amp; Revenue · {year}</div>
+      <div className="vc-cs-grid" style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '26px 32px' }}>
+        <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Bookings</div><div className="vc-cs-big" style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{all.n}</div></div>
+        <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Total booked</div><div className="vc-cs-big" style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{money(all.total)}</div><div className="vc-muted">with deposits</div></div>
+        <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Earnings without deposits</div><div className="vc-cs-big" style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{money(all.noDeposit)}</div><div className="vc-muted">{money(all.deposit)} in refundable deposits removed</div></div>
+        <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Collected so far</div><div className="vc-cs-big" style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{money(all.paid)}</div><div className="vc-muted">{money(all.paidNoDeposit)} without deposits</div></div>
       </div>
       </div>
       <div className="vc-statband vc-statband-wrap" style={{ background: '#ffffff', margin: '0 -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
       <AvailabilityStats clients={bookedAll} year={year} title="Booking Overview - Comparison by Year" />
       </div>
       <div className="vc-statband" style={{ background: '#f7f4ef', margin: '0 -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
-      <div style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />By Type of Event</div>
+      <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />By Type of Event</div>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
         <thead><tr><th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Type</th><th style={{ ...th, textAlign: 'center' }}>Bookings</th><th style={{ ...th, textAlign: 'center' }}>Without deposits</th><th style={{ ...th, textAlign: 'center' }}>With deposits</th></tr></thead>
         <tbody>{types.map(t => <tr key={t.name}><td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 600 }}>{t.name}</td><td style={{ ...td, textAlign: 'center' }}>{t.n}</td><td style={{ ...td, textAlign: 'center' }}>{money(t.noDeposit)}</td><td style={{ ...td, textAlign: 'center' }}>{money(t.total)}</td></tr>)}</tbody>
       </table>
       </div>
       <div className="vc-statband" style={{ background: '#ffffff', margin: '0 -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
-      <div style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#4a4742', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Tour Performance</div>
+      <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#4a4742', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Tour Performance</div>
       {!extra ? <div className="vc-muted">Loading…</div> : (() => {
         const toured = t => !!t.toured_at || t.date < todayKey;
         const upcoming = tourCount(t => t.status === 'booked' && t.date >= todayKey && !t.toured_at);
@@ -1238,9 +1238,9 @@ export function ClientStats({ clients, allClients, onClose }) {
         const booked = bookedAll.filter(c => bookedOn(c) >= BOOKED_SINCE).length;
         const rate = completed ? (booked / completed * 100).toFixed(1) + '%' : '—';
         const waiting = tourCount(t => t.status === 'requested');
-        const tile = (icon, label, value, green) => <div key={label}><div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: '#7a7368' }}>{icon}{label}</div><div style={{ fontSize: 36, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 8 }}>{value}</div></div>;
+        const tile = (icon, label, value, green) => <div key={label}><div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: '#7a7368' }}>{icon}{label}</div><div className="vc-cs-big" style={{ fontSize: 36, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 8 }}>{value}</div></div>;
         return <>
-          <div style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: '24px 20px' }}>
+          <div className="vc-cs-tiles" style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: '24px 20px' }}>
             {tile(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#886c44" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>, 'Completed Tours', completed)}
             {tile(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#886c44" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10" cy="7" r="3.5"/><path d="M3 21v-1a6 6 0 0 1 9-5"/><path d="m16 17 4 4m0-4-4 4"/></svg>, 'No-Shows', tourCount(t => t.status === 'no_show'))}
             {tile(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#886c44" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m10 13 4 4m0-4-4 4"/></svg>, 'Cancelled', tourCount(t => t.status === 'cancelled'))}
@@ -1249,12 +1249,12 @@ export function ClientStats({ clients, allClients, onClose }) {
         </>;
       })()}
       </div>
-      <div className="vc-statband" style={{ background: '#f7f4ef', margin: '0 -22px -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
-      <div style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Inquiries &amp; Lead Generation</div>
+      <div className="vc-statband vc-cs-last" style={{ background: '#f7f4ef', margin: '0 -22px -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
+      <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Inquiries &amp; Lead Generation</div>
       {!extra ? <div className="vc-muted">Loading…</div> : <>
         <div style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 12 }}>
-          <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>All-time inquiries</div><div style={{ fontSize: 38, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{extra.inq.length}</div></div>
-          <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Last 30 days</div><div style={{ fontSize: 38, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{extra.inq.filter(r => String(r.created_at).slice(0, 10) >= monthAgo).length}</div></div>
+          <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>All-time inquiries</div><div className="vc-cs-big" style={{ fontSize: 38, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{extra.inq.length}</div></div>
+          <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Last 30 days</div><div className="vc-cs-big" style={{ fontSize: 38, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{extra.inq.filter(r => String(r.created_at).slice(0, 10) >= monthAgo).length}</div></div>
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
           <thead><tr><th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Type</th><th style={th}>All time</th><th style={th}>Last 30 days</th></tr></thead>
