@@ -1073,7 +1073,7 @@ function NeedRow({ v, volunteers, patch, remove, isOpen, onToggle }) {
                   </div>
                 )}
                 {kind !== 'volunteer' && v.costType && <div style={{ fontSize: 11, color: 'var(--muted)', margin: '-6px 0 12px' }}>This is added to the event's expenses automatically{v.costType === 'split' ? ' and follows the ticket sales' : ''}.</div>}
-                <div style={{ marginBottom: 12 }}>
+                <div className={v.notes ? '' : 'f-empty'} style={{ marginBottom: 12 }}>
                   <div style={cap}>Notes (staff only)</div>
                   <textarea className="input" rows={2} defaultValue={v.notes || ''} style={{ ...inp, resize: 'vertical' }} onBlur={e => { const t = e.target.value.trim(); if (t !== (v.notes || '')) patch(v.id, { notes: t }); }} />
                 </div>
