@@ -662,12 +662,13 @@ export async function uploadEventFlyer(eventName, file) {
 // into one card per event (image, date, earnings, costs). General Donation
 // is excluded -- it's the general giving bucket, not a planned event.
 export async function fetchMergedEventCards() {
-  const [cardMeta, budget, earnings, tickets, committee] = await Promise.all([
+  const [cardMeta, budget, earnings, tickets, committee, siteEvents] = await Promise.all([
     get('event_overview_cards?select=*'),
     get(`Op%20Budget?area=eq.Events&select=event_name,amount`),
     get(`Op%20Earnings?area=eq.Events&select=event,amount`),
     get('ticket_orders?status=eq.completed&select=event_title,event_date,kind,amount'),
     get('events_committee?select=*'),
+    get('site_events?status=eq.published&select=id,title,sold_out').catch(() => []),
   ]);
   const byKey = {};
   const keyOf = (n) => (n || '').trim().toLowerCase();
@@ -710,6 +711,13 @@ export async function fetchMergedEventCards() {
     b.website = r.website && typeof r.website === 'object' ? r.website : {};
     if (!b.date && r.date) b.date = toIsoDate(r.date);
     if (r.hidden) b.hidden = true; // staff chose to hide this event from the cards
+    if (r.site_event_id) b.site_event_id = r.site_event_id;
+  });
+  // Sold out on the website (site_events.sold_out): matched by the connected website event, else by title.
+  const site = Array.isArray(siteEvents) ? siteEvents : [];
+  Object.values(byKey).forEach(b => {
+    const se = (b.site_event_id && site.find(x => x.id === b.site_event_id)) || site.find(x => keyOf(x.title) === keyOf(b.name));
+    b.sold_out = !!(se && se.sold_out);
   });
   return Object.values(byKey).filter(c => !c.hidden);
 }
@@ -1567,3 +1575,12 @@ export async function saveOnboardingDoc(packetId, docKey, pdfBase64) {
   });
   return r.ok;
 }
+
+// The "Sold Out" flag in the top corner of an event card (Hub, Portal and committee grids share this look).
+export const SOLD_OUT_FLAG_STYLE = {
+  position: 'absolute', top: 10, right: 10, zIndex: 2,
+  background: 'rgba(44, 36, 24, 0.86)', color: '#f5f0e8',
+  border: '0.5px solid rgba(201, 178, 140, 0.7)', borderRadius: 2,
+  padding: '4px 10px', fontSize: 9.5, fontWeight: 600, letterSpacing: 1.6, textTransform: 'uppercase',
+  fontFamily: "'Lato', system-ui, sans-serif", boxShadow: '0 1px 6px rgba(0,0,0,0.18)', pointerEvents: 'none',
+};

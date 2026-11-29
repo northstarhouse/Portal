@@ -1666,6 +1666,7 @@ function EventsView({ navigate, initialTab }) {
   var [ticketOrders, setTicketOrders] = useState(null);
   // Events Committee list (Volunteer Hub planning page): hidden, cancelled and committee-only events. Overviews mirrors it.
   var [committeeRows, setCommitteeRows] = useState(null);
+  var [siteEvents, setSiteEvents] = useState([]);
   var flyerInputRef = React.useRef(null);
 
   useEffect(function() {
@@ -1679,6 +1680,12 @@ function EventsView({ navigate, initialTab }) {
     }).then(function(r) { return r.json(); }).then(function(rows) {
       setCommitteeRows(Array.isArray(rows) ? rows : []);
     }).catch(function() { setCommitteeRows([]); });
+    // Website events, for the "Sold Out" flag on each card.
+    fetch(SUPABASE_URL + '/rest/v1/site_events?status=eq.published&select=id,title,sold_out', {
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+    }).then(function(r) { return r.json(); }).then(function(rows) {
+      setSiteEvents(Array.isArray(rows) ? rows : []);
+    }).catch(function() { setSiteEvents([]); });
     // Real website ticket sales -- may not exist yet on installs that haven't
     // run the ticketing migration, so a failure here just means "no ticket
     // data to show" rather than a broken page (same handling as WebsitePaymentsView).
@@ -1963,9 +1970,16 @@ function EventsView({ navigate, initialTab }) {
       var b = ensure(nm);
       if (!b.date && r.date) b.date = r.date;
       b.status = r.status || null;
+      if (r.site_event_id) b.siteEventId = r.site_event_id;
+    });
+    // Sold out on the website: matched by the connected website event, else by title.
+    Object.keys(byKey).forEach(function(k) {
+      var b = byKey[k];
+      var se = (b.siteEventId && siteEvents.find(function(x) { return x.id === b.siteEventId; })) || siteEvents.find(function(x) { return keyOfName(x.title) === k || keyOfName(x.title) === keyOfName(b.name); });
+      b.soldOut = !!(se && se.sold_out);
     });
     return Object.keys(byKey).map(function(k) { return byKey[k]; });
-  }, [groups, overviewCards, ticketOrders, committeeRows]);
+  }, [groups, overviewCards, ticketOrders, committeeRows, siteEvents]);
 
   var todayForBuckets = new Date(); todayForBuckets.setHours(0, 0, 0, 0);
   var upcomingCards = eventCards.filter(function(c) { return c.date && new Date(c.date + 'T00:00:00') >= todayForBuckets; })
@@ -1978,10 +1992,11 @@ function EventsView({ navigate, initialTab }) {
     var dateStr = c.date ? new Date(c.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
     return (
       <div key={c.name} onClick={function() { setSelectedEvent(c.name); }}
-        style={{ background: '#fff', border: '0.5px solid ' + (c.status === 'cancelled' ? '#a04545' : '#e8e0d5'), opacity: c.status === 'cancelled' ? 0.65 : 1, borderRadius: 14, overflow: 'hidden', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', transition: 'box-shadow 0.15s, transform 0.15s' }}
+        style={{ background: '#fff', border: '0.5px solid ' + (c.status === 'cancelled' ? '#a04545' : '#e8e0d5'), opacity: c.status === 'cancelled' ? 0.65 : 1, borderRadius: 14, overflow: 'hidden', cursor: 'pointer', position: 'relative', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', transition: 'box-shadow 0.15s, transform 0.15s' }}
         onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.1)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
         onMouseLeave={function(e) { e.currentTarget.style.boxShadow = '0 1px 4px rgba(0,0,0,0.05)'; e.currentTarget.style.transform = 'none'; }}
       >
+        {c.soldOut && c.status !== 'cancelled' && <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 2, background: 'rgba(44, 36, 24, 0.86)', color: '#f5f0e8', border: '0.5px solid rgba(201, 178, 140, 0.7)', borderRadius: 2, padding: '4px 10px', fontSize: 9.5, fontWeight: 600, letterSpacing: 1.6, textTransform: 'uppercase', boxShadow: '0 1px 6px rgba(0,0,0,0.18)', pointerEvents: 'none' }}>Sold Out</div>}
         <div style={{ width: '100%', aspectRatio: '4/3', filter: c.status === 'cancelled' ? 'grayscale(0.6)' : 'none', backgroundColor: '#f0ebe2', backgroundImage: c.image_url ? 'url(' + c.image_url + ')' : 'linear-gradient(135deg,#f0ebe2,#e4d9c6)', backgroundSize: 'cover', backgroundPosition: 'center' }} />
         <div style={{ padding: '12px 14px' }}>
           <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.name}</div>
