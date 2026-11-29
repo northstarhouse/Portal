@@ -630,7 +630,8 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               <span style={{ fontSize: 13, color: t.done ? 'var(--muted)' : 'var(--text)', textDecoration: 'none' }}>{t.text}{t.assignee ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {t.assignee}</span> : null}
                 {(t.updates || []).length > 0 && (() => { const u = t.updates[t.updates.length - 1]; return (
                   <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', marginTop: 2, lineHeight: 1.35 }}>
-                    <span style={{ fontWeight: 700, color: 'var(--gold)' }}>Update</span>{' · '}{new Date(u.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}: {u.text}{t.updates.length > 1 ? ` (+${t.updates.length - 1} earlier)` : ''}
+                    <span style={{ display: 'block' }}><span style={{ fontWeight: 700, color: 'var(--gold)' }}>Update</span>{' · '}{new Date(u.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{u.by ? ' · ' + u.by : ''}</span>
+                    <span style={{ display: 'block', color: 'var(--text)', fontSize: 12, marginTop: 1 }}>{u.text}{t.updates.length > 1 ? ` (+${t.updates.length - 1} earlier)` : ''}</span>
                   </span>
                 ); })()}
               </span>
@@ -2467,7 +2468,8 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
                   )}
                   {(t.updates || []).length > 0 && (() => { const u = t.updates[t.updates.length - 1]; return (
                     <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', marginTop: 2, lineHeight: 1.35 }}>
-                      <span style={{ fontWeight: 700, color: 'var(--gold)' }}>Update</span>{' · '}{new Date(u.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{u.by ? ' · ' + u.by : ''}: {u.text}{t.updates.length > 1 ? ` (+${t.updates.length - 1} earlier)` : ''}
+                      <span style={{ display: 'block' }}><span style={{ fontWeight: 700, color: 'var(--gold)' }}>Update</span>{' · '}{new Date(u.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{u.by ? ' · ' + u.by : ''}</span>
+                      <span style={{ display: 'block', color: 'var(--text)', fontSize: 12, marginTop: 1 }}>{u.text}{t.updates.length > 1 ? ` (+${t.updates.length - 1} earlier)` : ''}</span>
                     </span>
                   ); })()}
                 </button>
