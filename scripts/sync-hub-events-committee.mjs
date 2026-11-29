@@ -37,12 +37,17 @@ db = db.replace(envUrl, JSON.stringify(SUPABASE_URL)).replace(envKey, JSON.strin
 if (db.includes('import.meta.env')) throw new Error('db.js uses another import.meta.env value; update the adapter.');
 files['lib/db.js'] = banner('lib/db.js') + db;
 
-// Hub stylesheet -> .hub-scope (variables, base text, and the shared classes). Media queries and the Hub's own
-// dashboard / Event Overviews layout rules are not needed here.
+// Hub stylesheet -> .hub-scope (variables, base text, and the shared classes). The Hub's own dashboard / Event
+// Overviews layout rules are not needed here; media queries (the phone layout) are kept, scoped the same way.
 function scopedCss(css) {
   css = css.replace(/@import[^;]*;/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
-  css = css.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+  const media = [];
+  css = css.replace(/(@media[^{]*)\{((?:[^{}]*\{[^{}]*\})*[^{}]*)\}/g, (_, q, inner) => { media.push([q.trim(), inner]); return ''; });
   const rules = [];
+  for (const [q, inner] of media) {
+    const scopedInner = scopedCss(inner);
+    if (scopedInner.trim()) rules.push(`${q} {\n${scopedInner}\n}`);
+  }
   css.replace(/([^{}]+)\{([^{}]*)\}/g, (_, sel, body) => {
     sel = sel.trim();
     if (!sel || /portal-event|dashboard-grid/.test(sel)) return '';

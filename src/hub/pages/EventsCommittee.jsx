@@ -535,7 +535,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
     <div>
       <div style={{ display: 'flex', gap: 24, marginBottom: 24, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 280 }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+          <div className="m-wrap" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
             <div>
               <div style={{ fontSize: 22, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif", marginBottom: 4 }}>{ev.name}</div>
               <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16 }}>{fmtDate(ev.date)}</div>
@@ -561,7 +561,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
             </div>
           </div>
           {emailPanelOpen && <div style={{ margin: '0 0 16px' }}><ChecklistTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} showMarketing={!marketingNA} emailOnly onCloseEmail={() => setEmailPanelOpen(false)} /></div>}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="m-keep" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <StatBox label="Ticket Sales" value={rsvpOnly ? 'N/A' : money(ticketSales)} sub={rsvpOnly ? 'RSVP event, no tickets' : (ticketStats ? `${ticketStats.ticketsSold} sold, after PayPal fees` : null)} color={rsvpOnly ? 'var(--muted)' : undefined} />
             <StatBox label="Other Earnings" value={money(otherEarnings)} />
             <StatBox label="Expenses" value={money(expenses)} />
@@ -706,7 +706,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                 <span style={{ color: 'var(--muted)', flexShrink: 0, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>&rsaquo;</span>
               </div>
               {isOpen && (
-                <div className={planEditing || s.key === 'checklist' ? '' : 'sheet-readonly planning-final'} style={{ padding: '4px 16px 18px' }}>
+                <div className={planEditing ? '' : 'sheet-readonly planning-final' + (s.key === 'checklist' ? ' checklist-final' : '')} style={{ padding: '4px 16px 18px' }}>
                   {s.key === 'preplanning' && <PreplanningTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} onRsvpChange={setRsvpOnly} />}
                   {s.key === 'attendance' && <AttendanceTab ev={ev} volunteers={volunteers} />}
                   {s.key === 'committeenotes' && <CommitteeNotes ev={ev} onUpdate={onUpdate} />}
@@ -759,7 +759,7 @@ function CheckCircle({ checked, onChange, size, half }) {
 
 function ItemRow({ children, onDelete, done, accent, onAccent, accentTitle }) {
   return (
-    <div className="row-x-host" tabIndex={-1} style={{
+    <div className="row-x-host ec-item" tabIndex={-1} style={{
       outline: 'none', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0 9px 10px', position: 'relative',
       borderBottom: '0.5px solid var(--border-light)', borderLeft: `4px solid ${accent || 'transparent'}`,
     }}>
@@ -1175,7 +1175,7 @@ function DutyWho({ t, volunteers, onPatch, onSignUp }) {
     onPatch({ assignedIds: [vol.id, ...rest], people: primaryPerson ? cur.people.slice(1) : cur.people });
   }
   return (
-    <div title="Choose the main person. Click the line to add more." style={{ width: 190, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
+    <div className="ec-who" title="Choose the main person. Click the line to add more." style={{ width: 190, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
       <select className="input" value={value} onChange={change} style={{ flex: 1, minWidth: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto', color: value ? 'var(--text)' : 'var(--muted)' }}>
         <option value="">No one yet</option>
         {primaryPerson && <option value={'p:' + primaryPerson.id}>{primaryPerson.name}</option>}
@@ -1465,12 +1465,12 @@ function TimelineRow({ t, volunteers, onUpdate, isOpen, onToggle }) {
   const inp = { width: '100%', boxSizing: 'border-box', fontSize: 13 };
   return (
     <div style={{ borderBottom: '0.5px solid var(--border-light)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0 11px 14px' }}>
+      <div className="m-wrap" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 0 11px 14px' }}>
         <CheckCircle checked={!!t.done} onChange={() => patch({ done: !t.done })} />
         <button type="button" onClick={onToggle} style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{fmtTime12(t.time)}  ·  {t.activity}</div>
         </button>
-        <div style={{ width: 300, flexShrink: 0 }}>{t.noAssign ? <span style={{ fontSize: 12, color: 'var(--muted)', fontStyle: 'italic' }}>No one needed</span> : <AssignVolunteers v={t} volunteers={volunteers} compact target={target} onPatch={patch} />}</div>
+        <div className="m-full" style={{ width: 300, flexShrink: 0 }}>{t.noAssign ? <span style={{ fontSize: 12, color: 'var(--muted)', fontStyle: 'italic' }}>No one needed</span> : <AssignVolunteers v={t} volunteers={volunteers} compact target={target} onPatch={patch} />}</div>
         <span style={{ color: 'var(--muted)', transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }}>&rsaquo;</span>
       </div>
       {isOpen && (
@@ -2471,15 +2471,15 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
                     </span>
                   ); })()}
                 </button>
-                {!t.done && <button type="button" title="Add a progress update" onClick={() => { setUpdateFor(updateFor === t.id ? null : t.id); setUpdateText(''); }}
+                {!t.done && <button type="button" className="final-ok" title="Add a progress update" onClick={() => { setUpdateFor(updateFor === t.id ? null : t.id); setUpdateText(''); }}
                   style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 10px', whiteSpace: 'nowrap', background: updateFor === t.id ? 'var(--gold)' : '#fff', color: updateFor === t.id ? '#fff' : 'var(--gold)', border: '1px solid var(--gold)', borderRadius: 999, cursor: 'pointer' }}>Update</button>}
-                <select className="input" value={t.category || ''} onChange={e => patchItem(t.id, { category: e.target.value, ...(e.target.value === 'Marketing' && !t.assignee ? mkWho('Marketing') : {}) })} title="Category" style={{ width: 118, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}>
+                <select className="input ec-cat" value={t.category || ''} onChange={e => patchItem(t.id, { category: e.target.value, ...(e.target.value === 'Marketing' && !t.assignee ? mkWho('Marketing') : {}) })} title="Category" style={{ width: 118, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}>
                   <option value="">General</option>
                   {CHECKLIST_CATEGORIES.filter(c => c !== 'General').map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <DutyWho t={t} volunteers={volunteers} onPatch={pt => patchDutyPeople(t, pt)} onSignUp={me && isOpenDuty(t) ? () => patchDutyPeople(t, { assignedIds: [me.id] }) : null} />
                 {t.done && <span style={{ width: 152, flexShrink: 0, fontSize: 12, fontWeight: 600, color: '#2e7d32', paddingLeft: 8 }}>Done</span>}
-                {!t.done && !((t.timing === 'before' || (!t.timing && t.due)) && t.due) && <select className="input" value={t.timing || (t.due ? 'before' : '')} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}
+                {!t.done && !((t.timing === 'before' || (!t.timing && t.due)) && t.due) && <select className="input ec-when" value={t.timing || (t.due ? 'before' : '')} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}
                   onChange={e => { const v = e.target.value; patchItem(t.id, { timing: v, due: v === 'before' ? (t.timing === 'dayof' ? '' : (t.due || '')) : dueForTiming(v, ev.date) }); }}>
                   <option value="">When?</option>
                   <option value="asap">As soon as possible</option>
@@ -2490,14 +2490,14 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
                   <option value="dayof">Day of event</option>
                   <option value="before">Pick a date</option>
                 </select>}
-                {!t.done && (t.timing || (t.due ? 'before' : '')) === 'before' && <input className="input" type="date" value={t.due || ''} title="Clear the date to pick a different timing" onChange={e => patchItem(t.id, { due: e.target.value })} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px' }} />}
+                {!t.done && (t.timing || (t.due ? 'before' : '')) === 'before' && <input className="input ec-when" type="date" value={t.due || ''} title="Clear the date to pick a different timing" onChange={e => patchItem(t.id, { due: e.target.value })} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px' }} />}
               </ItemRow>
               {updateFor === t.id && (
                 <div style={{ padding: '8px 0 12px 43px', display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                  <textarea className="input" autoFocus rows={2} value={updateText} onChange={e => setUpdateText(e.target.value)} placeholder="Where does this stand? (e.g. Called Jeff, waiting to hear back)"
+                  <textarea className="input final-ok" autoFocus rows={2} value={updateText} onChange={e => setUpdateText(e.target.value)} placeholder="Where does this stand? (e.g. Called Jeff, waiting to hear back)"
                     onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveUpdate(t); }} style={{ flex: 1, minWidth: 220, fontSize: 13, resize: 'vertical' }} />
-                  <button type="button" className="btn-gold" disabled={!updateText.trim()} onClick={() => saveUpdate(t)} style={{ fontSize: 12, padding: '7px 14px' }}>Save update</button>
-                  <button type="button" className="btn-ghost" onClick={() => { setUpdateFor(null); setUpdateText(''); }} style={{ fontSize: 12, padding: '7px 12px' }}>Cancel</button>
+                  <button type="button" className="btn-gold final-ok" disabled={!updateText.trim()} onClick={() => saveUpdate(t)} style={{ fontSize: 12, padding: '7px 14px' }}>Save update</button>
+                  <button type="button" className="btn-ghost final-ok" onClick={() => { setUpdateFor(null); setUpdateText(''); }} style={{ fontSize: 12, padding: '7px 12px' }}>Cancel</button>
                   {(t.updates || []).length > 1 && <div style={{ flexBasis: '100%', fontSize: 11, color: 'var(--muted)' }}>
                     {t.updates.slice(0, -1).reverse().map((u, i) => <div key={i} style={{ marginTop: 3 }}>{new Date(u.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}{u.by ? ' · ' + u.by : ''}: {u.text}</div>)}
                   </div>}
