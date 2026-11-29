@@ -113,7 +113,9 @@ function describe(inq: any, form: any, v: any, signers: any[], paid: { cents: nu
 const clock12 = (t: string) => { const [h, m] = String(t).split(":").map(Number); const ap = h >= 12 ? "pm" : "am"; return `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""} ${ap}`; };
 const extraLine = (x: { hours: number; start: string; end: string; paid: boolean }) =>
   `EXTRA HOURS · ${x.paid ? "Client paid for" : "Client added (payment still due)"} ${x.hours} extra rental hour${x.hours === 1 ? "" : "s"}. On site ${clock12(x.start)} to ${clock12(x.end)}.`;
-const timedSlot = (date: string, start: string, end: string) => ({ start: { dateTime: `${date}T${start}:00`, timeZone: "America/Los_Angeles" }, end: { dateTime: `${date}T${end}:00`, timeZone: "America/Los_Angeles" } });
+// The client page saves times like "11:00 AM"; the calendar wants 24-hour "11:00".
+const to24 = (t: unknown) => { const m = String(t || "").trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/); if (!m) return ""; let h = +m[1]; if (m[3]) h = (h % 12) + (/p/i.test(m[3]) ? 12 : 0); return String(h).padStart(2, "0") + ":" + m[2]; };
+const timedSlot =(date: string, start: string, end: string) => ({ start: { dateTime: `${date}T${start}:00`, timeZone: "America/Los_Angeles" }, end: { dateTime: `${date}T${end}:00`, timeZone: "America/Los_Angeles" } });
 const NOTE = "Added automatically from the Portal pre-booking form. Renamed when the agreement is fully signed; removed if the soft hold is released or the submission is deleted.";
 const allDay = (date: string) => ({ start: { date }, end: { date: nextDay(date) } });
 
@@ -183,9 +185,10 @@ Deno.serve(async (req) => {
       const extraRows = schedules.filter((x) => x.inquiry_id === i.id && x.kind === "extra_hours");
       const tos = form?.answers?.__venue_checklist?.time_on_site;
       let extra: { hours: number; start: string; end: string; paid: boolean } | null = null;
-      if (extraRows.length && /^\d{1,2}:\d{2}$/.test(String(tos?.start || "")) && /^\d{1,2}:\d{2}$/.test(String(tos?.end || "")) && String(tos.end) > String(tos.start)) {
+      const tosStart = to24(tos?.start), tosEnd = to24(tos?.end);
+      if (extraRows.length && tosStart && tosEnd && tosEnd > tosStart) {
         const hrs = extraRows.reduce((n, x) => n + (Number((String(x.label || "").match(/^Extra rental hours: (\d+)/i) || [])[1]) || 0), 0);
-        extra = { hours: hrs, start: String(tos.start).padStart(5, "0"), end: String(tos.end).padStart(5, "0"), paid: extraRows.every((x) => (Number(x.amount_paid_cents) || 0) >= (Number(x.amount_cents) || 0)) };
+        extra = { hours: hrs, start: tosStart, end: tosEnd, paid: extraRows.every((x) => (Number(x.amount_paid_cents) || 0) >= (Number(x.amount_cents) || 0)) };
         details = extraLine(extra) + "\n\n" + details;
       }
       // A paid booking stays on the calendar even if a later agreement version lapses; an unpaid one is released.
