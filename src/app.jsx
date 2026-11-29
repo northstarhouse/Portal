@@ -484,7 +484,7 @@ function fetchVenueInquiries(options) {
   var idFilter = 'in.(' + RENTAL_INQUIRY_FORM_IDS.join(',') + ')';
   function readJson(r) { if (!r.ok) throw new Error('Could not load venue client records'); return r.json(); }
   function responses(offset, accumulated) {
-    return fetch(SUPABASE_URL + '/rest/v1/nsh_form_responses?form_id=' + idFilter + '&select=*&order=created_at.desc,id.desc&limit=200&offset=' + offset, { headers: hdrs }).then(readJson).then(function(rows) {
+    return fetch(SUPABASE_URL + '/rest/v1/nsh_form_responses?form_id=' + idFilter + '&archived_at=is.null&select=*&order=created_at.desc,id.desc&limit=200&offset=' + offset, { headers: hdrs }).then(readJson).then(function(rows) {
       if (!Array.isArray(rows)) throw new Error('Invalid venue client response');
       var all = accumulated.concat(rows);
       return rows.length === 200 ? responses(offset + 200, all) : all;
