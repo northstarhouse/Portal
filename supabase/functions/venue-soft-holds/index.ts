@@ -109,6 +109,11 @@ function describe(inq: any, form: any, v: any, signers: any[], paid: { cents: nu
   lines.push("Kept up to date automatically from the Portal.");
   return lines.join("\n");
 }
+// Extra rental hours the client added from their payment page: the entry shows the time on site and says so in the notes.
+const clock12 = (t: string) => { const [h, m] = String(t).split(":").map(Number); const ap = h >= 12 ? "pm" : "am"; return `${((h + 11) % 12) + 1}${m ? ":" + String(m).padStart(2, "0") : ""} ${ap}`; };
+const extraLine = (x: { hours: number; start: string; end: string; paid: boolean }) =>
+  `EXTRA HOURS · ${x.paid ? "Client paid for" : "Client added (payment still due)"} ${x.hours} extra rental hour${x.hours === 1 ? "" : "s"}. On site ${clock12(x.start)} to ${clock12(x.end)}.`;
+const timedSlot = (date: string, start: string, end: string) => ({ start: { dateTime: `${date}T${start}:00`, timeZone: "America/Los_Angeles" }, end: { dateTime: `${date}T${end}:00`, timeZone: "America/Los_Angeles" } });
 const NOTE = "Added automatically from the Portal pre-booking form. Renamed when the agreement is fully signed; removed if the soft hold is released or the submission is deleted.";
 const allDay = (date: string) => ({ start: { date }, end: { date: nextDay(date) } });
 
@@ -149,7 +154,7 @@ Deno.serve(async (req) => {
     const signers: any[] = latestIds.length ? await rest(`venue_agreement_signers?select=version_id,name,email,role,status,signed_at&version_id=in.(${latestIds.join(",")})`) : [];
     const inqIds = inqs.map((i) => i.id);
     const payments: any[] = inqIds.length ? await rest(`venue_payments?select=inquiry_id,amount_cents,created_at&inquiry_id=in.(${inqIds.join(",")})`) : [];
-    const schedules: any[] = inqIds.length ? await rest(`venue_payment_schedule?select=inquiry_id,amount_paid_cents&inquiry_id=in.(${inqIds.join(",")})`) : [];
+    const schedules: any[] = inqIds.length ? await rest(`venue_payment_schedule?select=inquiry_id,kind,label,amount_cents,amount_paid_cents&inquiry_id=in.(${inqIds.join(",")})`) : [];
     const holds: any[] = await rest(`venue_soft_holds?select=*`);
     const cacheRow = (await rest(`calendar_events_cache?select=events&id=eq.1`))?.[0];
     const cache: any[] = Array.isArray(cacheRow?.events) ? cacheRow.events : [];
@@ -157,7 +162,7 @@ Deno.serve(async (req) => {
     const stamp = () => new Date().toISOString();
 
     // What each pre-booking should look like on the calendar (null = no entry).
-    const want = new Map<string, { date: string; summary: string; name: string; details: string } | null>();
+    const want = new Map<string, { date: string; summary: string; name: string; details: string; extra?: { hours: number; start: string; end: string; paid: boolean } | null } | null>();
     for (const i of inqs) {
       const rid = i.prebooking_form_response_id;
       if (!live.has(rid) || !i.event_date || /\btest\b/i.test(i.name || "")) continue;
@@ -173,9 +178,18 @@ Deno.serve(async (req) => {
       const paidCents = Math.max(scheduled, online.reduce((n, p) => n + (Number(p.amount_cents) || 0), 0) + manual.reduce((n, p) => n + (Number(p?.cents) || 0), 0));
       const firstPaid = [...online.map((p) => p.created_at), ...manual.map((p) => p?.date)].filter(Boolean).sort()[0] || null;
       const booked = paidCents > 0;
-      const details = describe(i, form, v, signers.filter((x) => x.version_id === v?.id), { cents: paidCents, first: firstPaid });
+      let details = describe(i, form, v, signers.filter((x) => x.version_id === v?.id), { cents: paidCents, first: firstPaid });
+      // Extra rental hours added by the client (their charge is its own payment row; the new time on site is saved on their record).
+      const extraRows = schedules.filter((x) => x.inquiry_id === i.id && x.kind === "extra_hours");
+      const tos = form?.answers?.__venue_checklist?.time_on_site;
+      let extra: { hours: number; start: string; end: string; paid: boolean } | null = null;
+      if (extraRows.length && /^\d{1,2}:\d{2}$/.test(String(tos?.start || "")) && /^\d{1,2}:\d{2}$/.test(String(tos?.end || "")) && String(tos.end) > String(tos.start)) {
+        const hrs = extraRows.reduce((n, x) => n + (Number((String(x.label || "").match(/^Extra rental hours: (\d+)/i) || [])[1]) || 0), 0);
+        extra = { hours: hrs, start: String(tos.start).padStart(5, "0"), end: String(tos.end).padStart(5, "0"), paid: extraRows.every((x) => (Number(x.amount_paid_cents) || 0) >= (Number(x.amount_cents) || 0)) };
+        details = extraLine(extra) + "\n\n" + details;
+      }
       // A paid booking stays on the calendar even if a later agreement version lapses; an unpaid one is released.
-      want.set(rid, !booked && (ag === "expired" || ag === "declined") ? null : { date: i.event_date, name, details, summary: booked ? name : `Soft hold: ${name}` });
+      want.set(rid, !booked && (ag === "expired" || ag === "declined") ? null : { date: i.event_date, name, details, extra, summary: booked ? name : `Soft hold: ${name}` });
     }
 
     for (const [rid, w] of want) {
@@ -190,7 +204,26 @@ Deno.serve(async (req) => {
         }
         continue;
       }
-      if (h?.state === "existing") continue;
+      if (h?.state === "existing") {
+        // A booking that was put on the calendar by hand: when the client adds extra hours, set its time frame and add the note.
+        if (w.extra && w.date >= today && !dry) {
+          try {
+            const own = words(w.name);
+            const day = await gcal("GET", `?singleEvents=true&timeMin=${encodeURIComponent(w.date + "T00:00:00-08:00")}&timeMax=${encodeURIComponent(nextDay(w.date) + "T23:59:00-07:00")}`);
+            const ev = (day?.items || []).find((e: any) => String(e.start?.date || String(e.start?.dateTime || "").slice(0, 10)) === w.date && words(String(e.summary || "")).some((x) => own.includes(x)));
+            if (ev) {
+              const line = extraLine(w.extra);
+              const want_start = `${w.date}T${w.extra.start}`;
+              if (!String(ev.description || "").includes(line) || !String(ev.start?.dateTime || "").startsWith(want_start)) {
+                const old = String(ev.description || "").split("\n").filter((l: string) => !l.startsWith("EXTRA HOURS ·")).join("\n").trim();
+                await gcal("PATCH", "/" + encodeURIComponent(ev.id), { description: line + (old ? "\n\n" + old : ""), ...timedSlot(w.date, w.extra.start, w.extra.end) });
+                out.push({ extra_hours_on_existing: ev.summary, date: w.date });
+              }
+            }
+          } catch (e) { out.push({ extra_hours_error: (e as Error).message, date: w.date }); }
+        }
+        continue;
+      }
       // Another run is creating this one right now (triggers can fire close together); a claim older than 10 minutes is stale.
       if (h?.state === "creating" && Date.now() - Date.parse(h.updated_at) < 600000) continue;
       if (!h || h.state === "released" || h.state === "creating" || !h.gcal_event_id) {
@@ -212,7 +245,7 @@ Deno.serve(async (req) => {
             : await rest(`venue_soft_holds?response_id=eq.${rid}&updated_at=eq.${encodeURIComponent(h.updated_at)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(claim) });
           if (!got?.length) continue;
           try {
-            const ev = await gcal("POST", "", { summary: w.summary, description: w.details, ...allDay(w.date), transparency: "transparent" });
+            const ev = await gcal("POST", "", { summary: w.summary, description: w.details, ...(w.extra ? timedSlot(w.date, w.extra.start, w.extra.end) : allDay(w.date)), transparency: "transparent" });
             await rest(`venue_soft_holds?response_id=eq.${rid}`, { method: "PATCH", body: JSON.stringify({ gcal_event_id: ev.id, details: w.details, state: "active", updated_at: stamp() }) });
           } catch (e) {
             await rest(`venue_soft_holds?response_id=eq.${rid}`, { method: "PATCH", body: JSON.stringify({ state: "released", gcal_event_id: null, updated_at: stamp() }) }).catch(() => {});
@@ -224,7 +257,7 @@ Deno.serve(async (req) => {
       }
       if (h.summary !== w.summary || h.event_date !== w.date || h.details !== w.details) {
         if (!dry) {
-          await gcal("PATCH", "/" + encodeURIComponent(h.gcal_event_id), { summary: w.summary, description: w.details, ...allDay(w.date) });
+          await gcal("PATCH", "/" + encodeURIComponent(h.gcal_event_id), { summary: w.summary, description: w.details, ...(w.extra ? timedSlot(w.date, w.extra.start, w.extra.end) : allDay(w.date)) });
           await rest(`venue_soft_holds?response_id=eq.${rid}`, { method: "PATCH", body: JSON.stringify({ event_date: w.date, summary: w.summary, details: w.details, updated_at: stamp() }) });
         }
         out.push({ updated: w.summary, date: w.date });

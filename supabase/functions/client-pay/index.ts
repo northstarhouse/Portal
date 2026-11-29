@@ -444,6 +444,8 @@ Deno.serve(async req => {
       try { await addExtraHoursCharge(inq, label, cents); }
       catch (e) { console.error('client-pay: extra hours charge failed', (e as Error).message); throw new Fail('Something went wrong adding the hours. Nothing was charged. Please try again or message our venue team.', 500); }
       await saveTimeOnSite(inq, start, end).catch((e) => console.error('client-pay: time on site not saved', (e as Error).message));
+      // Put the new time frame and "extra hours" note on the venue calendar right away (it also catches up every 15 minutes).
+      await fetch(`${URL_}/functions/v1/venue-soft-holds`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: '{}' }).catch((e) => console.error('client-pay: calendar not updated', (e as Error).message));
       const couple = await coupleOf(rest, inq);
       const when = `${clock(start)} to ${clock(end)}`;
       const mailTo = (to: string[], subject: string, title: string, html: string, text: string) => fetch(`${URL_}/functions/v1/send-email`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: to.length === 1 ? to[0] : to, subject, body: text, html: brandedEmail(title, html, { text: 'View Your Client Portal', url: PAGE_URL }), sender: 'Venue Team', fromEmail: 'venue@northstarhouse.org' }) }).catch(() => {});
