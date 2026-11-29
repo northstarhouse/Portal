@@ -115,7 +115,8 @@ const extraLine = (x: { hours: number; start: string; end: string; paid: boolean
   `EXTRA HOURS · ${x.paid ? "Client paid for" : "Client added (payment still due)"} ${x.hours} extra rental hour${x.hours === 1 ? "" : "s"}. On site ${clock12(x.start)} to ${clock12(x.end)}.`;
 // The client page saves times like "11:00 AM"; the calendar wants 24-hour "11:00".
 const to24 = (t: unknown) => { const m = String(t || "").trim().match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/); if (!m) return ""; let h = +m[1]; if (m[3]) h = (h % 12) + (/p/i.test(m[3]) ? 12 : 0); return String(h).padStart(2, "0") + ":" + m[2]; };
-const timedSlot =(date: string, start: string, end: string) => ({ start: { dateTime: `${date}T${start}:00`, timeZone: "America/Los_Angeles" }, end: { dateTime: `${date}T${end}:00`, timeZone: "America/Los_Angeles" } });
+// date: null clears the all-day date, which Google requires when an all-day entry becomes a timed one.
+const timedSlot = (date: string, start: string, end: string) => ({ start: { date: null, dateTime: `${date}T${start}:00`, timeZone: "America/Los_Angeles" }, end: { date: null, dateTime: `${date}T${end}:00`, timeZone: "America/Los_Angeles" } });
 const NOTE = "Added automatically from the Portal pre-booking form. Renamed when the agreement is fully signed; removed if the soft hold is released or the submission is deleted.";
 const allDay = (date: string) => ({ start: { date }, end: { date: nextDay(date) } });
 
