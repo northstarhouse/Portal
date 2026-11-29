@@ -33,7 +33,7 @@
 </head>
 <body>
   <div id="root"></div>
-  <script src="assets/app.js?v=1795922183504" defer></script>
+  <script src="assets/app.js?v=1795922341692" defer></script>
   <script>
     if ('serviceWorker' in navigator) {
       // updateViaCache: 'none' forces the browser to always fetch sw.js itself fresh from the
@@ -47,6 +47,29 @@
         window.location.reload();
       });
     }
+    // Stay up to date without a manual refresh: whenever the Portal comes back on screen (switching back to the tab or app)
+    // and every 5 minutes while open, check whether a newer version has been deployed and reload into it. It waits while
+    // someone is typing in a field, so nothing in progress is lost.
+    (function() {
+      var tag = document.querySelector('script[src*="app.js?v="]');
+      var mine = ((tag && tag.src || '').match(/app\.js\?v=(\d+)/) || [])[1];
+      if (!mine) return;
+      var checking = false;
+      function busy() { var a = document.activeElement; return a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); }
+      function check() {
+        if (checking || document.visibilityState !== 'visible') return;
+        checking = true;
+        fetch(location.pathname + '?fresh=' + Date.now(), { cache: 'no-store' }).then(function(r) { return r.ok ? r.text() : ''; }).then(function(html) {
+          var live = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+          if (live && live !== mine && !busy()) location.reload();
+        }).catch(function() {}).then(function() { checking = false; });
+        if (navigator.serviceWorker) navigator.serviceWorker.getRegistration().then(function(reg) { if (reg) reg.update(); }).catch(function() {});
+      }
+      document.addEventListener('visibilitychange', check);
+      window.addEventListener('focus', check);
+      window.addEventListener('pageshow', function(e) { if (e.persisted) check(); });
+      setInterval(check, 5 * 60 * 1000);
+    })();
   </script>
 </body>
 </html>

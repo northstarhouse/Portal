@@ -1,8 +1,8 @@
-var CACHE = 'nsh-v1795922183504';
+var CACHE = 'nsh-v1795922341692';
 var STATIC = [
   '/Portal/',
   '/Portal/index.html',
-  '/Portal/assets/app.js?v=1795922183504',
+  '/Portal/assets/app.js?v=1795922341692',
   '/Portal/assets/logo.png',
   '/Portal/favicon.svg',
   'https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js',
@@ -35,8 +35,11 @@ self.addEventListener('fetch', function(e) {
   }
   if (e.request.method !== 'GET') return;
 
+  // Same-origin files (the page, app.js) also skip the browser's own HTTP cache: GitHub Pages tells browsers to keep
+  // them for up to 10 minutes, which is why a fresh deploy could still show the old Portal after a refresh.
+  var fresh = url.indexOf(self.location.origin) === 0 ? fetch(e.request, { cache: 'no-store' }) : fetch(e.request);
   e.respondWith(
-    fetch(e.request).then(function(res) {
+    fresh.then(function(res) {
       var resClone = res.clone();
       caches.open(CACHE).then(function(c) { c.put(e.request, resClone); });
       return res;
