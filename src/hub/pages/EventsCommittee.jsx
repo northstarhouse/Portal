@@ -460,6 +460,8 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   const [flyerUrl, setFlyerUrl] = useState(null);
   const [uploadingFlyer, setUploadingFlyer] = useState(false);
   const [expandedSection, setExpandedSection] = useState(null);
+  // Planning sections read as a finished sheet until someone presses Edit; shift sign-ups still work either way.
+  const [planEditing, setPlanEditing] = useState(false);
   const flyerInputRef = useRef(null);
 
   useEffect(() => {
@@ -512,7 +514,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
     if (!me) return;
     onUpdate(e => ({ ...e, vendors: e.vendors.map(v => v.id === id ? { ...v, assignedIds: Array.from(new Set([...(v.assignedIds || []), me.id])) } : v) }));
   }
-  const signUpBtn = (onClick) => <button type="button" title="Put your name on this" onClick={e => { e.stopPropagation(); onClick(); }} style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#e07b2a', color: '#fff', border: 'none', borderRadius: 999, cursor: 'pointer' }}>Sign up</button>;
+  const signUpBtn = (onClick) => <button type="button" className="final-ok" title="Put your name on this" onClick={e => { e.stopPropagation(); onClick(); }} style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#e07b2a', color: '#fff', border: 'none', borderRadius: 999, cursor: 'pointer' }}>Sign up</button>;
 
   // "Copy event details": the basics as plain text, ready to paste into an email, message or post.
   const [copiedDetails, setCopiedDetails] = useState(false);
@@ -685,7 +687,10 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', borderBottom: '0.5px solid var(--border-light)' }}>
           <div style={{ fontSize: 14, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif" }}>Planning sections</div>
-          <span className="badge" style={{ background: 'var(--light)', color: 'var(--text)' }}>{PLANNING_SECTIONS.length} sections</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {planEditing && <span style={{ fontSize: 11, color: 'var(--muted)' }}>Changes save automatically</span>}
+            <button className={planEditing ? 'btn-gold' : 'btn-ghost'} style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setPlanEditing(v => !v)}>{planEditing ? 'Done' : 'Edit'}</button>
+          </div>
         </div>
         {PLANNING_SECTIONS.map((s, i) => {
           const isOpen = expandedSection === s.key;
@@ -701,14 +706,14 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                 <span style={{ color: 'var(--muted)', flexShrink: 0, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>&rsaquo;</span>
               </div>
               {isOpen && (
-                <div style={{ padding: '4px 16px 18px' }}>
+                <div className={planEditing || s.key === 'checklist' ? '' : 'sheet-readonly planning-final'} style={{ padding: '4px 16px 18px' }}>
                   {s.key === 'preplanning' && <PreplanningTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} onRsvpChange={setRsvpOnly} />}
                   {s.key === 'attendance' && <AttendanceTab ev={ev} volunteers={volunteers} />}
                   {s.key === 'committeenotes' && <CommitteeNotes ev={ev} onUpdate={onUpdate} />}
                   {s.key === 'sponsoritems' && <SponsorItems ev={ev} />}
                   {s.key === 'checklist' && <ChecklistTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} showMarketing={!marketingNA} />}
                   {s.key === 'budget' && <FinancialsTab ev={ev} />}
-                  {s.key === 'dayof' && <SheetToggle view={<DayOfView ev={ev} onUpdate={onUpdate} volunteers={volunteers} />}><DayOfTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} /></SheetToggle>}
+                  {s.key === 'dayof' && (planEditing ? <DayOfTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} /> : <DayOfView ev={ev} onUpdate={onUpdate} volunteers={volunteers} />)}
                   {s.key === 'after' && (
                     <div>
                       <AfterTab ev={ev} onUpdate={onUpdate} />
@@ -719,10 +724,10 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                   {s.key === 'marketing' && marketingNA ? (
                     <div style={{ fontSize: 13, color: 'var(--muted)' }}>Marked not applicable. Untick the box below to plan marketing for this event.</div>
                   ) : (s.key === 'marketing') && (
-                    <AreasTab event={ev} session={session} volunteer={volunteer} initialArea={s.area} alwaysEdit />
+                    <AreasTab event={ev} session={session} volunteer={volunteer} initialArea={s.area} alwaysEdit={planEditing} editing={planEditing} />
                   )}
                   {s.key === 'marketing' && (
-                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 13, margin: '14px 0 4px', cursor: 'pointer' }}>
+                    <label className="edit-only" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 13, margin: '14px 0 4px', cursor: 'pointer' }}>
                       <input type="checkbox" checked={marketingNA} onChange={e => toggleMarketingNA(e.target.checked)} style={{ accentColor: 'var(--gold)', width: 16, height: 16 }} />
                       Marketing is not applicable for this event
                     </label>
@@ -960,6 +965,7 @@ function AssignVolunteers({ v, volunteers, onPatch, compact, target, hideList })
 
 // One line of the Volunteers, Staffing & Vendors list, with its check circle and its editor. Used by the list itself and by the Checklist.
 function NeedRow({ v, volunteers, patch, remove, isOpen, onToggle }) {
+  const me = useMe();
   const inp = { width: '100%', boxSizing: 'border-box', fontSize: 13 };
   const cap = { fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 };
         const kind = v.kind || '';
@@ -983,6 +989,10 @@ function NeedRow({ v, volunteers, patch, remove, isOpen, onToggle }) {
                 <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{title}</div>
                 <div style={{ fontSize: 12, marginTop: 2, color: found || sub ? 'var(--muted)' : '#b8863b', fontStyle: found || sub ? 'normal' : 'italic' }}>{(sub || 'Still needed') + (costText ? '  ·  ' + costText : '')}</div>
               </button>
+              {me && (kind === 'volunteer' || kind === 'activity') && !(v.assignedIds || []).some(i => String(i) === String(me.id)) && (!target || needPeopleCount(v) < target) && (
+                <button type="button" className="final-ok" title="Put your name on this" onClick={() => patch(v.id, { assignedIds: [...(v.assignedIds || []), me.id] })}
+                  style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#e07b2a', color: '#fff', border: 'none', borderRadius: 999, cursor: 'pointer' }}>Sign up</button>
+              )}
               {kind && <span className="badge" style={{ background: 'var(--light)', color: 'var(--text)', flexShrink: 0 }}>{NEED_KINDS[kind]}</span>}
               <span style={{ color: 'var(--muted)', transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s', flexShrink: 0 }}>&rsaquo;</span>
             </div>
@@ -1173,7 +1183,7 @@ function DutyWho({ t, volunteers, onPatch, onSignUp }) {
         {sorted.map(x => <option key={x.id} value={String(x.id)}>{volFullName(x)}</option>)}
       </select>
       {total === 0 && onSignUp
-        ? <button type="button" title="Put your name on this" onClick={onSignUp} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#e07b2a', color: '#fff', border: 'none', borderRadius: 999, cursor: 'pointer' }}>Sign up</button>
+        ? <button type="button" className="final-ok" title="Put your name on this" onClick={onSignUp} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#e07b2a', color: '#fff', border: 'none', borderRadius: 999, cursor: 'pointer' }}>Sign up</button>
         : <span style={{ width: 28, flexShrink: 0, fontSize: 11, color: 'var(--gold)', fontWeight: 600 }}>{total > 1 ? '+' + (total - 1) : ''}</span>}
     </div>
   );
