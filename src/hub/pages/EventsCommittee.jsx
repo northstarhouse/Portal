@@ -533,15 +533,15 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 24, marginBottom: 24, flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 280 }}>
+      <div className="ec-hero" style={{ display: 'flex', gap: 24, marginBottom: 24, flexWrap: 'wrap' }}>
+        <div className="ec-hero-main" style={{ flex: 1, minWidth: 280 }}>
           <div className="m-wrap" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
             <div>
               <div style={{ fontSize: 22, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif", marginBottom: 4 }}>{ev.name}</div>
               <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16 }}>{fmtDate(ev.date)}</div>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0, marginBottom: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div className="ec-hero-ctrls" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, flexShrink: 0, marginBottom: 20 }}>
+            <div className="ec-hero-row" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <select className="input" style={{ appearance: 'auto', fontSize: 12 }} value={ev.status}
                 onChange={e => onUpdate(x => ({ ...x, status: e.target.value }))}>
                 <option value="planning">Planning</option>
@@ -569,7 +569,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
           </div>
         </div>
 
-        <div style={{ width: 240, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+        <div className="ec-hero-flyer" style={{ width: 240, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
           {flyerUrl ? (
             <img src={flyerUrl} alt="Event flyer" style={{ width: '100%', borderRadius: 10, boxShadow: '0 2px 10px rgba(0,0,0,0.1)' }} />
           ) : (
