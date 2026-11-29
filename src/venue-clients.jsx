@@ -1287,6 +1287,53 @@ function CardPaperworkUpload({ client, onUpload }) {
   </div>;
 }
 
+// PayPal payments from venue clients that came in outside the Portal's checkout (for example the Donate link), so they
+// were not matched to a booking automatically. Record adds it to that client's payments; Not a venue payment sets it aside.
+function PaymentsToReview({ onRecorded }) {
+  const [rows, setRows] = React.useState([]), [busy, setBusy] = React.useState(''), [err, setErr] = React.useState('');
+  const H = { apikey: PB_KEY, Authorization: 'Bearer ' + PB_KEY, 'Content-Type': 'application/json' };
+  const load = React.useCallback(() => {
+    fetch(PB_URL + '/rest/v1/rpc/venue_payments_to_review', { method: 'POST', headers: H, body: '{}' })
+      .then(r => r.ok ? r.json() : []).then(d => setRows(Array.isArray(d) ? d : [])).catch(() => setRows([]));
+  }, []);
+  React.useEffect(() => { load(); }, [load]);
+  if (!rows.length) return null;
+  const money = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const day = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  async function record(r) {
+    setBusy(r.transaction_id); setErr('');
+    try {
+      const cur = await fetch(PB_URL + '/rest/v1/nsh_form_responses?id=eq.' + encodeURIComponent(r.response_id) + '&select=answers', { headers: H }).then(x => x.json());
+      const list = (cur && cur[0] && cur[0].answers && cur[0].answers.__venue_checklist && cur[0].answers.__venue_checklist.manual_payments) || [];
+      let by = ''; try { by = (localStorage.getItem('nsh-app-email') || '').trim(); } catch (e) {}
+      const next = list.concat([{ id: String(Date.now()), cents: Math.round(Number(r.gross) * 100), date: r.paid_on, note: 'PayPal payment outside the Portal checkout, transaction ' + r.transaction_id + (r.note ? ' (' + String(r.note).slice(0, 80) + ')' : ''), ...(by ? { by } : {}) }]);
+      const saved = await saveVenueManualPayments({ baseUrl: PB_URL, apiKey: PB_KEY }, r.response_id, next);
+      setRows(prev => prev.filter(x => x.transaction_id !== r.transaction_id));
+      if (onRecorded) onRecorded(r.response_id, saved);
+    } catch (e) { setErr(e.message || 'Could not record that payment.'); }
+    setBusy('');
+  }
+  async function dismiss(r) {
+    if (!window.confirm('Set this PayPal payment aside as not a venue payment?')) return;
+    setBusy(r.transaction_id);
+    await fetch(PB_URL + '/rest/v1/rpc/venue_payment_review_dismiss', { method: 'POST', headers: H, body: JSON.stringify({ p_transaction_id: r.transaction_id }) }).catch(() => {});
+    setRows(prev => prev.filter(x => x.transaction_id !== r.transaction_id)); setBusy('');
+  }
+  return <div role="region" aria-label="PayPal payments to confirm" style={{ background: '#fbf6ec', border: '1px solid #e5d3a3', borderRadius: 12, padding: '12px 16px', margin: '0 0 16px' }}>
+    <div style={{ fontSize: 12, fontWeight: 700, color: '#7a5a1e', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 }}>PayPal payments to confirm</div>
+    <div style={{ fontSize: 12.5, color: '#6b5d4a', marginBottom: 8 }}>These came from a client's email address but not through their Portal payment link, so they were not added to the booking.</div>
+    {err && <div style={{ color: '#a04545', fontSize: 12, marginBottom: 6 }}>{err}</div>}
+    {rows.map(r => <div key={r.transaction_id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', padding: '8px 0', borderTop: '0.5px solid #eadfca' }}>
+      <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a' }}>{money(r.gross)} from {r.payer_name || r.payer_email} <span style={{ fontWeight: 400, color: '#8a8478', fontSize: 12.5 }}>· {day(r.paid_on)}</span></div>
+        <div style={{ fontSize: 12.5, color: '#6b5d4a' }}>{r.client_name}{r.note ? <span style={{ fontStyle: 'italic' }}> · "{r.note}"</span> : null}</div>
+      </div>
+      <button type="button" disabled={busy === r.transaction_id} onClick={() => record(r)} style={{ background: '#886c44', color: '#fff', border: 'none', borderRadius: 999, padding: '7px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer' }}>{busy === r.transaction_id ? 'Saving…' : 'Record payment'}</button>
+      <button type="button" disabled={busy === r.transaction_id} onClick={() => dismiss(r)} style={{ background: 'none', color: '#8a8478', border: '0.5px solid #d8ccb4', borderRadius: 999, padding: '7px 14px', fontSize: 12, cursor: 'pointer' }}>Not a venue payment</button>
+    </div>)}
+  </div>;
+}
+
 export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onCloseList, bookingsOpen, onCloseBookings, showSite: showSiteProp, setShowSite: setShowSiteProp, submissions, loadEvents, saveInsurance, savePayments, agreementApi, filter, setFilter, query, setQuery, messages, currentMessages, onHandleMessage, onOpenMessages }) {
   const [events,setEvents] = React.useState([]), [error,setError] = React.useState('');
   const [localSite,setLocalSite] = React.useState(false);
@@ -1374,6 +1421,7 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
     <style>{css}</style>
     {error && <p role="status" className="vc-pill alert">{error}</p>}
     {showSite ? <SiteManagersPage clients={upcomingClients} today={today} onBack={()=>setShowSite(false)} onAssign={assignSite}/> : <>
+    <PaymentsToReview onRecorded={(id, saved)=>setSavedResponses(prev=>({...prev,[id]:{...(prev[id]||{}),answers:saved.answers}}))}/>
     <div className="vc-layout"><section aria-label="Upcoming client events">
       {submissions===null ? <div role="status" className="vc-empty">Loading client events…</div> : shown.length===0 ? <div className="vc-empty">{filter==='past'?'No past events yet.':filter==='attention'&&!query?'Nothing needs your attention right now.':clients.length?'No events match this view.':'No upcoming client events yet.'}{clients.length>0&&<div><button className="vc-text-button" onClick={()=>{setQuery('');setFilter('all');}}>Show all upcoming events</button></div>}</div> : shown.map(c=>{
         const pastDue=c.clientsSigned&&c.duePayments.find(p=>p.due && p.due<today), next=c.duePayments[0];
