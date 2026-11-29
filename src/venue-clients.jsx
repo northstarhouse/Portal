@@ -1055,6 +1055,7 @@ function AvailabilityStats({ clients, year, title }) {
   const today = venueDateKey();
   const thisYear = Number(today.slice(0, 4));
   const [typeFilter, setTypeFilter] = React.useState('all'); // 'all' = every event type
+  const [pop, setPop] = React.useState(null); // month number whose booked events are open in the popup (-1 = the whole year)
   const typeNames = [...new Set(clients.map(c => c.type).filter(Boolean))].sort((a, b) => (a === 'Wedding' ? -1 : b === 'Wedding' ? 1 : a.localeCompare(b)));
   // Every booked day -> the earliest date it was booked (when the pre-booking came in), or null if unknown.
   const booked = {};
@@ -1121,18 +1122,37 @@ function AvailabilityStats({ clients, year, title }) {
             <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 600 }}>{r.name}</td>
             <td style={{ ...td, textAlign: 'center', color: '#888' }}>{prevVal(year - 2, r)}</td>
             <td style={{ ...td, textAlign: 'center', color: '#888' }}>{prevVal(year - 1, r)}</td>
-            <td style={{ ...td, textAlign: 'center', fontWeight: 700, color: '#4a3b24' }}>{curVal(r)}</td>
+            <td style={{ ...td, textAlign: 'center', fontWeight: 700, color: '#4a3b24' }}><span role="button" tabIndex={0} title={'See the events booked in ' + r.name} onClick={() => setPop(r.m)} onKeyDown={e => { if (e.key === 'Enter') setPop(r.m); }} style={{ cursor: 'pointer', borderBottom: '1px dotted #886c44', padding: '0 4px' }}>{curVal(r)}</span></td>
             <td style={{ ...td, textAlign: 'center', fontWeight: 600, color: deltaColor(curVal(r) - prevVal(year - 1, r)) }}>{deltaText(curVal(r) - prevVal(year - 1, r))}</td>
           </tr>)}
           <tr>
             <td style={{ ...tdTot, textAlign: 'left', paddingLeft: 0 }}>Year</td>
             <td style={{ ...tdTot, textAlign: 'center', color: '#888' }}>{prevTot(year - 2)}</td>
             <td style={{ ...tdTot, textAlign: 'center', color: '#888' }}>{prevTot(year - 1)}</td>
-            <td style={{ ...tdTot, textAlign: 'center', color: '#4a3b24' }}>{curTot}</td>
+            <td style={{ ...tdTot, textAlign: 'center', color: '#4a3b24' }}><span role="button" tabIndex={0} title={'See every event booked in ' + year} onClick={() => setPop(-1)} onKeyDown={e => { if (e.key === 'Enter') setPop(-1); }} style={{ cursor: 'pointer', borderBottom: '1px dotted #886c44', padding: '0 4px' }}>{curTot}</span></td>
             <td style={{ ...tdTot, textAlign: 'center', color: deltaColor(curTot - prevTot(year - 1)) }}>{deltaText(curTot - prevTot(year - 1))}</td>
           </tr>
         </tbody>
       </table>
+      </div>;
+    })()}
+    {pop !== null && (() => {
+      const list = clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && c.eventDate && String(c.eventDate).slice(0, 4) === String(year) && (pop === -1 || Number(String(c.eventDate).slice(5, 7)) === pop + 1))
+        .sort((a, b) => String(a.eventDate).localeCompare(String(b.eventDate)));
+      const expected = pop === -1 ? rows.reduce((t, r) => t + (BOOKED_FIXED[year] ? BOOKED_FIXED[year][r.m] : 0), 0) : (BOOKED_FIXED[year] ? BOOKED_FIXED[year][pop] : list.length);
+      return <div role="dialog" aria-modal="true" onClick={() => setPop(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(30,24,16,0.45)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, maxWidth: 520, width: '100%', maxHeight: '80vh', overflowY: 'auto', padding: '20px 22px', boxShadow: '0 12px 40px rgba(0,0,0,0.25)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+            <div style={{ fontFamily: 'Cardo,serif', fontSize: 24, fontWeight: 700, color: '#4a4742' }}>{pop === -1 ? 'Events booked in ' + year : 'Events booked · ' + AV_MONTHS[pop] + ' ' + year}</div>
+            <button type="button" className="vc-open" onClick={() => setPop(null)} aria-label="Close">Close ×</button>
+          </div>
+          <div style={{ fontSize: 12, color: '#8a8478', margin: '4px 0 10px' }}>{list.length} {list.length === 1 ? 'event' : 'events'}{typeFilter !== 'all' ? ' · ' + typeFilter : ''}</div>
+          {list.length === 0 ? <div style={{ color: '#999', fontSize: 14, padding: '14px 0' }}>No events on file in the Portal for this month.</div> : list.map(c => <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderTop: '1px solid #ebe5da' }}>
+            <div><div style={{ fontWeight: 600, color: '#2a2a2a', fontSize: 14 }}>{c.name}</div>{c.type ? <div style={{ fontSize: 12, color: '#8a8478' }}>{c.type}</div> : null}</div>
+            <div style={{ color: '#886c44', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>{dateLabel(c.eventDate)}</div>
+          </div>)}
+          {expected > list.length && typeFilter === 'all' ? <div style={{ fontSize: 11.5, color: '#999', marginTop: 10 }}>The venue team's yearly count is {expected}; the Portal only holds the {list.length} listed here.</div> : null}
+        </div>
       </div>;
     })()}
   </div>;
