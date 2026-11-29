@@ -23414,9 +23414,6 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                   </div>
                 )}
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '14px 18px', borderBottom: i < shownRows.length - 1 ? '0.5px solid #f5f1eb' : 'none', background: (selected && selected.id === sub.id) ? '#fdf8ee' : (isHandled ? '#fafafa' : 'transparent') }}>
-                  {sub.tourOnly ? <span style={{ width: 16, flexShrink: 0 }} /> : <input type="checkbox" title="Mark as handled" checked={isHandled} disabled={handlingId === sub.id}
-                    onChange={function() { toggleHandled(sub); }}
-                    style={{ marginTop: 4, width: 16, height: 16, accentColor: '#2e7d32', cursor: 'pointer', flexShrink: 0, opacity: handlingId === sub.id ? 0.5 : 1 }} />}
                   <button onClick={function() { setSelected(function(prev) { return prev && prev.id === sub.id ? null : sub; }); }}
                     style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
