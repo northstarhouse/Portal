@@ -7049,7 +7049,7 @@ function BoardTypePill({ item, size }) {
     : t.id === 'Discussion' ? <svg {...p}><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.8.7 3 2.3 3 5.2"/></svg>
     : <svg {...p}><path d="M3 11v3a1 1 0 0 0 1 1h2l8 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M18 9a4 4 0 0 1 0 6"/></svg>;
   // 'tab': a small flag that sticks out past the left edge of its card (the card must be position: relative).
-  if (tab) return <span style={{ position: 'absolute', left: -9, top: 14, display: 'inline-flex', alignItems: 'center', gap: 5, background: t.bg, color: c, border: '1px solid ' + t.edge, borderLeftWidth: 3, fontSize: 11, fontWeight: 700, fontFamily: "'Cardo', serif", padding: '2px 9px 2px 6px', borderRadius: '4px 8px 8px 4px', boxShadow: '0 1px 4px rgba(0,0,0,0.12)', lineHeight: 1.3 }}>{icon}{t.label}</span>;
+  if (tab) return <span style={{ position: 'absolute', left: -9, top: 5, display: 'inline-flex', alignItems: 'center', gap: 5, background: t.bg, color: c, border: '1px solid ' + t.edge, borderLeftWidth: 3, fontSize: 11, fontWeight: 700, fontFamily: "'Cardo', serif", padding: '2px 9px 2px 6px', borderRadius: '4px 8px 8px 4px', boxShadow: '0 1px 4px rgba(0,0,0,0.12)', lineHeight: 1.3 }}>{icon}{t.label}</span>;
   return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: t.bg, color: c, fontSize: sm ? 13 : 15, fontWeight: 700, fontFamily: "'Cardo', serif", padding: sm ? '3px 12px 3px 9px' : '5px 16px 5px 12px', borderRadius: 9 }}>{icon}{t.label}</span>;
 }
 var VOTE_COLORS = { 'Response': { bg: '#e3f2fd', color: '#1565c0' }, 'Yes': { bg: '#e8f5e9', color: '#2e7d32' }, 'No': { bg: '#ffebee', color: '#c62828' }, 'Abstain': { bg: '#f3f0ff', color: '#7c3aed' }, 'Not in attendance': { bg: '#f5f5f5', color: '#888' }, 'Notes or Request Changes in Place of Vote': { bg: '#fff8e1', color: '#8a6200' } };
@@ -7537,7 +7537,7 @@ function BoardView() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: isMobile ? 'wrap' : 'nowrap', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 15, fontWeight: 600, color: '#2a2a2a', marginBottom: 4, marginTop: 16 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', marginBottom: 4, marginTop: 12 }}>
                     <BoardTypePill item={item} size="tab" />
                     {item.title}
                   </div>
