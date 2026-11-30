@@ -144,6 +144,12 @@ export function NewSiteEventPage({ navigate, supabaseUrl, supabaseKey }) {
 
   const loadEvents = React.useCallback(() => { call({ action: 'list' }).then((j) => setEvents(j.events || [])).catch(() => setEvents([])); }, []);
   React.useEffect(() => { loadEvents(); }, [loadEvents]);
+  // Sent here from a form (e.g. Women's History Month 'Create event page'): open that draft for editing.
+  React.useEffect(() => {
+    let id = ''; try { id = sessionStorage.getItem('nsh-edit-site-event') || ''; sessionStorage.removeItem('nsh-edit-site-event'); } catch (e) {}
+    if (id) editEvent({ id });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function removeEvent(ev) {
     const live = ev.status === 'published';
