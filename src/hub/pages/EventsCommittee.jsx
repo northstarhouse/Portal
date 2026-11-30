@@ -2268,8 +2268,23 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
     onUpdate(e => ({ ...e, checklist: e.checklist.map(t => t.id === id ? { ...t, ...patch } : t) }));
   }
 
+  // Checking off an alcohol license step means it happened: its cost is recorded as an expense for the event (once).
+  async function recordDutyExpense(t) {
+    const sheriff = /sheriff/i.test(t.text || '');
+    const amount = Number(t.actual) > 0 ? Number(t.actual) : Number(t.estimated);
+    if (!(amount > 0)) return;
+    try {
+      const fin = await fetchEventFinancials(ev.name).catch(() => null);
+      const has = !!(fin && fin.expenses.some(r => sheriff ? /sheriff/i.test(r.description || '') : (/abc|money order|alcohol license/i.test(r.description || '') && !/sheriff/i.test(r.description || ''))));
+      if (has) return;
+      await insertReimbursement({ event_name: ev.name, area: 'Events', type: 'Purchase', status: 'Submitted', date: new Date().toISOString().slice(0, 10), volunteer_id: (volunteer && volunteer.id) || null, volunteer_auth_user_id: (session && session.user && session.user.id) || null,
+        description: sheriff ? 'Sheriff signature for alcohol license' : 'ABC alcohol license fee (money order)', amount });
+    } catch (_e) { /* the step is still checked off; the expense can be added by hand */ }
+  }
   function toggleItem(id) {
+    const t0 = ev.checklist.find(t => t.id === id);
     onUpdate(e => ({ ...e, checklist: e.checklist.map(t => t.id === id ? { ...t, done: !t.done } : t) }));
+    if (t0 && !t0.done && t0.auto === 'alcohol-license') recordDutyExpense(t0);
   }
   function deleteItem(id) {
     onUpdate(e => ({ ...e, checklist: e.checklist.filter(t => t.id !== id) }));
