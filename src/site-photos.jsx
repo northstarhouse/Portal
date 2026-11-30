@@ -395,7 +395,7 @@ function ReplaceDialog({ img, page, frame, supabaseUrl, supabaseKey, onClose, on
   }
 
   if (picking) {
-    return <MediaPicker supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} title="Choose the new photo" onClose={() => setPicking(false)}
+    return <MediaPicker supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} hideAlt title="Choose the new photo" onClose={() => setPicking(false)}
       onPick={(p) => { setChosen({ url: p.url, thumb: p.thumb, alt: p.alt || '' }); setPicking(false); }} />;
   }
   // Both previews use the page's real box shape (centered framing for the new photo; adjust it afterwards).

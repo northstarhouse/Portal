@@ -52,7 +52,8 @@ const btn = (primary) => ({ background: primary ? GOLD : '#fff', color: primary 
 
 // Photos with folders (a path kept in each photo's metadata, same as the old console), alt text and upload.
 // With onPick it is a chooser; without it, a library with copy-link, alt text, move and delete.
-function MediaGrid({ supabaseUrl, supabaseKey, authToken, onPick }) {
+// hideAlt: no alt-text box under each photo (Website Photos uses the chosen photo's saved alt text as is).
+function MediaGrid({ supabaseUrl, supabaseKey, authToken, onPick, hideAlt }) {
   const api = React.useMemo(() => mediaClient(supabaseUrl, supabaseKey, authToken), [supabaseUrl, supabaseKey, authToken]);
   const [images, setImages] = React.useState(null);
   const [folder, setFolder] = React.useState('');
@@ -144,7 +145,7 @@ function MediaGrid({ supabaseUrl, supabaseKey, authToken, onPick }) {
             </div>
             <div style={{ padding: '6px 8px' }}>
               <div title={img.name} style={{ fontSize: 11, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{img.name}</div>
-              <AltEditor key={img.id + '|' + (img.alt || '')} img={img} onSave={(alt) => save(img, { name: img.name, alt, folder: img.folder || '' })} />
+              {!hideAlt && <AltEditor key={img.id + '|' + (img.alt || '')} img={img} onSave={(alt) => save(img, { name: img.name, alt, folder: img.folder || '' })} />}
               {onPick && <button onClick={() => onPick(img)} style={{ ...small, marginTop: 5, width: '100%' }}>Use this</button>}
             </div>
           </div>
@@ -216,7 +217,7 @@ export function MediaLibraryView({ navigate, supabaseUrl, supabaseKey }) {
   );
 }
 
-export function MediaPicker({ supabaseUrl, supabaseKey, authToken, onPick, onClose, title, footer }) {
+export function MediaPicker({ supabaseUrl, supabaseKey, authToken, onPick, onClose, title, footer, hideAlt }) {
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: '#fdfcfb', borderRadius: 12, width: '100%', maxWidth: 860, maxHeight: '88vh', overflow: 'auto', padding: 18 }}>
@@ -224,7 +225,7 @@ export function MediaPicker({ supabaseUrl, supabaseKey, authToken, onPick, onClo
           <div style={{ fontFamily: "'Cardo', serif", fontSize: 18, color: GOLD, fontWeight: 700 }}>{title || 'Choose a photo'}</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#888' }}>×</button>
         </div>
-        <MediaGrid supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} authToken={authToken} onPick={onPick} />
+        <MediaGrid supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} authToken={authToken} onPick={onPick} hideAlt={hideAlt} />
         {footer}
       </div>
     </div>
