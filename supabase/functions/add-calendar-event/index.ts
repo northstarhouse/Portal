@@ -98,7 +98,14 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
 
   try {
-    const { summary, description, date, startTime, durationMin } = await req.json();
+    const reqBody = await req.json();
+    // { deleteEventId } removes an event this function created (used to clean up a duplicate).
+    if (reqBody.deleteEventId) {
+      const tk = await getCalendarAccessToken();
+      const del = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID)}/events/${encodeURIComponent(String(reqBody.deleteEventId))}`, { method: "DELETE", headers: { Authorization: `Bearer ${tk}` } });
+      return del.ok || del.status === 410 ? json({ ok: true, deleted: true }) : json({ error: `Calendar delete failed: ${del.status}` }, 502);
+    }
+    const { summary, description, date, startTime, durationMin, colorId } = reqBody;
     if (!summary || !date || !startTime) return json({ error: "summary, date, and startTime are required" }, 400);
 
     const duration = Number(durationMin ?? 45);
@@ -123,6 +130,8 @@ Deno.serve(async (req) => {
           start: { dateTime: startDateTime, timeZone: TIME_ZONE },
           end: { dateTime: endDateTime, timeZone: TIME_ZONE },
           organizer: { displayName: "North Star House" },
+          // Optional Google event color id ("1"-"11"); "4" is Flamingo (pink), used for Women's History Month.
+          colorId: /^([1-9]|1[01])$/.test(String(colorId ?? "")) ? String(colorId) : undefined,
         }),
       },
     );

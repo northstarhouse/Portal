@@ -21,6 +21,7 @@ import RsvpPanel from './hub/pages/RsvpPanel.jsx';
 import { BlogEditorView as JournalEditor } from './blog-editor.jsx';
 import { NewSiteEventPage } from './site-event-editor.jsx';
 import { WhmAddToCalendar, WHM_FORM_ID } from './whm-calendar.jsx';
+import { WhmPushToOverview } from './whm-overview.jsx';
 import { MediaLibraryView as SiteMediaLibrary } from './media-library.jsx';
 import { SitePhotosView } from './site-photos.jsx';
 import { installDateFormatter } from './date-format.js';
@@ -17663,6 +17664,7 @@ function SuFormResponses({ form }) {
                 return <div style={{ fontSize: 12, fontWeight: 600, color: '#a15c00', background: '#fdf3e3', border: '1px solid #f0d9a8', borderRadius: 7, padding: '6px 10px', marginBottom: 10 }}>📅 {dispDate} — ⚠ Already on the calendar: {conflicts.map(function(c) { return c.SUMMARY || 'Untitled'; }).join(', ')}</div>;
               })()}
               {form.id === WHM_FORM_ID && r.answers && r.answers.whm_date1 && <WhmAddToCalendar r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onAdded={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />}
+              {form.id === WHM_FORM_ID && r.answers && r.answers.whm_date1 && <WhmPushToOverview r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onPushed={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />}
               {form.id === VOLUNTEER_INTEREST_FORM_ID && (function() {
                 var areaEntries = volunteerAreaEntries(r);
                 if (!areaEntries.length) return null;

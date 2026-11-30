@@ -1,0 +1,95 @@
+// Women's History Month partner form (Admin > Forms): "Push to Events Overview" makes the request an event on Event Overviews
+// (the Events Committee list). It lists there for the team, and a dated event also blocks that day for venue rentals.
+// It does not put anything on the website. Private details (setup, food, cleaning, contact) go in the event's committee notes.
+import React from 'react';
+
+const GOLD = '#886c44';
+const NL = String.fromCharCode(10);
+
+// "3pm", "2:30 pm", "14:00" -> "15:00". A bare 1-7 is read as an afternoon time. Anything else -> ''.
+function clock(t) {
+  const m = String(t || '').trim().toLowerCase().match(/(\d{1,2})(?::(\d{2}))?\s*(a|p)?\.?m?\.?/);
+  if (!m) return '';
+  let h = parseInt(m[1], 10);
+  const mi = m[2] ? parseInt(m[2], 10) : 0;
+  if (m[3] === 'p' && h < 12) h += 12;
+  if (m[3] === 'a' && h === 12) h = 0;
+  if (!m[3] && h >= 1 && h <= 7) h += 12;
+  if (h > 23 || mi > 59) return '';
+  return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+}
+const nice = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+
+export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, onPushed }) {
+  const a = r.answers || {};
+  const what = String(a.whm_what || '').trim(), org = String(a.whm_org || '').trim();
+  const [open, setOpen] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState(null);
+  const [f, setF] = React.useState({ name: 'WHM: ' + (org ? org + ' - ' : '') + what.slice(0, 60), date: String(a.whm_date1 || ''), start: clock(a.whm_start) || '', end: '' });
+  const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
+  const notes = r.internal_notes || '';
+  const done = /Pushed to Event Overviews/i.test(notes);
+  const inp = { width: '100%', boxSizing: 'border-box', padding: '7px 9px', border: '0.5px solid #d8d0c4', borderRadius: 7, fontSize: 13, fontFamily: 'inherit', background: '#fff' };
+  const lb = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, color: '#888', marginBottom: 10 };
+  const dates = [a.whm_date1, a.whm_date2].filter(Boolean);
+
+  function push() {
+    if (busy) return;
+    const name = f.name.trim();
+    if (!name) { setMsg({ ok: false, text: 'Give the event a name.' }); return; }
+    if (f.date && !/^\d{4}-\d{2}-\d{2}$/.test(f.date)) { setMsg({ ok: false, text: 'Choose a valid date.' }); return; }
+    if (!window.confirm('Add "' + name + '" to Event Overviews' + (f.date ? ' for ' + nice(f.date) + '? That day is then blocked for venue rentals.' : '?'))) return;
+    setBusy(true); setMsg(null);
+    const H = { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey, 'Content-Type': 'application/json' };
+    const charge = String(a.whm_charge || '').trim(), price = String(a.whm_price || '').trim();
+    const pricing = [charge, price ? '$' + price.replace(/^\$/, '') : ''].filter(Boolean).join(' · ');
+    const details = [['Setup starts', a.whm_setup], ['Event starts', a.whm_start], ['Out by', a.whm_out], ['Food or drink', a.whm_food], ['Cleaning needed', a.whm_clean], ['Needs', a.whm_needs], ['Tickets sold', a.whm_where], ['Contact', [a.whm_contact, a.whm_email, a.whm_phone].filter(Boolean).join(' · ')]]
+      .filter((p) => p[1]).map((p) => p[0] + ': ' + p[1]).join(NL);
+    const row = {
+      name, name_key: name.toLowerCase(), date: f.date || null, start_time: f.start || null, end_time: f.end || null,
+      location: 'North Star House', status: 'planning', purpose: "Women's History Month",
+      description: [what, org ? 'Presented by ' + org + '.' : ''].filter(Boolean).join(NL + NL),
+      expected_attendance: String(a.whm_attend || '').trim() || null, pricing: pricing || null,
+      committee_notes: details || null, hidden: false,
+    };
+    // One event per name: if it is already on Event Overviews, say so instead of adding a copy.
+    fetch(supabaseUrl + '/rest/v1/events_committee?select=id&name_key=eq.' + encodeURIComponent(row.name_key) + '&limit=1', { headers: H })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((found) => {
+        if (Array.isArray(found) && found.length) throw new Error('An event with this name is already on Event Overviews. Change the name, or edit that event there.');
+        return fetch(supabaseUrl + '/rest/v1/events_committee', { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+      })
+      .then((res) => { if (!res.ok) throw new Error('Could not add it to Event Overviews. Please try again.'); })
+      .then(() => {
+        const note = [notes, 'Pushed to Event Overviews' + (f.date ? ' for ' + nice(f.date) : '') + ' (' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ').'].filter(Boolean).join(NL);
+        return fetch(supabaseUrl + '/rest/v1/nsh_form_responses?id=eq.' + r.id, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'handled', internal_notes: note }) })
+          .then(() => { logActivity("Women's History Month event pushed to Event Overviews: " + name + (f.date ? ' (' + f.date + ')' : ''), 'whm_pushed_overview'); onPushed(r.id, note); setOpen(false); });
+      })
+      .catch((e) => setMsg({ ok: false, text: e.message }))
+      .finally(() => setBusy(false));
+  }
+
+  if (done) return <div style={{ fontSize: 12, fontWeight: 600, color: '#2e7d32', background: '#eef7ee', border: '1px solid #bfe0bf', borderRadius: 7, padding: '6px 10px', marginBottom: 10, display: 'inline-block' }}>✓ On Event Overviews</div>;
+  return (
+    <div style={{ marginBottom: 12 }}>
+      {!open && <button onClick={() => setOpen(true)} style={{ background: '#fff', color: GOLD, border: '1px solid ' + GOLD, borderRadius: 7, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Push to Events Overview</button>}
+      {open && (
+        <div style={{ background: '#fdfaf4', border: '1px solid #e8e0d5', borderRadius: 10, padding: '14px 16px', maxWidth: 640 }}>
+          <div style={{ fontSize: 12, color: '#888', marginBottom: 12 }}>This adds the event to Event Overviews with their details. It is not put on the website. A dated event also blocks that day for venue rentals.</div>
+          <label style={lb}>Event name<input style={inp} value={f.name} onChange={(e) => set('name', e.target.value)} /></label>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <label style={{ ...lb, flex: '2 1 200px' }}>Date{dates.length > 1 ? ' (they asked for ' + dates.map(nice).join(' or ') + ')' : ''}<input type="date" style={inp} value={f.date} onChange={(e) => set('date', e.target.value)} /></label>
+            <label style={{ ...lb, flex: '1 1 110px' }}>Starts<input type="time" style={inp} value={f.start} onChange={(e) => set('start', e.target.value)} /></label>
+            <label style={{ ...lb, flex: '1 1 110px' }}>Ends (optional)<input type="time" style={inp} value={f.end} onChange={(e) => set('end', e.target.value)} /></label>
+          </div>
+          {msg && <div style={{ fontSize: 12, marginBottom: 8, color: msg.ok ? '#2e7d32' : '#b3402a' }}>{msg.text}</div>}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={push} disabled={busy} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Adding…' : 'Push to Events Overview'}</button>
+            <button onClick={() => { setOpen(false); setMsg(null); }} style={{ background: 'none', border: '1px solid #e0d8cc', borderRadius: 7, padding: '7px 14px', fontSize: 12, color: '#666', cursor: 'pointer' }}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

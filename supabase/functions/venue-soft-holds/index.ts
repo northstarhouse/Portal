@@ -13,7 +13,7 @@ const GOOGLE_SERVICE_ACCOUNT_KEY = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_KEY")!;
 const CALENDAR_ID = "thenorthstarhouse@gmail.com";
 const CAL = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID)}/events`;
 // Main-calendar entries that hold the venue for a booking (by title), and titles that never do.
-const BOOKING_TITLE = /wedding|private|party|soft hold|bat mitzva|bar mitzva|memorial|celebration|reception|rehearsal|non-?profit|fundraiser|gala|\bevent\b/i;
+const BOOKING_TITLE = /wedding|private|party|soft hold|bat mitzva|bar mitzva|memorial|celebration|reception|rehearsal|non-?profit|fundraiser|gala|\bevent\b|dinner|tribute/i;
 const NOT_BOOKING = /tour|walk.?through|meeting|dumpster|mahjong|\bdue\b|reflection|decorating|mixer|trivia|speaker|residency|magic|open house|presentation|class|workshop|volunteer|clean.?up|board|committee/i;
 
 async function rest(path: string, init: RequestInit = {}) {
