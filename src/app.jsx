@@ -23708,15 +23708,16 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
           var e = (inquiryPreviewFields(sub).email || '').trim().toLowerCase();
           if (!e || seen[e]) return;
           seen[e] = true;
-          var key = tourStateKey(sub), t = matchedTour(sub), isBooked = key === 'booked' || key === 'completed';
+          var key = tourStateKey(sub), t = matchedTour(sub), noShow = key === 'no_show', isBooked = key === 'booked' || key === 'completed';
           var fu = followupSent[e] || null;
           var after = !!(fu && isBooked && t && t.created_at && t.created_at > fu);
           var pre = !!bookedEmails[e];
-          if (isBooked && !after) A.push({ e: e, mail: !!(t && t.prebooking_form_sent_at), pre: pre });
-          if (after || (!isBooked && key !== 'requested') || (fu && !isBooked)) B.push({ e: e, fu: !!fu, after: after, pre: pre });
+          if ((isBooked && !after) || noShow) A.push({ e: e, mail: !isBooked ? false : !!(t && t.prebooking_form_sent_at), pre: pre, noShow: noShow });
+          if (after || (!isBooked && !noShow && key !== 'requested') || (fu && !isBooked && !noShow)) B.push({ e: e, fu: !!fu, after: after, pre: pre });
         });
         var n = function(list, f) { return list.filter(f).length; };
         var chainA = [['Booked a tour', A.length], ['Received after-tour email', n(A, function(x) { return x.mail; })], ['Filled out pre-booking form', n(A, function(x) { return x.pre; })]];
+        var noShows = n(A, function(x) { return x.noShow; });
         var chainB = [['Didn’t book a tour', B.length], ['48 Hour Follow Up Email Sent', n(B, function(x) { return x.fu; })], ['Booked a tour afterward', n(B, function(x) { return x.after; })], ['Filled out pre-booking form', n(B, function(x) { return x.after && x.pre; })]];
         var box = function(c, i, list) {
           var pct = i > 0 && list[i - 1][1] > 0 ? Math.round(c[1] / list[i - 1][1] * 100) + '% of previous' : '';
@@ -23734,7 +23735,12 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
         return (
           <div style={{ background: '#faf6ef', border: '1px solid ' + gold + '30', borderRadius: 12, padding: '14px 16px', marginBottom: 16 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Booked a tour</div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>{chainA.map(function(c, i) { return box(c, i, chainA); })}</div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>{chainA.map(function(c, i) { return box(c, i, chainA); })}
+              <div style={{ flex: '1 1 130px', minWidth: 120, maxWidth: 200, marginLeft: 'auto', background: '#f6e4e4', border: '1px solid #e8c9c9', borderRadius: 10, padding: '10px 14px' }}>
+                <div style={{ fontSize: 24, fontWeight: 700, color: '#8a3d3d', fontFamily: "'Cardo', serif", lineHeight: 1.1 }}>{noShows}</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: '#8a3d3d', marginTop: 2 }}>Didn’t show up</div>
+                <div style={{ fontSize: 10.5, color: '#b58c8c', minHeight: 14 }}>of those who booked</div>
+              </div></div>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Didn&rsquo;t book a tour</div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>{chainB.map(function(c, i) { return box(c, i, chainB); })}</div>
           </div>
