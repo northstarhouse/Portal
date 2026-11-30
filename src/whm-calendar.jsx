@@ -47,7 +47,7 @@ export function WhmAddToCalendar({ r, supabaseUrl, supabaseKey, logActivity, onA
     const H = { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey, 'Content-Type': 'application/json' };
     fetch(supabaseUrl + '/functions/v1/site-events-admin', {
       method: 'POST', headers: H,
-      body: JSON.stringify({ action: 'save', event: { title: f.title.trim(), short_description: f.desc.split('\n')[0].slice(0, 300), description: f.desc, date: f.date, start_time: f.start || '18:00', end_time: f.end || '', registration_type: 'NONE', status: 'published' } }),
+      body: JSON.stringify({ action: 'save', event: { title: f.title.trim(), short_description: ("Women's History Month: " + f.desc.split('\n')[0]).slice(0, 300), description: f.desc, date: f.date, start_time: f.start || '18:00', end_time: f.end || '', registration_type: 'NONE', status: 'published' } }),
     })
       .then((res) => res.json().catch(() => ({})).then((j) => { if (!res.ok || j.error) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; }))
       .then(() => {
