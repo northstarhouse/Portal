@@ -14979,6 +14979,72 @@ function IdeaUpdatesSection({ ideaId }) {
   );
 }
 
+// Comments on an idea or initiative. Anyone signed in can comment; each comment shows the commenter's first name
+// (from their volunteer record), and only the person who wrote a comment can delete it.
+function IdeaCommentsSection({ ideaId, ideaTitle }) {
+  var [items, setItems] = useState(null);
+  var [text, setText] = useState('');
+  var [me, setMe] = useState('');
+  var [saving, setSaving] = useState(false);
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+
+  useEffect(function() { whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
+  function load() {
+    fetch(SUPABASE_URL + '/rest/v1/idea_comments?idea_id=eq.' + ideaId + '&select=*&order=created_at.asc', { headers: H })
+      .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setItems(Array.isArray(rows) ? rows : []); }).catch(function() { setItems([]); });
+  }
+  useEffect(function() { setItems(null); setText(''); load(); }, [ideaId]);
+
+  function post() {
+    var t = text.trim();
+    if (!t || saving) return;
+    if (!me) { alert('We could not tell who you are. Please sign in again.'); return; }
+    setSaving(true);
+    fetch(SUPABASE_URL + '/rest/v1/idea_comments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, author: me, text: t }) })
+      .then(function(r) {
+        setSaving(false);
+        if (!r.ok) { alert('Could not post your comment. Please try again.'); return; }
+        setText('');
+        logActivity(me + ' commented on "' + ideaTitle + '"', 'idea_comment');
+        load();
+      }).catch(function() { setSaving(false); alert('Could not post your comment: network error.'); });
+  }
+  function remove(c) {
+    if (!window.confirm('Delete this comment?')) return;
+    fetch(SUPABASE_URL + '/rest/v1/idea_comments?id=eq.' + c.id, { method: 'DELETE', headers: H })
+      .then(function(r) { if (!r.ok) throw new Error(); setItems(function(p) { return (p || []).filter(function(x) { return x.id !== c.id; }); }); })
+      .catch(function() { alert('Could not delete. Please try again.'); });
+  }
+  function when(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+
+  return (
+    <div style={{ marginTop: 16, background: '#faf8f5', border: '1px solid #e8e0d5', borderRadius: 10, padding: '12px 16px' }}>
+      <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1, color: '#8a7a62', fontWeight: 700, marginBottom: 10 }}>Comments{items && items.length ? ' · ' + items.length : ''}</div>
+      {items === null ? <div style={{ fontSize: 12, color: '#aaa' }}>Loading…</div>
+        : items.length === 0 ? <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic', marginBottom: 10 }}>No comments yet.</div>
+        : <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+            {items.map(function(c) {
+              var mine = me && String(c.author).toLowerCase() === me.toLowerCase();
+              return (
+                <div key={c.id} style={{ background: '#fff', border: '1px solid #ece5da', borderRadius: 8, padding: '9px 12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 3 }}>
+                    <div><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span> <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
+                    {mine && <button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button>}
+                  </div>
+                  <div style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{c.text}</div>
+                </div>
+              );
+            })}
+          </div>}
+      <textarea value={text} onChange={function(e) { setText(e.target.value); }} rows={2} placeholder={me ? 'Comment as ' + me + '…' : 'Add a comment…'}
+        style={{ width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
+      <div style={{ marginTop: 6 }}>
+        <button onClick={post} disabled={saving || !text.trim()} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (saving || !text.trim()) ? 0.5 : 1 }}>{saving ? 'Posting…' : 'Post comment'}</button>
+      </div>
+    </div>
+  );
+}
+
 function IdeasView() {
   var { useState, useEffect, useRef } = React;
   var isMobile = React.useContext(MobileCtx);
@@ -15289,6 +15355,7 @@ function IdeasView() {
                       )}
                     </div>
                     <IdeaUpdatesSection ideaId={selected.id} />
+                    <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />
                   </div>
                 </div>
 
