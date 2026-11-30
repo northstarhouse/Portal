@@ -373,8 +373,8 @@ function AdjustDialog({ img, page, frames, saved, onClose, onSaved }) {
 
 function ReplaceDialog({ img, page, frame, supabaseUrl, supabaseKey, onClose, onDone }) {
   const api = React.useMemo(() => mediaClient(supabaseUrl, supabaseKey), [supabaseUrl, supabaseKey]);
-  const [chosen, setChosen] = React.useState(null); // { url, thumb }
-  const [alt, setAlt] = React.useState(img.alt || '');
+  // The new photo's description comes from the Media Library (its alt text); none yet -> the page keeps its current one.
+  const [chosen, setChosen] = React.useState(null); // { url, thumb, alt }
   const [busy, setBusy] = React.useState('');
   const [err, setErr] = React.useState('');
   const [picking, setPicking] = React.useState(false);
@@ -384,19 +384,19 @@ function ReplaceDialog({ img, page, frame, supabaseUrl, supabaseKey, onClose, on
     if (!file) return;
     if (!/^image\//.test(file.type)) { setErr(file.name + ' is not a photo.'); return; }
     setErr(''); setBusy('Uploading…');
-    try { const up = await api.upload(file, 'Website/' + page.name); setChosen({ url: up.url, thumb: up.thumb }); }
+    try { const up = await api.upload(file, 'Website/' + page.name); setChosen({ url: up.url, thumb: up.thumb, alt: up.alt || '' }); }
     catch (e) { setErr(e.message); }
     setBusy('');
   }
   async function save() {
     setErr(''); setBusy('Saving…');
-    try { await siteApi({ action: 'swap', path: page.path, oldId: img.id, newUrl: chosen.url, alt: img.alt != null ? alt : undefined }); onDone(); }
+    try { await siteApi({ action: 'swap', path: page.path, oldId: img.id, newUrl: chosen.url, alt: chosen.alt ? chosen.alt : undefined }); onDone(); }
     catch (e) { setErr(e.message); setBusy(''); }
   }
 
   if (picking) {
     return <MediaPicker supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} title="Choose the new photo" onClose={() => setPicking(false)}
-      onPick={(p) => { setChosen({ url: p.url, thumb: p.thumb }); if (p.alt && !alt) setAlt(p.alt); setPicking(false); }} />;
+      onPick={(p) => { setChosen({ url: p.url, thumb: p.thumb, alt: p.alt || '' }); setPicking(false); }} />;
   }
   // Both previews use the page's real box shape (centered framing for the new photo; adjust it afterwards).
   const a = frame ? Math.max(0.35, Math.min(3.2, frame.w / frame.h)) : 4 / 3;
@@ -430,12 +430,6 @@ function ReplaceDialog({ img, page, frame, supabaseUrl, supabaseKey, onClose, on
           </div>
         </div>
         {chosen && <div style={{ fontSize: 12, color: '#999', marginTop: 10 }}>After replacing, use Adjust view to choose what part of the new photo shows.</div>}
-        {img.alt != null && (
-          <label style={{ display: 'block', marginTop: 16 }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: '#886c44', textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 6 }}>Describe the photo (for Google and screen readers)</span>
-            <input value={alt} onChange={(e) => setAlt(e.target.value)} placeholder="e.g. Couple dancing under the courtyard lights" style={{ width: '100%', padding: '9px 12px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, boxSizing: 'border-box', fontFamily: 'inherit' }} />
-          </label>
-        )}
         {err && <div style={{ ...errBox, marginTop: 12 }}>{err}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 18 }}>
           <button onClick={onClose} style={btn(false)}>Cancel</button>
