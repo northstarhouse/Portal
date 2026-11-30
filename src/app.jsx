@@ -1296,8 +1296,6 @@ function HomeView({ navigate }) {
 
       <div style={{ marginBottom: 14, border: '1px solid #e8dcc3', borderRadius: 8, overflow: 'hidden' }}><RsvpBar /></div>
 
-      {isChecklistOwner() && <MyChecklistCard />}
-
       {(function() {
         var next = nextUpcomingDue();
         var due = next.date;
@@ -1396,6 +1394,8 @@ function HomeView({ navigate }) {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 300px', gap: 16, marginBottom: 16 }}>
+        <div style={{ minWidth: 0 }}>
+        {isChecklistOwner() && <MyChecklistCard />}
         <div style={{ background: "#fff", border: "0.5px solid #e0d8cc", borderRadius: 10, padding: "16px 18px" }}>
           <div style={{ fontSize: 12, fontWeight: 500, color: gold, marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
             <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -1456,6 +1456,7 @@ function HomeView({ navigate }) {
           <div style={{ marginTop: 12, paddingTop: 12, borderTop: "0.5px solid #f0ebe2", fontSize: 12, color: "#999" }}>
             Synced from Google Calendar
           </div>
+        </div>
         </div>
 
         <div className="nsh-stack" style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>

@@ -146,7 +146,7 @@ export function MyChecklistCard() {
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
   const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['mine', 'Mine']];
   return (
-    <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 12, padding: '16px 18px', marginBottom: 20, fontFamily: FONT, color: TEXT }}>
+    <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 10, padding: '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, maxHeight: 380, overflowY: 'auto' }}>
       <div style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <span>My Checklist</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
