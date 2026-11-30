@@ -171,6 +171,10 @@ function PageDetail({ page, onBack, supabaseUrl, supabaseKey, onCount }) {
       {map === null && <div style={{ color: '#999', fontSize: 13 }}>Loading sections…</div>}
       {map && !map.sections.length && <div style={{ color: '#999', fontSize: 13 }}>No sections found on this page.</div>}
 
+      {SLIDESHOW_PAGES.indexOf(page.path) !== -1 && (
+        <SlideshowPanel page={page} supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} onChanged={() => { setReload((n) => n + 1); load(); }} />
+      )}
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {(map ? map.sections : []).map((s, i) => (
           <div key={i} style={{ ...card, padding: '12px 16px', opacity: s.images.length ? 1 : 0.65 }}>
@@ -222,6 +226,58 @@ function PageDetail({ page, onBack, supabaseUrl, supabaseKey, onCount }) {
   );
 }
 
+// Pages whose scrolling photo strip is edited here. Its list is separate from every other photo on the page:
+// adding, removing or replacing a photo elsewhere never changes it (website side: siteImagesAdmin.js "slideshow-*").
+const SLIDESHOW_PAGES = ['/womens-history-month'];
+
+function SlideshowPanel({ page, supabaseUrl, supabaseKey, onChanged }) {
+  const [images, setImages] = React.useState(null);
+  const [picking, setPicking] = React.useState(false);
+  const [busy, setBusy] = React.useState('');
+  const [err, setErr] = React.useState('');
+  const [ok, setOk] = React.useState('');
+  const run = React.useCallback(async (body, done) => {
+    setErr(''); setOk(''); setBusy('Saving…');
+    try { const o = await siteApi({ path: page.path, ...body }); setImages(o.images || []); if (done) setOk(done); if (body.action !== 'slideshow-list') onChanged(); }
+    catch (e) { setErr(e.message); }
+    setBusy('');
+  }, [page.path]);
+  React.useEffect(() => { run({ action: 'slideshow-list' }); }, [run]);
+
+  return (
+    <div style={{ ...card, padding: '14px 16px', marginBottom: 14, borderColor: GOLD }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: GOLD, fontFamily: "'Cardo', serif" }}>Slideshow</div>
+          <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>The scrolling photo strip under the Host Your Event buttons. Separate from the other photos on this page.</div>
+        </div>
+        <button onClick={() => setPicking(true)} disabled={!!busy} style={btn(true)}>+ Add photo</button>
+      </div>
+      {err && <div style={{ ...errBox, marginTop: 10, marginBottom: 0 }}>{err}</div>}
+      {ok && <div style={{ background: '#eafaf0', color: '#2e7d32', borderRadius: 8, padding: '9px 13px', fontSize: 13, marginTop: 10 }}>{ok}</div>}
+      {images === null && <div style={{ color: '#999', fontSize: 13, marginTop: 10 }}>Loading…</div>}
+      {images && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+          {images.map((im, i) => (
+            <div key={i + im.src} style={{ width: 130, border: '0.5px solid #e0d8cc', borderRadius: 8, overflow: 'hidden', background: '#fdfcfb' }}>
+              <img src={sized(im.src, 'w=260,fit=scale-down,q=70')} alt={im.alt || ''} style={{ width: 130, height: 100, objectFit: 'cover', display: 'block' }} />
+              <div style={{ padding: 6 }}>
+                <button disabled={!!busy || images.length <= 1} onClick={() => { if (window.confirm('Remove this photo from the slideshow? It stays in the Media Library.')) run({ action: 'slideshow-remove', index: i }, 'Removed. The slideshow updates on the website within a few seconds.'); }}
+                  style={{ ...smallBtn(false), width: '100%', flex: 'none' }}>Remove</button>
+              </div>
+            </div>
+          ))}
+          {!images.length && <div style={{ color: '#bbb', fontSize: 13 }}>No photos yet.</div>}
+        </div>
+      )}
+      {picking && (
+        <MediaPicker supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} hideAlt title="Add a photo to the slideshow" onClose={() => setPicking(false)}
+          onPick={(p) => { setPicking(false); run({ action: 'slideshow-add', newUrl: p.url, alt: p.alt || '' }, 'Added to the end of the slideshow. It shows on the website within a few seconds.'); }} />
+      )}
+    </div>
+  );
+}
+
 // Tile width tracks the real box shape: wide boxes get wide tiles, tall ones narrow tiles.
 function tileSize(frame) {
   if (!frame) return { w: 180, h: 135 };
@@ -243,6 +299,7 @@ function PhotoTile({ img, frame, framed, onReplace, onAdjust }) {
   const editable = img.source === 'content';
   const why = img.source === 'post' ? 'From the journal post "' + img.title + '". Change it in the Blog Editor.'
     : img.source === 'event' ? 'From the event "' + img.title + '". Change it in that event.'
+    : img.source === 'slideshow' ? 'This is the slideshow. Add or remove photos in the Slideshow box at the top of this page.'
     : !editable ? 'Built into the page design. Ask to have this one changed.' : '';
   const t = tileSize(frame);
   return (
