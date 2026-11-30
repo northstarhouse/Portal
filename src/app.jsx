@@ -7061,18 +7061,6 @@ function BoardView() {
   const [items, setItems] = React.useState([]);
   const [votes, setVotes] = React.useState([]);
   const [selected, setSelected] = React.useState(null);
-  const [meetingDocs, setMeetingDocs] = React.useState([]); // board packet documents for the month a recorded decision was made
-  React.useEffect(function() {
-    setMeetingDocs([]);
-    var md = selected && selected.decision && selected.meeting_date ? String(selected.meeting_date).slice(0, 10) : '';
-    if (!md) return;
-    var y = parseInt(md.slice(0, 4), 10), m = parseInt(md.slice(5, 7), 10);
-    var from = md.slice(0, 7) + '-01', to = (m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0')) + '-01';
-    var off = false;
-    fetch(SUPABASE_URL + '/rest/v1/meeting_board_reports?select=id,title,url,category&meeting_date=gte.' + from + '&meeting_date=lt.' + to + '&order=category,title', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
-      .then(function(r) { return r.json(); }).then(function(rows) { if (!off && Array.isArray(rows)) setMeetingDocs(rows); }).catch(function() {});
-    return function() { off = true; };
-  }, [selected && selected.id, selected && selected.meeting_date]);
   const [showAdd, setShowAdd] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState(null);
@@ -7663,22 +7651,6 @@ function BoardView() {
                       {row('Type', 'Board vote')}
                       {row('Recorded from', 'Board meeting minutes')}
                     </div>
-                    {meetingDocs.length > 0 && (
-                      <div style={{ marginTop: 22 }}>
-                        <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>Board packet · {monthLabel}</div>
-                        <div style={{ border: '0.5px solid #e8e0d5', borderRadius: 10, overflow: 'hidden' }}>
-                          {meetingDocs.map(function(d, i) {
-                            return (
-                              <a key={d.id || i} href={d.url} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderTop: i ? '0.5px solid #f0ece6' : 'none', textDecoration: 'none', color: '#2a2a2a', fontSize: 13 }}>
-                                <span style={{ fontSize: 10, fontWeight: 700, color: gold, background: '#f6f1e7', borderRadius: 999, padding: '2px 8px', flexShrink: 0, textTransform: 'uppercase', letterSpacing: 0.6 }}>{d.category || 'Report'}</span>
-                                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.title}</span>
-                                <span style={{ color: gold, fontSize: 12, flexShrink: 0 }}>Open →</span>
-                              </a>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
                     <div style={{ fontSize: 12, color: '#a09580', lineHeight: 1.5, marginTop: 16 }}>Individual votes are not shown for this decision.</div>
                   </div>
                 );
