@@ -208,10 +208,7 @@ function EventFlyerCard({ c, onOpen, onMerge }) {
         <div style={{ display: 'flex', gap: 10, marginTop: 8, fontSize: 11 }}>
           {!cancelled && (c.rsvp_only ? <span style={{ background: '#f0ebe2', color: 'var(--gold)', fontSize: 10, fontWeight: 700, padding: '1px 8px', borderRadius: 20, textTransform: 'uppercase', letterSpacing: 0.4 }}>RSVP</span> : <span style={{ color: '#4a5d3a', fontWeight: 600 }}>{money(c.earnings)}</span>)}
           <span style={{ color: '#c07040', fontWeight: 600 }}>-{money(c.costs)}</span>
-          {c.committee_id && onMerge && (
-            <button type="button" title="Merge this event into another one" onClick={e => { e.stopPropagation(); onMerge(c); }}
-              style={{ marginLeft: 'auto', background: 'none', border: '0.5px solid var(--border)', borderRadius: 20, fontSize: 11, padding: '2px 10px', cursor: 'pointer', color: 'var(--muted)' }}>Merge</button>
-          )}
+          {!cancelled && !c.rsvp_only && c.ticketed && <span style={{ marginLeft: 'auto', color: c.sold_out ? '#a04545' : 'var(--muted)', fontWeight: 600 }} title="Tickets sold on the website">{(c.ticket_qty || 0) + (c.ticket_cap ? '/' + c.ticket_cap : '')} tickets</span>}
         </div>
       </div>
     </div>

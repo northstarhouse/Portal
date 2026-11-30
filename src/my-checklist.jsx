@@ -86,7 +86,7 @@ export function MyChecklistCard() {
   }
   function refresh() { setBusy(true); run('refresh').then(() => setBusy(false)); }
 
-  const tag = (label, color) => <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: color || GOLD, border: '0.5px solid currentColor', borderRadius: 4, padding: '1px 5px', marginRight: 6, whiteSpace: 'nowrap' }}>{label}</span>;
+  const tag = (label, color) => <span style={{ fontSize: 10.5, fontWeight: 500, letterSpacing: 0.3, textTransform: 'uppercase', color: color || GOLD, border: '0.5px solid ' + BORDER, background: '#fff', borderRadius: 8, padding: '1px 8px', marginRight: 6, whiteSpace: 'nowrap' }}>{label}</span>;
   const field = { border: '0.5px solid ' + BORDER, borderRadius: 8, padding: '9px 12px', fontSize: 13, background: BG, color: TEXT, outline: 'none', fontFamily: FONT, boxSizing: 'border-box' };
 
   function Goals({ d }) {
@@ -161,7 +161,7 @@ export function MyChecklistCard() {
       </div>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
         {chips.map(([k, l]) => (
-          <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 999, cursor: 'pointer', fontFamily: FONT, border: '0.5px solid ' + (filter === k ? GOLD : BORDER_LIGHT), background: filter === k ? GOLD : 'transparent', color: filter === k ? '#fff' : MUTED }}>{l}</button>
+          <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 11.5, fontWeight: 500, padding: '3px 12px', borderRadius: 8, cursor: 'pointer', fontFamily: FONT, border: '0.5px solid ' + (filter === k ? GOLD : BORDER), background: filter === k ? '#f0ebe2' : '#fff', color: GOLD }}>{l}</button>
         ))}
       </div>
       <form onSubmit={add} style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>

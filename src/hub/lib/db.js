@@ -666,9 +666,9 @@ export async function fetchMergedEventCards() {
     get('event_overview_cards?select=*'),
     get(`Op%20Budget?area=eq.Events&select=event_name,amount`),
     get(`Op%20Earnings?area=eq.Events&select=event,amount`),
-    get('ticket_orders?status=eq.completed&select=event_title,event_date,kind,amount'),
+    get('ticket_orders?status=eq.completed&select=event_title,event_date,kind,amount,quantity'),
     get('events_committee?select=*'),
-    get('site_events?status=eq.published&select=id,title,sold_out').catch(() => []),
+    get('site_events?status=eq.published&select=id,title,sold_out,ticket_capacity,registration_type').catch(() => []),
   ]);
   const byKey = {};
   const keyOf = (n) => (n || '').trim().toLowerCase();
@@ -698,7 +698,7 @@ export async function fetchMergedEventCards() {
   (Array.isArray(earnings) ? earnings : []).forEach(r => { const b = ensure(r.event); if (b) b.earnings += Number(r.amount || 0); });
   (Array.isArray(tickets) ? tickets : [])
     .filter(o => TICKET_ORDER_MONEY_KINDS.has(o.kind))
-    .forEach(o => { ensure(o.event_title, o.event_date); }); // the money itself is already in Op Earnings (the automatic "Website tickets" line)
+    .forEach(o => { const b = ensure(o.event_title, o.event_date); if (b && o.kind !== 'rsvp') b.ticket_qty = (b.ticket_qty || 0) + Number(o.quantity || 0); }); // the money itself is already in Op Earnings (the automatic "Website tickets" line); the tickets sold are counted here
   // events_committee is the source of truth for status (e.g. 'cancelled') and also holds events someone
   // just added on the planning page, which have no flyer/budget/tickets yet -- those show as cards too, so a
   // new event appears right away. (ensure() skips website products like commemorative bricks.)
@@ -718,6 +718,9 @@ export async function fetchMergedEventCards() {
   Object.values(byKey).forEach(b => {
     const se = (b.site_event_id && site.find(x => x.id === b.site_event_id)) || site.find(x => keyOf(x.title) === keyOf(b.name));
     b.sold_out = !!(se && se.sold_out);
+    // tickets sold and how many there are ("13/50 tickets"); capacity is blank when the website event has no limit
+    b.ticket_cap = se && se.ticket_capacity > 0 ? Number(se.ticket_capacity) : null;
+    b.ticketed = !!(se && se.registration_type === 'TICKETING') || (b.ticket_qty || 0) > 0;
   });
   return Object.values(byKey).filter(c => !c.hidden);
 }
