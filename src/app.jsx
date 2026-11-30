@@ -12872,6 +12872,87 @@ function FinanceLedgerPanel() {
     var out = shown.map(function(r) { return { Date: r.date || '', Direction: r.direction === 'in' ? 'Money in' : 'Money out', Area: r.area || '', Type: LEDGER_TYPE_LABELS[r.type] || '', 'Paid from': LEDGER_PAID_FROM_LABELS[r.paid_from] || '', 'Received into': LEDGER_RECEIVED_LABELS[r.received_into] || '', Who: r.who || '', Description: r.description || '', Event: r.event || '', Amount: amt(r) }; });
     downloadXlsxRows(['Date', 'Direction', 'Area', 'Type', 'Paid from', 'Received into', 'Who', 'Description', 'Event', 'Amount'], out, 'all-money-' + f.year + '.xlsx');
   }
+  // One workbook for the chosen year (the direction/area/type filters are ignored so it is always complete):
+  // Summary, Money In, Money Out, In-Kind, By Month, Spending by Area, Cash Box. File name: "<today's date> financial overview export".
+  function exportOverview() {
+    var inYearRows = rows.filter(function(r) { return f.year === 'all' || yearOf(r) === f.year; });
+    var byDateAsc = function(a, b) { return String(a.date || '').localeCompare(String(b.date || '')); };
+    var isIn = function(r) { return r.direction === 'in'; };
+    var isKind = function(r) { return r.paid_from === 'in_kind'; };
+    var isOut = function(r) { return r.direction === 'out' && !isKind(r); };
+    var ins = inYearRows.filter(isIn).sort(byDateAsc);
+    var outs = inYearRows.filter(isOut).sort(byDateAsc);
+    var kinds = inYearRows.filter(isKind).sort(byDateAsc);
+    var cashBox = inYearRows.filter(function(r) { return r.paid_from === 'cash_box' || r.received_into === 'cash_box'; }).sort(byDateAsc);
+    var sum = function(list) { return list.reduce(function(t, r) { return t + amt(r); }, 0); };
+    var r2 = function(n) { return Math.round(n * 100) / 100; };
+    var paidLabel = function(r) { return r.paid_from === 'nsh_direct' && r.area ? r.area + ' Budget' : (LEDGER_PAID_FROM_LABELS[r.paid_from] || r.paid_from || ''); };
+    var detail = function(r) { return { Date: r.date || '', Area: r.area || '', Type: LEDGER_TYPE_LABELS[r.type] || r.type || '', Who: r.who || '', Description: r.description || '', Event: r.event || '', 'Paid from': paidLabel(r), 'Received into': LEDGER_RECEIVED_LABELS[r.received_into] || r.received_into || '', Source: r.src || '', Amount: r2(amt(r)) }; };
+    var detailHeaders = ['Date', 'Area', 'Type', 'Who', 'Description', 'Event', 'Paid from', 'Received into', 'Source', 'Amount'];
+    var totalIn = sum(ins), totalOut = sum(outs), totalKind = sum(kinds);
+
+    // Summary: one table, grouped by section
+    var summary = [];
+    var add = function(section, item, list, total) { summary.push({ Section: section, Item: item, Entries: list ? list.length : '', Amount: r2(list ? sum(list) : total), '% of section': '' }); };
+    add('Totals', 'Money in', ins); add('Totals', 'Money out (not counting in-kind)', outs);
+    summary.push({ Section: 'Totals', Item: 'NET (money in minus money out)', Entries: '', Amount: r2(totalIn - totalOut), '% of section': totalIn ? Math.round((totalIn - totalOut) / totalIn * 1000) / 10 + '% of money in' : '' });
+    add('Totals', 'In-kind (not counted in net)', kinds);
+    var cbIn = cashBox.filter(isIn), cbOut = cashBox.filter(function(r) { return r.direction === 'out'; });
+    add('Cash box', 'Cash box money in', cbIn); add('Cash box', 'Cash box money out', cbOut);
+    summary.push({ Section: 'Cash box', Item: 'Cash box net', Entries: '', Amount: r2(sum(cbIn) - sum(cbOut)), '% of section': '' });
+    var group = function(section, list, keyFn, total) {
+      var m = {};
+      list.forEach(function(r) { var k = keyFn(r) || 'Not tagged'; (m[k] = m[k] || []).push(r); });
+      Object.keys(m).sort(function(a, b) { return sum(m[b]) - sum(m[a]); }).forEach(function(k) {
+        summary.push({ Section: section, Item: k, Entries: m[k].length, Amount: r2(sum(m[k])), '% of section': total ? Math.round(sum(m[k]) / total * 1000) / 10 + '%' : '' });
+      });
+    };
+    group('Money in by type', ins, function(r) { return LEDGER_TYPE_LABELS[r.type] || r.type; }, totalIn);
+    group('Money in by where it landed', ins, function(r) { return LEDGER_RECEIVED_LABELS[r.received_into] || r.received_into; }, totalIn);
+    group('Money out by area', outs, function(r) { return r.area; }, totalOut);
+    group('Money out by who paid', outs, paidLabel, totalOut);
+    group('In-kind by area', kinds, function(r) { return r.area; }, totalKind);
+
+    // By month: in, out, net, running net
+    var months = {};
+    inYearRows.forEach(function(r) {
+      var m = String(r.date || '').slice(0, 7) || 'No date';
+      var o = months[m] || (months[m] = { In: 0, Out: 0, Kind: 0, nIn: 0, nOut: 0 });
+      if (isIn(r)) { o.In += amt(r); o.nIn++; } else if (isKind(r)) o.Kind += amt(r); else if (r.direction === 'out') { o.Out += amt(r); o.nOut++; }
+    });
+    var running = 0;
+    var monthRows = Object.keys(months).sort().map(function(m) {
+      var o = months[m]; running += o.In - o.Out;
+      var label = /^\d{4}-\d{2}$/.test(m) ? new Date(parseInt(m.slice(0, 4), 10), parseInt(m.slice(5, 7), 10) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : m;
+      return { Month: label, 'Money in': r2(o.In), 'Money out': r2(o.Out), Net: r2(o.In - o.Out), 'Running net': r2(running), 'In-kind': r2(o.Kind), 'Entries in': o.nIn, 'Entries out': o.nOut };
+    });
+    monthRows.push({ Month: 'TOTAL', 'Money in': r2(totalIn), 'Money out': r2(totalOut), Net: r2(totalIn - totalOut), 'Running net': r2(totalIn - totalOut), 'In-kind': r2(totalKind), 'Entries in': ins.length, 'Entries out': outs.length });
+
+    // Spending by area: money out, in, net per area, and the budget where one is set
+    var areaMap = {};
+    inYearRows.forEach(function(r) {
+      if (!r.area) return;
+      var o = areaMap[r.area] || (areaMap[r.area] = { In: 0, Out: 0, Kind: 0 });
+      if (isIn(r)) o.In += amt(r); else if (isKind(r)) o.Kind += amt(r); else if (r.direction === 'out') o.Out += amt(r);
+    });
+    var areaSheet = Object.keys(areaMap).sort(function(a, b) { return areaMap[b].Out - areaMap[a].Out; }).map(function(a) {
+      var o = areaMap[a], bud = AREA_DEFAULTS[a] && AREA_DEFAULTS[a].budget;
+      return { Area: a, 'Money out': r2(o.Out), 'Money in': r2(o.In), Net: r2(o.In - o.Out), 'In-kind': r2(o.Kind), Budget: bud != null ? bud : '', 'Budget left': bud != null ? r2(bud - o.Out) : '' };
+    });
+
+    var sheets = [
+      { name: 'Summary', headers: ['Section', 'Item', 'Entries', 'Amount', '% of section'], rows: summary },
+      { name: 'Money In', headers: detailHeaders, rows: ins.map(detail).concat([{ Date: 'TOTAL', Amount: r2(totalIn) }]) },
+      { name: 'Money Out', headers: detailHeaders, rows: outs.map(detail).concat([{ Date: 'TOTAL', Amount: r2(totalOut) }]) },
+      { name: 'In-Kind', headers: detailHeaders, rows: kinds.map(detail).concat([{ Date: 'TOTAL', Amount: r2(totalKind) }]) },
+      { name: 'By Month', headers: ['Month', 'Money in', 'Money out', 'Net', 'Running net', 'In-kind', 'Entries in', 'Entries out'], rows: monthRows },
+      { name: 'By Area', headers: ['Area', 'Money out', 'Money in', 'Net', 'In-kind', 'Budget', 'Budget left'], rows: areaSheet },
+      { name: 'Cash Box', headers: ['Direction'].concat(detailHeaders), rows: cashBox.map(function(r) { return Object.assign({ Direction: r.direction === 'in' ? 'Money in' : 'Money out' }, detail(r)); }) }
+    ];
+    var d = new Date();
+    var today = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '-' + d.getFullYear();
+    downloadXlsxMultiSheet(sheets, today + ' financial overview export.xlsx');
+  }
   return (
     <div>
       {failed && <div style={{ color: '#b3261e', fontSize: 12, marginBottom: 10 }}>Could not load the money list. Please refresh.</div>}
@@ -12896,7 +12977,8 @@ function FinanceLedgerPanel() {
           <select value={f.paid} onChange={function(e) { set('paid', e.target.value); }} style={sel} aria-label="Paid from"><option value="all">Paid from: any</option>{Object.keys(LEDGER_PAID_FROM_LABELS).map(function(k) { return <option key={k} value={k}>{LEDGER_PAID_FROM_LABELS[k]}</option>; })}{areas.map(function(a) { return <option key={'b' + a} value={'budget:' + a}>{a} Budget</option>; })}</select>
           <select value={f.recv} onChange={function(e) { set('recv', e.target.value); }} style={sel} aria-label="Received into"><option value="all">Received into: any</option>{Object.keys(LEDGER_RECEIVED_LABELS).map(function(k) { return <option key={k} value={k}>{LEDGER_RECEIVED_LABELS[k]}</option>; })}</select>
           <input value={f.q} onChange={function(e) { set('q', e.target.value); }} placeholder="Search name, description, event…" style={Object.assign({}, sel, { flex: 1, minWidth: 160 })} />
-          <button type="button" onClick={exportRows} style={{ padding: '7px 12px', fontSize: 12, fontWeight: 600, border: '0.5px solid #e0d8cc', borderRadius: 8, background: '#fff', color: '#886c44', cursor: 'pointer' }}>Export</button>
+          <button type="button" onClick={exportRows} style={{ padding: '7px 12px', fontSize: 12, fontWeight: 600, border: '0.5px solid #e0d8cc', borderRadius: 8, background: '#fff', color: '#886c44', cursor: 'pointer' }} title="Downloads only the entries shown below">Export this list</button>
+          <button type="button" onClick={exportOverview} style={{ padding: '7px 12px', fontSize: 12, fontWeight: 700, border: '1px solid #886c44', borderRadius: 8, background: '#886c44', color: '#fff', cursor: 'pointer' }} title="One Excel file for the chosen year: summary, money in, money out, in-kind, by month, by area, cash box">↓ Financial overview export</button>
         </div>
         <div style={{ fontSize: 12, color: '#999', marginBottom: 6 }}>{shown.length.toLocaleString()} {shown.length === 1 ? 'entry' : 'entries'}</div>
         {shown.length === 0 ? <div style={{ color: '#bbb', fontSize: 13, textAlign: 'center', padding: '24px 0' }}>Nothing matches these filters.</div> : shown.slice(0, limit).map(function(r, i) {
