@@ -2372,10 +2372,13 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
             <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ width: 8, height: 8, borderRadius: '50%', background: TASK_PRIORITY.medium.color, display: 'inline-block' }} />Medium</span>
           </div>
         </div>
-        <input ref={quickRef} className="input" style={{ marginBottom: 12 }} autoFocus value={quick} placeholder="Type a note and press Enter…"
+        <div style={{ display: 'flex', gap: 8, marginBottom: 12, alignItems: 'center' }}>
+          <input ref={quickRef} className="input final-ok" style={{ flex: 1, minWidth: 0 }} autoFocus value={quick} placeholder="Type a note and press Enter…"
           onChange={e => setQuick(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addQuick(quick); } }}
           onPaste={e => { const t = e.clipboardData.getData('text'); if (/\r?\n/.test(t.trim())) { e.preventDefault(); addQuick(t); } }} />
+          <button type="button" className="btn-gold final-ok" disabled={!quick.trim()} onClick={() => addQuick(quick)} style={{ fontSize: 12, padding: '7px 14px', flexShrink: 0 }}>Add</button>
+        </div>
         <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 10 }}>
           Just get everything down, one per line. Afterwards, attach each note to where it belongs.
           {' '}<button type="button" onClick={() => setShowPrompts(v => !v)} style={{ background: 'none', border: 'none', color: 'var(--gold)', fontWeight: 600, cursor: 'pointer', padding: 0, fontSize: 11 }}>{showPrompts ? 'Hide prompts' : 'Need ideas? Show prompts'}</button>

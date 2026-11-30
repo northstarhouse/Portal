@@ -1613,6 +1613,8 @@ function HomeView({ navigate }) {
 }
 
 // Standard marketing steps. "days" = days before the event (the due date is worked out from the event date); "when" = a fixed timing instead.
+// Each step's key matches the step in the Volunteer Hub's My Checklist (marketing_event_steps), so checking one place checks the other.
+var MKT_STEP_KEYS = ['post-2', 'newsletter', 'reel', 'nextdoor', 'post-3', 'yubanet', 'stories-14', 'promo-email', 'post-4', 'stories-7', 'nextdoor-final', 'stories-3', 'ticket-final'];
 var STANDARD_MARKETING_STEPS = [
   { label: 'Social media post #2 \u2014 Event highlights', days: 30 },
   { label: 'Include in monthly newsletter', when: 'Next scheduled newsletter' },
@@ -1627,7 +1629,7 @@ var STANDARD_MARKETING_STEPS = [
   { label: 'Final Nextdoor reminder', days: 3 },
   { label: 'Instagram & Facebook stories', days: 3 },
   { label: 'Final ticket availability reminder', days: 1 }
-].map(function(st) { return Object.assign({ done: false }, st); });
+].map(function(st, i) { return Object.assign({ done: false, key: MKT_STEP_KEYS[i] }, st); });
 var DEFAULT_EVENT_CHECKLIST = ['Flyer designed', 'Posted on social media', 'Newsletter mention', 'Tickets / RSVP page live', 'Reminder sent'].map(function(l) { return { label: l, done: false }; }).concat(STANDARD_MARKETING_STEPS);
 // A step's due date ("YYYY-MM-DD") from the event date and its days-before; '' when either is missing.
 function mktDueDate(eventDate, days) {
@@ -1636,7 +1638,7 @@ function mktDueDate(eventDate, days) {
   var d = new Date(+m[1], +m[2] - 1, +m[3] - days);
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-var sameMktStep = function(a, b) { return a.label === b.label && (a.days == null ? null : a.days) === (b.days == null ? null : b.days) && (a.when || '') === (b.when || ''); };
+var sameMktStep = function(a, b) { if (a.key && b.key) return a.key === b.key; return a.label === b.label && (a.days == null ? null : a.days) === (b.days == null ? null : b.days) && (a.when || '') === (b.when || ''); };
 
 function EventsView({ navigate, initialTab }) {
   var { useState, useEffect, useMemo } = React;
