@@ -2,9 +2,13 @@
 // hand-typed items plus the automatic marketing tasks (event countdowns, monthly posts, quarterly area posts).
 // Shown only when the signed-in Portal account is media@thenorthstarhouse.org and no "View as" preview is on;
 // the database function portal_my_checklist also refuses every other session.
+// The layout, sizes and colors follow the Volunteer Hub's MediaChecklistCard (the Hub's CSS variables are written out below),
+// so the two read the same. Keep the two in step.
 const MC_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co';
 const MC_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
 const GOLD = '#886c44';
+const BORDER = '#e0d8cc', BORDER_LIGHT = '#ede8df', TEXT = '#2a2a2a', MUTED = '#888888', BG = '#f7f3ec', CREAM = '#faf8f4';
+const FONT = "'Calibri', 'Segoe UI', sans-serif";
 const OWNER = 'media@thenorthstarhouse.org';
 const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly' };
 const STATUS_COLOR = { Complete: '#5a7a4a', 'On Track': GOLD, Behind: '#c0392b', 'At Risk': '#c0392b' };
@@ -25,7 +29,16 @@ function call(action, args) {
 }
 
 const plus = (ymd, n) => { const d = new Date(ymd + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
-const fmt = d => d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+const fmt = d => d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const fmtShort = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+// "30 days before" for an event step (the gap between the step's own date and the event date); "As soon as possible" for the steps due when an event is posted.
+function timeframe(it) {
+  const ev = it.details && it.details.event_date, due = it.generated_due;
+  if (it.source === 'event' && it.details && it.details.asap) return 'As soon as possible';
+  if (it.source !== 'event' || !ev || !due) return '';
+  const n = Math.round((new Date(ev + 'T12:00:00') - new Date(String(due).slice(0, 10) + 'T12:00:00')) / 86400000);
+  return n > 0 ? n + (n === 1 ? ' day' : ' days') + ' before' : n < 0 ? Math.abs(n) + (n === -1 ? ' day' : ' days') + ' after' : 'event day';
+}
 
 export function MyChecklistCard() {
   const [items, setItems] = React.useState(null);
@@ -68,22 +81,23 @@ export function MyChecklistCard() {
   }
   function refresh() { setBusy(true); run('refresh').then(() => setBusy(false)); }
 
-  const tag = (label, color) => <span style={{ fontSize: 10, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: color || GOLD, border: '0.5px solid currentColor', borderRadius: 4, padding: '1px 5px', marginRight: 6, whiteSpace: 'nowrap' }}>{label}</span>;
+  const tag = (label, color) => <span style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: 0.4, textTransform: 'uppercase', color: color || GOLD, border: '0.5px solid currentColor', borderRadius: 4, padding: '1px 5px', marginRight: 6, whiteSpace: 'nowrap' }}>{label}</span>;
+  const field = { border: '0.5px solid ' + BORDER, borderRadius: 8, padding: '9px 12px', fontSize: 13, background: BG, color: TEXT, outline: 'none', fontFamily: FONT, boxSizing: 'border-box' };
 
   function Goals({ d }) {
     return (
-      <div style={{ marginTop: 8, padding: '10px 12px', background: '#faf8f4', borderRadius: 8, fontSize: 12, lineHeight: 1.45, color: '#2a2a2a' }}>
+      <div style={{ marginTop: 8, padding: '10px 12px', background: CREAM, borderRadius: 8, fontSize: 12.5, lineHeight: 1.45, color: TEXT }}>
         {d.stale && <div style={{ color: '#c0392b', fontWeight: 600, marginBottom: 6 }}>{d.goals_quarter ? 'Last updated ' + d.goals_quarter : 'No goals on file yet'}. Check in before posting.</div>}
-        {!d.stale && d.goals_quarter && <div style={{ color: '#999', marginBottom: 6 }}>{d.goals_quarter} goals</div>}
-        {d.primary_focus && <div style={{ marginBottom: 8 }}><b>Focus: </b>{d.primary_focus}</div>}
+        {!d.stale && d.goals_quarter && <div style={{ color: MUTED, marginBottom: 6 }}>{d.goals_quarter} goals</div>}
+        {d.primary_focus && <div style={{ marginBottom: 8 }}><span style={{ fontWeight: 600 }}>Focus: </span>{d.primary_focus}</div>}
         {(d.goals || []).filter(g => g && g.text).map((g, i) => (
           <div key={i} style={{ marginBottom: 6 }}>
-            <div>{i + 1}. {g.text}{g.status && <span style={{ marginLeft: 6, fontWeight: 600, color: STATUS_COLOR[g.status] || '#999' }}>{g.status}</span>}</div>
-            {g.summary && <div style={{ color: '#888', marginTop: 2 }}>{g.summary}</div>}
+            <div>{i + 1}. {g.text}{g.status && <span style={{ marginLeft: 6, fontWeight: 600, color: STATUS_COLOR[g.status] || MUTED }}>{g.status}</span>}</div>
+            {g.summary && <div style={{ color: MUTED, marginTop: 2 }}>{g.summary}</div>}
           </div>
         ))}
-        {(d.extra_goals || []).length > 0 && <div style={{ marginTop: 4 }}><b>Also working on</b>{d.extra_goals.map((x, i) => <div key={i} style={{ color: '#888' }}>• {x}</div>)}</div>}
-        {d.successes && <div style={{ marginTop: 8 }}><b>Wins they reported</b><div style={{ color: '#888', whiteSpace: 'pre-wrap' }}>{d.successes}</div></div>}
+        {(d.extra_goals || []).length > 0 && <div style={{ marginTop: 4 }}><div style={{ fontWeight: 600, marginBottom: 2 }}>Also working on</div>{d.extra_goals.map((x, i) => <div key={i} style={{ color: MUTED }}>• {x}</div>)}</div>}
+        {d.successes && <div style={{ marginTop: 8 }}><div style={{ fontWeight: 600, marginBottom: 2 }}>Wins they reported</div><div style={{ color: MUTED, whiteSpace: 'pre-wrap' }}>{d.successes}</div></div>}
       </div>
     );
   }
@@ -91,60 +105,76 @@ export function MyChecklistCard() {
   function Row({ it }) {
     const d = it.details || {};
     const overdue = it.due_date && it.due_date < today;
-    const q = it.source === 'quarterly';
+    const expandable = it.source === 'quarterly';
+    const tf = timeframe(it);
     return (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', borderTop: '0.5px solid #f0ebe2' }}>
-        <input type="checkbox" checked={!!it.done} onChange={() => toggle(it)} style={{ marginTop: 3, accentColor: GOLD, cursor: 'pointer' }} />
-        <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: it.done ? '#999' : '#2a2a2a', lineHeight: 1.4, wordBreak: 'break-word' }}>
-          <div onClick={q ? () => setOpenId(openId === it.id ? null : it.id) : undefined} style={{ cursor: q ? 'pointer' : 'default', textDecoration: it.done ? 'line-through' : 'none' }}>
-            {it.text}{q && !it.done && <span style={{ color: GOLD, fontSize: 11.5, marginLeft: 6 }}>{openId === it.id ? 'Hide goals' : 'See goals'}</span>}
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', borderTop: '0.5px solid ' + BORDER_LIGHT }}>
+        <input type="checkbox" checked={false} onChange={() => toggle(it)} style={{ marginTop: 3, accentColor: GOLD, cursor: 'pointer' }} />
+        <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: TEXT, lineHeight: 1.4, wordBreak: 'break-word' }}>
+          <div onClick={expandable ? () => setOpenId(openId === it.id ? null : it.id) : undefined} style={{ cursor: expandable ? 'pointer' : 'default' }}>
+            {it.text}
+            {expandable && <span style={{ color: GOLD, fontSize: 12, marginLeft: 6 }}>{openId === it.id ? 'Hide goals' : 'See goals'}</span>}
           </div>
-          {it.source === 'event' && d.event_title && <div style={{ fontSize: 11.5, color: '#999', marginTop: 2 }}>{d.event_title} · {fmt(d.event_date)}</div>}
-          <div style={{ fontSize: 11, marginTop: 3, display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 4 }}>
+          {it.source === 'event' && d.event_title && <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{d.event_title} · {fmtShort(d.event_date)}</div>}
+          <div style={{ fontSize: 11.5, marginTop: 3, display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 4 }}>
             {it.source && tag(SOURCES[it.source] || it.source)}
-            {it.catch_up && !it.done && tag('Catch up', '#a06a2c')}
-            {q && d.stale && !it.done && tag('Goals ' + (d.goals_quarter || 'missing'), '#c0392b')}
-            {it.done ? <span style={{ color: '#aaa' }}>Finished {fmt(it.done_at)}</span>
-              : it.due_date && <span style={{ color: overdue ? '#c0392b' : '#999', fontWeight: overdue ? 600 : 400 }}>{overdue ? 'Overdue · ' : 'Due '}{fmt(it.due_date)}</span>}
+            {it.catch_up && tag('Catch up', '#a06a2c')}
+            {expandable && d.stale && tag('Goals ' + (d.goals_quarter || 'missing'), '#c0392b')}
+            {tf && <span style={{ color: GOLD, fontWeight: 600, marginRight: 8 }}>{tf}</span>}
+            {it.due_date && <span style={{ color: overdue ? '#c0392b' : MUTED, fontWeight: overdue ? 600 : 400 }}>{overdue ? 'Overdue · ' : 'Due '}{fmt(it.due_date)}</span>}
           </div>
-          {q && openId === it.id && <Goals d={d} />}
+          {expandable && openId === it.id && <Goals d={d} />}
         </div>
         <button onClick={() => remove(it)} title={it.source ? 'Dismiss' : 'Delete'} style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
       </div>
     );
   }
 
-  const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0 };
+  function DoneRow({ it }) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '6px 0', borderTop: '0.5px solid ' + BORDER_LIGHT }}>
+        <input type="checkbox" checked onChange={() => toggle(it)} style={{ marginTop: 3, accentColor: GOLD, cursor: 'pointer' }} />
+        <div style={{ flex: 1, fontSize: 13, color: MUTED, wordBreak: 'break-word' }}>
+          <span style={{ textDecoration: 'line-through' }}>{it.text}</span>
+          <div style={{ fontSize: 11.5, marginTop: 2 }}>Finished {fmt(it.done_at)}{it.due_date ? ' · was due ' + fmt(it.due_date) : ''}</div>
+        </div>
+        <button onClick={() => remove(it)} title={it.source ? 'Dismiss' : 'Delete'} style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
+      </div>
+    );
+  }
+
+  const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
+  const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['mine', 'Mine']];
   return (
-    <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, padding: '14px 16px', marginBottom: 20 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8 }}>My Checklist</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {items && <span style={{ fontSize: 12, color: '#999' }}>{all.filter(i => !i.done).length} to do</span>}
-          <button onClick={refresh} disabled={busy} style={{ background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 6, padding: '3px 8px', fontSize: 11.5, color: GOLD, cursor: 'pointer' }}>{busy ? 'Refreshing…' : 'Refresh'}</button>
+    <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 12, padding: '16px 18px', marginBottom: 20, fontFamily: FONT, color: TEXT }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <span>My Checklist</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10, textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
+          {items && <span style={{ color: MUTED }}>{all.filter(i => !i.done).length} to do</span>}
+          <button onClick={refresh} disabled={busy} style={{ background: 'none', border: '0.5px solid ' + BORDER_LIGHT, borderRadius: 6, padding: '3px 8px', fontSize: 11.5, color: GOLD, cursor: 'pointer', fontFamily: FONT }}>{busy ? 'Refreshing…' : 'Refresh'}</button>
         </span>
       </div>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
-        {[['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['mine', 'Mine']].map(([k, l]) => (
-          <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 11.5, padding: '3px 10px', borderRadius: 999, cursor: 'pointer', border: '0.5px solid ' + (filter === k ? GOLD : '#e0d8cc'), background: filter === k ? GOLD : 'transparent', color: filter === k ? '#fff' : '#888' }}>{l}</button>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+        {chips.map(([k, l]) => (
+          <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 999, cursor: 'pointer', fontFamily: FONT, border: '0.5px solid ' + (filter === k ? GOLD : BORDER_LIGHT), background: filter === k ? GOLD : 'transparent', color: filter === k ? '#fff' : MUTED }}>{l}</button>
         ))}
       </div>
-      <form onSubmit={add} style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-        <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={{ flex: '1 1 180px', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#faf8f4' }} />
-        <input type="date" value={due} onChange={e => setDue(e.target.value)} title="Due date (optional)" style={{ padding: '6px 8px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 12, background: '#faf8f4' }} />
-        <button type="submit" style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Add</button>
+      <form onSubmit={add} style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+        <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={Object.assign({}, field, { flex: '1 1 180px', width: '100%' })} />
+        <input type="date" value={due} onChange={e => setDue(e.target.value)} title="Due date (optional)" style={Object.assign({}, field, { flex: '0 0 auto', width: 'auto' })} />
+        <button type="submit" style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0, fontFamily: FONT }}>Add</button>
       </form>
       {err && <div style={{ color: '#c0392b', fontSize: 12, marginBottom: 8 }}>{err}</div>}
-      {items === null && <div style={{ fontSize: 13, color: '#bbb' }}>Loading…</div>}
-      {items !== null && open.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>Nothing on your list. Nice.</div>}
+      {items === null && <div style={{ fontSize: 13, color: MUTED }}>Loading…</div>}
+      {items !== null && open.length === 0 && <div style={{ fontSize: 13, color: MUTED, fontStyle: 'italic' }}>Nothing on your list. Nice.</div>}
       {groups.filter(([, l]) => l.length).map(([label, list]) => (
         <div key={label} style={{ marginBottom: 6 }}>
-          <div style={{ fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6, color: label === 'Overdue' ? '#c0392b' : '#999', margin: '8px 0 2px' }}>{label} · {list.length}</div>
+          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6, color: label === 'Overdue' ? '#c0392b' : MUTED, margin: '8px 0 2px' }}>{label} · {list.length}</div>
           {list.map(it => <Row key={it.id} it={it} />)}
         </div>
       ))}
       {later.length > 0 && <div style={{ marginTop: 6 }}><button onClick={() => setShowLater(s => !s)} style={linkBtn}>{showLater ? 'Hide' : 'Show'} later ({later.length})</button>{showLater && later.map(it => <Row key={it.id} it={it} />)}</div>}
-      {done.length > 0 && <div style={{ marginTop: 10 }}><button onClick={() => setShowDone(s => !s)} style={linkBtn}>{showDone ? 'Hide' : 'Show'} completed ({done.length})</button>{showDone && done.map(it => <Row key={it.id} it={it} />)}</div>}
+      {done.length > 0 && <div style={{ marginTop: 10 }}><button onClick={() => setShowDone(s => !s)} style={linkBtn}>{showDone ? 'Hide' : 'Show'} completed ({done.length})</button>{showDone && done.map(it => <DoneRow key={it.id} it={it} />)}</div>}
     </div>
   );
 }
