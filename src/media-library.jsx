@@ -52,8 +52,7 @@ const btn = (primary) => ({ background: primary ? GOLD : '#fff', color: primary 
 
 // Photos with folders (a path kept in each photo's metadata, same as the old console), alt text and upload.
 // With onPick it is a chooser; without it, a library with copy-link, alt text, move and delete.
-// hideAlt: no alt-text box under each photo (Website Photos uses the chosen photo's saved alt text as is).
-function MediaGrid({ supabaseUrl, supabaseKey, authToken, onPick, hideAlt }) {
+function MediaGrid({ supabaseUrl, supabaseKey, authToken, onPick }) {
   const api = React.useMemo(() => mediaClient(supabaseUrl, supabaseKey, authToken), [supabaseUrl, supabaseKey, authToken]);
   const [images, setImages] = React.useState(null);
   const [folder, setFolder] = React.useState('');
@@ -65,6 +64,16 @@ function MediaGrid({ supabaseUrl, supabaseKey, authToken, onPick, hideAlt }) {
   const [newFolders, setNewFolders] = React.useState([]);
   const [limit, setLimit] = React.useState(120);
   const fileRef = React.useRef(null);
+  // Alt text typed in a box but not saved yet: "Use this" saves it first, so the chosen photo carries it.
+  const [drafts, setDrafts] = React.useState({});
+  async function pick(img) {
+    const d = drafts[img.id];
+    if (d != null && d.trim() !== (img.alt || '').trim()) {
+      await save(img, { name: img.name, alt: d.trim(), folder: img.folder || '' });
+      img = { ...img, alt: d.trim() };
+    }
+    onPick(img);
+  }
 
   React.useEffect(() => { api.list().then((o) => setImages(o.images)).catch((e) => { setImages([]); setErr(e.message); }); }, []);
 
@@ -140,13 +149,13 @@ function MediaGrid({ supabaseUrl, supabaseKey, authToken, onPick, hideAlt }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 10 }}>
         {shown.slice(0, limit).map((img) => (
           <div key={img.id} style={{ background: '#fff', border: '0.5px solid ' + (open && open.id === img.id ? GOLD : '#e0d8cc'), borderRadius: 10, overflow: 'hidden' }}>
-            <div onClick={onPick ? () => onPick(img) : () => setOpen(open && open.id === img.id ? null : img)} style={{ height: 110, background: '#f5f0e8', cursor: 'pointer' }}>
+            <div onClick={onPick ? () => pick(img) : () => setOpen(open && open.id === img.id ? null : img)} style={{ height: 110, background: '#f5f0e8', cursor: 'pointer' }}>
               <img src={img.thumb} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
             </div>
             <div style={{ padding: '6px 8px' }}>
               <div title={img.name} style={{ fontSize: 11, color: '#555', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{img.name}</div>
-              {!hideAlt && <AltEditor key={img.id + '|' + (img.alt || '')} img={img} onSave={(alt) => save(img, { name: img.name, alt, folder: img.folder || '' })} />}
-              {onPick && <button onClick={() => onPick(img)} style={{ ...small, marginTop: 5, width: '100%' }}>Use this</button>}
+              <AltEditor key={img.id + '|' + (img.alt || '')} img={img} onDraft={(v) => setDrafts((p) => ({ ...p, [img.id]: v }))} onSave={(alt) => save(img, { name: img.name, alt, folder: img.folder || '' })} />
+              {onPick && <button onClick={() => pick(img)} style={{ ...small, marginTop: 5, width: '100%' }}>Use this</button>}
             </div>
           </div>
         ))}
@@ -160,14 +169,14 @@ function MediaGrid({ supabaseUrl, supabaseKey, authToken, onPick, hideAlt }) {
 }
 
 // Alt text edited right on the photo's tile while choosing photos.
-function AltEditor({ img, onSave }) {
+function AltEditor({ img, onSave, onDraft }) {
   const [v, setV] = React.useState(img.alt || '');
   const [state, setState] = React.useState('');
   const changed = v.trim() !== (img.alt || '').trim();
   async function go() { setState('saving'); await onSave(v.trim()); setState('saved'); }
   return (
     <div style={{ marginTop: 3 }}>
-      <input value={v} onChange={(e) => { setV(e.target.value); setState(''); }} onKeyDown={(e) => { if (e.key === 'Enter' && changed) { e.preventDefault(); go(); } }}
+      <input value={v} onChange={(e) => { setV(e.target.value); setState(''); if (onDraft) onDraft(e.target.value); }} onKeyDown={(e) => { if (e.key === 'Enter' && changed) { e.preventDefault(); go(); } }}
         placeholder="Alt text (describe the photo)" style={{ width: '100%', boxSizing: 'border-box', fontSize: 11, padding: '4px 6px', border: '0.5px solid ' + (img.alt ? '#d8d0c4' : '#e6b87a'), borderRadius: 6 }} />
       {(changed || state) && (
         <button type="button" disabled={!changed || state === 'saving'} onClick={go}
@@ -217,7 +226,7 @@ export function MediaLibraryView({ navigate, supabaseUrl, supabaseKey }) {
   );
 }
 
-export function MediaPicker({ supabaseUrl, supabaseKey, authToken, onPick, onClose, title, footer, hideAlt }) {
+export function MediaPicker({ supabaseUrl, supabaseKey, authToken, onPick, onClose, title, footer }) {
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: '#fdfcfb', borderRadius: 12, width: '100%', maxWidth: 860, maxHeight: '88vh', overflow: 'auto', padding: 18 }}>
@@ -225,7 +234,7 @@ export function MediaPicker({ supabaseUrl, supabaseKey, authToken, onPick, onClo
           <div style={{ fontFamily: "'Cardo', serif", fontSize: 18, color: GOLD, fontWeight: 700 }}>{title || 'Choose a photo'}</div>
           <button onClick={onClose} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#888' }}>×</button>
         </div>
-        <MediaGrid supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} authToken={authToken} onPick={onPick} hideAlt={hideAlt} />
+        <MediaGrid supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} authToken={authToken} onPick={onPick} />
         {footer}
       </div>
     </div>
