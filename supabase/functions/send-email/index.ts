@@ -65,7 +65,9 @@ Deno.serve(async (req) => {
     const toVenue = [...recipients, ...ccList].some((e) => e.toLowerCase() === VENUE_BCC)
     const finalHtml = html || (toVenue ? brandPlain(String(subject || ''), String(body || '')) : '')
 
-    const fromName = sender ? `${sender} · North Star House` : 'North Star House'
+    // "Venue Team" becomes "Venue Team · North Star House"; a sender that already says North Star House is used as it is.
+    const senderName = String(sender || '').trim()
+    const fromName = senderName ? (/north star house/i.test(senderName) ? senderName : `${senderName} · North Star House`) : 'North Star House'
 
     const send = (fromAddr: string, replyTo: string | null) => fetch('https://api.resend.com/emails', {
       method: 'POST',
