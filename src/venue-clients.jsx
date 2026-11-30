@@ -1152,12 +1152,15 @@ function AvailabilityStats({ clients, year, title }) {
             const yearTot = y => y === year ? curTot : prevTot(y);
             const cell = (v, y) => <td key={y} style={{ ...td, textAlign: 'center', color: y === year ? '#4a3b24' : '#888', fontSize: 14 }}>{v == null ? '—' : v}</td>;
             const ys = [year - 2, year - 1, year];
-            const rev = y => typeFilter === 'all' && BOOKED_REVENUE[y] != null ? BOOKED_REVENUE[y] : null;
+            // The yearly number from the venue team is HoneyBook only, so bookings that exist only in the Portal (no HoneyBook import) are added on top: their invoice total, refundable deposit included.
+            const portalOnly = y => { const list = clients.filter(c => !c.hb && c.total > 0 && String(c.eventDate || '').slice(0, 4) === String(y)); return { n: list.length, dollars: list.reduce((t, c) => t + c.total, 0) / 100 }; };
+            const rev = y => typeFilter === 'all' && BOOKED_REVENUE[y] != null ? BOOKED_REVENUE[y] + portalOnly(y).dollars : null;
+            const revTip = y => rev(y) == null ? undefined : 'HoneyBook ' + '$' + BOOKED_REVENUE[y].toLocaleString('en-US') + ' + Portal-only bookings $' + Math.round(portalOnly(y).dollars).toLocaleString('en-US') + ' (' + portalOnly(y).n + ')';
             const usd = v => v == null ? null : '$' + Math.round(v).toLocaleString('en-US');
             const revUp = rev(year) != null && rev(year - 1) != null ? rev(year) >= rev(year - 1) : null;
             const revRow = ys.some(y => rev(y) != null) ? <tr>
                 <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 700, fontSize: 14 }}>Rental revenue<div style={{ fontSize: 11, fontWeight: 400, color: '#999' }}>includes refundable deposits</div></td>
-                {ys.map(y => cell(usd(rev(y)), y))}
+                {ys.map(y => <td key={y} title={revTip(y)} style={{ ...td, textAlign: 'center', color: y === year ? '#4a3b24' : '#888', fontSize: 14 }}>{rev(y) == null ? '—' : usd(rev(y))}</td>)}
                 <td style={{ ...td, textAlign: 'center', fontSize: 14, fontWeight: 600, color: revUp == null ? '#bbb' : revUp ? '#2e7d32' : '#b3261e' }}>{revUp == null ? '—' : (revUp ? '+' : '−') + usd(Math.abs(rev(year) - rev(year - 1)))}</td>
               </tr> : null;
             if (!ys.some(y => reh(y) != null)) return revRow;
