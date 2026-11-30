@@ -414,7 +414,8 @@ function fetchWeddings() {
 // not-yet-assigned later declaration silently evaluates to undefined instead
 // of throwing, which had been baking a bad "undefined" UUID into every
 // Inquiries query.
-var WEDDING_INQUIRY_FORM_ID = '1eea2137-f94d-414b-a977-4ed622214580';
+var MAIN_CONTACT_FORM_ID = 'ad172743-c7e8-4052-95d9-d0b48ded00b9';
+var WEDDING_INQUIRY_FORM_ID ='1eea2137-f94d-414b-a977-4ed622214580';
 // The real rental/event-booking lead forms (nsh_forms), replacing the old
 // best-effort Wix-form-name keyword guess. Event Inquiry Form used to cover
 // weddings, private events, memorials, non-profit events, and public events
@@ -16905,6 +16906,43 @@ function SuFormResponses({ form }) {
   var [notified, setNotified] = useState({});
   // Docent tour requests that are really about a wedding or event: a ready-made reply pointing them to the venue tour.
   var [venueReply, setVenueReply] = useState(null); // { id, to, subject, text, busy, err }
+  // Main Contact Form: reply to the person from info@ (same idea as the venue reply on tour requests).
+  var [infoReply, setInfoReply] = useState(null); // { id, to, subject, text, busy, err }
+  var [infoReplied, setInfoReplied] = useState({});
+  function startInfoReply(r) {
+    if (infoReply && infoReply.id === r.id) { setInfoReply(null); return; }
+    var a = r.answers || {};
+    var first = String(a.mc_first || '').trim().split(/\s+/)[0];
+    var when = new Date(r.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    var quoted = String(a.mc_message || '').trim() ? '\n\n---\nOn ' + when + ', ' + (String(a.mc_first || '').trim() || 'you') + ' wrote:\n' + String(a.mc_message).trim().split('\n').map(function(l) { return '> ' + l; }).join('\n') : '';
+    setInfoReply({ id: r.id, to: String(a.mc_email || '').trim(), subject: 'Re: your message to North Star House', text: 'Hi' + (first ? ' ' + first : '') + ',\n\nThank you for reaching out to North Star House.\n\n\n\nWarmly,\nThe North Star House Team' + quoted, busy: false, err: '' });
+  }
+  function sendInfoReply(r) {
+    var v = infoReply;
+    if (!v || v.busy) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.to)) { setInfoReply(Object.assign({}, v, { err: 'Add a valid email address.' })); return; }
+    setInfoReply(Object.assign({}, v, { busy: true, err: '' }));
+    fetch(SUPABASE_URL + '/functions/v1/send-email', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: [v.to], subject: v.subject, body: v.text, sender: 'North Star House', replyTo: 'info@northstarhouse.org' })
+    }).then(function(res) {
+      if (!res.ok) throw new Error('send failed');
+      setInfoReplied(function(p) { var n = Object.assign({}, p); n[r.id] = true; return n; });
+      setInfoReply(null);
+      var stamp = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      var note = [r.internal_notes, 'Replied from info@ (' + stamp + ').'].filter(Boolean).join('\n');
+      fetch(SUPABASE_URL + '/rest/v1/nsh_form_responses?id=eq.' + r.id, {
+        method: 'PATCH',
+        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ status: 'handled', internal_notes: note })
+      }).then(function(x) {
+        if (!x.ok) return;
+        setResponses(function(prev) { return prev.map(function(y) { return y.id === r.id ? Object.assign({}, y, { status: 'handled', internal_notes: note }) : y; }); });
+        setNotesDraft(function(prev) { var n = Object.assign({}, prev); n[r.id] = note; return n; });
+      }).catch(function() {});
+    }).catch(function() { setInfoReply(Object.assign({}, v, { busy: false, err: 'The email could not be sent. Please try again.' })); });
+  }
   var [venueReplied, setVenueReplied] = useState({});
   var [sendingLead, setSendingLead] = useState({});
   var [sentLead, setSentLead] = useState({});
@@ -17483,6 +17521,12 @@ function SuFormResponses({ form }) {
                       </button>
                     </React.Fragment>
                   )}
+                  {form.id === MAIN_CONTACT_FORM_ID && (
+                    <button onClick={function() { startInfoReply(r); }} disabled={infoReplied[r.id]} title="Reply to this person from info@"
+                      style={{ background: infoReplied[r.id] ? '#eef7ee' : '#fff', color: infoReplied[r.id] ? '#2e7d32' : gold, border: '1px solid ' + (infoReplied[r.id] ? '#bfe0bf' : gold), borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: infoReplied[r.id] ? 'default' : 'pointer' }}>
+                      {infoReplied[r.id] ? '✓ Reply sent' : (infoReply && infoReply.id === r.id) ? 'Close reply' : 'Reply from info@'}
+                    </button>
+                  )}
                   {form.id === WEDDING_INQUIRY_FORM_ID && inquiryFollowUpAllowed(r, pendingTourEmails) && (
                     <React.Fragment>
                       <button onClick={function() { copyFollowUpPrompt(r); }} title={copiedPromptId === r.id ? 'Copied!' : "Copy an AI prompt for a follow-up email, pre-filled with this person's details"}
@@ -17530,6 +17574,23 @@ function SuFormResponses({ form }) {
                 </div>
               </div>
 
+              {form.id === MAIN_CONTACT_FORM_ID && infoReply && infoReply.id === r.id && (
+                <div style={{ background: '#faf8f4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: 14, marginBottom: 10 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Reply from info@ · edit before sending</div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                    <input value={infoReply.to} onChange={function(e) { var t = e.target.value; setInfoReply(function(v) { return Object.assign({}, v, { to: t, err: '' }); }); }} placeholder="Email" style={{ flex: '1 1 200px', padding: '7px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13 }} />
+                    <input value={infoReply.subject} onChange={function(e) { var t = e.target.value; setInfoReply(function(v) { return Object.assign({}, v, { subject: t }); }); }} style={{ flex: '2 1 260px', padding: '7px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13 }} />
+                  </div>
+                  <textarea rows={11} value={infoReply.text} onChange={function(e) { var t = e.target.value; setInfoReply(function(v) { return Object.assign({}, v, { text: t }); }); }}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, lineHeight: 1.5, fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
+                  {infoReply.err && <div style={{ color: '#b3261e', fontSize: 12, marginTop: 6 }}>{infoReply.err}</div>}
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
+                    <button onClick={function() { sendInfoReply(r); }} disabled={infoReply.busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 18px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: infoReply.busy ? 0.6 : 1 }}>{infoReply.busy ? 'Sending…' : 'Send reply'}</button>
+                    <button onClick={function() { setInfoReply(null); }} style={{ background: '#f0ece6', color: '#666', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12, cursor: 'pointer' }}>Cancel</button>
+                    <span style={{ fontSize: 11, color: '#999' }}>Sending marks the message handled and adds a note.</span>
+                  </div>
+                </div>
+              )}
               {form.id === DOCENT_TOUR_FORM_ID && venueReply && venueReply.id === r.id && (
                 <div style={{ background: '#faf8f4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: 14, marginBottom: 10 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Reply from venue@ · edit before sending</div>

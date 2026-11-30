@@ -51,9 +51,16 @@ export function WhmAddToCalendar({ r, supabaseUrl, supabaseKey, logActivity, onA
     })
       .then((res) => res.json().catch(() => ({})).then((j) => { if (!res.ok || j.error) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; }))
       .then(() => {
+        // Also put it on the Google calendar, in pink (Flamingo), so it shows with the rest of the house calendar.
+        const mins = (t) => { const m = String(t || '').match(/^(\d{2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+        const dur = f.end && mins(f.end) > mins(f.start) ? mins(f.end) - mins(f.start) : 120;
+        return fetch(supabaseUrl + '/functions/v1/add-calendar-event', { method: 'POST', headers: H, body: JSON.stringify({ summary: f.title.trim(), description: f.desc, date: f.date, startTime: f.start || '18:00', durationMin: dur, colorId: '4' }) })
+          .then((res) => res.ok).catch(() => false);
+      })
+      .then((onGoogle) => {
         const details = [['Setup starts', a.whm_setup], ['Out by', a.whm_out], ['Expected attendance', a.whm_attend], ['Food or drink', a.whm_food], ['Cleaning needed', a.whm_clean], ['Needs', a.whm_needs], ['Contact', [a.whm_contact, a.whm_email, a.whm_phone].filter(Boolean).join(' · ')]]
           .filter((p) => p[1]).map((p) => p[0] + ': ' + p[1]).join('\n');
-        const note = [r.internal_notes, 'Added to the website calendar for ' + nice(f.date) + ' (' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ').', details].filter(Boolean).join('\n');
+        const note = [r.internal_notes, 'Added to the website calendar for ' + nice(f.date) + ' (' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ').' + (onGoogle ? ' Also on the Google calendar (pink).' : ' The Google calendar add did not go through; add it there by hand.'), details].filter(Boolean).join('\n');
         return fetch(supabaseUrl + '/rest/v1/nsh_form_responses?id=eq.' + r.id, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'handled', internal_notes: note }) })
           .then(() => { logActivity("Women's History Month event added to the calendar: " + f.title.trim() + ' (' + f.date + ')', 'whm_calendar_added'); onAdded(r.id, note); setOpen(false); });
       })
