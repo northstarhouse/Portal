@@ -1175,6 +1175,7 @@ function AvailabilityStats({ clients, year, title }) {
             <button type="button" className="vc-open" onClick={() => setPop(null)} aria-label="Close">Close ×</button>
           </div>
           <div style={{ fontSize: 12, color: '#8a8478', margin: '4px 0 10px' }}>{list.length} {list.length === 1 ? 'event' : 'events'}{typeFilter !== 'all' ? ' · ' + typeFilter : ''}</div>
+          {(() => { const arr = BOOKED_REHEARSALS_MONTHLY[year]; const n = typeFilter !== 'all' || !arr ? 0 : pop === -1 ? arr.reduce((t, v) => t + v, 0) : arr[pop]; return n > 0 ? <div style={{ fontSize: 12, color: '#886c44', fontWeight: 600, marginBottom: 8 }}>Plus {n} {n === 1 ? 'rehearsal' : 'rehearsals'} {pop === -1 ? 'this year' : 'this month'}</div> : null; })()}
           {list.length === 0 ? <div style={{ color: '#999', fontSize: 14, padding: '14px 0' }}>No events on file in the Portal for this month.</div> : list.map(c => <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '10px 0', borderTop: '1px solid #ebe5da' }}>
             <div><div style={{ fontWeight: 600, color: '#2a2a2a', fontSize: 14 }}>{c.name}</div>{c.type ? <div style={{ fontSize: 12, color: '#8a8478' }}>{c.type}</div> : null}</div>
             <div style={{ color: '#886c44', fontWeight: 600, fontSize: 13, whiteSpace: 'nowrap' }}>{dateLabel(c.eventDate)}</div>
@@ -1196,6 +1197,12 @@ const BOOKED_FIXED_TYPES = { 2024: {
   Nonprofit:         [0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1],
   Concerts:          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
   Other:             [0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0],
+}, 2026: {
+  Weddings:          [0, 0, 0, 2, 8, 5, 0, 0, 5, 4, 1, 0],
+  'Private parties': [0, 1, 0, 1, 0, 2, 1, 1, 0, 0, 1, 0],
+  Nonprofit:         [0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0],
+  Concerts:          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  Other:             [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
 }, 2025: {
   Weddings:          [0, 0, 0, 1, 7, 6, 2, 1, 5, 4, 1, 0],
   'Private parties': [0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1],
@@ -1206,7 +1213,9 @@ const BOOKED_FIXED_TYPES = { 2024: {
 // Which of those rows a Portal event type belongs to.
 const typeBucket = t => /wedding/i.test(t) ? 'Weddings' : /non[- ]?profit/i.test(t) ? 'Nonprofit' : /concert/i.test(t) ? 'Concerts' : /private|party/i.test(t) ? 'Private parties' : 'Other';
 // Identifiable rehearsals per year (a yearly total only; not split by month). Shown under the Year row for the years listed here.
-const BOOKED_REHEARSALS = { 2024: 7 };
+const BOOKED_REHEARSALS = { 2024: 7, 2026: 5 };
+// Rehearsals by month where known (shown in a month's list as "plus N rehearsals"). January to December.
+const BOOKED_REHEARSALS_MONTHLY = { 2026: [0, 0, 0, 0, 1, 2, 0, 0, 0, 1, 1, 0] };
 const BOOKED_GOAL_YEAR = 2026; // each month's goal for the live year is that month's number here: meet it or go over it
 const BOOKED_LIVE_YEAR = 2027; // counted live from the Portal's booked events
 const BOOKED_SINCE = '2026-09-01'; // the "Events booked" count starts here: when the Portal replaced HoneyBook
