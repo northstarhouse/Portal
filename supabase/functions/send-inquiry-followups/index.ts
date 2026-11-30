@@ -24,7 +24,7 @@ const FORM_KIND: Record<string, Kind> = {
 const TOUR_PAGE = (kind: Kind) => `https://www.northstarhouse.org/book-a-tour?type=${kind}`
 // Only inquiries received on/after this moment are followed up, so turning this on never emails the backlog.
 const FOLLOWUP_START = '2026-10-27T00:00:00Z'
-const MAX_AGE_DAYS = 7 // an inquiry older than this is left to staff
+const MAX_AGE_DAYS = 30 // an inquiry older than this is left to staff (30 days so one missed run never leaves anyone out)
 const SITE = 'https://www.northstarhouse.org'
 const GOLD = '#886c44'
 
@@ -212,13 +212,22 @@ async function formFieldIds(formIds: string[]) {
   return out
 }
 
-Deno.serve(async () => {
-  const out = { checked: 0, sent: 0, skipped: 0, errors: 0 }
+Deno.serve(async (req) => {
+  const out: Record<string, unknown> & { checked: number; sent: number; skipped: number; errors: number } = { checked: 0, sent: 0, skipped: 0, errors: 0 }
   try {
+    // Optional one-off catch-up: { ids: [response ids], dryRun?: true } follows up those inquiries regardless of age
+    // (same skip rules: handled, already emailed, tour booked/requested, already a client). dryRun sends nothing.
+    let opts: { ids?: string[]; dryRun?: boolean } = {}
+    try { opts = await req.json() } catch { opts = {} }
+    const onlyIds = Array.isArray(opts.ids) ? opts.ids.filter((i) => /^[0-9a-f-]{36}$/i.test(String(i))) : []
+    const dryRun = opts.dryRun === true
+    const results: string[] = []
     const now = Date.now()
     const newest = new Date(now - 48 * 3600_000).toISOString()
     const oldest = new Date(Math.max(Date.parse(FOLLOWUP_START), now - MAX_AGE_DAYS * 86400_000)).toISOString()
-    const rows: any[] = await rest(`nsh_form_responses?select=id,form_id,answers,created_at,status&form_id=in.(${Object.keys(FORM_KIND).join(',')})&archived_at=is.null&created_at=gte.${encodeURIComponent(oldest)}&created_at=lte.${encodeURIComponent(newest)}&order=created_at.asc&limit=60`)
+    const rows: any[] = onlyIds.length
+      ? await rest(`nsh_form_responses?select=id,form_id,answers,created_at,status&id=in.(${onlyIds.join(',')})&form_id=in.(${Object.keys(FORM_KIND).join(',')})&archived_at=is.null&order=created_at.asc&limit=300`)
+      : await rest(`nsh_form_responses?select=id,form_id,answers,created_at,status&form_id=in.(${Object.keys(FORM_KIND).join(',')})&archived_at=is.null&created_at=gte.${encodeURIComponent(oldest)}&created_at=lte.${encodeURIComponent(newest)}&order=created_at.asc&limit=300`)
     if (!rows.length) return Response.json(out)
 
     const done: { response_id: string; email: string }[] = await rest('inquiry_followups?select=response_id,email')
@@ -235,12 +244,13 @@ Deno.serve(async () => {
       const kind: Kind = FORM_KIND[r.form_id] || 'event'
       const ids = kind === 'wedding' ? { name: 'w_name', email: 'w_email' } : fieldIds[r.form_id] || {}
       const email = String((ids.email && a[ids.email]) || '').trim()
-      if (r.status === 'handled' || !validEmail(email) || doneIds.has(r.id) || doneEmails.has(email.toLowerCase())) { out.skipped++; continue }
+      if (r.status === 'handled' || !validEmail(email) || doneIds.has(r.id) || doneEmails.has(email.toLowerCase())) { out.skipped++; results.push(`${String(r.id).slice(0, 8)} skipped: ${r.status === 'handled' ? 'handled' : !validEmail(email) ? 'no valid email' : 'already followed up'}`); continue }
       try {
         const lit = encodeURIComponent(email.toLowerCase().replace(/[\\%_*]/g, '\\$&'))
         const tours = await rest(`estate_tours?select=id&status=in.(booked,requested)&visitor_email=ilike.${lit}&limit=1`)
         const client = await rest(`venue_inquiries?select=id&email=ilike.${lit}&limit=1`)
-        if (tours.length || client.length) { out.skipped++; continue }
+        if (tours.length || client.length) { out.skipped++; results.push(`${String(r.id).slice(0, 8)} skipped: ${tours.length ? 'tour booked/requested' : 'already a client'}`); continue }
+        if (dryRun) { results.push(`${String(r.id).slice(0, 8)} would send`); continue }
 
         const first = String((ids.name && a[ids.name]) || '').trim().split(/\s+/)[0] || 'there'
         // Only a wedding date is checked against the calendar; the other kinds just get the tour invitation.
@@ -260,8 +270,10 @@ Deno.serve(async () => {
           throw new Error(`send-email HTTP ${res.status}`)
         }
         out.sent++
-      } catch (e) { console.error('inquiry follow-up failed', r.id, e instanceof Error ? e.message : e); out.errors++ }
+        results.push(`${String(r.id).slice(0, 8)} sent`)
+      } catch (e) { console.error('inquiry follow-up failed', r.id, e instanceof Error ? e.message : e); out.errors++; results.push(`${String(r.id).slice(0, 8)} error: ${e instanceof Error ? e.message : e}`) }
     }
+    if (onlyIds.length) out.results = results
     return Response.json(out)
   } catch (e) {
     console.error('send-inquiry-followups', e instanceof Error ? e.message : e)
