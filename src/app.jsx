@@ -2698,6 +2698,15 @@ function EventsView({ navigate, initialTab }) {
                       return found ? next : next.concat([Object.assign({ event_name: c.name }, patch)]);
                     });
                   }} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 12, color: '#555', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 600 }}>Max guests</span>
+                    <input key={c.name + ':' + (c.maxGuests || '')} type="number" min="0" defaultValue={c.maxGuests || ''} placeholder="No limit"
+                      onBlur={function(e) { var v = parseInt(e.target.value, 10); var next = v > 0 ? v : null; if (next !== (c.maxGuests || null)) upsertCardMeta(c.name, { max_guests: next }); }}
+                      onKeyDown={function(e) { if (e.key === 'Enter') e.target.blur(); }}
+                      style={{ width: 90, padding: '4px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12, fontFamily: 'inherit' }} />
+                    {c.maxGuests ? <span style={{ fontSize: 10, border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '1px 8px', color: gold, textTransform: 'uppercase', letterSpacing: 0.3 }}>{(c.rsvpOnly ? c.rsvpQty : c.ticketQty) + '/' + c.maxGuests} {c.rsvpOnly ? 'RSVPs' : 'tickets'}</span> : null}
+                    <span style={{ color: '#aaa', fontSize: 11 }}>Shows on the event card. It does not limit ticket sales.</span>
+                  </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
                     {c.rsvpOnly
                       ? <StatCard label="RSVPs" value={String(c.rsvpQty)} sub="no ticket sales" />
@@ -2769,15 +2778,6 @@ function EventsView({ navigate, initialTab }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>Website Ticket Sales</div>
                   <a onClick={function() { navigate('website-payments'); }} style={{ fontSize: 11, color: gold, textDecoration: 'underline', cursor: 'pointer' }}>View orders ↗</a>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 12, color: '#555', flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 600 }}>Max guests</span>
-                  <input key={c.name + ':' + (c.maxGuests || '')} type="number" min="0" defaultValue={c.maxGuests || ''} placeholder="No limit"
-                    onBlur={function(e) { var v = parseInt(e.target.value, 10); var next = v > 0 ? v : null; if (next !== (c.maxGuests || null)) upsertCardMeta(c.name, { max_guests: next }); }}
-                    onKeyDown={function(e) { if (e.key === 'Enter') e.target.blur(); }}
-                    style={{ width: 90, padding: '4px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12, fontFamily: 'inherit' }} />
-                  {c.maxGuests ? <span style={{ fontSize: 10, border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '1px 8px', color: gold, textTransform: 'uppercase', letterSpacing: 0.3 }}>{(c.rsvpOnly ? c.rsvpQty : c.ticketQty) + '/' + c.maxGuests} {c.rsvpOnly ? 'RSVPs' : 'tickets'}</span> : null}
-                  <span style={{ color: '#aaa', fontSize: 11 }}>Shows on the event card. It does not limit ticket sales.</span>
                 </div>
                 {c.rsvpOnly ? (
                   <div style={{ fontSize: 12, color: '#777' }}>RSVP event: no tickets are sold for this one.{c.rsvpQty > 0 ? ' ' + c.rsvpQty + ' RSVPs so far.' : ''}</div>
