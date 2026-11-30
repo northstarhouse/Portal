@@ -1690,6 +1690,14 @@ function EventsView({ navigate, initialTab }) {
   var [selectedEvent, setSelectedEvent] = useState(null);
   // Venue rentals by date, so an event can show when a rental is booked the same day (Venue Rentals and Event Overviews read each other).
   var [venueByDate, setVenueByDate] = useState({});
+  // The waitlist for sold-out events (website "Join the waitlist"), shown under each event's Guest List.
+  var [waitlist, setWaitlist] = useState([]);
+  useEffect(function() {
+    fetch(SUPABASE_URL + '/rest/v1/event_waitlist?status=eq.waiting&select=id,created_at,event_title,event_slug,name,email,phone,guests&order=created_at.asc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.ok ? r.json() : []; })
+      .then(function(rows) { setWaitlist(Array.isArray(rows) ? rows : []); })
+      .catch(function() {});
+  }, []);
   useEffect(function() {
     var d = new Date(); var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     fetch(SUPABASE_URL + '/rest/v1/venue_inquiries?select=name,event_type,event_date,status&status=neq.Archive&event_date=gte.' + key, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
@@ -2890,6 +2898,26 @@ function EventsView({ navigate, initialTab }) {
                         </div>
                       );
                     })}
+                    {(function() {
+                      var waiting = (waitlist || []).filter(function(w) { return keyOfName(w.event_title) === keyOfName(c.name); });
+                      if (!waiting.length) return null;
+                      return (
+                        <div style={{ marginTop: 14 }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: '#b36b00', marginBottom: 4 }}>Waitlist <span style={{ fontWeight: 400, color: '#999' }}>· {waiting.reduce(function(sum, w) { return sum + (Number(w.guests) || 0); }, 0)} wanted · {waiting.length} {waiting.length === 1 ? 'person' : 'people'}</span></div>
+                          {waiting.map(function(w) {
+                            return (
+                              <div key={w.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderBottom: '0.5px solid #f5f1eb' }}>
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 600 }}>{w.name}</div>
+                                  <div style={{ fontSize: 11, color: '#999', wordBreak: 'break-word' }}>{[w.email, w.phone].filter(Boolean).join(' · ')}</div>
+                                </div>
+                                <div style={{ fontSize: 12, color: '#555', whiteSpace: 'nowrap' }}>× {w.guests} <span style={{ color: '#bbb', marginLeft: 6 }}>{new Date(w.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span></div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })()}
