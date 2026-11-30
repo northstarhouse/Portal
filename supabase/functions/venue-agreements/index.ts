@@ -205,7 +205,7 @@ Deno.serve(async req=>{
    const value=token();const version=await rpc('link',{version_id:body.version_id,signer_id:body.signer_id,hash:await tokenHash(value)});const signer=version.recipients.find((s:any)=>s.id===body.signer_id);
    return json({version,links:[{signer_id:signer.id,name:signer.name,email:signer.email,url:link(value,signer.role),...(body.send_email===true?await mailLink(version,signer,value,'',String(body.note||'')):{})}]});
   }
-  if(['list','draft','save','void','revoke_link'].includes(action))return json(await rpc(action,{...body,actor:'Venue staff'}));
+  if(['list','draft','save','void','revoke_link','waive'].includes(action))return json(await rpc(action,{...body,actor:'Venue staff'}));
   return json({error:'Unknown agreement action.'},400);
  }catch(e){console.error('venue-agreements',e instanceof Error?e.message:'Request failed');return json({error:e instanceof Error?e.message:'Contract request failed.'},400);}
 });
