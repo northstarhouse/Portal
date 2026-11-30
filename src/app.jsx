@@ -1612,7 +1612,31 @@ function HomeView({ navigate }) {
   );
 }
 
-var DEFAULT_EVENT_CHECKLIST = ['Flyer designed', 'Posted on social media', 'Newsletter mention', 'Tickets / RSVP page live', 'Reminder sent'].map(function(l) { return { label: l, done: false }; });
+// Standard marketing steps. "days" = days before the event (the due date is worked out from the event date); "when" = a fixed timing instead.
+var STANDARD_MARKETING_STEPS = [
+  { label: 'Social media post #2 \u2014 Event highlights', days: 30 },
+  { label: 'Include in monthly newsletter', when: 'Next scheduled newsletter' },
+  { label: 'Publish promotional reel', days: 21 },
+  { label: 'Share on Nextdoor', days: 21 },
+  { label: 'Social media post #3 \u2014 Featured experience', days: 14 },
+  { label: 'Submit to YubaNet', days: 14 },
+  { label: 'Instagram & Facebook stories', days: 14 },
+  { label: 'Dedicated promotional email', days: 10 },
+  { label: 'Social media post #4 \u2014 Event reminder', days: 7 },
+  { label: 'Instagram & Facebook stories', days: 7 },
+  { label: 'Final Nextdoor reminder', days: 3 },
+  { label: 'Instagram & Facebook stories', days: 3 },
+  { label: 'Final ticket availability reminder', days: 1 }
+].map(function(st) { return Object.assign({ done: false }, st); });
+var DEFAULT_EVENT_CHECKLIST = ['Flyer designed', 'Posted on social media', 'Newsletter mention', 'Tickets / RSVP page live', 'Reminder sent'].map(function(l) { return { label: l, done: false }; }).concat(STANDARD_MARKETING_STEPS);
+// A step's due date ("YYYY-MM-DD") from the event date and its days-before; '' when either is missing.
+function mktDueDate(eventDate, days) {
+  var m = String(eventDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m || days == null) return '';
+  var d = new Date(+m[1], +m[2] - 1, +m[3] - days);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+var sameMktStep = function(a, b) { return a.label === b.label && (a.days == null ? null : a.days) === (b.days == null ? null : b.days) && (a.when || '') === (b.when || ''); };
 
 function EventsView({ navigate, initialTab }) {
   var { useState, useEffect, useMemo } = React;
@@ -1891,6 +1915,13 @@ function EventsView({ navigate, initialTab }) {
     list.push({ label: label.trim(), done: false });
     upsertCardMeta(eventName, { checklist: list });
     setNewChecklistItem('');
+  }
+
+  function addStandardSteps(eventName) {
+    var meta = findCardMeta(eventName);
+    var list = (meta && Array.isArray(meta.checklist)) ? meta.checklist.slice() : [];
+    STANDARD_MARKETING_STEPS.forEach(function(st) { if (!list.some(function(x) { return sameMktStep(x, st); })) list.push(Object.assign({}, st)); });
+    upsertCardMeta(eventName, { checklist: list });
   }
 
   function removeChecklistItem(eventName, idx) {
@@ -2701,10 +2732,26 @@ function EventsView({ navigate, initialTab }) {
                     <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '0.5px solid #f5f1eb' }}>
                       <input type="checkbox" checked={!!item.done} onChange={function() { toggleChecklistItem(c.name, idx); }} style={{ width: 15, height: 15, accentColor: gold, cursor: 'pointer' }} />
                       <span style={{ flex: 1, fontSize: 13, color: item.done ? '#aaa' : '#333', textDecoration: item.done ? 'line-through' : 'none' }}>{item.label}</span>
+                      {(function() {
+                        if (item.when) return <span style={{ fontSize: 11, color: '#999', whiteSpace: 'nowrap' }}>{item.when}</span>;
+                        if (item.days == null) return null;
+                        var due = mktDueDate(c.date, item.days);
+                        var now = new Date(), nowKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+                        var late = !item.done && due && due < nowKey;
+                        var soon = !item.done && due && !late && due <= mktDueDate(nowKey, -3);
+                        var dueLabel = due ? new Date(+due.slice(0, 4), +due.slice(5, 7) - 1, +due.slice(8, 10)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+                        return <span title={due ? 'Due ' + dueLabel + ' (' + item.days + ' day' + (item.days === 1 ? '' : 's') + ' before the event)' : 'Set the event date to see the due date'} style={{ fontSize: 11, whiteSpace: 'nowrap', fontWeight: late || soon ? 700 : 500, color: item.done ? '#bbb' : late ? '#c62828' : soon ? '#b36b00' : '#886c44' }}>{item.days + (item.days === 1 ? ' day' : ' days') + ' before'}{dueLabel ? ' \u00b7 ' + dueLabel : ''}{late ? ' \u00b7 overdue' : ''}</span>;
+                      })()}
                       <button onClick={function() { removeChecklistItem(c.name, idx); }} style={{ background: 'none', border: 'none', color: '#ccc', cursor: 'pointer', fontSize: 12 }}>✕</button>
                     </div>
                   );
                 })}
+                {!c.marketingNA && STANDARD_MARKETING_STEPS.some(function(st) { return !checklist.some(function(x) { return sameMktStep(x, st); }); }) && (
+                  <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                    <button onClick={function() { addStandardSteps(c.name); }} style={{ background: '#fff', border: '1px solid ' + gold, color: gold, borderRadius: 7, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>+ Add the standard marketing steps</button>
+                    {!c.date && <span style={{ fontSize: 11, color: '#999' }}>Set the event date first so each step gets a due date.</span>}
+                  </div>
+                )}
                 <div style={{ display: c.marketingNA ? 'none' : 'flex', gap: 8, marginTop: 10 }}>
                   <input value={newChecklistItem} onChange={function(e) { setNewChecklistItem(e.target.value); }} placeholder="Add a checklist item…" style={fieldSt}
                     onKeyDown={function(e) { if (e.key === 'Enter') { e.preventDefault(); addChecklistItem(c.name, newChecklistItem); } }} />
