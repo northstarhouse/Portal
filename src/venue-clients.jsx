@@ -1231,9 +1231,9 @@ const typeBucket = t => /wedding/i.test(t) ? 'Weddings' : /non[- ]?profit/i.test
 // Rental revenue per year, including the refundable deposits (from the venue team). Shown under the Year row for the years listed.
 const BOOKED_REVENUE = { 2025: 143829, 2026: 150642 };
 const REHEARSALS = '__rehearsals__'; // the event-type drop-down value for the rehearsals view
-const BOOKED_REHEARSALS = { 2024: 7, 2025: 8, 2026: 5 };
+const BOOKED_REHEARSALS = { 2024: 7, 2025: 8, 2026: 5, 2027: 3 };
 // Rehearsals by month where known (shown in a month's list as "plus N rehearsals"). January to December.
-const BOOKED_REHEARSALS_MONTHLY = { 2025: [0, 0, 0, 0, 1, 2, 0, 0, 1, 3, 1, 0], 2026: [0, 0, 0, 0, 1, 2, 0, 0, 0, 1, 1, 0] };
+const BOOKED_REHEARSALS_MONTHLY = { 2027: [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0], 2025: [0, 0, 0, 0, 1, 2, 0, 0, 1, 3, 1, 0], 2026: [0, 0, 0, 0, 1, 2, 0, 0, 0, 1, 1, 0] };
 const BOOKED_GOAL_YEAR = 2026; // each month's goal for the live year is that month's number here: meet it or go over it
 const BOOKED_LIVE_YEAR = 2027; // counted live from the Portal's booked events
 const BOOKED_SINCE = '2026-09-01'; // the "Events booked" count starts here: when the Portal replaced HoneyBook

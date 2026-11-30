@@ -62,6 +62,9 @@ export function suggestedOrder(c) {
     else if (s.extra && lines) items.push({ id: uid(), item: s.label || 'Additional charge', desc: '', qty: 1, unit: s.cents || 0, paid: !!s.paid });
   });
   if (c.type === 'Wedding' && !items.some(i => /brick/i.test(i.item))) items.push({ id: uid(), item: 'Complimentary brick included', desc: (c.brickLines || []).filter(l => String(l).trim()).join(' / '), qty: 1, unit: 0 });
+  // A wedding's rehearsal is always the day before, so the Rehearsal line says which day (the price is untouched).
+  const eve = (() => { const m = String(c.eventDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return ''; const d = new Date(+m[1], +m[2] - 1, +m[3] - 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+  if (c.type === 'Wedding' && eve) items.forEach(i => { if (/rehearsal/i.test(i.item) && !/day before/i.test(i.desc || '')) i.desc = 'Day before the wedding: ' + dayName(eve) + (i.desc ? ' · ' + i.desc : ''); });
   return { status: 'estimate', items, suggested: true };
 }
 
