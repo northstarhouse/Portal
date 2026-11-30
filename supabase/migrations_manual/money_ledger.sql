@@ -23,6 +23,7 @@ create or replace view public.money_ledger with (security_invoker = true) as
          null::text as received_into, coalesce(nullif(btrim(b.purchased_by), ''), nullif(btrim(b.volunteer_name), '')) as who,
          b.description as description, b.event_name as event
   from public."Op Budget" b
+  where not exists (select 1 from public.op_budget_held h where h.id = b.id)  -- vendor fees before the event has passed, alcohol license costs before their step is checked off
   union all
   -- the cash box: money out, and money in
   select 'cash_log', c.id::text, c.date::date, case when c.direction = 'In' then 'in' else 'out' end, coalesce(c.amount, 0)::numeric,

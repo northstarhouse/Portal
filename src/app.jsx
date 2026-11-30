@@ -13099,13 +13099,16 @@ function FinancialOverviewView({ navigate }) {
       fetchAllPages(SUPABASE_URL + '/rest/v1/donations?select=amount,date,type,donor_id,payment_type,acknowledged,donation_notes,sponsor_inkind_id', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/donors?select=id,formal_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?select=*', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Earnings') + '?select=area,event,earning_source,amount,date', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?select=amount,date,direction,description', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Creative Rentals') + '?select=amount,date,name', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsor In-Kind') + '?select=*', hdrs)
+      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsor In-Kind') + '?select=*', hdrs),
+      // Expenses not counted yet: a vendor's flat fee or ticket split until the event has passed, and the alcohol license costs until their checklist step is checked off.
+      fetchAllPages(SUPABASE_URL + '/rest/v1/op_budget_held?select=id', hdrs).catch(function() { return []; })
     ]).then(function(res) {
-      setDonations(res[0]); setDonorsList(res[1]); setSponsors(res[2]); setBudget(res[3]);
+      var heldIds = {}; (Array.isArray(res[8]) ? res[8] : []).forEach(function(h) { heldIds[h.id] = true; });
+      setDonations(res[0]); setDonorsList(res[1]); setSponsors(res[2]); setBudget((res[3] || []).filter(function(b) { return !heldIds[b.id]; }));
       setEarnings(res[4]); setCashLog(res[5]); setRentals(res[6]);
       setSponsorInKindEntries(res[7]);
       setLoading(false);
