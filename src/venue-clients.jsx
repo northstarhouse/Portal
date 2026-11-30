@@ -1104,9 +1104,10 @@ function AvailabilityStats({ clients, year, title }) {
       const eventsIn = (y, m) => clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
       // The venue team's yearly numbers do not include the Empire Club events, so those are added on top for the months they fall in.
       const empireIn = (y, m) => clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && /^\s*empire club/i.test(c.name || '') && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
-      const prevVal = (y, r) => BOOKED_FIXED[y] ? BOOKED_FIXED[y][r.m] + empireIn(y, r.m) : eventsIn(y, r.m);
+      const fixedIn = (y, m) => (typeFilter !== 'all' && BOOKED_FIXED_TYPES[y]) ? BOOKED_FIXED_TYPES[y][typeBucket(typeFilter)][m] : BOOKED_FIXED[y][m];
+      const prevVal = (y, r) => BOOKED_FIXED[y] ? fixedIn(y, r.m) + empireIn(y, r.m) : eventsIn(y, r.m);
       const prevTot = y => rows.reduce((t, r) => t + prevVal(y, r), 0);
-      const curVal = r => BOOKED_FIXED[year] ? BOOKED_FIXED[year][r.m] + empireIn(year, r.m) : eventsIn(year, r.m);
+      const curVal = r => BOOKED_FIXED[year] ? fixedIn(year, r.m) + empireIn(year, r.m) : eventsIn(year, r.m);
       const curTot = rows.reduce((t, r) => t + curVal(r), 0);
       const deltaText = d => <><span style={{ display: 'inline-block', width: '0.8em', textAlign: 'right' }}>{d > 0 ? '+' : d < 0 ? '−' : ''}</span><span style={{ display: 'inline-block', width: '1.4em', textAlign: 'left' }}>{Math.abs(d)}</span></>;
       const deltaColor = d => d > 0 ? '#2e7d32' : d < 0 ? '#b3261e' : '#999';
@@ -1134,6 +1135,26 @@ function AvailabilityStats({ clients, year, title }) {
             <td style={{ ...tdTot, textAlign: 'center', color: '#4a3b24' }}><span role="button" tabIndex={0} title={'See every event booked in ' + year} onClick={() => setPop(-1)} onKeyDown={e => { if (e.key === 'Enter') setPop(-1); }} style={{ cursor: 'pointer', borderBottom: '1px dotted #886c44', padding: '0 4px' }}>{curTot}</span></td>
             <td style={{ ...tdTot, textAlign: 'center', color: deltaColor(curTot - prevTot(year - 1)) }}>{deltaText(curTot - prevTot(year - 1))}</td>
           </tr>
+          {/* Rehearsals are only known as a yearly total (BOOKED_REHEARSALS), so these rows show "—" for other years and when a type is picked. */}
+          {(() => {
+            const reh = y => typeFilter === 'all' && BOOKED_REHEARSALS[y] != null ? BOOKED_REHEARSALS[y] : null;
+            const yearTot = y => y === year ? curTot : prevTot(y);
+            const cell = (v, y) => <td key={y} style={{ ...td, textAlign: 'center', color: y === year ? '#4a3b24' : '#888', fontSize: 14 }}>{v == null ? '—' : v}</td>;
+            const ys = [year - 2, year - 1, year];
+            if (!ys.some(y => reh(y) != null)) return null;
+            return <>
+              <tr>
+                <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 600, fontSize: 14 }}>Rehearsals</td>
+                {ys.map(y => cell(reh(y), y))}
+                <td style={td} />
+              </tr>
+              <tr>
+                <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 700, fontSize: 14 }}>Venue uses<div style={{ fontSize: 11, fontWeight: 400, color: '#999' }}>events + rehearsals</div></td>
+                {ys.map(y => cell(reh(y) != null ? yearTot(y) + reh(y) : null, y))}
+                <td style={td} />
+              </tr>
+            </>;
+          })()}
         </tbody>
       </table>
       </div>;
@@ -1162,7 +1183,25 @@ function AvailabilityStats({ clients, year, title }) {
 
 // Booked events by the month the event is held, for past years. Supplied by the venue team (the Portal only holds 2026 events from
 // September on), so these are fixed. Twelve numbers, January to December. To add another year, add a line: 2024: [Jan, Feb, ... Dec].
-const BOOKED_FIXED = { 2025: [0, 0, 0, 1, 9, 9, 4, 2, 7, 4, 1, 1], 2026: [1, 2, 0, 4, 8, 9, 1, 1, 5, 4, 2, 0] };
+const BOOKED_FIXED = { 2024: [0, 0, 0, 2, 8, 1, 3, 0, 8, 6, 0, 2], 2025: [0, 0, 0, 1, 9, 9, 4, 2, 7, 4, 1, 1], 2026: [1, 2, 0, 4, 8, 9, 1, 1, 5, 4, 2, 0] };
+// The same yearly numbers split by type, so the event-type filter works for these years. Each row adds up to the month's number above.
+const BOOKED_FIXED_TYPES = { 2024: {
+  Weddings:          [0, 0, 0, 1, 5, 1, 2, 0, 6, 5, 0, 0],
+  'Private parties': [0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1],
+  Nonprofit:         [0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 1],
+  Concerts:          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  Other:             [0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0],
+}, 2025: {
+  Weddings:          [0, 0, 0, 1, 7, 6, 2, 1, 5, 4, 1, 0],
+  'Private parties': [0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1],
+  Nonprofit:         [0, 0, 0, 0, 2, 1, 0, 1, 1, 0, 0, 0],
+  Concerts:          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  Other:             [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0],
+} };
+// Which of those rows a Portal event type belongs to.
+const typeBucket = t => /wedding/i.test(t) ? 'Weddings' : /non[- ]?profit/i.test(t) ? 'Nonprofit' : /concert/i.test(t) ? 'Concerts' : /private|party/i.test(t) ? 'Private parties' : 'Other';
+// Identifiable rehearsals per year (a yearly total only; not split by month). Shown under the Year row for the years listed here.
+const BOOKED_REHEARSALS = { 2024: 7 };
 const BOOKED_GOAL_YEAR = 2026; // each month's goal for the live year is that month's number here: meet it or go over it
 const BOOKED_LIVE_YEAR = 2027; // counted live from the Portal's booked events
 const BOOKED_SINCE = '2026-09-01'; // the "Events booked" count starts here: when the Portal replaced HoneyBook
