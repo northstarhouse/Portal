@@ -1168,7 +1168,7 @@ function AvailabilityStats({ clients, year, title }) {
                 <td style={td} />
               </tr>
               <tr>
-                <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 700, fontSize: 14 }}>Venue uses<div style={{ fontSize: 11, fontWeight: 400, color: '#999' }}>events + rehearsals</div></td>
+                <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 700, fontSize: 14 }}>Total</td>
                 {ys.map(y => cell(reh(y) != null ? yearTot(y) + reh(y) : null, y))}
                 <td style={td} />
               </tr>
