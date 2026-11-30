@@ -1104,11 +1104,16 @@ function AvailabilityStats({ clients, year, title }) {
       const eventsIn = (y, m) => clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
       // The venue team's yearly numbers do not include the Empire Club events, so those are added on top for the months they fall in.
       const empireIn = (y, m) => clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && /^\s*empire club/i.test(c.name || '') && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
-      const fixedIn = (y, m) => (typeFilter !== 'all' && BOOKED_FIXED_TYPES[y]) ? BOOKED_FIXED_TYPES[y][typeBucket(typeFilter)][m] : BOOKED_FIXED[y][m];
-      const prevVal = (y, r) => BOOKED_FIXED[y] ? fixedIn(y, r.m) + empireIn(y, r.m) : eventsIn(y, r.m);
-      const prevTot = y => rows.reduce((t, r) => t + prevVal(y, r), 0);
-      const curVal = r => BOOKED_FIXED[year] ? fixedIn(year, r.m) + empireIn(year, r.m) : eventsIn(year, r.m);
-      const curTot = rows.reduce((t, r) => t + curVal(r), 0);
+      // null = this year's numbers are not split by type yet, so there is nothing honest to show for the chosen type.
+      const fixedIn = (y, m) => typeFilter === 'all' ? BOOKED_FIXED[y][m] : BOOKED_FIXED_TYPES[y] ? BOOKED_FIXED_TYPES[y][typeBucket(typeFilter)][m] : null;
+      const prevVal = (y, r) => BOOKED_FIXED[y] ? (fixedIn(y, r.m) == null ? null : fixedIn(y, r.m) + empireIn(y, r.m)) : eventsIn(y, r.m);
+      const sumOrNull = list => list.some(v => v == null) ? null : list.reduce((t, v) => t + v, 0);
+      const prevTot = y => sumOrNull(rows.map(r => prevVal(y, r)));
+      const show = v => v == null ? '—' : v;
+      const diff = (a, b) => (a == null || b == null) ? <span style={{ color: '#bbb' }}>—</span> : deltaText(a - b);
+      const diffColor = (a, b) => (a == null || b == null) ? '#bbb' : deltaColor(a - b);
+      const curVal = r => BOOKED_FIXED[year] ? (fixedIn(year, r.m) == null ? null : fixedIn(year, r.m) + empireIn(year, r.m)) : eventsIn(year, r.m);
+      const curTot = sumOrNull(rows.map(r => curVal(r)));
       const deltaText = d => <><span style={{ display: 'inline-block', width: '0.8em', textAlign: 'right' }}>{d > 0 ? '+' : d < 0 ? '−' : ''}</span><span style={{ display: 'inline-block', width: '1.4em', textAlign: 'left' }}>{Math.abs(d)}</span></>;
       const deltaColor = d => d > 0 ? '#2e7d32' : d < 0 ? '#b3261e' : '#999';
       return <div style={{ overflowX: 'auto' }}>
@@ -1123,17 +1128,17 @@ function AvailabilityStats({ clients, year, title }) {
         <tbody>
           {rows.map(r => <tr key={r.m}>
             <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 600 }}>{r.name}</td>
-            <td style={{ ...td, textAlign: 'center', color: '#888' }}>{prevVal(year - 2, r)}</td>
-            <td style={{ ...td, textAlign: 'center', color: '#888' }}>{prevVal(year - 1, r)}</td>
-            <td style={{ ...td, textAlign: 'center', fontWeight: 700, color: '#4a3b24' }}><span role="button" tabIndex={0} title={'See the events booked in ' + r.name} onClick={() => setPop(r.m)} onKeyDown={e => { if (e.key === 'Enter') setPop(r.m); }} style={{ cursor: 'pointer', borderBottom: '1px dotted #886c44', padding: '0 4px' }}>{curVal(r)}</span></td>
-            <td style={{ ...td, textAlign: 'center', fontWeight: 600, color: deltaColor(curVal(r) - prevVal(year - 1, r)) }}>{deltaText(curVal(r) - prevVal(year - 1, r))}</td>
+            <td style={{ ...td, textAlign: 'center', color: '#888' }}>{show(prevVal(year - 2, r))}</td>
+            <td style={{ ...td, textAlign: 'center', color: '#888' }}>{show(prevVal(year - 1, r))}</td>
+            <td style={{ ...td, textAlign: 'center', fontWeight: 700, color: '#4a3b24' }}><span role="button" tabIndex={0} title={'See the events booked in ' + r.name} onClick={() => setPop(r.m)} onKeyDown={e => { if (e.key === 'Enter') setPop(r.m); }} style={{ cursor: 'pointer', borderBottom: '1px dotted #886c44', padding: '0 4px' }}>{show(curVal(r))}</span></td>
+            <td style={{ ...td, textAlign: 'center', fontWeight: 600, color: diffColor(curVal(r), prevVal(year - 1, r)) }}>{diff(curVal(r), prevVal(year - 1, r))}</td>
           </tr>)}
           <tr>
             <td style={{ ...tdTot, textAlign: 'left', paddingLeft: 0 }}>Year</td>
-            <td style={{ ...tdTot, textAlign: 'center', color: '#888' }}>{prevTot(year - 2)}</td>
-            <td style={{ ...tdTot, textAlign: 'center', color: '#888' }}>{prevTot(year - 1)}</td>
-            <td style={{ ...tdTot, textAlign: 'center', color: '#4a3b24' }}><span role="button" tabIndex={0} title={'See every event booked in ' + year} onClick={() => setPop(-1)} onKeyDown={e => { if (e.key === 'Enter') setPop(-1); }} style={{ cursor: 'pointer', borderBottom: '1px dotted #886c44', padding: '0 4px' }}>{curTot}</span></td>
-            <td style={{ ...tdTot, textAlign: 'center', color: deltaColor(curTot - prevTot(year - 1)) }}>{deltaText(curTot - prevTot(year - 1))}</td>
+            <td style={{ ...tdTot, textAlign: 'center', color: '#888' }}>{show(prevTot(year - 2))}</td>
+            <td style={{ ...tdTot, textAlign: 'center', color: '#888' }}>{show(prevTot(year - 1))}</td>
+            <td style={{ ...tdTot, textAlign: 'center', color: '#4a3b24' }}><span role="button" tabIndex={0} title={'See every event booked in ' + year} onClick={() => setPop(-1)} onKeyDown={e => { if (e.key === 'Enter') setPop(-1); }} style={{ cursor: 'pointer', borderBottom: '1px dotted #886c44', padding: '0 4px' }}>{show(curTot)}</span></td>
+            <td style={{ ...tdTot, textAlign: 'center', color: diffColor(curTot, prevTot(year - 1)) }}>{diff(curTot, prevTot(year - 1))}</td>
           </tr>
           {/* Rehearsals are only known as a yearly total (BOOKED_REHEARSALS), so these rows show "—" for other years and when a type is picked. */}
           {(() => {
