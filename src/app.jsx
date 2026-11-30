@@ -18460,7 +18460,6 @@ function AdminView({ navigate }) {
     { title: 'Finance', items: [
       { label: 'Financial Overview', view: 'financial-overview', icon: trendIcon },
       { label: "Treasurer's Payment Records", view: 'treasurer', icon: dollarIcon },
-      { label: 'Website Payments', view: 'website-payments', icon: cashIcon, financeOnly: true },
       { label: 'Reimbursements', view: 'financials', icon: checkIcon },
       { label: 'Office Cash Flow', view: 'office-cash-flow', icon: cashIcon },
       { label: 'Operational Budgets', view: 'operational-budgets', icon: cashIcon, financeOnly: true },
