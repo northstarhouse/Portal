@@ -1154,8 +1154,11 @@ function AvailabilityStats({ clients, year, title }) {
             const ys = [year - 2, year - 1, year];
             // The yearly number from the venue team is HoneyBook only, so bookings that exist only in the Portal (no HoneyBook import) are added on top: their invoice total, refundable deposit included.
             const portalOnly = y => { const list = clients.filter(c => !c.hb && c.total > 0 && String(c.eventDate || '').slice(0, 4) === String(y)); return { n: list.length, dollars: list.reduce((t, c) => t + c.total, 0) / 100 }; };
-            const rev = y => typeFilter === 'all' && BOOKED_REVENUE[y] != null ? BOOKED_REVENUE[y] + portalOnly(y).dollars : null;
-            const revTip = y => rev(y) == null ? undefined : 'HoneyBook ' + '$' + BOOKED_REVENUE[y].toLocaleString('en-US') + ' + Portal-only bookings $' + Math.round(portalOnly(y).dollars).toLocaleString('en-US') + ' (' + portalOnly(y).n + ')';
+            // The current and coming years have no fixed number: they are the live total of every booking's invoice (HoneyBook and Portal), so they change as bookings and payments change.
+            const liveYear = y => BOOKED_REVENUE[y] == null && y >= new Date().getFullYear();
+            const liveAll = y => { const list = clients.filter(c => c.total > 0 && String(c.eventDate || '').slice(0, 4) === String(y)); return { n: list.length, dollars: list.reduce((t, c) => t + c.total, 0) / 100 }; };
+            const rev = y => typeFilter !== 'all' ? null : BOOKED_REVENUE[y] != null ? BOOKED_REVENUE[y] + portalOnly(y).dollars : liveYear(y) && liveAll(y).n > 0 ? liveAll(y).dollars : null;
+            const revTip = y => rev(y) == null ? undefined : liveYear(y) ? 'All ' + y + ' bookings so far (' + liveAll(y).n + '), invoice totals with refundable deposits. Updates as bookings change.' : 'HoneyBook ' + '$' + BOOKED_REVENUE[y].toLocaleString('en-US') + ' + Portal-only bookings $' + Math.round(portalOnly(y).dollars).toLocaleString('en-US') + ' (' + portalOnly(y).n + ')';
             const usd = v => v == null ? null : '$' + Math.round(v).toLocaleString('en-US');
             const revUp = rev(year) != null && rev(year - 1) != null ? rev(year) >= rev(year - 1) : null;
             const revRow = ys.some(y => rev(y) != null) ? <tr>
