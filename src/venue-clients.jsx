@@ -1214,16 +1214,16 @@ const BOOKED_FIXED_TYPES = { 2024: {
   Other:             [0, 0, 0, 0, 2, 0, 1, 0, 0, 0, 0, 0],
 }, 2026: {
   Weddings:          [0, 0, 0, 2, 8, 5, 0, 0, 5, 4, 1, 0],
-  'Private parties': [0, 1, 0, 1, 0, 2, 1, 1, 0, 0, 1, 0],
+  'Private parties': [1, 2, 0, 1, 0, 2, 1, 1, 0, 0, 1, 0], // includes the two "Other" events, which were private events
   Nonprofit:         [0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 0],
   Concerts:          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  Other:             [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  Other:             [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
 }, 2025: {
   Weddings:          [0, 0, 0, 1, 7, 6, 2, 1, 5, 4, 1, 0],
-  'Private parties': [0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 1],
+  'Private parties': [0, 0, 0, 0, 0, 2, 2, 0, 1, 0, 0, 1], // includes the two "Other" events, which were private events
   Nonprofit:         [0, 0, 0, 0, 2, 1, 0, 1, 1, 0, 0, 0],
   Concerts:          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  Other:             [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0],
+  Other:             [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
 } };
 // Which of those rows a Portal event type belongs to.
 const typeBucket = t => /wedding/i.test(t) ? 'Weddings' : /non[- ]?profit/i.test(t) ? 'Nonprofit' : /concert/i.test(t) ? 'Concerts' : /private|party/i.test(t) ? 'Private parties' : 'Other';
@@ -1231,9 +1231,9 @@ const typeBucket = t => /wedding/i.test(t) ? 'Weddings' : /non[- ]?profit/i.test
 // Rental revenue per year, including the refundable deposits (from the venue team). Shown under the Year row for the years listed.
 const BOOKED_REVENUE = { 2025: 143829, 2026: 150642 };
 const REHEARSALS = '__rehearsals__'; // the event-type drop-down value for the rehearsals view
-const BOOKED_REHEARSALS = { 2024: 7, 2026: 5 };
+const BOOKED_REHEARSALS = { 2024: 7, 2025: 8, 2026: 5 };
 // Rehearsals by month where known (shown in a month's list as "plus N rehearsals"). January to December.
-const BOOKED_REHEARSALS_MONTHLY = { 2026: [0, 0, 0, 0, 1, 2, 0, 0, 0, 1, 1, 0] };
+const BOOKED_REHEARSALS_MONTHLY = { 2025: [0, 0, 0, 0, 1, 2, 0, 0, 1, 3, 1, 0], 2026: [0, 0, 0, 0, 1, 2, 0, 0, 0, 1, 1, 0] };
 const BOOKED_GOAL_YEAR = 2026; // each month's goal for the live year is that month's number here: meet it or go over it
 const BOOKED_LIVE_YEAR = 2027; // counted live from the Portal's booked events
 const BOOKED_SINCE = '2026-09-01'; // the "Events booked" count starts here: when the Portal replaced HoneyBook
