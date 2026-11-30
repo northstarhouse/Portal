@@ -1,3 +1,4 @@
+-- Also: a paid booking never expires, so its agreement can still be linked/countersigned after the signing deadline.
 -- Staff can waive one client's signature on a sent agreement (for example, only one of two clients needs to sign).
 -- The contract text is not touched and nothing is resent: the person is marked "waived" with a reason in the audit history,
 -- their signing link stops working, and the venue can countersign once every other client has signed.
@@ -128,7 +129,7 @@ begin
   end loop;
   insert into venue_agreement_events(version_id,action,actor,detail) values(vid,'issued',actor,jsonb_build_object('document_hash',hashtext,'change_summary',v.change_summary));
  elsif p_action='link' then
-  if v.status not in ('pending','completed','superseded') or (v.status='pending' and v.expires_at<=now()) then raise exception 'This agreement is no longer open for signing. Create a new version.'; end if;
+  if v.status not in ('pending','completed','superseded') or (v.status='pending' and v.expires_at<=now() and not public.venue_response_paid(v.response_id)) then raise exception 'This agreement is no longer open for signing. Create a new version.'; end if;
   select * into s from venue_agreement_signers where id=(p_data->>'signer_id')::uuid and version_id=vid for update;
   if not found or s.status in ('declined','waived') then raise exception 'Signer not available.'; end if;
   update venue_agreement_signers set token_hash=p_data->>'hash' where id=s.id;

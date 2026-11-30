@@ -16388,7 +16388,8 @@ function FormBuilderView({ navigate }) {
     var inHidden = formView === 'hidden';
     var pool = (inHidden ? hiddenForms : visibleForms).filter(function(fm) { return formCategory === 'All' || fm.category === formCategory; });
     emptyText = inHidden ? 'Nothing hidden.' : 'No forms match.';
-    rows = pool.filter(function(fm) { return !q || (fm.title || '').toLowerCase().indexOf(q) !== -1; }).map(function(fm) {
+    // Most used first (most responses); forms with the same count stay newest first.
+    rows = pool.filter(function(fm) { return !q || (fm.title || '').toLowerCase().indexOf(q) !== -1; }).sort(function(a, b) { return (b.nsh_form_responses || []).length - (a.nsh_form_responses || []).length; }).map(function(fm) {
       var responses = fm.nsh_form_responses || [];
       var menu = [
         { label: '🖨  Print blank form', onClick: function() { printForm(fm); } },
