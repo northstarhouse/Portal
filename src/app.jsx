@@ -1719,7 +1719,7 @@ function EventsView({ navigate, initialTab }) {
     // Real website ticket sales -- may not exist yet on installs that haven't
     // run the ticketing migration, so a failure here just means "no ticket
     // data to show" rather than a broken page (same handling as WebsitePaymentsView).
-    fetch(SUPABASE_URL + '/rest/v1/ticket_orders?status=eq.completed&select=event_title,event_slug,event_date,kind,quantity,amount,paypal_fee,net_amount&limit=5000', {
+    fetch(SUPABASE_URL + '/rest/v1/ticket_orders?status=eq.completed&select=id,created_at,buyer_name,buyer_email,buyer_phone,answers,event_title,event_slug,event_date,kind,quantity,amount,paypal_fee,net_amount&limit=5000', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(rows) {
       setTicketOrders(Array.isArray(rows) ? rows : []);
@@ -1974,6 +1974,7 @@ function EventsView({ navigate, initialTab }) {
       if (!name) return;
       if (/commemorative brick/i.test(name)) return; // brick sales are not events
       var b = ensure(name);
+      (b.guestOrders = b.guestOrders || []).push(o); // for the Guest List at the bottom of the event
       b.date = b.date || o.event_date || null;
       // Per-date split, for multi-night shows (e.g. Fri + Sat) that share a card.
       var dk = o.event_date || '';
@@ -2812,7 +2813,7 @@ function EventsView({ navigate, initialTab }) {
                 })}
               </div>
 
-              <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, padding: '16px 18px' }}>
+              <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, padding: '16px 18px', marginBottom: 20 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', marginBottom: 10 }}>Expenses & Reimbursements</div>
                 {c.expenseRows.length === 0 ? <div style={{ fontSize: 12, color: '#aaa' }}>No expenses logged yet.</div> : c.expenseRows.map(function(b, i) {
                   var who = b.purchased_by || b.volunteer_name;
@@ -2828,6 +2829,52 @@ function EventsView({ navigate, initialTab }) {
                   );
                 })}
               </div>
+
+              {(function() {
+                // Everyone with tickets or an RSVP for this event, from the website orders.
+                var orders = (c.guestOrders || []).slice().sort(function(a, b) { return String(a.buyer_name || '').localeCompare(String(b.buyer_name || '')); });
+                var multiDate = Object.keys(c.ticketByDate || {}).length > 1;
+                var total = orders.reduce(function(sum, o) { return sum + (Number(o.quantity) || 0); }, 0);
+                var typeOf = function(o) { return o.kind === 'rsvp' ? 'RSVP' : (Number(o.amount) > 0 ? 'Ticket' : 'Free'); };
+                function downloadCsv() {
+                  var q = function(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+                  var lines = [['Name', 'Guests', 'Type', 'Date', 'Email', 'Phone', 'Team name', 'Captain'].map(q).join(',')].concat(orders.map(function(o) {
+                    var a = o.answers || {};
+                    return [o.buyer_name, o.quantity, typeOf(o), o.event_date, o.buyer_email, o.buyer_phone, a.team_name, a.captain].map(q).join(',');
+                  }));
+                  var blob = new Blob([lines.join('\r\n')], { type: 'text/csv' });
+                  var url = URL.createObjectURL(blob); var a2 = document.createElement('a');
+                  a2.href = url; a2.download = 'guest-list-' + String(c.name || 'event').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv'; a2.click(); URL.revokeObjectURL(url);
+                }
+                return (
+                  <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, padding: '16px 18px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>Guest List{orders.length > 0 && <span style={{ fontWeight: 400, color: '#999', marginLeft: 8 }}>{total} {total === 1 ? 'guest' : 'guests'} · {orders.length} {orders.length === 1 ? 'order' : 'orders'}</span>}</div>
+                      {orders.length > 0 && <button onClick={downloadCsv} style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '3px 12px', fontSize: 11, fontWeight: 500, color: gold, cursor: 'pointer' }}>Download CSV</button>}
+                    </div>
+                    {orders.length === 0 ? <div style={{ fontSize: 12, color: '#aaa' }}>No tickets or RSVPs yet.</div> : orders.map(function(o, i) {
+                      var a = o.answers && typeof o.answers === 'object' ? o.answers : null;
+                      var team = a && (a.team_name || a.captain) ? [a.team_name && ('Team: ' + a.team_name), a.captain && ('Captain: ' + a.captain)].filter(Boolean).join(' · ') : '';
+                      var teamMissing = a && (!a.team_name || !a.captain);
+                      return (
+                        <div key={o.id || i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '7px 0', borderBottom: '0.5px solid #f5f1eb' }}>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 600 }}>{o.buyer_name || '(no name)'}</div>
+                            <div style={{ fontSize: 11, color: '#999', marginTop: 1, wordBreak: 'break-word' }}>{[o.buyer_email, o.buyer_phone].filter(Boolean).join(' · ')}</div>
+                            {team && <div style={{ fontSize: 11, color: gold, marginTop: 1 }}>{team}</div>}
+                            {teamMissing && <div style={{ fontSize: 11, color: '#b36b00', marginTop: 1 }}>{a.team_name || a.captain ? 'Still needs ' + (a.team_name ? 'a captain' : 'a team name') : 'Team name and captain still needed'}</div>}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, fontSize: 12 }}>
+                            {multiDate && o.event_date && <span style={{ color: '#999' }}>{o.event_date}</span>}
+                            <span style={{ fontSize: 10, border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '1px 8px', color: gold, textTransform: 'uppercase', letterSpacing: 0.3 }}>{typeOf(o)}</span>
+                            <span style={{ fontWeight: 600, color: '#2a2a2a', minWidth: 28, textAlign: 'right' }}>× {o.quantity}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           );
         })() : (
