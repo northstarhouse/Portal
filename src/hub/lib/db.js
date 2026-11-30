@@ -708,6 +708,7 @@ export async function fetchMergedEventCards() {
     b.status = r.status || null;
     // how the flyer sits in the card (set with "Adjust flyer"); kept in the committee event's website settings
     b.committee_id = r.id;
+    b.expected_guests = parseInt((String(r.expected_attendance || '').match(/\d+/) || [])[0], 10) || null; // Expected attendance (event details) is the "/50" in the tickets tag
     b.website = r.website && typeof r.website === 'object' ? r.website : {};
     if (!b.date && r.date) b.date = toIsoDate(r.date);
     if (r.hidden) b.hidden = true; // staff chose to hide this event from the cards
@@ -719,7 +720,7 @@ export async function fetchMergedEventCards() {
     const se = (b.site_event_id && site.find(x => x.id === b.site_event_id)) || site.find(x => keyOf(x.title) === keyOf(b.name));
     b.sold_out = !!(se && se.sold_out);
     // tickets sold and how many there are ("13/50 tickets"); capacity is blank when the website event has no limit
-    b.ticket_cap = b.max_guests || (se && se.ticket_capacity > 0 ? Number(se.ticket_capacity) : null); // the Max guests set on the Event Overview wins over the website event's limit
+    b.ticket_cap = b.expected_guests || b.max_guests || (se && se.ticket_capacity > 0 ? Number(se.ticket_capacity) : null); // the event's Expected attendance first, then a Max guests, then the website event's limit
     b.ticketed = !!(se && se.registration_type === 'TICKETING') || (b.ticket_qty || 0) > 0 || !!b.max_guests;
   });
   return Object.values(byKey).filter(c => !c.hidden);

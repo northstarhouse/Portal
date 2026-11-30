@@ -1688,6 +1688,15 @@ function EventsView({ navigate, initialTab }) {
   var [savingExpenseEdit, setSavingExpenseEdit] = useState(false);
   var [overviewCards, setOverviewCards] = useState(null);
   var [selectedEvent, setSelectedEvent] = useState(null);
+  // Venue rentals by date, so an event can show when a rental is booked the same day (Venue Rentals and Event Overviews read each other).
+  var [venueByDate, setVenueByDate] = useState({});
+  useEffect(function() {
+    var d = new Date(); var key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    fetch(SUPABASE_URL + '/rest/v1/venue_inquiries?select=name,event_type,event_date,status&status=neq.Archive&event_date=gte.' + key, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.ok ? r.json() : []; })
+      .then(function(rows) { var m = {}; (Array.isArray(rows) ? rows : []).forEach(function(r) { if (r.event_date) (m[String(r.event_date).slice(0, 10)] = m[String(r.event_date).slice(0, 10)] || []).push(r); }); setVenueByDate(m); })
+      .catch(function() {});
+  }, []);
   var [showNewEvent, setShowNewEvent] = useState(false);
   var [newEventForm, setNewEventForm] = useState({ name: '', date: todayStr });
   var [savingNewEvent, setSavingNewEvent] = useState(false);
@@ -2010,6 +2019,8 @@ function EventsView({ navigate, initialTab }) {
       if (!b.date && r.date) b.date = r.date;
       b.status = r.status || null;
       if (r.site_event_id) b.siteEventId = r.site_event_id;
+      var expectedGuests = parseInt((String(r.expected_attendance || '').match(/\d+/) || [])[0], 10); // Expected attendance (event details) is the "/50" in the tickets tag
+      if (expectedGuests > 0) b.maxGuests = expectedGuests;
     });
     // Sold out on the website: matched by the connected website event, else by title.
     Object.keys(byKey).forEach(function(k) {
@@ -2690,6 +2701,11 @@ function EventsView({ navigate, initialTab }) {
                 <div style={{ flex: 1, minWidth: 240, padding: '18px 20px' }}>
                   <div style={{ fontSize: 18, fontWeight: 600, color: '#2a2a2a' }}>{c.name}</div>
                   <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>{dateStr}</div>
+                  {c.date && (venueByDate[String(c.date).slice(0, 10)] || []).length > 0 && (
+                    <div style={{ fontSize: 12, color: '#b36b00', marginTop: 6 }}>
+                      Venue rental booked the same day: {(venueByDate[String(c.date).slice(0, 10)] || []).map(function(v) { return (v.name || 'a client') + (v.event_type ? ' (' + v.event_type + ')' : ''); }).join(', ')}
+                    </div>
+                  )}
                   {c.link && <a href={c.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, color: gold, textDecoration: 'none', marginTop: 4, display: 'inline-block' }}>Event details ↗</a>}
                   <RsvpPanel eventName={c.name} onSaved={function(patch) {
                     setOverviewCards(function(prev) {
@@ -2698,15 +2714,6 @@ function EventsView({ navigate, initialTab }) {
                       return found ? next : next.concat([Object.assign({ event_name: c.name }, patch)]);
                     });
                   }} />
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 12, color: '#555', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 600 }}>Max guests</span>
-                    <input key={c.name + ':' + (c.maxGuests || '')} type="number" min="0" defaultValue={c.maxGuests || ''} placeholder="No limit"
-                      onBlur={function(e) { var v = parseInt(e.target.value, 10); var next = v > 0 ? v : null; if (next !== (c.maxGuests || null)) upsertCardMeta(c.name, { max_guests: next }); }}
-                      onKeyDown={function(e) { if (e.key === 'Enter') e.target.blur(); }}
-                      style={{ width: 90, padding: '4px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12, fontFamily: 'inherit' }} />
-                    {c.maxGuests ? <span style={{ fontSize: 10, border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '1px 8px', color: gold, textTransform: 'uppercase', letterSpacing: 0.3 }}>{(c.rsvpOnly ? c.rsvpQty : c.ticketQty) + '/' + c.maxGuests} {c.rsvpOnly ? 'RSVPs' : 'tickets'}</span> : null}
-                    <span style={{ color: '#aaa', fontSize: 11 }}>Shows on the event card. It does not limit ticket sales.</span>
-                  </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}>
                     {c.rsvpOnly
                       ? <StatCard label="RSVPs" value={String(c.rsvpQty)} sub="no ticket sales" />

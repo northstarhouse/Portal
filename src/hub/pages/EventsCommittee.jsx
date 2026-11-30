@@ -552,7 +552,6 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                 ? <a className="btn-ghost" href={/^https?:/i.test(ev.website.page_url) ? ev.website.page_url : 'https://' + ev.website.page_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: 12, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }}>View on Website</a>
                 : <button className="btn-ghost" style={{ fontSize: 12, whiteSpace: 'nowrap' }} title="Add the link to this event on the website" onClick={() => { const v = window.prompt('Paste the link to this event on the website (it is also used in the Chamber email):', ''); if (v && v.trim()) onUpdate(x => ({ ...x, website: { ...(x.website || {}), page_url: v.trim() } })); }}>View on Website</button>}
               <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => setBasicsOpen(v => !v)}>{basicsOpen ? 'Close' : 'Edit'}</button>
-              {onDelete && basicsOpen && <button className="btn-ghost" style={{ fontSize: 12, color: '#a04545' }} onClick={onDelete}>Delete</button>}
             </div>
             <button className="btn-gold" style={{ fontSize: 12, padding: '8px 14px' }} onClick={() => setEmailPanelOpen(o => !o)}>✉ Email update to committee</button>
             </div>
@@ -590,6 +589,9 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
             <button className="btn-ghost" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => setBasicsOpen(false)}>Close</button>
           </div>
           <PreplanningTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} onRsvpChange={setRsvpOnly} autoEdit onClose={() => setBasicsOpen(false)} />
+          {onDelete && <div style={{ marginTop: 22, paddingTop: 12, borderTop: '0.5px solid var(--border-light)', display: 'flex', justifyContent: 'flex-end' }}>
+            <button className="btn-ghost" style={{ fontSize: 11, color: '#a04545', padding: '4px 12px' }} onClick={onDelete}>Delete this event</button>
+          </div>}
         </div>
       )}
 
@@ -1637,7 +1639,6 @@ function EventBasicsView({ f, ev, rsvp }) {
       {row('Date and time', when, true)}
       {row('Location', f.locName, true)}
       {row('Address', f.locAddr, true)}
-      {row('Spaces used', (f.spaces || []).join(', '))}
 
       <div style={group}>Website</div>
       {row('Web address', f.slug)}
@@ -1877,16 +1878,6 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
           )}
           <label style={lab}>Location *<input style={inp} value={f.locName} onChange={e => set('locName', e.target.value)} /></label>
           <label style={lab}>Address *<input style={inp} value={f.locAddr} onChange={e => set('locAddr', e.target.value)} /></label>
-          <div style={lab}>Spaces used
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 18px', margin: '4px 0 6px' }}>
-              {NSH_SPACES.concat((f.spaces || []).filter(x => !NSH_SPACES.includes(x))).map(sp => (
-                <label key={sp} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 400, color: '#2a2a2a', textTransform: 'none', letterSpacing: 0, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={(f.spaces || []).includes(sp)} onChange={() => setF(o => ({ ...o, spaces: (o.spaces || []).includes(sp) ? o.spaces.filter(x => x !== sp) : [...(o.spaces || []), sp] }))} style={{ accentColor: '#886c44' }} /> {sp}
-                </label>
-              ))}
-            </div>
-            <input style={inp} placeholder="Another space… (press Enter to add)" onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); const t = e.target.value.trim(); if (t) { setF(o => ({ ...o, spaces: (o.spaces || []).includes(t) ? o.spaces : [...(o.spaces || []), t] })); e.target.value = ''; } } }} />
-          </div>
 
           <div style={head}>Tickets</div>
           <label style={lab}>Does this event sell tickets?

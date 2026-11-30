@@ -363,6 +363,22 @@ Deno.serve(async (req) => {
       }
       for (const [, w] of want) if (w && w.date >= today) held.add(w.date);
       for (const [, w] of planWant) if (w.date >= today) held.add(w.date);
+      // Events on Event Overviews (the Events Committee list) and published website events block the rental calendar too,
+      // so nobody can book the venue on a day an event is already happening.
+      const pacificDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+      let eventDays = 0;
+      const committee = (await rest(`events_committee?select=date,status,hidden&date=gte.${today}`).catch(() => [])) || [];
+      for (const e of committee) {
+        if (!e.date || e.hidden || String(e.status || "").toLowerCase() === "cancelled") continue;
+        held.add(String(e.date).slice(0, 10)); eventDays++;
+      }
+      const siteEvents = (await rest(`site_events?select=start_at,date_tbd&status=eq.published&start_at=gte.${today}T00:00:00Z`).catch(() => [])) || [];
+      for (const e of siteEvents) {
+        if (e.date_tbd || !e.start_at) continue;
+        const d = pacificDay(e.start_at);
+        if (d >= today) { held.add(d); eventDays++; }
+      }
+      avail.event_days = eventDays;
       avail.held = held.size;
       if (!dry) await rest(`site_content?on_conflict=page_key`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ page_key: "bookingHeldDates", content: { dates: [...held].sort(), syncedAt: stamp() } }) });
     } catch (e) { avail.error = String(e); }
