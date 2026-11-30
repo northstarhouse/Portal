@@ -1057,11 +1057,15 @@ function AvailabilityStats({ clients, year, title }) {
   const [typeFilter, setTypeFilter] = React.useState('all'); // 'all' = every event type
   const [pop, setPop] = React.useState(null); // month number whose booked events are open in the popup (-1 = the whole year)
   const typeNames = [...new Set(clients.map(c => c.type).filter(Boolean))].sort((a, b) => (a === 'Wedding' ? -1 : b === 'Wedding' ? 1 : a.localeCompare(b)));
+  // Always offer Nonprofit (matches any nonprofit-type event) and Rehearsals (counts only, from the venue team's yearly numbers).
+  const typeOptions = typeNames.some(t => typeBucket(t) === 'Nonprofit') ? typeNames : [...typeNames, 'Nonprofit'];
+  const isReh = typeFilter === REHEARSALS;
+  const typeMatch = c => typeFilter === 'all' || c.type === typeFilter || (typeFilter === 'Nonprofit' && typeBucket(c.type || '') === 'Nonprofit');
   // Every booked day -> the earliest date it was booked (when the pre-booking came in), or null if unknown.
   const booked = {};
   clients.forEach(c => {
     if (!c.eventDate || c.eventDate < '2000') return;
-    if (typeFilter !== 'all' && c.type !== typeFilter) return;
+    if (!typeMatch(c)) return;
     const madeOn = String(c.sub?.created_at || '').slice(0, 10) || null;
     let d = c.eventDate, guard = 0;
     const end = c.eventEnd && c.eventEnd >= c.eventDate ? c.eventEnd : c.eventDate;
@@ -1096,24 +1100,26 @@ function AvailabilityStats({ clients, year, title }) {
       <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#4a4742', display: 'flex', alignItems: 'center', gap: 12 }}><StatStar />{title}</div>
       <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label="Event type" style={{ border: '1px solid #886c44', borderRadius: 999, padding: '4px 12px', fontSize: 12, fontWeight: 600, color: '#886c44', background: '#fff', fontFamily: 'inherit', cursor: 'pointer' }}>
         <option value="all">All events</option>
-        {typeNames.map(t => <option key={t} value={t}>{t}</option>)}
+        {typeOptions.map(t => <option key={t} value={t}>{t}</option>)}
+        <option value={REHEARSALS}>Rehearsals</option>
       </select>
     </div>
     {(() => {
       // The two earlier years come from the venue team's yearly numbers when we have them (BOOKED_FIXED), otherwise from the portal's bookings.
-      const eventsIn = (y, m) => clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
+      const eventsIn = (y, m) => clients.filter(c => typeMatch(c) && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
       // The venue team's yearly numbers do not include the Empire Club events, so those are added on top for the months they fall in.
-      const empireIn = (y, m) => clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && /^\s*empire club/i.test(c.name || '') && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
+      const empireIn = (y, m) => clients.filter(c => typeMatch(c) && /^\s*empire club/i.test(c.name || '') && String(c.eventDate || '').slice(0, 7) === y + '-' + pad(m + 1)).length;
       // null = this year's numbers are not split by type yet, so there is nothing honest to show for the chosen type.
+      const rehIn = (y, m) => BOOKED_REHEARSALS_MONTHLY[y] ? BOOKED_REHEARSALS_MONTHLY[y][m] : null;
       const fixedIn = (y, m) => typeFilter === 'all' ? BOOKED_FIXED[y][m] : BOOKED_FIXED_TYPES[y] ? BOOKED_FIXED_TYPES[y][typeBucket(typeFilter)][m] : null;
-      const prevVal = (y, r) => BOOKED_FIXED[y] ? (fixedIn(y, r.m) == null ? null : fixedIn(y, r.m) + empireIn(y, r.m)) : eventsIn(y, r.m);
+      const prevVal = (y, r) => isReh ? rehIn(y, r.m) : BOOKED_FIXED[y] ? (fixedIn(y, r.m) == null ? null : fixedIn(y, r.m) + empireIn(y, r.m)) : eventsIn(y, r.m);
       const sumOrNull = list => list.some(v => v == null) ? null : list.reduce((t, v) => t + v, 0);
-      const prevTot = y => sumOrNull(rows.map(r => prevVal(y, r)));
+      const prevTot = y => isReh ? (BOOKED_REHEARSALS[y] != null ? BOOKED_REHEARSALS[y] : null) : sumOrNull(rows.map(r => prevVal(y, r)));
       const show = v => v == null ? '—' : v;
       const diff = (a, b) => (a == null || b == null) ? <span style={{ color: '#bbb' }}>—</span> : deltaText(a - b);
       const diffColor = (a, b) => (a == null || b == null) ? '#bbb' : deltaColor(a - b);
-      const curVal = r => BOOKED_FIXED[year] ? (fixedIn(year, r.m) == null ? null : fixedIn(year, r.m) + empireIn(year, r.m)) : eventsIn(year, r.m);
-      const curTot = sumOrNull(rows.map(r => curVal(r)));
+      const curVal = r => isReh ? rehIn(year, r.m) : BOOKED_FIXED[year] ? (fixedIn(year, r.m) == null ? null : fixedIn(year, r.m) + empireIn(year, r.m)) : eventsIn(year, r.m);
+      const curTot = isReh ? (BOOKED_REHEARSALS[year] != null ? BOOKED_REHEARSALS[year] : null) : sumOrNull(rows.map(r => curVal(r)));
       const deltaText = d => <><span style={{ display: 'inline-block', width: '0.8em', textAlign: 'right' }}>{d > 0 ? '+' : d < 0 ? '−' : ''}</span><span style={{ display: 'inline-block', width: '1.4em', textAlign: 'left' }}>{Math.abs(d)}</span></>;
       const deltaColor = d => d > 0 ? '#2e7d32' : d < 0 ? '#b3261e' : '#999';
       return <div style={{ overflowX: 'auto' }}>
@@ -1146,7 +1152,15 @@ function AvailabilityStats({ clients, year, title }) {
             const yearTot = y => y === year ? curTot : prevTot(y);
             const cell = (v, y) => <td key={y} style={{ ...td, textAlign: 'center', color: y === year ? '#4a3b24' : '#888', fontSize: 14 }}>{v == null ? '—' : v}</td>;
             const ys = [year - 2, year - 1, year];
-            if (!ys.some(y => reh(y) != null)) return null;
+            const rev = y => typeFilter === 'all' && BOOKED_REVENUE[y] != null ? BOOKED_REVENUE[y] : null;
+            const usd = v => v == null ? null : '$' + Math.round(v).toLocaleString('en-US');
+            const revUp = rev(year) != null && rev(year - 1) != null ? rev(year) >= rev(year - 1) : null;
+            const revRow = ys.some(y => rev(y) != null) ? <tr>
+                <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 700, fontSize: 14 }}>Rental revenue<div style={{ fontSize: 11, fontWeight: 400, color: '#999' }}>includes refundable deposits</div></td>
+                {ys.map(y => cell(usd(rev(y)), y))}
+                <td style={{ ...td, textAlign: 'center', fontSize: 14, fontWeight: 600, color: revUp == null ? '#bbb' : revUp ? '#2e7d32' : '#b3261e' }}>{revUp == null ? '—' : (revUp ? '+' : '−') + usd(Math.abs(rev(year) - rev(year - 1)))}</td>
+              </tr> : null;
+            if (!ys.some(y => reh(y) != null)) return revRow;
             return <>
               <tr>
                 <td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 600, fontSize: 14 }}>Rehearsals</td>
@@ -1158,14 +1172,15 @@ function AvailabilityStats({ clients, year, title }) {
                 {ys.map(y => cell(reh(y) != null ? yearTot(y) + reh(y) : null, y))}
                 <td style={td} />
               </tr>
+              {revRow}
             </>;
           })()}
         </tbody>
       </table>
       </div>;
     })()}
-    {pop !== null && (() => {
-      const list = clients.filter(c => (typeFilter === 'all' || c.type === typeFilter) && c.eventDate && String(c.eventDate).slice(0, 4) === String(year) && (pop === -1 || Number(String(c.eventDate).slice(5, 7)) === pop + 1))
+    {pop !== null && !isReh && (() => {
+      const list = clients.filter(c => typeMatch(c) && c.eventDate && String(c.eventDate).slice(0, 4) === String(year) && (pop === -1 || Number(String(c.eventDate).slice(5, 7)) === pop + 1))
         .sort((a, b) => String(a.eventDate).localeCompare(String(b.eventDate)));
       const expected = pop === -1 ? rows.reduce((t, r) => t + (BOOKED_FIXED[year] ? BOOKED_FIXED[year][r.m] : 0), 0) : (BOOKED_FIXED[year] ? BOOKED_FIXED[year][pop] : list.length);
       return <div role="dialog" aria-modal="true" onClick={() => setPop(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(30,24,16,0.45)', zIndex: 2000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
@@ -1213,6 +1228,9 @@ const BOOKED_FIXED_TYPES = { 2024: {
 // Which of those rows a Portal event type belongs to.
 const typeBucket = t => /wedding/i.test(t) ? 'Weddings' : /non[- ]?profit/i.test(t) ? 'Nonprofit' : /concert/i.test(t) ? 'Concerts' : /private|party/i.test(t) ? 'Private parties' : 'Other';
 // Identifiable rehearsals per year (a yearly total only; not split by month). Shown under the Year row for the years listed here.
+// Rental revenue per year, including the refundable deposits (from the venue team). Shown under the Year row for the years listed.
+const BOOKED_REVENUE = { 2025: 143829, 2026: 150642 };
+const REHEARSALS = '__rehearsals__'; // the event-type drop-down value for the rehearsals view
 const BOOKED_REHEARSALS = { 2024: 7, 2026: 5 };
 // Rehearsals by month where known (shown in a month's list as "plus N rehearsals"). January to December.
 const BOOKED_REHEARSALS_MONTHLY = { 2026: [0, 0, 0, 0, 1, 2, 0, 0, 0, 1, 1, 0] };
