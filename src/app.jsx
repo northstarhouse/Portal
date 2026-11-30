@@ -16912,6 +16912,11 @@ function SuFormResponses({ form }) {
   function startInfoReply(r) {
     if (infoReply && infoReply.id === r.id) { setInfoReply(null); return; }
     var a = r.answers || {};
+    if (a.whm_email !== undefined || a.whm_org !== undefined) {
+      var wf = String(a.whm_contact || '').trim().split(/\s+/)[0];
+      setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Your Women's History Month event at North Star House", text: 'Hi' + (wf ? ' ' + wf : '') + ',\n\nThank you for your Women’s History Month event request' + (a.whm_what ? ' (' + String(a.whm_what).trim() + ')' : '') + '.\n\n\n\nWarmly,\nThe North Star House Team', busy: false, err: '' });
+      return;
+    }
     var first = String(a.mc_first || '').trim().split(/\s+/)[0];
     var when = new Date(r.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     var quoted = String(a.mc_message || '').trim() ? '\n\n---\nOn ' + when + ', ' + (String(a.mc_first || '').trim() || 'you') + ' wrote:\n' + String(a.mc_message).trim().split('\n').map(function(l) { return '> ' + l; }).join('\n') : '';
@@ -17521,7 +17526,7 @@ function SuFormResponses({ form }) {
                       </button>
                     </React.Fragment>
                   )}
-                  {form.id === MAIN_CONTACT_FORM_ID && (
+                  {(form.id === MAIN_CONTACT_FORM_ID || form.id === WHM_FORM_ID) && (
                     <button onClick={function() { startInfoReply(r); }} disabled={infoReplied[r.id]} title="Reply to this person from info@"
                       style={{ background: infoReplied[r.id] ? '#eef7ee' : '#fff', color: infoReplied[r.id] ? '#2e7d32' : gold, border: '1px solid ' + (infoReplied[r.id] ? '#bfe0bf' : gold), borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: infoReplied[r.id] ? 'default' : 'pointer' }}>
                       {infoReplied[r.id] ? '✓ Reply sent' : (infoReply && infoReply.id === r.id) ? 'Close reply' : 'Reply from info@'}
@@ -17574,7 +17579,7 @@ function SuFormResponses({ form }) {
                 </div>
               </div>
 
-              {form.id === MAIN_CONTACT_FORM_ID && infoReply && infoReply.id === r.id && (
+              {(form.id === MAIN_CONTACT_FORM_ID || form.id === WHM_FORM_ID) && infoReply && infoReply.id === r.id && (
                 <div style={{ background: '#faf8f4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: 14, marginBottom: 10 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Reply from info@ · edit before sending</div>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
