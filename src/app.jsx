@@ -1999,6 +1999,7 @@ function EventsView({ navigate, initialTab }) {
       b.checklist = Array.isArray(c.checklist) ? c.checklist : [];
       b.rsvpOnly = !!c.rsvp_only;
       b.marketingNA = !!c.marketing_na;
+      b.maxGuests = Number(c.max_guests) > 0 ? Number(c.max_guests) : null; // set on the event's Event Overview; shown as the "13/50 tickets" tag
     });
     // Same event list as the Events Committee page: committee-only events appear, hidden ones don't, cancelled ones are marked.
     (committeeRows || []).forEach(function(r) {
@@ -2044,6 +2045,7 @@ function EventsView({ navigate, initialTab }) {
               ? <span style={{ background: '#f0ebe2', color: gold, fontSize: 10, fontWeight: 700, padding: '1px 8px', borderRadius: 20, textTransform: 'uppercase', letterSpacing: 0.4 }}>RSVP</span>
               : <span style={{ color: '#5a8a5a', fontWeight: 600 }}>{fmt(c.earnings)}</span>}
             <span style={{ color: '#c07040', fontWeight: 600 }}>-{fmt(c.costs)}</span>
+            {(c.maxGuests || (!c.rsvpOnly && c.ticketQty > 0)) && <span style={{ marginLeft: 'auto', color: '#888', fontWeight: 600 }}>{(c.rsvpOnly ? c.rsvpQty : c.ticketQty) + (c.maxGuests ? '/' + c.maxGuests : '')} {c.rsvpOnly ? 'RSVPs' : 'tickets'}</span>}
           </div>
           {(function() {
             // The event's expenses, one line each. A cost that is a share of ticket sales shows its percentage as a tag.
@@ -2767,6 +2769,15 @@ function EventsView({ navigate, initialTab }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>Website Ticket Sales</div>
                   <a onClick={function() { navigate('website-payments'); }} style={{ fontSize: 11, color: gold, textDecoration: 'underline', cursor: 'pointer' }}>View orders ↗</a>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, fontSize: 12, color: '#555', flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 600 }}>Max guests</span>
+                  <input key={c.name + ':' + (c.maxGuests || '')} type="number" min="0" defaultValue={c.maxGuests || ''} placeholder="No limit"
+                    onBlur={function(e) { var v = parseInt(e.target.value, 10); var next = v > 0 ? v : null; if (next !== (c.maxGuests || null)) upsertCardMeta(c.name, { max_guests: next }); }}
+                    onKeyDown={function(e) { if (e.key === 'Enter') e.target.blur(); }}
+                    style={{ width: 90, padding: '4px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12, fontFamily: 'inherit' }} />
+                  {c.maxGuests ? <span style={{ fontSize: 10, border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '1px 8px', color: gold, textTransform: 'uppercase', letterSpacing: 0.3 }}>{(c.rsvpOnly ? c.rsvpQty : c.ticketQty) + '/' + c.maxGuests} {c.rsvpOnly ? 'RSVPs' : 'tickets'}</span> : null}
+                  <span style={{ color: '#aaa', fontSize: 11 }}>Shows on the event card. It does not limit ticket sales.</span>
                 </div>
                 {c.rsvpOnly ? (
                   <div style={{ fontSize: 12, color: '#777' }}>RSVP event: no tickets are sold for this one.{c.rsvpQty > 0 ? ' ' + c.rsvpQty + ' RSVPs so far.' : ''}</div>

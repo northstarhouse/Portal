@@ -692,7 +692,7 @@ export async function fetchMergedEventCards() {
   }
   (Array.isArray(cardMeta) ? cardMeta : []).forEach(r => {
     const b = ensure(r.event_name, r.event_date);
-    if (b) { b.image_url = r.image_url || null; b.rsvp_only = !!r.rsvp_only; }
+    if (b) { b.image_url = r.image_url || null; b.rsvp_only = !!r.rsvp_only; b.max_guests = Number(r.max_guests) > 0 ? Number(r.max_guests) : null; }
   });
   (Array.isArray(budget) ? budget : []).forEach(r => { const b = ensure(r.event_name); if (b) b.costs += Number(r.amount || 0); });
   (Array.isArray(earnings) ? earnings : []).forEach(r => { const b = ensure(r.event); if (b) b.earnings += Number(r.amount || 0); });
@@ -719,8 +719,8 @@ export async function fetchMergedEventCards() {
     const se = (b.site_event_id && site.find(x => x.id === b.site_event_id)) || site.find(x => keyOf(x.title) === keyOf(b.name));
     b.sold_out = !!(se && se.sold_out);
     // tickets sold and how many there are ("13/50 tickets"); capacity is blank when the website event has no limit
-    b.ticket_cap = se && se.ticket_capacity > 0 ? Number(se.ticket_capacity) : null;
-    b.ticketed = !!(se && se.registration_type === 'TICKETING') || (b.ticket_qty || 0) > 0;
+    b.ticket_cap = b.max_guests || (se && se.ticket_capacity > 0 ? Number(se.ticket_capacity) : null); // the Max guests set on the Event Overview wins over the website event's limit
+    b.ticketed = !!(se && se.registration_type === 'TICKETING') || (b.ticket_qty || 0) > 0 || !!b.max_guests;
   });
   return Object.values(byKey).filter(c => !c.hidden);
 }
