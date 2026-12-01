@@ -491,12 +491,14 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   const doneT = ev.checklist.filter(t => t.done).length + (ev.vendors.length - openNeeds.length);
   const total = ev.checklist.length + ev.vendors.length;
   // Two reminders that appear on their own and disappear once done: a flyer (until one is uploaded) and a website listing (until the event is on the website). Both are Haley's.
+  const det0 = (ev.website && ev.website.details) || {};
   const autoRows = (ev.status === 'cancelled' || ev.status === 'completed' || (ev.date && ev.date < new Date().toISOString().slice(0, 10))) ? [] : [
-    ...(flyerChecked && !flyerUrl ? [{ auto: true, key: 'auto-flyer', text: 'Make a flyer' }] : []),
-    ...(!ev.siteEventId || siteLive === false ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing' }] : []),
+    ...(!String(det0.officialName || '').trim() ? [{ auto: true, key: 'auto-official-name', text: 'Fill in the official event name', asap: true, go: 'committeenotes' }] : []),
+    ...(!String(det0.overview || '').trim() ? [{ auto: true, key: 'auto-overview', text: 'Fill in the detailed event overview', asap: true, go: 'committeenotes' }] : []),
+    ...(flyerChecked && !flyerUrl ? [{ auto: true, key: 'auto-flyer', text: 'Make a flyer', who: 'Haley Wright' }] : []),
+    ...(!ev.siteEventId || siteLive === false ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing', who: 'Haley Wright' }] : []),
   ];
-  const infoFirst = ev.checklist.filter(t => !t.done && t.id === 'get-details').map(t => ({ need: false, t })); // "Get more details" goes ahead of the flyer and website reminders
-  const cardRows = [...infoFirst, ...autoRows, ...ev.checklist.filter(t => !t.done && t.id !== 'get-details').map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
+  const cardRows = [...autoRows, ...ev.checklist.filter(t => !t.done && t.id !== 'get-details').map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
   const pct = total ? Math.round((doneT / total) * 100) : 0;
 
   // Ticket Sales and Other Earnings are two separate, non-overlapping
@@ -640,9 +642,10 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
           {ev.checklist.length + ev.vendors.length + autoRows.length === 0 ? (
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>No checklist items yet -- add some in Checklist.</div>
           ) : cardRows.map(row => row.auto ? (
-            <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
+            <div key={row.key} onClick={row.go ? () => { setExpandedSection(row.go); setTimeout(() => { const el = document.getElementById('ec-sec-' + row.go); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', cursor: row.go ? 'pointer' : 'default' }}>
               <span style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, border: '1.5px dashed var(--border)' }} />
-              <span style={{ fontSize: 13 }}>{row.text}<span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  Haley Wright</span></span>
+              <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13 }}>{row.text}{row.who ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {row.who}</span> : null}</span>
+              {row.asap && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: '#b3402a', background: '#fdecea', borderRadius: 999, padding: '2px 8px' }}>As soon as possible</span>}
             </div>
           ) : row.need ? (
             <div key={row.v.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
