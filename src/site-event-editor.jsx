@@ -72,6 +72,9 @@ export function NewSiteEventPage({ navigate, supabaseUrl, supabaseKey }) {
   // While typing a web address, keep a trailing dash so a dash can be added; it is trimmed when you leave the box.
   const slugTyping = (v) => String(v || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 80);
   const [events, setEvents] = React.useState(null);
+  // Events planned in Event Overviews that are not on the website yet: pick one to start this page from it.
+  const [planned, setPlanned] = React.useState([]);
+  const [linkId, setLinkId] = React.useState('');
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
   // B / I buttons: wrap the selected words in ** or * (click again to take it off).
   const descRef = React.useRef(null);
@@ -144,6 +147,23 @@ export function NewSiteEventPage({ navigate, supabaseUrl, supabaseKey }) {
 
   const loadEvents = React.useCallback(() => { call({ action: 'list' }).then((j) => setEvents(j.events || [])).catch(() => setEvents([])); }, []);
   React.useEffect(() => { loadEvents(); }, [loadEvents]);
+  React.useEffect(() => {
+    fetch(supabaseUrl + '/rest/v1/events_committee?select=id,name,date,start_time,end_time,description,location,pricing,ticket_tiers,website,site_event_id,status&hidden=eq.false&site_event_id=is.null&order=date.asc.nullslast', { headers: { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey } })
+      .then((r) => (r.ok ? r.json() : [])).then((rows) => setPlanned((Array.isArray(rows) ? rows : []).filter((x) => x.status !== 'cancelled' && x.status !== 'completed'))).catch(() => {});
+  }, []);
+  function startFromPlanned(id) {
+    const e = planned.find((x) => x.id === id);
+    setLinkId(id);
+    if (!e) return;
+    const w = e.website || {};
+    const hm = (t) => (String(t || '').charAt(2) === ':' ? String(t).slice(0, 5) : '');
+    const tiers = Array.isArray(e.ticket_tiers) ? e.ticket_tiers.filter((t) => t && String(t.name || '').trim()) : [];
+    const paid = w.sells_tickets === true && tiers.length > 0;
+    const desc = String(e.description || '');
+    setF({ ...blank(), title: e.name, slug: slugify(e.name), description: desc, short_description: desc.split(String.fromCharCode(10) + String.fromCharCode(10))[0].slice(0, 300), date: e.date || '', start_time: hm(e.start_time) || '18:00', end_time: hm(e.end_time), date_tbd: w.date_tbd === true, location_name: w.location_name || e.location || 'North Star House', registration_type: paid ? 'TICKETING' : 'NONE', ticket_tiers: paid ? tiers : blank().ticket_tiers });
+    setSlugTouched(false);
+    setMsg({ ok: true, text: 'Started from "' + e.name + '". Add the photo and check the details, then save.' });
+  }
   // Sent here from a form (e.g. Women's History Month 'Create event page'): open that draft for editing.
   React.useEffect(() => {
     let id = ''; try { id = sessionStorage.getItem('nsh-edit-site-event') || ''; sessionStorage.removeItem('nsh-edit-site-event'); } catch (e) {}
@@ -181,6 +201,10 @@ export function NewSiteEventPage({ navigate, supabaseUrl, supabaseKey }) {
     call({ action: 'save', event: { ...f, status } })
       .then((j) => {
         setF((o) => ({ ...o, id: j.event.id, status: j.event.status || status }));
+        if (linkId && j.event && j.event.id) {
+          fetch(supabaseUrl + '/rest/v1/events_committee?id=eq.' + linkId, { method: 'PATCH', headers: { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ site_event_id: j.event.id }) }).catch(() => {});
+          setPlanned((l) => l.filter((x) => x.id !== linkId)); setLinkId('');
+        }
         setMsg({ ok: true, text: status === 'published' ? (f.status === 'published' ? 'Changes saved. They are on the website' + (j.refreshed ? '.' : ' (the site can take a few minutes to show them).') : 'Published. It is on the website' + (j.refreshed ? '.' : ' (the site can take a few minutes to show it).')) : (f.status === 'published' ? 'Saved.' : 'Saved as a draft. It is not on the website yet.') });
         loadEvents();
       })
@@ -192,6 +216,17 @@ export function NewSiteEventPage({ navigate, supabaseUrl, supabaseKey }) {
   return (
     <div style={{ maxWidth: 760 }}>
       <div style={{ fontSize: 13, color: '#888', marginBottom: 16 }}>Add an event to the website. It saves as a draft first, so nothing is public until you press Publish. When an event ends it comes off the website by itself.</div>
+
+      {!f.id && planned.length > 0 && (
+        <div style={card}>
+          <div style={heading}>Start from a planned event</div>
+          <select style={{ ...input, appearance: 'auto' }} value={linkId} onChange={(e) => startFromPlanned(e.target.value)}>
+            <option value="">Choose an event from Event Overviews (optional)…</option>
+            {planned.map((x) => <option key={x.id} value={x.id}>{x.name}{x.date ? ' · ' + x.date : ''}</option>)}
+          </select>
+          <div style={{ fontSize: 11, color: '#aaa', marginTop: 6 }}>Fills in the title, date, times, description, location and tickets from the planned event, and connects the two when you save.</div>
+        </div>
+      )}
 
       <div style={card}>
         <div style={heading}>The event</div>

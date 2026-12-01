@@ -1632,13 +1632,17 @@ function EventBasicsView({ f, ev, rsvp }) {
     </div>
   );
   const when = f.dateTbd ? 'To be announced' : [f.date ? fmtDate(f.date) : '', f.startTime ? fmtTime12(f.startTime) + (f.endTime ? ' – ' + fmtTime12(f.endTime) : '') : ''].filter(Boolean).join('  ·  ');
-  const tiers = f.sells ? f.tiers.filter(t => String(t.name || '').trim()) : [];
+  const tiers = f.mode === 'paid' ? f.tiers.filter(t => String(t.name || '').trim()) : [];
+  const d = f.details || {};
+  const cost = f.mode === 'free_rsvp' ? 'Free, RSVP event' + (f.pricing && !isZeroPrice(f.pricing) ? ' (' + f.pricing + ')' : '')
+    : f.mode === 'free' ? 'Free, no RSVP needed'
+    : f.mode === 'paid' ? [tiers.map(t => t.name + ' — ' + (Number(t.price) > 0 ? '$' + t.price : 'Free') + (t.limit ? ' (max ' + t.limit + ' per order)' : '')).join('\n'), f.pricing].filter(Boolean).join('\n')
+    : priceText(f.pricing);
   return (
     <div>
       <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
-        {f.imageUrl && <img src={f.imageUrl} alt={f.imageAlt || ''} style={{ width: 150, height: 100, objectFit: 'cover', borderRadius: 10, flexShrink: 0 }} />}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontFamily: "'Cardo','Georgia',serif", fontSize: 26, fontWeight: 700, lineHeight: 1.2 }}>{f.title || empty(true)}</div>
+          <div style={{ fontFamily: "'Cardo','Georgia',serif", fontSize: 26, fontWeight: 700, lineHeight: 1.2 }}>{ev.name}</div>
           <div style={{ marginTop: 10 }}>
             <span className="badge" style={ev.siteEventId ? { background: '#e8f5e9', color: '#2e7d32' } : { background: 'var(--light)', color: 'var(--muted)' }}>{ev.siteEventId ? 'On the website' : 'Not on the website yet'}</span>
           </div>
@@ -1646,24 +1650,29 @@ function EventBasicsView({ f, ev, rsvp }) {
       </div>
 
       <div style={group}>The event</div>
-      {row('Short description', f.short, true)}
-      {row('Full description', f.desc, true)}
-      {row('Photo', f.imageUrl ? 'Chosen' : null)}
+      {row('Description', f.desc)}
+      {row('Event type', f.purpose)}
+      {row('Presented by', d.org)}
 
       <div style={group}>When and where</div>
       {row('Date and time', when, true)}
+      {row('Setup starts', d.setup)}
+      {row('Out by', d.out)}
       {row('Location', f.locName, true)}
-      {row('Address', f.locAddr, true)}
 
-      <div style={group}>Website</div>
-      {row('Web address', f.slug)}
-      {row('Tickets', rsvp ? 'RSVP only (no ticket sales)' : f.sells ? (tiers.length ? tiers.map(t => t.name + ' — ' + (Number(t.price) > 0 ? '$' + t.price : 'Free') + (t.limit ? ' (max ' + t.limit + ' per order)' : '')).join('\n') : null) : 'Not sold online', f.sells)}
-
-      <div style={group}>Planning notes (not on the website)</div>
-      {row('Event type', f.purpose)}
-      {row('Event lead', f.eventLead)}
+      <div style={group}>Cost and guests</div>
+      {row('Cost', cost)}
       {row('Expected attendance', f.expectedAttendance)}
-      {row('Pricing note', priceText(f.pricing))}
+
+      <div style={group}>Details</div>
+      {row('Food or drink', d.food)}
+      {row('Cleaning needed', d.clean)}
+      {row('Needs', d.needs)}
+
+      <div style={group}>Who to contact</div>
+      {row('Event lead', f.eventLead)}
+      {row('Contact', [d.contact, d.email, d.phone].filter(Boolean).join('  ·  '))}
+      {row('Anything else', d.extra)}
       {ev && ev.website && ev.website.page_url ? row('Website link', ev.website.page_url) : null}
     </div>
   );
@@ -1732,108 +1741,70 @@ function WebsiteLink({ ev, onUpdate, onConnected }) {
 // Admin > New Event and goes live (later pushes update the same event).
 function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
   const w = ev.website || {};
-  const slugify = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
-  // While typing a web address, keep a trailing dash so a dash can be added; it is trimmed when you leave the box.
-  const slugTyping = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 80);
+  // Event Basics: the event's details, like a form. Nothing here publishes to the website; the website event is made in
+  // Admin > New Event, which can start from this event (and the dropdown above connects the two afterwards).
   const initial = () => ({
-    pageUrl: w.page_url || '', title: w.title || ev.name || '', slug: w.slug || '', slugTouched: !!w.slug, short: w.short_description || '', desc: ev.description || '',
-    imageUrl: w.image_url || '', imageAlt: w.image_alt || '', dateTbd: w.date_tbd === true, date: ev.date || '',
+    desc: ev.description || '', dateTbd: w.date_tbd === true, date: ev.date || '',
     startTime: ev.startTime || '18:00', endTime: ev.endTime || '',
-    spaces: Array.isArray(w.spaces) ? w.spaces : [],
-    locName: w.location_name || 'North Star House', locAddr: w.location_address || '12075 Auburn Rd, Grass Valley, CA 95949, USA',
+    locName: w.location_name || ev.location || 'North Star House',
     purpose: ev.purpose || '', eventLead: ev.eventLead || '', expectedAttendance: ev.expectedAttendance || '', pricing: ev.pricing || '',
-    sells: w.sells_tickets === true, tiers: (ev.ticketTiers && ev.ticketTiers.length) ? ev.ticketTiers : [{ name: 'General Admission', price: '', limit: '' }],
+    mode: (ev.ticketTiers || []).some(t => Number(t && t.price) > 0) || w.sells_tickets === true ? 'paid' : (isZeroPrice(ev.pricing) || /^\s*free\b/i.test(String(ev.pricing || '')) ? 'free' : ''),
+    tiers: (ev.ticketTiers && ev.ticketTiers.length) ? ev.ticketTiers : [{ name: 'General Admission', price: '', limit: '' }],
+    details: { ...(w.details || {}) },
   });
   const [f, setF] = useState(initial);
-  const [picker, setPicker] = useState(false);
   const [editing, setEditing] = useState(!!autoEdit);
-  // RSVP-only events (no ticket sales) are a third choice next to the ticket options; the flag lives on the event's overview card.
+  // Free events are RSVP events by default; the flag lives on the event's overview card and keeps an RSVP form in step.
   const [rsvpSaved, setRsvpSaved] = useState(false);
-  const [rsvp, setRsvp] = useState(false);
-  useEffect(() => { let live = true; fetchEventCardMeta(ev.name).then(m => { if (live) { setRsvpSaved(!!(m && m.rsvp_only)); setRsvp(!!(m && m.rsvp_only)); } }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
   const [rsvpTick, setRsvpTick] = useState(0);
-  // RSVP only: also make sure there is an RSVP form with this event's title, date, time, description and flyer
-  // (created the first time, kept in step after that).
+  useEffect(() => { let live = true; fetchEventCardMeta(ev.name).then(m => { if (live) { const on = !!(m && m.rsvp_only); setRsvpSaved(on); if (on) setF(o => ({ ...o, mode: 'free_rsvp' })); } }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
+  const rsvp = f.mode === 'free_rsvp';
   function syncRsvpForm(form) {
-    ensureRsvpForm({ name: ev.name, title: form.title.trim(), date: form.dateTbd ? '' : form.date, startTime: form.startTime, description: form.short.trim() || form.desc, flyer: form.imageUrl })
+    ensureRsvpForm({ name: ev.name, title: ev.name, date: form.dateTbd ? '' : form.date, startTime: form.startTime, description: form.desc, flyer: '' })
       .then(r => { if (r && r.error) alert('The event is set to RSVP, but its RSVP form could not be made: ' + r.error); else setRsvpTick(n => n + 1); })
       .catch(() => alert('The event is set to RSVP, but its RSVP form could not be made. Please try again.'));
   }
   function saveRsvp(form) {
-    const name = ev.name;
-    if (rsvp === rsvpSaved) { if (rsvp) syncRsvpForm(form); return; }
-    setRsvpSaved(rsvp);
-    if (onRsvpChange) onRsvpChange(rsvp);
-    saveEventCardMeta(name, { rsvp_only: rsvp })
-      .then(() => { if (rsvp) syncRsvpForm(form); })
-      .catch(() => { setRsvpSaved(!rsvp); alert('Could not save the RSVP setting. Please try again.'); });
+    const on = form.mode === 'free_rsvp';
+    if (on === rsvpSaved) { if (on) syncRsvpForm(form); return; }
+    setRsvpSaved(on);
+    if (onRsvpChange) onRsvpChange(on);
+    saveEventCardMeta(ev.name, { rsvp_only: on })
+      .then(() => { if (on) syncRsvpForm(form); })
+      .catch(() => { setRsvpSaved(!on); alert('Could not save the RSVP setting. Please try again.'); });
   }
-  const [pushing, setPushing] = useState(false);
   const [msg, setMsg] = useState(null);
   const set = (k, v) => setF(o => ({ ...o, [k]: v }));
+  const setD = (k, v) => setF(o => ({ ...o, details: { ...o.details, [k]: v } }));
   const setTier = (i, k, v) => setF(o => ({ ...o, tiers: o.tiers.map((t, j) => j === i ? { ...t, [k]: v } : t) }));
+  const setMode = (m) => setF(o => ({ ...o, mode: m, pricing: m === 'free_rsvp' || m === 'free' ? (o.pricing && !isZeroPrice(o.pricing) && !/^\s*free\b/i.test(o.pricing) ? o.pricing : 'Free') : (isZeroPrice(o.pricing) || /^\s*free\b/i.test(String(o.pricing || '')) ? '' : o.pricing) }));
 
   // The sheet shows what is saved; follow changes made elsewhere while not editing.
   const savedKey = JSON.stringify([ev.name, ev.date, ev.startTime, ev.endTime, ev.description, ev.purpose, ev.eventLead, ev.expectedAttendance, ev.pricing, ev.ticketTiers, ev.website]);
-  useEffect(() => { if (!editing) setF(initial()); }, [savedKey, editing]);
+  useEffect(() => { if (!editing) setF(o => ({ ...initial(), mode: rsvpSaved ? 'free_rsvp' : initial().mode })); }, [savedKey, editing, rsvpSaved]);
 
-  // Turn the form into the committee event's fields.
   const toEvent = (form, base) => ({
-    // the title typed here is the WEBSITE title; the event's own name (used everywhere inside the Hub) is not changed by it
-    ...base, name: base.name || form.title.trim(), description: form.desc.trim(),
+    ...base, description: form.desc.trim(),
     purpose: form.purpose, eventLead: form.eventLead.trim(), expectedAttendance: form.expectedAttendance.trim(), pricing: form.pricing.trim(),
     date: form.dateTbd ? base.date : form.date, startTime: form.startTime, endTime: form.endTime,
-    ticketTiers: form.sells ? form.tiers.filter(t => String(t.name || '').trim()) : (base.ticketTiers || []),
-    website: {
-      ...(base.website || {}),
-      page_url: (form.pageUrl || '').trim(), title: form.title.trim() !== (base.name || '') ? form.title.trim() : '', slug: form.slug, short_description: form.short.trim(), image_url: form.imageUrl, image_alt: form.imageAlt.trim(),
-      date_tbd: form.dateTbd, location_name: form.locName.trim(), location_address: form.locAddr.trim(), sells_tickets: form.sells, spaces: form.spaces || [],
-    },
+    location: form.locName.trim(),
+    ticketTiers: form.mode === 'paid' ? form.tiers.filter(t => String(t.name || '').trim()) : (base.ticketTiers || []),
+    website: { ...(base.website || {}), date_tbd: form.dateTbd, location_name: form.locName.trim(), sells_tickets: form.mode === 'paid', details: form.details },
   });
-  const missing = form => {
-    const m = [];
-    if (!form.title.trim()) m.push('title');
-    if (!form.short.trim()) m.push('short description');
-    if (!form.desc.trim()) m.push('full description');
-    if (!form.dateTbd && !form.date) m.push('date');
-    if (!form.dateTbd && !form.startTime) m.push('start time');
-    if (!form.locName.trim()) m.push('location');
-    if (!form.locAddr.trim()) m.push('address');
-    if (form.sells && !form.tiers.some(t => String(t.name || '').trim() && String(t.price ?? '').trim() !== '')) m.push('a ticket name and price');
-    return m;
-  };
 
   function save() {
-    if (!f.title.trim()) { setMsg({ ok: false, text: 'Give the event a title first.' }); return; }
     onUpdate(e => toEvent(f, e));
     saveRsvp(f);
     setEditing(false);
     setMsg({ ok: true, text: 'Saved.' });
     if (onClose) onClose();
   }
-  async function push(form) {
-    if (pushing) return;
-    const m = missing(form);
-    if (m.length) { setMsg({ ok: false, text: 'Fill in first: ' + m.join(', ') + '.' }); return; }
-    if (!ev.siteEventId && !window.confirm('Push this event to the website? It goes live right away.')) return;
-    setPushing(true); setMsg(null);
-    saveRsvp(form);
-    try {
-      const merged = toEvent(form, ev);
-      const r = await pushCommitteeEventToWebsite(merged, { rsvp });
-      onUpdate(e => ({ ...toEvent(form, e), siteEventId: r.siteEventId }));
-      setEditing(false);
-      setMsg({ ok: true, text: r.status === 'archived' ? 'Updated. This event has ended, so it is not shown on the website.' : 'Done. The event is live on the website (it also shows in Admin > New Event).' });
-    } catch (err) {
-      setMsg({ ok: false, text: err.message || 'Could not push. Please try again.' });
-    }
-    setPushing(false);
-  }
 
   const inp = { width: '100%', boxSizing: 'border-box', padding: '9px 11px', border: '0.5px solid #d8d0c4', borderRadius: 8, fontSize: 14, fontFamily: 'inherit', background: '#fff' };
   const lab = { display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, color: '#888', marginBottom: 14 };
   const note = { fontSize: 11, color: '#aaa' };
   const head = { fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, margin: '22px 0 12px', paddingTop: 16, borderTop: '0.5px solid #f0ebe0' };
+  const d = f.details || {};
 
   return (
     <div style={{ marginBottom: 24 }}>
@@ -1841,45 +1812,27 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
       <div style={{ display: 'flex', justifyContent: 'flex-end', minHeight: 28 }}>
         {!editing && <button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setEditing(true)}>Edit</button>}
       </div>
-      {editing && <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>
-        {ev.siteEventId
-          ? 'This is the event and its website page. Fill it in here; this event is on the website, so Save and update website sends your changes live.'
-          : 'This is the event and its website page. Fill it in here; Push to website makes the event live on the website right away.'}
-      </div>}
+      {editing && <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>Everything we know about the event, like a form. This stays here; it does not go on the website. When you make the website event (Admin &gt; New Event), you can start it from this event.</div>}
 
       {!editing ? (
         <div>
-          <EventBasicsView f={f} ev={ev} rsvp={rsvpSaved} />
+          <EventBasicsView f={{ ...f, mode: rsvpSaved ? 'free_rsvp' : f.mode }} ev={ev} rsvp={rsvpSaved} />
           <RsvpPanel key={String(rsvpSaved) + rsvpTick} eventName={ev.name} hideToggle />
           {msg && <div style={{ fontSize: 12, margin: '12px 0 0', color: msg.ok ? '#2e7d32' : '#b3402a' }}>{msg.text}</div>}
-          <div style={{ marginTop: 16 }}>
-            {missing(f).length > 0 && <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Still needed before pushing: {missing(f).join(', ')}. Click Edit.</div>}
-            <button className="btn-gold" style={{ fontSize: 12, padding: '7px 14px' }} disabled={pushing || missing(f).length > 0} onClick={() => push(f)}>{pushing ? 'Pushing…' : (ev.siteEventId ? 'Update website event' : 'Push to website')}</button>
-          </div>
         </div>
       ) : (
         <div>
           <fieldset className="sheet-fieldset">
           <div style={{ ...head, marginTop: 8, borderTop: 'none', paddingTop: 0 }}>The event</div>
-          <label style={lab}>Website title * <span className="edit-only" style={note}>(what visitors see; the event's own name in the Hub stays "{ev.name}")</span><input style={inp} value={f.title} onChange={e => { const v = e.target.value; setF(o => ({ ...o, title: v, slug: o.slugTouched ? o.slug : slugify(v) })); }} placeholder="e.g. Holiday Open House" /></label>
-          <label style={lab}>Web address (the last part of the event's link)
-            <input style={inp} value={f.slug} onChange={e => setF(o => ({ ...o, slugTouched: true, slug: slugTyping(e.target.value) }))} onBlur={() => setF(o => ({ ...o, slug: slugify(o.slug) }))} placeholder="holiday-open-house" />
-            <span className="edit-only" style={note}>Letters, numbers and dashes only. It fills in from the title unless you type your own.{ev.siteEventId ? ' Changing it after the event is published breaks links people already have.' : ''}</span>
-          </label>
-          <label style={lab}>Short description (shown in lists and when shared) *<input style={inp} maxLength={300} value={f.short} onChange={e => set('short', e.target.value)} placeholder="One or two sentences" /></label>
-          <label style={lab}>Full description *<textarea rows={6} style={{ ...inp, resize: 'vertical' }} value={f.desc} onChange={e => set('desc', e.target.value)} placeholder={'Write it like an email. A blank line starts a new paragraph.\nStart a line with "- " to make a bullet list.'} /></label>
-          <div style={lab}>Photo
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              {f.imageUrl ? <img src={f.imageUrl} alt="" style={{ width: 110, height: 74, objectFit: 'cover', borderRadius: 8, border: '0.5px solid var(--border-light)' }} /> : <div style={{ width: 110, height: 74, borderRadius: 8, background: 'var(--light)', border: '0.5px solid var(--border-light)' }} />}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1 }}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button type="button" className="btn-ghost edit-only" style={{ fontSize: 12 }} onClick={() => setPicker(true)}>{f.imageUrl ? 'Change photo' : 'Choose a photo'}</button>
-                  {f.imageUrl && <button type="button" className="btn-ghost edit-only" style={{ fontSize: 12 }} onClick={() => setF(o => ({ ...o, imageUrl: '', imageAlt: '' }))}>Remove</button>}
-                  {!f.imageUrl && <span className="edit-only" style={note}>No photo? The website shows "More information to come".</span>}
-                </div>
-                <input style={inp} value={f.imageAlt} onChange={e => set('imageAlt', e.target.value)} placeholder="Describe the photo (for screen readers)" />
-              </div>
-            </div>
+          <label style={lab}>Description<textarea rows={6} style={{ ...inp, resize: 'vertical' }} value={f.desc} onChange={e => set('desc', e.target.value)} placeholder={'What is it? Write it like an email. A blank line starts a new paragraph.'} /></label>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <label style={{ ...lab, flex: '1 1 200px' }}>Event type
+              <select style={{ ...inp, appearance: 'auto' }} value={f.purpose} onChange={e => set('purpose', e.target.value)}>
+                <option value="">Select a type…</option>
+                {EVENT_PURPOSES.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </label>
+            <label style={{ ...lab, flex: '1 1 200px' }}>Presented by<input style={inp} value={d.org || ''} onChange={e => setD('org', e.target.value)} placeholder="Organization or person" /></label>
           </div>
 
           <div style={head}>When and where</div>
@@ -1888,59 +1841,65 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <label style={{ ...lab, flex: '1 1 150px' }}>Date *<input type="date" style={inp} value={f.date} onChange={e => set('date', e.target.value)} /></label>
               <label style={{ ...lab, flex: '1 1 120px' }}>Starts (Pacific time) *<input type="time" style={inp} value={f.startTime} onChange={e => set('startTime', e.target.value)} /></label>
-              <label style={{ ...lab, flex: '1 1 120px' }}>Ends (optional)<input type="time" style={inp} value={f.endTime} onChange={e => set('endTime', e.target.value)} /></label>
+              <label style={{ ...lab, flex: '1 1 120px' }}>Ends<input type="time" style={inp} value={f.endTime} onChange={e => set('endTime', e.target.value)} /></label>
             </div>
           )}
-          <label style={lab}>Location *<input style={inp} value={f.locName} onChange={e => set('locName', e.target.value)} /></label>
-          <label style={lab}>Address *<input style={inp} value={f.locAddr} onChange={e => set('locAddr', e.target.value)} /></label>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <label style={{ ...lab, flex: '1 1 150px' }}>Setup starts<input style={inp} value={d.setup || ''} onChange={e => setD('setup', e.target.value)} placeholder="e.g. 2:00 pm" /></label>
+            <label style={{ ...lab, flex: '1 1 150px' }}>Out by<input style={inp} value={d.out || ''} onChange={e => setD('out', e.target.value)} placeholder="e.g. 9:00 pm" /></label>
+          </div>
+          <label style={lab}>Location<input style={inp} value={f.locName} onChange={e => set('locName', e.target.value)} /></label>
 
-          <div style={head}>Tickets</div>
-          <label style={lab}>Does this event sell tickets?
-            <select style={{ ...inp, appearance: 'auto' }} value={rsvp ? 'rsvp' : (f.sells ? 'yes' : 'no')} onChange={e => { const v = e.target.value; setRsvp(v === 'rsvp'); set('sells', v === 'yes'); }}>
-              <option value="no">No, just list the event</option>
-              <option value="yes">Yes, sell tickets online</option>
-              <option value="rsvp">RSVP only (no ticket sales)</option>
+          <div style={head}>Cost and guests</div>
+          <label style={lab}>Cost
+            <select style={{ ...inp, appearance: 'auto' }} value={f.mode} onChange={e => setMode(e.target.value)}>
+              <option value="">Not decided yet</option>
+              <option value="free_rsvp">Free: make it an RSVP event</option>
+              <option value="free">Free: no RSVP needed</option>
+              <option value="paid">Paid: tickets or a fee</option>
             </select>
+            {f.mode === 'free_rsvp' && <span style={note}>Saving makes an RSVP form for this event (name, date and time filled in) so people can sign up.</span>}
           </label>
-          {f.sells && (
+          {f.mode === 'paid' && (
             <div style={{ marginBottom: 12 }}>
               {f.tiers.map((t, i) => (
                 <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
                   <label style={{ ...lab, flex: '2 1 160px', marginBottom: 0 }}>Ticket name<input style={inp} value={t.name || ''} onChange={e => setTier(i, 'name', e.target.value)} /></label>
                   <label style={{ ...lab, flex: '1 1 90px', marginBottom: 0 }}>Price ($)<input style={inp} inputMode="decimal" value={t.price ?? ''} onChange={e => setTier(i, 'price', e.target.value)} placeholder="0 = free" /></label>
                   <label style={{ ...lab, flex: '1 1 90px', marginBottom: 0 }}>Max per order<input style={inp} inputMode="numeric" value={t.limit ?? ''} onChange={e => setTier(i, 'limit', e.target.value)} placeholder="50" /></label>
-                  {f.tiers.length > 1 && <button type="button" className="edit-only" onClick={() => set('tiers', f.tiers.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', color: '#b3402a', fontSize: 18, cursor: 'pointer', paddingBottom: 6 }} aria-label="Remove this ticket type">×</button>}
+                  {f.tiers.length > 1 && <button type="button" onClick={() => set('tiers', f.tiers.filter((_, j) => j !== i))} style={{ background: 'none', border: 'none', color: '#b3402a', fontSize: 18, cursor: 'pointer', paddingBottom: 6 }} aria-label="Remove this ticket type">×</button>}
                 </div>
               ))}
-              <button type="button" className="btn-ghost edit-only" style={{ fontSize: 12 }} onClick={() => set('tiers', [...f.tiers, { name: '', price: '', limit: '' }])}>+ Add another ticket type</button>
+              <button type="button" className="btn-ghost" style={{ fontSize: 12 }} onClick={() => set('tiers', [...f.tiers, { name: '', price: '', limit: '' }])}>+ Add another ticket type</button>
             </div>
           )}
-
-          <div style={head}>Planning notes (not on the website)</div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <label style={{ ...lab, flex: '1 1 200px' }}>Event type
-              <select style={{ ...inp, appearance: 'auto' }} value={f.purpose} onChange={e => set('purpose', e.target.value)}>
-                <option value="">Select a type…</option>
-                {EVENT_PURPOSES.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </label>
-            <label style={{ ...lab, flex: '1 1 200px' }}>Event lead<input style={inp} value={f.eventLead} onChange={e => set('eventLead', e.target.value)} placeholder="Responsible person" /></label>
             <label style={{ ...lab, flex: '1 1 140px' }}>Expected attendance<input style={inp} value={f.expectedAttendance} onChange={e => set('expectedAttendance', e.target.value)} placeholder="e.g. 75" /></label>
+            <label style={{ ...lab, flex: '2 1 220px' }}>Price note<input style={inp} value={f.pricing} onChange={e => set('pricing', e.target.value)} placeholder="e.g. $25 adults / kids free" /></label>
           </div>
-          <label style={lab}>Pricing note<input style={inp} value={f.pricing} onChange={e => set('pricing', e.target.value)} placeholder="e.g. Free, or $25 adults / kids free" /></label>
-          <label style={lab}>Link to the event on the website<input style={inp} value={f.pageUrl || ''} onChange={e => set('pageUrl', e.target.value)} placeholder="https://northstarhouse.org/…  (used by View on Website and the Chamber email)" /></label>
 
+          <div style={head}>Details</div>
+          <label style={lab}>Food or drink<input style={inp} value={d.food || ''} onChange={e => setD('food', e.target.value)} placeholder="Who is providing it, alcohol, etc." /></label>
+          <label style={lab}>Cleaning needed<input style={inp} value={d.clean || ''} onChange={e => setD('clean', e.target.value)} /></label>
+          <label style={lab}>Needs (tables, chairs, sound, AV…)<textarea rows={3} style={{ ...inp, resize: 'vertical' }} value={d.needs || ''} onChange={e => setD('needs', e.target.value)} /></label>
+
+          <div style={head}>Who to contact</div>
+          <label style={lab}>Event lead<input style={inp} value={f.eventLead} onChange={e => set('eventLead', e.target.value)} placeholder="Responsible person" /></label>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <label style={{ ...lab, flex: '1 1 160px' }}>Contact name<input style={inp} value={d.contact || ''} onChange={e => setD('contact', e.target.value)} /></label>
+            <label style={{ ...lab, flex: '1 1 200px' }}>Email<input style={inp} value={d.email || ''} onChange={e => setD('email', e.target.value)} /></label>
+            <label style={{ ...lab, flex: '1 1 140px' }}>Phone<input style={inp} value={d.phone || ''} onChange={e => setD('phone', e.target.value)} /></label>
+          </div>
+          <label style={lab}>Anything else<textarea rows={3} style={{ ...inp, resize: 'vertical' }} value={d.extra || ''} onChange={e => setD('extra', e.target.value)} /></label>
           </fieldset>
 
           {msg && <div style={{ fontSize: 12, margin: '8px 0', color: msg.ok ? '#2e7d32' : '#b3402a' }}>{msg.text}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-            <button className="btn-gold" style={{ fontSize: 12, padding: '7px 14px' }} disabled={pushing} onClick={() => push(f)}>{pushing ? 'Pushing…' : (ev.siteEventId ? 'Save and update website' : 'Save and push to website')}</button>
-            <button className="btn-ghost" style={{ fontSize: 12, padding: '7px 14px' }} disabled={pushing} onClick={save}>Save only</button>
-            <button className="btn-ghost" style={{ fontSize: 12, padding: '7px 14px' }} disabled={pushing} onClick={() => { setF(initial()); setRsvp(rsvpSaved); setMsg(null); setEditing(false); if (onClose) onClose(); }}>Cancel</button>
+            <button className="btn-gold" style={{ fontSize: 12, padding: '7px 14px' }} onClick={save}>Save</button>
+            <button className="btn-ghost" style={{ fontSize: 12, padding: '7px 14px' }} onClick={() => { setF({ ...initial(), mode: rsvpSaved ? 'free_rsvp' : initial().mode }); setMsg(null); setEditing(false); if (onClose) onClose(); }}>Cancel</button>
           </div>
         </div>
       )}
-      {picker && <MediaPicker supabaseUrl={SITE_SUPABASE_URL} supabaseKey={SITE_SUPABASE_KEY} onPick={img => { setF(o => ({ ...o, imageUrl: img.url, imageAlt: o.imageAlt || img.alt || '' })); setPicker(false); }} onClose={() => setPicker(false)} />}
     </div>
   );
 }
