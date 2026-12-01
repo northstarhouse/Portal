@@ -11079,8 +11079,10 @@ function SponsorsView() {
   // active sponsor year: this calendar year, or next year once they've given after the party.
   var LEVEL_YEAR = String(new Date().getFullYear());
   function levelYearOf(entries) {
-    var ys = (entries || []).map(sponsorYearOf).filter(function(y) { return y && y >= LEVEL_YEAR; }).sort();
-    return ys.length ? ys[ys.length - 1] : LEVEL_YEAR;
+    // a current sponsor shows this year (or next); a past sponsor shows the last year they gave; no dates at all shows no year
+    var all = (entries || []).map(sponsorYearOf).filter(function(y) { return y; }).sort();
+    var cur = all.filter(function(y) { return y >= LEVEL_YEAR; });
+    return cur.length ? cur[cur.length - 1] : all.length ? all[all.length - 1] : LEVEL_YEAR;
   }
   function yearTotal(entries, year) {
     return (entries || []).filter(function(e) { return sponsorYearOf(e) === year; })
@@ -11764,7 +11766,7 @@ function SponsorsView() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: tier ? 10 : 0 }}>
                       <span style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#aaa', fontWeight: 600 }}>{ly} Sponsor Year Total:</span>
                       <span style={{ fontSize: 15, fontWeight: 700, color: '#2a2a2a' }}>${total.toLocaleString()}</span>
-                      {tier && <span style={{ fontSize: 11, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 20, padding: '2px 10px' }}>{tier.name}</span>}
+                      {tier && <span style={{ fontSize: 11, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 20, padding: '2px 10px' }}>{ly + ' '}{tier.name}</span>}
                     </div>
                     {prevTier && <div style={{ fontSize: 11.5, color: '#888', margin: '-4px 0 10px' }}>{LEVEL_YEAR} sponsor year: ${prevTotal.toLocaleString()} · {prevTier.name}</div>}
                     {tier && (function() {
