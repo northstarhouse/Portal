@@ -492,11 +492,20 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   const total = ev.checklist.length + ev.vendors.length;
   // Two reminders that appear on their own and disappear once done: a flyer (until one is uploaded) and a website listing (until the event is on the website). Both are Haley's.
   const det0 = (ev.website && ev.website.details) || {};
+  // Click a reminder to fill it in right there: type, press Enter. (The circle is not a check box here.)
+  const [autoEdit, setAutoEdit] = useState(null); // { key, value }
+  function saveAuto(row, value) {
+    let v = String(value || '').trim();
+    if (!v) return;
+    if (row.fill === 'page_url') { if (!/^https?:\/\//i.test(v)) v = 'https://' + v; onUpdate(e => ({ ...e, website: { ...(e.website || {}), page_url: v } })); }
+    else onUpdate(e => ({ ...e, website: { ...(e.website || {}), details: { ...((e.website || {}).details || {}), [row.fill]: v } } }));
+    setAutoEdit(null);
+  }
   const autoRows = (ev.status === 'cancelled' || ev.status === 'completed' || (ev.date && ev.date < new Date().toISOString().slice(0, 10))) ? [] : [
-    ...(!String(det0.officialName || '').trim() ? [{ auto: true, key: 'auto-official-name', text: 'Fill in the official event name', asap: true, go: 'committeenotes' }] : []),
-    ...(!String(det0.overview || '').trim() ? [{ auto: true, key: 'auto-overview', text: 'Fill in the detailed event overview', asap: true, go: 'committeenotes' }] : []),
-    ...(flyerChecked && !flyerUrl ? [{ auto: true, key: 'auto-flyer', text: 'Make a flyer', who: 'Haley Wright' }] : []),
-    ...(!ev.siteEventId || siteLive === false ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing', who: 'Haley Wright' }] : []),
+    ...(!String(det0.officialName || '').trim() ? [{ auto: true, key: 'auto-official-name', text: 'Fill in the official event name', asap: true, fill: 'officialName', hint: 'Type the official name, then press Enter' }] : []),
+    ...(!String(det0.overview || '').trim() ? [{ auto: true, key: 'auto-overview', text: 'Fill in the detailed event overview', asap: true, fill: 'overview', long: true, hint: 'Write the overview, then press Enter (Shift+Enter for a new line)' }] : []),
+    ...(flyerChecked && !flyerUrl ? [{ auto: true, key: 'auto-flyer', text: 'Make a flyer', who: 'Haley Wright', upload: true }] : []),
+    ...((!ev.siteEventId || siteLive === false) && !String((ev.website && ev.website.page_url) || '').trim() ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing', who: 'Haley Wright', fill: 'page_url', hint: 'Paste the link to the website event, then press Enter' }] : []),
   ];
   const cardRows = [...autoRows, ...ev.checklist.filter(t => !t.done && t.id !== 'get-details').map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
   const pct = total ? Math.round((doneT / total) * 100) : 0;
@@ -642,10 +651,21 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
           {ev.checklist.length + ev.vendors.length + autoRows.length === 0 ? (
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>No checklist items yet -- add some in Checklist.</div>
           ) : cardRows.map(row => row.auto ? (
-            <div key={row.key} onClick={row.go ? () => { setExpandedSection(row.go); setTimeout(() => { const el = document.getElementById('ec-sec-' + row.go); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', cursor: row.go ? 'pointer' : 'default' }}>
+            <div key={row.key} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '5px 0' }}>
               <span style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, border: '1.5px dashed var(--border)' }} />
-              <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13 }}>{row.text}{row.who ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {row.who}</span> : null}</span>
+              {row.fill
+                ? <button type="button" onClick={() => setAutoEdit(autoEdit && autoEdit.key === row.key ? null : { key: row.key, value: '' })} title="Click to fill in" style={{ flex: '1 1 0', minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, fontSize: 13, fontFamily: 'inherit', color: 'var(--text)', cursor: 'pointer' }}>{row.text}{row.who ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {row.who}</span> : null}</button>
+                : <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13 }}>{row.text}{row.who ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {row.who}</span> : null}</span>}
               {row.asap && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: '#b3402a', background: '#fdecea', borderRadius: 999, padding: '2px 8px' }}>As soon as possible</span>}
+              {row.upload && <button type="button" disabled={uploadingFlyer} onClick={() => flyerInputRef.current && flyerInputRef.current.click()} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#fff', color: 'var(--gold)', border: '1px solid var(--gold)', borderRadius: 999, cursor: 'pointer' }}>{uploadingFlyer ? 'Uploading…' : 'Upload flyer'}</button>}
+              {autoEdit && autoEdit.key === row.key && (
+                <div style={{ flexBasis: '100%', display: 'flex', gap: 6, alignItems: 'flex-start', paddingLeft: 30 }}>
+                  {row.long
+                    ? <textarea className="input" autoFocus rows={3} value={autoEdit.value} placeholder={row.hint} onChange={e => setAutoEdit({ key: row.key, value: e.target.value })} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveAuto(row, autoEdit.value); } else if (e.key === 'Escape') setAutoEdit(null); }} style={{ flex: 1, minWidth: 0, fontSize: 13, resize: 'vertical' }} />
+                    : <input className="input" autoFocus value={autoEdit.value} placeholder={row.hint} onChange={e => setAutoEdit({ key: row.key, value: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); saveAuto(row, autoEdit.value); } else if (e.key === 'Escape') setAutoEdit(null); }} style={{ flex: 1, minWidth: 0, fontSize: 13 }} />}
+                  <button type="button" className="btn-gold" disabled={!autoEdit.value.trim()} onClick={() => saveAuto(row, autoEdit.value)} style={{ fontSize: 12, padding: '5px 12px' }}>Save</button>
+                </div>
+              )}
             </div>
           ) : row.need ? (
             <div key={row.v.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
@@ -654,9 +674,9 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               {me && ['volunteer', 'activity'].includes(row.v.kind) && !(row.v.assignedIds || []).some(i => String(i) === String(me.id)) && signUpBtn(() => signUpForNeed(row.v.id))}
             </div>
           ) : ((t) => (
-            <div key={t.id} onClick={() => toggleChecklistItem(t.id)} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '5px 0', cursor: 'pointer' }}>
-              <span style={{
-                width: 20, height: 20, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            <div key={t.id} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '5px 0' }}>
+              <span role="checkbox" aria-checked={!!t.done} onClick={e => { e.stopPropagation(); toggleChecklistItem(t.id); }} style={{
+                width: 20, height: 20, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
                 background: t.done ? 'var(--text)' : (t.updates || []).length > 0 ? 'linear-gradient(90deg, var(--gold) 50%, transparent 50%)' : 'transparent',
                 border: t.done ? 'none' : (t.updates || []).length > 0 ? '1.5px solid var(--gold)' : '1.5px solid var(--border)',
               }} title={!t.done && (t.updates || []).length > 0 ? 'In progress' : undefined}>
