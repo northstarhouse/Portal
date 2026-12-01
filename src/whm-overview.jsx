@@ -5,6 +5,8 @@ import React from 'react';
 
 const GOLD = '#886c44';
 const NL = String.fromCharCode(10);
+// Tags the event with the submission it came from, so it is found by that (not by name) and can be renamed freely.
+const MARK = (id) => "From Women's History Month submission " + id;
 
 // "3pm", "2:30 pm", "14:00" -> "15:00". A bare 1-7 is read as an afternoon time. Anything else -> ''.
 function clock(t) {
@@ -47,20 +49,20 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
     const details = [['Setup starts', a.whm_setup], ['Event starts', a.whm_start], ['Out by', a.whm_out], ['Food or drink', a.whm_food], ['Cleaning needed', a.whm_clean], ['Needs', a.whm_needs], ['Tickets sold', a.whm_where], ['Contact', [a.whm_contact, a.whm_email, a.whm_phone].filter(Boolean).join(' · ')]]
       .filter((p) => p[1]).map((p) => p[0] + ': ' + p[1]).join(NL);
     const row = {
-      name, name_key: name.toLowerCase(), date: f.date || null, start_time: f.start || null, end_time: f.end || null,
+      name, date: f.date || null, start_time: f.start || null, end_time: f.end || null,
       location: 'North Star House', status: 'planning', purpose: "Women's History Month",
       description: [what, org ? 'Presented by ' + org + '.' : ''].filter(Boolean).join(NL + NL),
       expected_attendance: String(a.whm_attend || '').trim() || null, pricing: pricing || null,
-      committee_notes: details || null, hidden: false,
+      committee_notes: [MARK(r.id), details].filter(Boolean).join(NL), hidden: false,
     };
-    // One event per name: if it is already on Event Overviews, say so instead of adding a copy.
-    fetch(supabaseUrl + '/rest/v1/events_committee?select=id&name_key=eq.' + encodeURIComponent(row.name_key) + '&limit=1', { headers: H })
+    // One event per submission (found by the tag, not the name, so it can be renamed on Event Overviews without being copied).
+    fetch(supabaseUrl + '/rest/v1/events_committee?select=id&committee_notes=ilike.' + encodeURIComponent('*' + MARK(r.id) + '*') + '&limit=1', { headers: H })
       .then((res) => (res.ok ? res.json() : []))
       .then((found) => {
-        if (Array.isArray(found) && found.length) throw new Error('An event with this name is already on Event Overviews. Change the name, or edit that event there.');
+        if (Array.isArray(found) && found.length) throw new Error('This submission is already on Event Overviews. Open it there to edit or rename it.');
         return fetch(supabaseUrl + '/rest/v1/events_committee', { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
       })
-      .then((res) => { if (!res.ok) throw new Error('Could not add it to Event Overviews. Please try again.'); })
+      .then((res) => { if (!res.ok) { return res.text().then((t) => { throw new Error(/duplicate|unique/i.test(t) ? 'Another event already has that name. Change the name here, then push again.' : 'Could not add it to Event Overviews. Please try again.'); }); } })
       .then(() => {
         const note = [notes, 'Pushed to Event Overviews' + (f.date ? ' for ' + nice(f.date) : '') + ' (' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ').'].filter(Boolean).join(NL);
         return fetch(supabaseUrl + '/rest/v1/nsh_form_responses?id=eq.' + r.id, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'handled', internal_notes: note }) })
