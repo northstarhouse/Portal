@@ -513,6 +513,16 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   }
   // "Sign up" on an open item puts the signed-in person's name on it (same fields the Checklist's assign box writes).
   const me = useMe();
+  // Comments-only checklist items get a Comment button on this card; a comment is saved as an update on the item.
+  const [cardCommentFor, setCardCommentFor] = useState(null);
+  const [cardCommentText, setCardCommentText] = useState('');
+  function saveCardComment(id) {
+    const text = cardCommentText.trim();
+    if (!text) return;
+    const by = me ? (me.name || [me['First Name'], me['Last Name']].filter(Boolean).join(' ') || '') : '';
+    onUpdate(e => ({ ...e, checklist: e.checklist.map(t => t.id === id ? { ...t, updates: [...(t.updates || []), { text, at: new Date().toISOString(), ...(by ? { by } : {}) }] } : t) }));
+    setCardCommentFor(null); setCardCommentText('');
+  }
   function signUpForItem(id) {
     if (!me) return;
     onUpdate(e => ({ ...e, checklist: e.checklist.map(t => t.id === id ? { ...t, assignedIds: [me.id], people: [], assignee: volFullName(me), assigneeId: me.id } : t) }));
@@ -634,7 +644,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               {me && ['volunteer', 'activity'].includes(row.v.kind) && !(row.v.assignedIds || []).some(i => String(i) === String(me.id)) && signUpBtn(() => signUpForNeed(row.v.id))}
             </div>
           ) : ((t) => (
-            <div key={t.id} onClick={() => toggleChecklistItem(t.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', cursor: 'pointer' }}>
+            <div key={t.id} onClick={() => toggleChecklistItem(t.id)} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '6px 0', cursor: 'pointer' }}>
               <span style={{
                 width: 20, height: 20, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: t.done ? 'var(--text)' : (t.updates || []).length > 0 ? 'linear-gradient(90deg, var(--gold) 50%, transparent 50%)' : 'transparent',
@@ -651,6 +661,14 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                 ); })()}
               </span>
               {me && isOpenDuty(t) && signUpBtn(() => signUpForItem(t.id))}
+              {!t.done && t.signup === false && <button type="button" className="final-ok" title="Add a comment" onClick={e => { e.stopPropagation(); setCardCommentFor(cardCommentFor === t.id ? null : t.id); setCardCommentText(''); }} style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: cardCommentFor === t.id ? 'var(--gold)' : '#fff', color: cardCommentFor === t.id ? '#fff' : 'var(--gold)', border: '1px solid var(--gold)', borderRadius: 999, cursor: 'pointer' }}>Comment</button>}
+              {cardCommentFor === t.id && (
+                <div onClick={e => e.stopPropagation()} style={{ flexBasis: '100%', display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap', cursor: 'default' }}>
+                  <textarea className="input" autoFocus rows={2} value={cardCommentText} onChange={e => setCardCommentText(e.target.value)} placeholder="Write a comment…" onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveCardComment(t.id); }} style={{ flex: 1, minWidth: 180, fontSize: 13, resize: 'vertical' }} />
+                  <button type="button" className="btn-gold" disabled={!cardCommentText.trim()} onClick={() => saveCardComment(t.id)} style={{ fontSize: 12, padding: '6px 12px' }}>Post</button>
+                  <button type="button" className="btn-ghost" onClick={() => { setCardCommentFor(null); setCardCommentText(''); }} style={{ fontSize: 12, padding: '6px 10px' }}>Cancel</button>
+                </div>
+              )}
             </div>
           ))(row.t))}
           {(ev.checklist.length + openNeeds.length) > 0 && (
@@ -699,7 +717,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               ['Anything else needed', d.needs],
               ['Contact', [d.contact, d.email, d.phone].filter(Boolean).join(' · ')],
               ['Anything else', d.extra],
-              ['Website', ev.siteEventId && siteLive !== false ? (siteLive ? 'Live on the website' : 'Checking…') : 'Not live on the website until it is published'],
+              ['Website', ev.siteEventId && siteLive !== false ? (siteLive ? 'Live on the website' : 'Checking…') : 'Not live'],
             ];
             return (
               <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 7 }}>
@@ -1657,7 +1675,7 @@ function EventBasicsView({ f, ev, rsvp, live }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: "'Cardo','Georgia',serif", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{ev.name}</div>
           <div style={{ marginTop: 10 }}>
-            <span className="badge" style={live ? { background: '#e8f5e9', color: '#2e7d32' } : { background: 'var(--light)', color: 'var(--muted)' }}>{live ? 'Live on the website' : 'Not live on the website until it is published'}</span>
+            <span className="badge" style={live ? { background: '#e8f5e9', color: '#2e7d32' } : { background: 'var(--light)', color: 'var(--muted)' }}>{live ? 'Live on the website' : 'Not live'}</span>
           </div>
         </div>
       </div>
