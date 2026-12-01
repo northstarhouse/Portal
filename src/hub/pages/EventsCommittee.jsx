@@ -247,7 +247,7 @@ function MergeEvents({ source, targets, onClose, onDone }) {
             {preview.total === 0 ? 'Nothing to move except the card itself.' : <>These move onto <strong>{target && target.name}</strong>:<ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
               {line(preview.checklist, 'checklist items')}{line(preview.vendors, 'vendors / needs')}{line(preview.notes, 'quick notes')}{line(preview.timeline, 'day-of timeline items')}
               {line(preview.budget, 'budget lines')}{line(preview.earnings, 'earnings lines')}{line(preview.auction, 'sponsor items')}{line(preview.feedback, 'feedback entries')}{line(preview.areas, 'planning areas')}
-              {preview.committeeNotes ? <li>Committee notes (added under the other event's notes)</li> : null}
+              {preview.committeeNotes ? <li>General planning notes (added under the other event's notes)</li> : null}
             </ul></>}
             <div style={{ marginTop: 8, color: 'var(--muted)' }}>Details the other event already has are kept; blanks are filled in from this one.</div>
           </div>
@@ -395,7 +395,7 @@ PLANNING_SECTION_ICONS.sponsoritems = <svg width="16" height="16" viewBox="0 0 2
 PLANNING_SECTION_ICONS.committeenotes = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>;
 
 const PLANNING_SECTIONS = [
-  { key: 'committeenotes', title: 'Committee Notes', desc: 'Decisions and notes from committee meetings (internal, never shown on the website)' },
+  { key: 'committeenotes', title: 'General Planning Notes', desc: 'Decisions and notes from committee meetings (internal, never shown on the website)' },
   { key: 'checklist', title: 'Checklist', desc: 'Type the duties in fast, then assign and date them' },
   { key: 'attendance', title: 'Volunteers in Attendance', desc: 'Everyone assigned on the checklist, plus anyone you add' },
   { key: 'sponsoritems', title: 'Sponsor Provided Items', desc: 'Pick sponsor items to use at this event, or add new ones' },
@@ -1282,7 +1282,7 @@ function CommitteeNotes({ ev, onUpdate }) {
   if (!editing) {
     return (
       <div>
-        {(ev.committeeNotes || '').trim() ? <div style={note}>{ev.committeeNotes}</div> : <div style={{ fontSize: 13, color: 'var(--muted)' }}>No committee notes yet. Click Edit to add what the committee decided.</div>}
+        {(ev.committeeNotes || '').trim() ? <div style={note}>{ev.committeeNotes}</div> : <div style={{ fontSize: 13, color: 'var(--muted)' }}>No planning notes yet. Click Edit to add what was decided.</div>}
         <div style={{ marginTop: 10 }}><button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setEditing(true)}>Edit</button></div>
       </div>
     );

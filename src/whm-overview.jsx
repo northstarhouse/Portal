@@ -1,6 +1,6 @@
 // Women's History Month partner form (Admin > Forms): "Push to Events Overview" makes the request an event on Event Overviews
 // (the Events Committee list). It lists there for the team, and a dated event also blocks that day for venue rentals.
-// It does not put anything on the website. Private details (setup, food, cleaning, contact) go in the event's committee notes.
+// It does not put anything on the website. Private details (setup, food, cleaning, contact) go in the event's General Planning Notes.
 import React from 'react';
 
 const GOLD = '#886c44';
