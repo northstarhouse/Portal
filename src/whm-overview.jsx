@@ -54,6 +54,7 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
       description: [what, org ? 'Presented by ' + org + '.' : ''].filter(Boolean).join(NL + NL),
       expected_attendance: String(a.whm_attend || '').trim() || null, pricing: pricing || null,
       committee_notes: [MARK(r.id), details].filter(Boolean).join(NL), hidden: false, volunteers_needed: 2,
+      checklist: [{ id: 'get-details', text: 'Get more detailed information about the event', category: 'General', done: false, assignee: '', assigneeId: null, assignedIds: [], people: [], estimated: 0, actual: 0, priority: '', notes: 'Added automatically when the event was pushed to Event Overviews.' }],
       // A "volunteers" need with a target of 2: it shows in the planning checklist under Volunteers & vendors with a Sign up button.
       vendors: [{ id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), name: 'Day-of volunteers', kind: 'volunteer', target: 2, assignedIds: [], people: [], who: '', contact: '', notes: 'Each Women\x27s History Month event needs two NSH volunteers on the day.', confirmed: false }],
     };

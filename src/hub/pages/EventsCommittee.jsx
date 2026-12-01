@@ -487,7 +487,8 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
     ...(flyerChecked && !flyerUrl ? [{ auto: true, key: 'auto-flyer', text: 'Make a flyer' }] : []),
     ...(!ev.siteEventId || siteLive === false ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing' }] : []),
   ];
-  const cardRows = [...autoRows, ...ev.checklist.filter(t => !t.done).map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
+  const infoFirst = ev.checklist.filter(t => !t.done && t.id === 'get-details').map(t => ({ need: false, t })); // "Get more details" goes ahead of the flyer and website reminders
+  const cardRows = [...infoFirst, ...autoRows, ...ev.checklist.filter(t => !t.done && t.id !== 'get-details').map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
   const pct = total ? Math.round((doneT / total) * 100) : 0;
 
   // Ticket Sales and Other Earnings are two separate, non-overlapping
