@@ -136,13 +136,13 @@ function buildPlanText({ rows, note }) {
   return lines.join('\n');
 }
 
-export default function EventPlan({ session, volunteer, onFinalized }) {
+export default function EventPlan({ session, volunteer, onFinalized, startOpen }) {
   const [rows, setRows] = useState(null);
   const [open, setOpen] = useState(null); // id of the row being edited
   const [draft, setDraft] = useState({});
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
-  const [collapsed, setCollapsed] = useState(true); // a dropdown: closed until clicked
+  const [collapsed, setCollapsed] = useState(!startOpen); // a dropdown: closed until clicked (open when shown from Tools)
 
   const [votes, setVotes] = useState({});
   // Email update to the committee: a note from you, a preview, a test to yourself, then the real send.

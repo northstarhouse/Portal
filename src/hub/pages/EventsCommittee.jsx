@@ -9,7 +9,6 @@ import {
 } from '../lib/db.js';
 import AreasTab, { PLANNING_PROMPTS, NSH_SPACES, MARKETING_CHANNELS, channelLabel, eventDetailsText, copyText, ChamberDraftButton, CHAMBER_CHANNEL } from './eventsCommitteeAreas.jsx';
 import EventOverviews from './EventOverviews.jsx';
-import { EventListView } from '../../event-list.jsx';
 import RsvpPanel from './RsvpPanel.jsx';
 import EventPlan from './EventPlan.jsx';
 
@@ -311,7 +310,7 @@ const REPORT_TABS = [
   { key: 'feedback', label: 'Feedback' },
   { key: 'eventlist', label: '2027 Event List' },
 ];
-function ReportsMenu() {
+function ReportsMenu({ session, volunteer, onFinalized }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [report, setReport] = useState(null);
   return (
@@ -340,7 +339,7 @@ function ReportsMenu() {
               <div style={{ fontSize: 18, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif", color: 'var(--gold)' }}>{report.label}</div>
               <button onClick={() => setReport(null)} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#999', lineHeight: 1 }}>×</button>
             </div>
-            {report.key === 'eventlist' ? <EventListView navigate={() => {}} /> : <EventOverviews initialTab={report.key} embedded />}
+            {report.key === 'eventlist' ? <div style={{ padding: 14 }}><EventPlan session={session} volunteer={volunteer} onFinalized={onFinalized} startOpen /></div> : <EventOverviews initialTab={report.key} embedded />}
           </div>
         </div>
       )}
@@ -3350,7 +3349,7 @@ export default function EventsCommittee() {
         </div>
         {!selected && (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <ReportsMenu />
+            <ReportsMenu session={session} volunteer={volunteer} onFinalized={() => load()} />
             <button className="btn-gold" onClick={openNewModal}>+ New Event</button>
           </div>
         )}
@@ -3376,7 +3375,6 @@ export default function EventsCommittee() {
                 ))}
               </div>
             )}
-            <EventPlan session={session} volunteer={volunteer} onFinalized={() => load()} />
             <SponsorItemsCard />
             <EventCardsGrid onOpen={openEventByName} />
           </>
