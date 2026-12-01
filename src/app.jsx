@@ -12686,13 +12686,12 @@ function ReviewsView({ navigate }) {
                               </div>
                             </button>
                           ) : (
-                            <div title="Not yet submitted" style={{ width: 22, height: 22, borderRadius: '50%', border: '1.5px solid #e0d8cc', background: '#faf8f5' }} />
+                            (submitted !== null && quarterDueDate(q, year) < new Date(new Date().setHours(0, 0, 0, 0)))
+                              ? <div title="Past due, not received" style={{ width: 22, height: 22, borderRadius: '50%', background: '#fdecea', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#d32f2f" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></div>
+                              : <div title="Not yet submitted" style={{ width: 22, height: 22, borderRadius: '50%', border: '1.5px solid #e0d8cc', background: '#faf8f5' }} />
                           )}
                           {!hasReflection && !hasReview && submitted !== null && quarterDueDate(q, year) < new Date(new Date().setHours(0, 0, 0, 0)) && (
                             <button type="button" disabled={remindBusy === key} onClick={function() { openReminder(area, q); }} title={sentFor(area, q).length ? 'Reminder sent ' + sentFor(area, q).map(function(x) { return reminderDay(x.at) + (x.lead ? ' to ' + x.lead : ''); }).join(', ') + '. Click to send another.' : 'This update is past due. Email the area lead a reminder.'} style={{ position: 'absolute', left: 32, whiteSpace: 'nowrap', fontSize: 11, fontWeight: 600, color: sentFor(area, q).length ? '#2e7d32' : '#b3261e', background: '#fff', border: '0.5px solid ' + (sentFor(area, q).length ? '#b7dcb9' : '#e6b8b3'), borderRadius: 12, padding: '2px 9px', cursor: remindBusy === key ? 'default' : 'pointer', fontFamily: 'inherit' }}>{remindBusy === key ? 'Sending…' : sentFor(area, q).length ? 'Reminded ' + reminderDay(sentFor(area, q)[0].at) + (sentFor(area, q).length > 1 ? ' (x' + sentFor(area, q).length + ')' : '') + ' ✓' : 'Send reminder'}</button>
-                          )}
-                          {needsSupport && (
-                            <div title={'Needs support: ' + submission.support_needed.join(', ')} style={{ position: 'absolute', top: -4, right: -6, width: 10, height: 10, borderRadius: '50%', background: '#ef4444', border: '1.5px solid #fff', flexShrink: 0 }} />
                           )}
                         </div>
                       </div>
@@ -12706,7 +12705,7 @@ function ReviewsView({ navigate }) {
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: '50%', border: '1.5px solid #e0d8cc', background: '#faf8f5', display: 'inline-block' }} />Not submitted yet</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: '50%', background: '#e8f5e9', color: '#2e7d32', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700 }}>✓</span>Area lead's reflection received</span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ color: gold, fontSize: 14, lineHeight: 1 }}>★</span>Board review done</span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: '#ef4444', display: 'inline-block' }} />Red dot: the lead asked for support (hover or open it to see what they need)</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 14, height: 14, borderRadius: '50%', background: '#fdecea', color: '#d32f2f', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700 }}>✕</span>Past due, not received</span>
           </div>
           {sentLog.filter(function(x) { return Number(x.year) === year; }).length > 0 && (
             <div style={{ borderTop: '0.5px solid #f0ece6', margin: '10px 0 6px', padding: '12px 0 4px' }}>
