@@ -291,9 +291,9 @@ function EventCardsGrid({ onOpen }) {
         </div>
       )}
       {cards.past.length > 0 && (
-        <div>
+        <div style={{ borderTop: '2px solid var(--gold)', paddingTop: 22 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>Past Events</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 14, opacity: 0.62, filter: 'grayscale(0.5)' }}>
             {cards.past.map(c => <EventFlyerCard key={c.name} c={c} onOpen={onOpen} onMerge={setMerging} />)}
           </div>
         </div>

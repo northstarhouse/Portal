@@ -2956,11 +2956,12 @@ function EventsView({ navigate, initialTab }) {
               </div>
             )}
 
+            <div style={{ borderTop: '2px solid ' + gold, margin: '10px 0 22px' }} />
             <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Past Events</div>
             {pastCards.length === 0 ? (
               <div style={{ color: '#ccc', fontSize: 13, textAlign: 'center', padding: '24px 0' }}>No past events yet.</div>
             ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 14, opacity: 0.62, filter: 'grayscale(0.5)' }}>
                 {pastCards.map(renderEventCard)}
               </div>
             )}
