@@ -508,6 +508,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
     ...((!ev.siteEventId || siteLive === false) && !String((ev.website && ev.website.page_url) || '').trim() ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing', who: 'Haley Wright', fill: 'page_url', hint: 'Paste the link to the website event, then press Enter' }] : []),
   ];
   const cardRows = [...autoRows, ...ev.checklist.filter(t => !t.done && t.id !== 'get-details').map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
+  const lastAsapKey = (autoRows.filter(r => r.asap).slice(-1)[0] || {}).key;
   const pct = total ? Math.round((doneT / total) * 100) : 0;
 
   // Ticket Sales and Other Earnings are two separate, non-overlapping
@@ -651,12 +652,12 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
           {ev.checklist.length + ev.vendors.length + autoRows.length === 0 ? (
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>No checklist items yet -- add some in Checklist.</div>
           ) : cardRows.map(row => row.auto ? (
-            <div key={row.key} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '5px 0' }}>
+            <div key={row.key} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '6px 0', ...(row.asap ? { borderTop: '1px solid rgba(179,64,42,0.28)', ...(row.key === lastAsapKey ? { borderBottom: '1px solid rgba(179,64,42,0.28)' } : {}) } : {}) }}>
               <span style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, border: '1.5px dashed var(--border)' }} />
               {row.fill
                 ? <button type="button" onClick={() => setAutoEdit(autoEdit && autoEdit.key === row.key ? null : { key: row.key, value: '' })} title="Click to fill in" style={{ flex: '1 1 0', minWidth: 0, textAlign: 'left', background: 'none', border: 'none', padding: 0, fontSize: 13, fontFamily: 'inherit', color: 'var(--text)', cursor: 'pointer' }}>{row.text}{row.who ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {row.who}</span> : null}</button>
                 : <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13 }}>{row.text}{row.who ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {row.who}</span> : null}</span>}
-              {row.asap && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, letterSpacing: 0.4, textTransform: 'uppercase', color: '#b3402a', background: '#fdecea', borderRadius: 999, padding: '2px 8px' }}>As soon as possible</span>}
+              {row.asap && <span style={{ flexShrink: 0, fontSize: 11, fontStyle: 'italic', color: '#b3402a', opacity: 0.8 }}>as soon as possible</span>}
               {row.upload && <button type="button" disabled={uploadingFlyer} onClick={() => flyerInputRef.current && flyerInputRef.current.click()} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#fff', color: 'var(--gold)', border: '1px solid var(--gold)', borderRadius: 999, cursor: 'pointer' }}>{uploadingFlyer ? 'Uploading…' : 'Upload flyer'}</button>}
               {autoEdit && autoEdit.key === row.key && (
                 <div style={{ flexBasis: '100%', display: 'flex', gap: 6, alignItems: 'flex-start', paddingLeft: 30 }}>
