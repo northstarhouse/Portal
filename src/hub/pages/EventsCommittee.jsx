@@ -1332,10 +1332,15 @@ function CommitteeNotes({ ev, onUpdate }) {
   useEffect(() => { if (!editing) setText(ev.committeeNotes || ''); }, [ev.committeeNotes, editing]);
   function save() { const t = text.trim(); onUpdate(e => ({ ...e, committeeNotes: t })); setEditing(false); }
   const note = { background: '#fffbea', border: '1px solid #e8d48a', borderRadius: 8, padding: '10px 12px', fontSize: 13, whiteSpace: 'pre-wrap', lineHeight: 1.5 };
+  const det = (ev.website && ev.website.details) || {};
+  const shown = (ev.committeeNotes || '').split('\n').filter(l => !/^From Women's History Month submission /.test(l)).join('\n').trim();
+  const field = (label, v) => <div style={{ marginBottom: 10 }}><div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 }}>{label}</div>{String(v || '').trim() ? <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{v}</div> : <div style={{ fontSize: 13, color: '#b8863b', fontStyle: 'italic' }}>Not submitted</div>}</div>;
   if (!editing) {
     return (
       <div>
-        {(ev.committeeNotes || '').trim() ? <div style={note}>{ev.committeeNotes}</div> : <div style={{ fontSize: 13, color: 'var(--muted)' }}>No planning notes yet. Click Edit to add what was decided.</div>}
+        {field('Official event name', det.officialName)}
+        {field('Detailed event overview', det.overview)}
+        {shown ? <div style={note}>{shown}</div> : null}
         <div style={{ marginTop: 10 }}><button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setEditing(true)}>Edit</button></div>
       </div>
     );
