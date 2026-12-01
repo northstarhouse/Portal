@@ -51,9 +51,11 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
     const row = {
       name, date: f.date || null, start_time: f.start || null, end_time: f.end || null,
       location: 'North Star House', status: 'planning', purpose: "Women's History Month",
-      description: [what, org ? 'Presented by ' + org + '.' : ''].filter(Boolean).join(NL + NL),
+      description: what,
       expected_attendance: String(a.whm_attend || '').trim() || null, pricing: pricing || null,
-      committee_notes: [MARK(r.id), details].filter(Boolean).join(NL), hidden: false, volunteers_needed: 2,
+      committee_notes: MARK(r.id), hidden: false, volunteers_needed: 2,
+      // The form's answers become the event's Event Basics (website.details), in the same words as the form.
+      website: { details: { org, who: String(a.whm_who || '').trim(), setup: String(a.whm_setup || '').trim(), out: String(a.whm_out || '').trim(), food: String(a.whm_food || '').trim(), clean: String(a.whm_clean || '').trim(), needs: String(a.whm_needs || '').trim(), where: String(a.whm_where || '').trim(), contact: String(a.whm_contact || '').trim(), email: String(a.whm_email || '').trim(), phone: String(a.whm_phone || '').trim() } },
       checklist: [{ id: 'get-details', text: 'Get more detailed information about the event', category: 'General', done: false, assignee: '', assigneeId: null, assignedIds: [], people: [], estimated: 0, actual: 0, priority: '', notes: 'Added automatically when the event was pushed to Event Overviews.' }],
       // A "volunteers" need with a target of 2: it shows in the planning checklist under Volunteers & vendors with a Sign up button.
       vendors: [{ id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), name: 'Day-of volunteers', kind: 'volunteer', target: 2, assignedIds: [], people: [], who: '', contact: '', notes: 'Each Women\x27s History Month event needs two NSH volunteers on the day.', confirmed: false }],

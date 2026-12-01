@@ -593,7 +593,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
       </div>
 
       {basicsOpen && (
-        <div id="ec-basics" className="card" style={{ padding: '18px 22px', marginBottom: 24 }}>
+        <div id="ec-basics" className="card" style={{ padding: '14px 16px', marginBottom: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <div style={{ fontSize: 15, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif" }}>Event Basics</div>
             <button className="btn-ghost" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => setBasicsOpen(false)}>Close</button>
@@ -1622,13 +1622,13 @@ function VendorsPanel({ ev, onUpdate }) {
 
 // Event Basics as a ready sheet: every question with its answer, and anything not filled in shown plainly so it can be spotted.
 function EventBasicsView({ f, ev, rsvp }) {
-  const group = { fontSize: 12, fontWeight: 700, color: '#886c44', textTransform: 'uppercase', letterSpacing: 1, margin: '28px 0 0', paddingBottom: 8, borderBottom: '1.5px solid #e8dfd0' };
-  const cap = { width: 150, flexShrink: 0, fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, paddingTop: 3 };
+  const group = { fontSize: 11, fontWeight: 700, color: '#886c44', textTransform: 'uppercase', letterSpacing: 1, margin: '14px 0 2px', paddingBottom: 4, borderBottom: '1px solid #e8dfd0' };
+  const cap = { width: 170, flexShrink: 0, fontSize: 12, fontWeight: 600, color: 'var(--muted)', paddingTop: 1 };
   const empty = (req) => <span style={{ color: '#b8863b', fontStyle: 'italic' }}>{req ? 'Not filled in yet (required)' : 'Not filled in yet'}</span>;
   const row = (label, value, req) => (
-    <div style={{ display: 'flex', gap: 20, padding: '14px 0', borderBottom: '0.5px solid var(--border-light)' }}>
+    <div style={{ display: 'flex', gap: 12, padding: '5px 0' }}>
       <div style={cap}>{label}</div>
-      <div style={{ flex: 1, minWidth: 0, fontSize: 15, color: 'var(--text)', lineHeight: 1.55, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{value ? value : empty(req)}</div>
+      <div style={{ flex: 1, minWidth: 0, fontSize: 13, color: 'var(--text)', lineHeight: 1.45, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{value ? value : empty(req)}</div>
     </div>
   );
   const when = f.dateTbd ? 'To be announced' : [f.date ? fmtDate(f.date) : '', f.startTime ? fmtTime12(f.startTime) + (f.endTime ? ' – ' + fmtTime12(f.endTime) : '') : ''].filter(Boolean).join('  ·  ');
@@ -1642,7 +1642,7 @@ function EventBasicsView({ f, ev, rsvp }) {
     <div>
       <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontFamily: "'Cardo','Georgia',serif", fontSize: 26, fontWeight: 700, lineHeight: 1.2 }}>{ev.name}</div>
+          <div style={{ fontFamily: "'Cardo','Georgia',serif", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{ev.name}</div>
           <div style={{ marginTop: 10 }}>
             <span className="badge" style={ev.siteEventId ? { background: '#e8f5e9', color: '#2e7d32' } : { background: 'var(--light)', color: 'var(--muted)' }}>{ev.siteEventId ? 'On the website' : 'Not on the website yet'}</span>
           </div>
@@ -1650,24 +1650,25 @@ function EventBasicsView({ f, ev, rsvp }) {
       </div>
 
       <div style={group}>The event</div>
-      {row('Description', f.desc)}
+      {row('Organization, group or individual', d.org)}
+      {row('What is it?', f.desc)}
+      {row('Who can come?', d.who)}
       {row('Event type', f.purpose)}
-      {row('Presented by', d.org)}
 
       <div style={group}>When and where</div>
       {row('Date and time', when, true)}
       {row('Setup starts', d.setup)}
       {row('Out by', d.out)}
-      {row('Location', f.locName, true)}
 
       <div style={group}>Cost and guests</div>
-      {row('Cost', cost)}
+      {row('Will you charge for tickets?', cost)}
+      {row('Where will tickets be sold?', d.where)}
       {row('Expected attendance', f.expectedAttendance)}
 
       <div style={group}>Details</div>
-      {row('Food or drink', d.food)}
-      {row('Cleaning needed', d.clean)}
-      {row('Needs', d.needs)}
+      {row('Food or drink?', d.food)}
+      {row('Cleaning needed afterward?', d.clean)}
+      {row('Anything else needed? (chairs, tables, a screen, a microphone)', d.needs)}
 
       <div style={group}>Who to contact</div>
       {row('Event lead', f.eventLead)}
@@ -1800,10 +1801,10 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
     if (onClose) onClose();
   }
 
-  const inp = { width: '100%', boxSizing: 'border-box', padding: '9px 11px', border: '0.5px solid #d8d0c4', borderRadius: 8, fontSize: 14, fontFamily: 'inherit', background: '#fff' };
-  const lab = { display: 'flex', flexDirection: 'column', gap: 5, fontSize: 12, color: '#888', marginBottom: 14 };
+  const inp = { width: '100%', boxSizing: 'border-box', padding: '5px 8px', border: '0.5px solid #d8d0c4', borderRadius: 6, fontSize: 13, fontFamily: 'inherit', background: '#fff' };
+  const lab = { display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, color: '#888', marginBottom: 8 };
   const note = { fontSize: 11, color: '#aaa' };
-  const head = { fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, margin: '22px 0 12px', paddingTop: 16, borderTop: '0.5px solid #f0ebe0' };
+  const head = { fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1, margin: '12px 0 8px', paddingTop: 10, borderTop: '0.5px solid #f0ebe0' };
   const d = f.details || {};
 
   return (
@@ -1824,7 +1825,9 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
         <div>
           <fieldset className="sheet-fieldset">
           <div style={{ ...head, marginTop: 8, borderTop: 'none', paddingTop: 0 }}>The event</div>
-          <label style={lab}>Description<textarea rows={6} style={{ ...inp, resize: 'vertical' }} value={f.desc} onChange={e => set('desc', e.target.value)} placeholder={'What is it? Write it like an email. A blank line starts a new paragraph.'} /></label>
+          <label style={lab}>Organization, group or individual<input style={inp} value={d.org || ''} onChange={e => setD('org', e.target.value)} /></label>
+          <label style={lab}>What is it?<textarea rows={2} style={{ ...inp, resize: 'vertical' }} value={f.desc} onChange={e => set('desc', e.target.value)} /></label>
+          <label style={lab}>Who can come?<input style={inp} value={d.who || ''} onChange={e => setD('who', e.target.value)} /></label>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <label style={{ ...lab, flex: '1 1 200px' }}>Event type
               <select style={{ ...inp, appearance: 'auto' }} value={f.purpose} onChange={e => set('purpose', e.target.value)}>
@@ -1832,7 +1835,6 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
                 {EVENT_PURPOSES.map(p => <option key={p} value={p}>{p}</option>)}
               </select>
             </label>
-            <label style={{ ...lab, flex: '1 1 200px' }}>Presented by<input style={inp} value={d.org || ''} onChange={e => setD('org', e.target.value)} placeholder="Organization or person" /></label>
           </div>
 
           <div style={head}>When and where</div>
@@ -1840,18 +1842,17 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
           {!f.dateTbd && (
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
               <label style={{ ...lab, flex: '1 1 150px' }}>Date *<input type="date" style={inp} value={f.date} onChange={e => set('date', e.target.value)} /></label>
-              <label style={{ ...lab, flex: '1 1 120px' }}>Starts (Pacific time) *<input type="time" style={inp} value={f.startTime} onChange={e => set('startTime', e.target.value)} /></label>
+              <label style={{ ...lab, flex: '1 1 120px' }}>Event starts (Pacific time) *<input type="time" style={inp} value={f.startTime} onChange={e => set('startTime', e.target.value)} /></label>
               <label style={{ ...lab, flex: '1 1 120px' }}>Ends<input type="time" style={inp} value={f.endTime} onChange={e => set('endTime', e.target.value)} /></label>
             </div>
           )}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <label style={{ ...lab, flex: '1 1 150px' }}>Setup starts<input style={inp} value={d.setup || ''} onChange={e => setD('setup', e.target.value)} placeholder="e.g. 2:00 pm" /></label>
-            <label style={{ ...lab, flex: '1 1 150px' }}>Out by<input style={inp} value={d.out || ''} onChange={e => setD('out', e.target.value)} placeholder="e.g. 9:00 pm" /></label>
+            <label style={{ ...lab, flex: '1 1 150px' }}>Setup starts (time)<input style={inp} value={d.setup || ''} onChange={e => setD('setup', e.target.value)} placeholder="e.g. 2:00 pm" /></label>
+            <label style={{ ...lab, flex: '1 1 150px' }}>Out by (time)<input style={inp} value={d.out || ''} onChange={e => setD('out', e.target.value)} placeholder="e.g. 9:00 pm" /></label>
           </div>
-          <label style={lab}>Location<input style={inp} value={f.locName} onChange={e => set('locName', e.target.value)} /></label>
 
           <div style={head}>Cost and guests</div>
-          <label style={lab}>Cost
+          <label style={lab}>Will you charge for tickets?
             <select style={{ ...inp, appearance: 'auto' }} value={f.mode} onChange={e => setMode(e.target.value)}>
               <option value="">Not decided yet</option>
               <option value="free_rsvp">Free: make it an RSVP event</option>
@@ -1873,15 +1874,16 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
               <button type="button" className="btn-ghost" style={{ fontSize: 12 }} onClick={() => set('tiers', [...f.tiers, { name: '', price: '', limit: '' }])}>+ Add another ticket type</button>
             </div>
           )}
+          {f.mode === 'paid' && <label style={lab}>Where will tickets be sold?<input style={inp} value={d.where || ''} onChange={e => setD('where', e.target.value)} /></label>}
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <label style={{ ...lab, flex: '1 1 140px' }}>Expected attendance<input style={inp} value={f.expectedAttendance} onChange={e => set('expectedAttendance', e.target.value)} placeholder="e.g. 75" /></label>
             <label style={{ ...lab, flex: '2 1 220px' }}>Price note<input style={inp} value={f.pricing} onChange={e => set('pricing', e.target.value)} placeholder="e.g. $25 adults / kids free" /></label>
           </div>
 
           <div style={head}>Details</div>
-          <label style={lab}>Food or drink<input style={inp} value={d.food || ''} onChange={e => setD('food', e.target.value)} placeholder="Who is providing it, alcohol, etc." /></label>
-          <label style={lab}>Cleaning needed<input style={inp} value={d.clean || ''} onChange={e => setD('clean', e.target.value)} /></label>
-          <label style={lab}>Needs (tables, chairs, sound, AV…)<textarea rows={3} style={{ ...inp, resize: 'vertical' }} value={d.needs || ''} onChange={e => setD('needs', e.target.value)} /></label>
+          <label style={lab}>Food or drink?<input style={inp} value={d.food || ''} onChange={e => setD('food', e.target.value)} /></label>
+          <label style={lab}>Cleaning needed afterward?<input style={inp} value={d.clean || ''} onChange={e => setD('clean', e.target.value)} /></label>
+          <label style={lab}>Anything else you'll need? Chairs, tables, a screen, a microphone<textarea rows={2} style={{ ...inp, resize: 'vertical' }} value={d.needs || ''} onChange={e => setD('needs', e.target.value)} /></label>
 
           <div style={head}>Who to contact</div>
           <label style={lab}>Event lead<input style={inp} value={f.eventLead} onChange={e => set('eventLead', e.target.value)} placeholder="Responsible person" /></label>
@@ -1890,7 +1892,7 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
             <label style={{ ...lab, flex: '1 1 200px' }}>Email<input style={inp} value={d.email || ''} onChange={e => setD('email', e.target.value)} /></label>
             <label style={{ ...lab, flex: '1 1 140px' }}>Phone<input style={inp} value={d.phone || ''} onChange={e => setD('phone', e.target.value)} /></label>
           </div>
-          <label style={lab}>Anything else<textarea rows={3} style={{ ...inp, resize: 'vertical' }} value={d.extra || ''} onChange={e => setD('extra', e.target.value)} /></label>
+          <label style={lab}>Anything else<textarea rows={2} style={{ ...inp, resize: 'vertical' }} value={d.extra || ''} onChange={e => setD('extra', e.target.value)} /></label>
           </fieldset>
 
           {msg && <div style={{ fontSize: 12, margin: '8px 0', color: msg.ok ? '#2e7d32' : '#b3402a' }}>{msg.text}</div>}
