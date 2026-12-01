@@ -679,19 +679,31 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
             const when = w.date_tbd ? 'To be announced' : [ev.date ? fmtDate(ev.date) : '', ev.startTime ? fmtTime12(ev.startTime) + (ev.endTime ? ' – ' + fmtTime12(ev.endTime) : '') : ''].filter(Boolean).join('  ·  ');
             const tiers = (ev.ticketTiers || []).filter(t => t && String(t.name || '').trim());
             const ticketRows = rsvpOnly ? [['Tickets', 'RSVP only (no ticket sales)']] : (w.sells_tickets && tiers.length ? tiers.map(t => [t.name, Number(t.price) > 0 ? '$' + t.price : 'free']) : [['Tickets', '']]);
+            const d = w.details || {};
             const rows = [
+              ['Official event name', d.officialName],
+              ['Organization, group or individual', d.org],
+              ['What is it?', ev.description],
+              ['Detailed event overview', d.overview],
+              ['Who can come?', d.who],
               ['Date and time', when, true],
               ['Event type', ev.purpose],
-              ['Event lead', ev.eventLead],
+              ['Setup starts', d.setup],
+              ['Out by', d.out],
               ['Expected guests', ev.expectedAttendance || (ev.guestCount.invited ? String(ev.guestCount.invited) : '')],
               ...ticketRows,
               ['Pricing', priceText(ev.pricing)],
-              ['Website', ev.siteEventId ? 'Live on the website' : 'Not on the website yet'],
+              ['Where tickets are sold', d.where],
+              ['Food or drink', d.food],
+              ['Anything else needed', d.needs],
+              ['Contact', [d.contact, d.email, d.phone].filter(Boolean).join(' · ')],
+              ['Anything else', d.extra],
+              ['Website', ev.siteEventId && siteLive !== false ? (siteLive ? 'Live on the website' : 'Checking…') : 'Not live on the website until it is published'],
             ];
             return (
               <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 7 }}>
                 {rows.filter(r => r[1] || r[2]).map(r => (
-                  <div key={r[0]}><strong>{r[0]}:</strong> {r[1] ? r[1] : <span style={{ color: '#b8863b', fontStyle: 'italic' }}>not filled in yet</span>}</div>
+                  <div key={r[0]} style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}><strong>{r[0]}:</strong> {r[1] ? r[1] : <span style={{ color: '#b8863b', fontStyle: 'italic' }}>not filled in yet</span>}</div>
                 ))}
               </div>
             );
@@ -1621,7 +1633,7 @@ function VendorsPanel({ ev, onUpdate }) {
 }
 
 // Event Basics as a ready sheet: every question with its answer, and anything not filled in shown plainly so it can be spotted.
-function EventBasicsView({ f, ev, rsvp }) {
+function EventBasicsView({ f, ev, rsvp, live }) {
   const group = { fontSize: 11, fontWeight: 700, color: '#886c44', textTransform: 'uppercase', letterSpacing: 1, margin: '14px 0 2px', paddingBottom: 4, borderBottom: '1px solid #e8dfd0' };
   const cap = { width: 170, flexShrink: 0, fontSize: 12, fontWeight: 600, color: 'var(--muted)', paddingTop: 1 };
   const empty = (req) => <span style={{ color: '#b8863b', fontStyle: 'italic' }}>{req ? 'Not filled in yet (required)' : 'Not filled in yet'}</span>;
@@ -1644,14 +1656,16 @@ function EventBasicsView({ f, ev, rsvp }) {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontFamily: "'Cardo','Georgia',serif", fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{ev.name}</div>
           <div style={{ marginTop: 10 }}>
-            <span className="badge" style={ev.siteEventId ? { background: '#e8f5e9', color: '#2e7d32' } : { background: 'var(--light)', color: 'var(--muted)' }}>{ev.siteEventId ? 'On the website' : 'Not on the website yet'}</span>
+            <span className="badge" style={live ? { background: '#e8f5e9', color: '#2e7d32' } : { background: 'var(--light)', color: 'var(--muted)' }}>{live ? 'Live on the website' : 'Not live on the website until it is published'}</span>
           </div>
         </div>
       </div>
 
       <div style={group}>The event</div>
+      {row('Official event name', d.officialName)}
       {row('Organization, group or individual', d.org)}
       {row('What is it?', f.desc)}
+      {row('Detailed event overview', d.overview)}
       {row('Who can come?', d.who)}
       {row('Event type', f.purpose)}
 
@@ -1667,11 +1681,9 @@ function EventBasicsView({ f, ev, rsvp }) {
 
       <div style={group}>Details</div>
       {row('Food or drink?', d.food)}
-      {row('Cleaning needed afterward?', d.clean)}
       {row('Anything else needed? (chairs, tables, a screen, a microphone)', d.needs)}
 
       <div style={group}>Who to contact</div>
-      {row('Event lead', f.eventLead)}
       {row('Contact', [d.contact, d.email, d.phone].filter(Boolean).join('  ·  '))}
       {row('Anything else', d.extra)}
       {ev && ev.website && ev.website.page_url ? row('Website link', ev.website.page_url) : null}
@@ -1758,6 +1770,8 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
   // Free events are RSVP events by default; the flag lives on the event's overview card and keeps an RSVP form in step.
   const [rsvpSaved, setRsvpSaved] = useState(false);
   const [rsvpTick, setRsvpTick] = useState(0);
+  const [siteLiveHere, setSiteLiveHere] = useState(false); // true only when the connected website event is published
+  useEffect(() => { let live = true; setSiteLiveHere(false); if (ev.siteEventId) fetchWebsiteEvent(ev.siteEventId).then(x => { if (live) setSiteLiveHere(!!x && x.status === 'published'); }).catch(() => {}); return () => { live = false; }; }, [ev.siteEventId]);
   useEffect(() => { let live = true; fetchEventCardMeta(ev.name).then(m => { if (live) { const on = !!(m && m.rsvp_only); setRsvpSaved(on); if (on) setF(o => ({ ...o, mode: 'free_rsvp' })); } }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
   const rsvp = f.mode === 'free_rsvp';
   function syncRsvpForm(form) {
@@ -1817,7 +1831,7 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
 
       {!editing ? (
         <div>
-          <EventBasicsView f={{ ...f, mode: rsvpSaved ? 'free_rsvp' : f.mode }} ev={ev} rsvp={rsvpSaved} />
+          <EventBasicsView f={{ ...f, mode: rsvpSaved ? 'free_rsvp' : f.mode }} ev={ev} rsvp={rsvpSaved} live={siteLiveHere} />
           <RsvpPanel key={String(rsvpSaved) + rsvpTick} eventName={ev.name} hideToggle />
           {msg && <div style={{ fontSize: 12, margin: '12px 0 0', color: msg.ok ? '#2e7d32' : '#b3402a' }}>{msg.text}</div>}
         </div>
@@ -1825,8 +1839,10 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
         <div>
           <fieldset className="sheet-fieldset">
           <div style={{ ...head, marginTop: 8, borderTop: 'none', paddingTop: 0 }}>The event</div>
+          <label style={lab}>Official event name<input style={inp} value={d.officialName || ''} onChange={e => setD('officialName', e.target.value)} /></label>
           <label style={lab}>Organization, group or individual<input style={inp} value={d.org || ''} onChange={e => setD('org', e.target.value)} /></label>
           <label style={lab}>What is it?<textarea rows={2} style={{ ...inp, resize: 'vertical' }} value={f.desc} onChange={e => set('desc', e.target.value)} /></label>
+          <label style={lab}>Detailed event overview<textarea rows={5} style={{ ...inp, resize: 'vertical' }} value={d.overview || ''} onChange={e => setD('overview', e.target.value)} /></label>
           <label style={lab}>Who can come?<input style={inp} value={d.who || ''} onChange={e => setD('who', e.target.value)} /></label>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <label style={{ ...lab, flex: '1 1 200px' }}>Event type
@@ -1882,11 +1898,9 @@ function WebsiteEventPanel({ ev, onUpdate, onRsvpChange, autoEdit, onClose }) {
 
           <div style={head}>Details</div>
           <label style={lab}>Food or drink?<input style={inp} value={d.food || ''} onChange={e => setD('food', e.target.value)} /></label>
-          <label style={lab}>Cleaning needed afterward?<input style={inp} value={d.clean || ''} onChange={e => setD('clean', e.target.value)} /></label>
           <label style={lab}>Anything else you'll need? Chairs, tables, a screen, a microphone<textarea rows={2} style={{ ...inp, resize: 'vertical' }} value={d.needs || ''} onChange={e => setD('needs', e.target.value)} /></label>
 
           <div style={head}>Who to contact</div>
-          <label style={lab}>Event lead<input style={inp} value={f.eventLead} onChange={e => set('eventLead', e.target.value)} placeholder="Responsible person" /></label>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <label style={{ ...lab, flex: '1 1 160px' }}>Contact name<input style={inp} value={d.contact || ''} onChange={e => setD('contact', e.target.value)} /></label>
             <label style={{ ...lab, flex: '1 1 200px' }}>Email<input style={inp} value={d.email || ''} onChange={e => setD('email', e.target.value)} /></label>
