@@ -1170,7 +1170,7 @@ function useMe() {
   return (v && v.id != null) ? v : (ctx.signedInVolunteer || null);
 }
 // A duty nobody has taken yet: not done, and no one named on it.
-const isOpenDuty = (t) => !t.done && !t.assignee && !(t.assignedIds || []).length && !(t.people || []).length;
+const isOpenDuty = (t) => !t.done && t.signup !== false && !t.assignee && !(t.assignedIds || []).length && !(t.people || []).length;
 function DutyWho({ t, volunteers, onPatch, onSignUp }) {
   const roster = volunteers || [];
   const cur = dutyPeople(t);
@@ -2038,9 +2038,11 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
   function attachNote(note, target) {
     if (!target) return;
     const drop = e => (e.notes || []).filter(n => n.id !== note.id);
+    const commentsOnly = target === 'task_comment';
+    if (commentsOnly) target = 'task';
     if (target === 'task') {
-      onUpdate(e => ({ ...e, notes: drop(e), checklist: [...e.checklist, { id: cryptoId(), text: note.text, category: note.category || '', done: false, due: '', assignee: mkWho(note.category).assignee || '', assigneeId: mkWho(note.category).assigneeId || null, priority: '', estimated: 0, actual: 0, notes: '', subtasks: [] }] }));
-      setAttachedMsg('Added to the checklist below. Set who and when on its line.');
+      onUpdate(e => ({ ...e, notes: drop(e), checklist: [...e.checklist, { id: cryptoId(), text: note.text, category: note.category || '', done: false, due: '', assignee: mkWho(note.category).assignee || '', assigneeId: mkWho(note.category).assigneeId || null, priority: '', estimated: 0, actual: 0, notes: '', subtasks: [], ...(commentsOnly ? { signup: false } : {}) }] }));
+      setAttachedMsg(commentsOnly ? 'Added to the checklist below as a comments-only item (no sign up).' : 'Added to the checklist below. Set who and when on its line.');
     } else if (target === 'dayof') {
       let time = parseClock(note.text);
       if (!time) { time = parseClock(window.prompt('What time is this? (for example 4:30 PM)') || ''); if (!time) return; }
@@ -2386,7 +2388,8 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
                 <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflowWrap: 'anywhere' }}>{n.text}{n.category ? <span style={{ fontSize: 11, color: 'var(--muted)' }}> · {n.category}</span> : null}</span>
                 <select className="input" value="" onChange={e => attachNote(n, e.target.value)} style={{ width: 190, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}>
                   <option value="">Attach to…</option>
-                  <option value="task">Checklist duty</option>
+                  <option value="task">Checklist item: volunteers sign up</option>
+                  <option value="task_comment">Checklist item: comments only</option>
                   <option value="dayof">Day-Of Timeline</option>
                   <option value="vendor">Volunteers & vendors list</option>
                   <option value="after">After Notes (follow-up)</option>
@@ -2506,6 +2509,13 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+                    <div style={{ width: 150 }}>
+                      <div className="label">Volunteers</div>
+                      <select className="input" value={t.signup === false ? 'comment' : 'signup'} onChange={e => patchItem(t.id, { signup: e.target.value !== 'comment' })} style={{ appearance: 'auto' }}>
+                        <option value="signup">Can sign up</option>
+                        <option value="comment">Comments only</option>
+                      </select>
+                    </div>
                     <div style={{ width: 130 }}>
                       <div className="label">How many volunteers</div>
                       <input className="input" type="number" min="0" defaultValue={t.target || ''} key={t.id + 'tg' + (t.target || '')} placeholder="1" onBlur={e => { const n = Number(e.target.value) || 0; if (n !== (Number(t.target) || 0)) patchItem(t.id, { target: n }); }} />
