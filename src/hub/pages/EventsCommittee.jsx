@@ -651,7 +651,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               {me && ['volunteer', 'activity'].includes(row.v.kind) && !(row.v.assignedIds || []).some(i => String(i) === String(me.id)) && signUpBtn(() => signUpForNeed(row.v.id))}
             </div>
           ) : ((t) => (
-            <div key={t.id} onClick={() => toggleChecklistItem(t.id)} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '6px 0', cursor: 'pointer' }}>
+            <div key={t.id} onClick={() => toggleChecklistItem(t.id)} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, padding: '5px 0', cursor: 'pointer' }}>
               <span style={{
                 width: 20, height: 20, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
                 background: t.done ? 'var(--text)' : (t.updates || []).length > 0 ? 'linear-gradient(90deg, var(--gold) 50%, transparent 50%)' : 'transparent',
@@ -659,7 +659,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               }} title={!t.done && (t.updates || []).length > 0 ? 'In progress' : undefined}>
                 {t.done && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
               </span>
-              <span style={{ fontSize: 13, color: t.done ? 'var(--muted)' : 'var(--text)', textDecoration: 'none' }}>{t.text}{t.assignee ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {t.assignee}</span> : null}
+              <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13, color: t.done ? 'var(--muted)' : 'var(--text)', textDecoration: 'none' }}>{t.text}{t.assignee ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {t.assignee}</span> : null}
                 {(t.updates || []).length > 0 && (() => { const u = t.updates[t.updates.length - 1]; return (
                   <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', marginTop: 2, lineHeight: 1.35 }}>
                     <span style={{ display: 'block' }}><span style={{ fontWeight: 700, color: 'var(--gold)' }}>Update</span>{' · '}{new Date(u.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
@@ -1327,14 +1327,23 @@ const itemMoney = (n) => (n == null || n === '' ? '' : '$' + Number(n).toLocaleS
 // With `ev`: this event's items, plus a pick list of unassigned ones. Without: the master list of everything.
 // Decisions and notes from committee meetings. Kept apart from the event description, so they never go to the website.
 function CommitteeNotes({ ev, onUpdate }) {
-  const [text, setText] = useState(ev.committeeNotes || '');
+  const dets = (ev.website && ev.website.details) || {};
+  const cleanNotes = (ev.committeeNotes || '').split('\n').filter(l => !/^From Women's History Month submission /.test(l)).join('\n').trim();
+  const [text, setText] = useState(cleanNotes);
+  const [offName, setOffName] = useState(dets.officialName || '');
+  const [overview, setOverview] = useState(dets.overview || '');
   const [editing, setEditing] = useState(false);
-  useEffect(() => { if (!editing) setText(ev.committeeNotes || ''); }, [ev.committeeNotes, editing]);
-  function save() { const t = text.trim(); onUpdate(e => ({ ...e, committeeNotes: t })); setEditing(false); }
+  useEffect(() => { if (!editing) { setText(cleanNotes); setOffName(dets.officialName || ''); setOverview(dets.overview || ''); } }, [ev.committeeNotes, ev.website, editing]);
+  // Each field saves to where it lives: the official name and overview are Event Basics details; the rest is the planning notes.
+  function save() {
+    const t = text.trim();
+    onUpdate(e => ({ ...e, committeeNotes: t, website: { ...(e.website || {}), details: { ...((e.website || {}).details || {}), officialName: offName.trim(), overview: overview.trim() } } }));
+    setEditing(false);
+  }
   const note = { background: '#fffbea', border: '1px solid #e8d48a', borderRadius: 8, padding: '10px 12px', fontSize: 13, whiteSpace: 'pre-wrap', lineHeight: 1.5 };
   const det = (ev.website && ev.website.details) || {};
   const shown = (ev.committeeNotes || '').split('\n').filter(l => !/^From Women's History Month submission /.test(l)).join('\n').trim();
-  const field = (label, v) => <div style={{ marginBottom: 10 }}><div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 }}>{label}</div>{String(v || '').trim() ? <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{v}</div> : <div style={{ fontSize: 13, color: '#b8863b', fontStyle: 'italic' }}>Not submitted</div>}</div>;
+  const field = (label, v) => <div onClick={() => setEditing(true)} title="Click to fill in" style={{ marginBottom: 10, cursor: 'pointer' }}><div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 }}>{label}</div>{String(v || '').trim() ? <div style={{ fontSize: 14, whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{v}</div> : <div style={{ fontSize: 13, color: '#b8863b', fontStyle: 'italic' }}>Not submitted</div>}</div>;
   if (!editing) {
     return (
       <div>
@@ -1347,10 +1356,12 @@ function CommitteeNotes({ ev, onUpdate }) {
   }
   return (
     <div>
-      <textarea className="input" rows={6} value={text} onChange={e => setText(e.target.value)} placeholder="What the committee decided (lead, budget, open questions…)" style={{ ...note, width: '100%', boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit' }} />
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>Official event name<input className="input" value={offName} onChange={e => setOffName(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', fontSize: 13, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }} /></label>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>Detailed event overview<textarea className="input" rows={5} value={overview} onChange={e => setOverview(e.target.value)} style={{ ...{ width: '100%', boxSizing: 'border-box', fontSize: 13, resize: 'vertical' }, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }} /></label>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8 }}>General planning notes<textarea className="input" rows={4} value={text} onChange={e => setText(e.target.value)} placeholder="What the committee decided (lead, budget, open questions…)" style={{ ...{ width: '100%', boxSizing: 'border-box', fontSize: 13, resize: 'vertical' }, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }} /></label>
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
         <button className="btn-gold" style={{ fontSize: 12, padding: '6px 16px' }} onClick={save}>Save</button>
-        <button className="btn-ghost" style={{ fontSize: 12, padding: '6px 14px' }} onClick={() => { setText(ev.committeeNotes || ''); setEditing(false); }}>Cancel</button>
+        <button className="btn-ghost" style={{ fontSize: 12, padding: '6px 14px' }} onClick={() => { setText(cleanNotes); setOffName(dets.officialName || ''); setOverview(dets.overview || ''); setEditing(false); }}>Cancel</button>
       </div>
     </div>
   );
@@ -1405,13 +1416,13 @@ function SponsorItems({ ev }) {
   return (
     <div>
       {ev ? (
-        <div style={{ background: 'var(--light)', border: '0.5px solid var(--border-light)', borderRadius: 8, padding: '12px 14px', marginBottom: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Do you want to use any sponsor items?</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>Use a sponsor item:</span>
           {available.length === 0
-            ? <div style={{ fontSize: 12, color: 'var(--muted)' }}>No unassigned sponsor items right now. Add one below, or add to the full list in Sponsors &gt; Auction Items.</div>
+            ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>none unassigned right now (add one below, or in Sponsors &gt; Auction Items)</span>
             : (
-              <select className="input" value="" onChange={e => { if (e.target.value) patch(e.target.value, { event: ev.name }); }} style={{ ...inp, maxWidth: 460 }}>
-                <option value="">Choose a sponsor item to use at this event…</option>
+              <select className="input final-ok" value="" onChange={e => { if (e.target.value) patch(e.target.value, { event: ev.name }); }} style={{ fontSize: 12, padding: '4px 8px', borderRadius: 999, border: '0.5px solid var(--border)', background: '#fff', color: 'var(--text)', maxWidth: 340, width: 'auto', cursor: 'pointer' }}>
+                <option value="">Choose a sponsor item…</option>
                 {available.map(x => <option key={x.id} value={x.id}>{(x.item || 'Untitled item') + (x.donor ? ' · ' + x.donor : '') + ' (' + (x.status || 'Pledged') + ')'}</option>)}
               </select>
             )}
@@ -1472,7 +1483,7 @@ function SponsorItems({ ev }) {
           </div>
         );
       })}
-      <button type="button" onClick={add} className="btn-gold" style={{ marginTop: 14, fontSize: 12, padding: '7px 16px' }}>{ev ? '+ New item for this event' : '+ Add item'}</button>
+      <button type="button" onClick={add} className="btn-ghost" style={{ marginTop: 12, fontSize: 12, padding: '4px 12px', borderRadius: 999, color: 'var(--gold)', borderColor: 'rgba(136,108,68,0.35)' }}>{ev ? '+ New item for this event' : '+ Add item'}</button>
     </div>
   );
 }
