@@ -456,6 +456,8 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   const [financials, setFinancials] = useState(null);
   const [flyerUrl, setFlyerUrl] = useState(null);
   const [flyerChecked, setFlyerChecked] = useState(false);
+  const [siteLive, setSiteLive] = useState(null); // null = not known yet; true when the connected website event is published
+  useEffect(() => { let live = true; setSiteLive(null); if (ev.siteEventId) fetchWebsiteEvent(ev.siteEventId).then(w => { if (live) setSiteLive(!!w && w.status === 'published'); }).catch(() => { if (live) setSiteLive(true); }); return () => { live = false; }; }, [ev.siteEventId]);
   const [uploadingFlyer, setUploadingFlyer] = useState(false);
   const [expandedSection, setExpandedSection] = useState(null);
   // Planning sections read as a finished sheet until someone presses Edit; shift sign-ups still work either way.
@@ -483,7 +485,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   // Two reminders that appear on their own and disappear once done: a flyer (until one is uploaded) and a website listing (until the event is on the website). Both are Haley's.
   const autoRows = (ev.status === 'cancelled' || ev.status === 'completed' || (ev.date && ev.date < new Date().toISOString().slice(0, 10))) ? [] : [
     ...(flyerChecked && !flyerUrl ? [{ auto: true, key: 'auto-flyer', text: 'Make a flyer' }] : []),
-    ...(!ev.siteEventId ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing' }] : []),
+    ...(!ev.siteEventId || siteLive === false ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing' }] : []),
   ];
   const cardRows = [...autoRows, ...ev.checklist.filter(t => !t.done).map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
   const pct = total ? Math.round((doneT / total) * 100) : 0;
@@ -626,7 +628,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
           ) : row.need ? (
             <div key={row.v.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
               <span style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, border: '1.5px dashed var(--border)' }} />
-              <span style={{ fontSize: 13 }}>{['volunteer', 'activity'].includes(row.v.kind) ? '' : 'Find: '}{needTitle(row.v)}{row.v.kind ? <span style={{ fontSize: 11, color: 'var(--muted)' }}> · {['volunteer', 'activity'].includes(row.v.kind) && Number(row.v.target) ? needPeopleCount(row.v) + ' of ' + Number(row.v.target) : NEED_TAG[row.v.kind]}</span> : null}{(() => { const n = whoOn(row.v, volunteers).map(x => x.name).join(', ') || row.v.who || ''; return n ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {n}</span> : null; })()}</span>
+              <span style={{ fontSize: 13 }}>{['volunteer', 'activity'].includes(row.v.kind) ? <>{needTitle(row.v)} needed <span style={{ fontWeight: 600 }}>({needPeopleCount(row.v)} of {Number(row.v.target) || 1})</span></> : <>Find: {needTitle(row.v)}{row.v.kind ? <span style={{ fontSize: 11, color: 'var(--muted)' }}> · {NEED_TAG[row.v.kind]}</span> : null}</>}{(() => { const n = whoOn(row.v, volunteers).map(x => x.name).join(', ') || row.v.who || ''; return n ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {n}</span> : null; })()}</span>
               {me && ['volunteer', 'activity'].includes(row.v.kind) && !(row.v.assignedIds || []).some(i => String(i) === String(me.id)) && signUpBtn(() => signUpForNeed(row.v.id))}
             </div>
           ) : ((t) => (
