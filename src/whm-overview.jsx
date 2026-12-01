@@ -62,7 +62,7 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
         if (Array.isArray(found) && found.length) throw new Error('This submission is already on Event Overviews. Open it there to edit or rename it.');
         return fetch(supabaseUrl + '/rest/v1/events_committee', { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
       })
-      .then((res) => { if (!res.ok) { return res.text().then((t) => { throw new Error(/duplicate|unique/i.test(t) ? 'Another event already has that name. Change the name here, then push again.' : 'Could not add it to Event Overviews. Please try again.'); }); } })
+      .then((res) => { if (!res.ok) { return res.text().then((t) => { throw new Error(/duplicate|unique/i.test(t) ? 'Another event already has that name. Change the name here, then push again.' : 'Could not add it to Event Overviews (' + res.status + ': ' + String(t).slice(0, 160) + ').'); }); } })
       .then(() => {
         const note = [notes, 'Pushed to Event Overviews' + (f.date ? ' for ' + nice(f.date) : '') + ' (' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ').'].filter(Boolean).join(NL);
         return fetch(supabaseUrl + '/rest/v1/nsh_form_responses?id=eq.' + r.id, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'handled', internal_notes: note }) })
