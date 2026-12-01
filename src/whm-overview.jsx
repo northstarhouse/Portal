@@ -53,7 +53,9 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
       location: 'North Star House', status: 'planning', purpose: "Women's History Month",
       description: [what, org ? 'Presented by ' + org + '.' : ''].filter(Boolean).join(NL + NL),
       expected_attendance: String(a.whm_attend || '').trim() || null, pricing: pricing || null,
-      committee_notes: [MARK(r.id), details].filter(Boolean).join(NL), hidden: false,
+      committee_notes: [MARK(r.id), details].filter(Boolean).join(NL), hidden: false, volunteers_needed: 2,
+      // Every pushed event starts with a flyer task for Haley (same shape as the other auto-added checklist items).
+      checklist: [{ id: 'make-flyer', text: 'Make flyer', category: 'Marketing', done: false, assignee: 'Haley Wright', assigneeId: 22, assignedIds: [22], people: [], estimated: 0, actual: 0, priority: '', notes: 'Added automatically when the event was pushed to Event Overviews.' }, { id: 'create-event-page', text: 'Create event page on website', category: 'Marketing', done: false, assignee: 'Haley Wright', assigneeId: 22, assignedIds: [22], people: [], estimated: 0, actual: 0, priority: '', notes: 'Added automatically when the event was pushed to Event Overviews.' }, { id: 'volunteer-signup', text: 'Sign up 2 NSH volunteers', category: 'Volunteers', done: false, people: [], assignedIds: [], estimated: 0, actual: 0, priority: '', notes: 'Each Women\x27s History Month event needs two NSH volunteers. Added automatically.' }],
     };
     // One event per submission (found by the tag, not the name, so it can be renamed on Event Overviews without being copied).
     fetch(supabaseUrl + '/rest/v1/events_committee?select=id&committee_notes=ilike.' + encodeURIComponent('*' + MARK(r.id) + '*') + '&limit=1', { headers: H })
