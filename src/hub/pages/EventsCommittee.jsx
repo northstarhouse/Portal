@@ -3,13 +3,13 @@ import { useState, useEffect, useRef } from 'react';
 import { MediaPicker } from '../../media-library.jsx';
 import { useVol } from '../App.jsx';
 import {
-  insertReimbursement, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
+  insertReimbursement, fetchRsvpResponses, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
   fetchAllActiveVolunteers, syncInHouseEvent, logActivity, fetchEventMarketingNA, setEventMarketingNA, fetchHiddenCommitteeEvents, syncOverviewCardsFromCommittee,
   fetchEventFeedback, insertEventFeedback, updateEventFeedback, deleteEventFeedback, SOLD_OUT_RIBBON_WRAP, SOLD_OUT_RIBBON_BAND,
 } from '../lib/db.js';
 import AreasTab, { PLANNING_PROMPTS, NSH_SPACES, MARKETING_CHANNELS, channelLabel, eventDetailsText, copyText, ChamberDraftButton, CHAMBER_CHANNEL } from './eventsCommitteeAreas.jsx';
 import EventOverviews from './EventOverviews.jsx';
-import RsvpPanel from './RsvpPanel.jsx';
+import RsvpPanel, { heads as rsvpHeads } from './RsvpPanel.jsx';
 import EventPlan from './EventPlan.jsx';
 
 const cryptoId = () => Math.random().toString(36).slice(2, 10);
@@ -453,6 +453,14 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   const [basicsOpen, setBasicsOpen] = useState(false);
   const [emailPanelOpen, setEmailPanelOpen] = useState(false);
   useEffect(() => { let live = true; setRsvpOnly(false); fetchEventCardMeta(ev.name).then(m => { if (live) setRsvpOnly(!!(m && m.rsvp_only)); }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
+  // For an RSVP event the Ticket Sales box becomes RSVPs: how many are attending and how many answered.
+  const [rsvpStats, setRsvpStats] = useState(null);
+  useEffect(() => {
+    let live = true; setRsvpStats(null);
+    if (!rsvpOnly) return () => { live = false; };
+    fetchEventCardMeta(ev.name).then(m => (m && m.rsvp_event_id ? fetchRsvpResponses(m.rsvp_event_id) : [])).then(r => { if (live) setRsvpStats({ attending: (r || []).reduce((n, x) => n + rsvpHeads(x), 0), responses: (r || []).length }); }).catch(() => { if (live) setRsvpStats({ attending: 0, responses: 0 }); });
+    return () => { live = false; };
+  }, [ev.name, rsvpOnly]);
   const [financials, setFinancials] = useState(null);
   const [flyerUrl, setFlyerUrl] = useState(null);
   const [flyerChecked, setFlyerChecked] = useState(false);
@@ -578,7 +586,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
           </div>
           {emailPanelOpen && <div style={{ margin: '0 0 16px' }}><ChecklistTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} showMarketing={!marketingNA} emailOnly onCloseEmail={() => setEmailPanelOpen(false)} /></div>}
           <div className="m-keep" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-            <StatBox label="Ticket Sales" value={rsvpOnly ? 'N/A' : money(ticketSales)} sub={rsvpOnly ? 'RSVP event, no tickets' : (ticketStats ? `${ticketStats.ticketsSold} sold, after PayPal fees` : null)} color={rsvpOnly ? 'var(--muted)' : undefined} />
+            <StatBox label={rsvpOnly ? 'RSVPs' : 'Ticket Sales'} value={rsvpOnly ? (rsvpStats ? String(rsvpStats.attending) : '…') : money(ticketSales)} sub={rsvpOnly ? (rsvpStats ? `attending, ${rsvpStats.responses} ${rsvpStats.responses === 1 ? 'response' : 'responses'}` : null) : (ticketStats ? `${ticketStats.ticketsSold} sold, after PayPal fees` : null)} />
             <StatBox label="Other Earnings" value={money(otherEarnings)} />
             <StatBox label="Expenses" value={money(expenses)} />
             <StatBox label="Net" value={money(netProfit)} color={netProfit >= 0 ? '#4a5d3a' : '#8a4a2e'} />

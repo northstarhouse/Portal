@@ -6,7 +6,7 @@ import { fetchRsvpForms, fetchRsvpResponses, fetchEventCardMeta, saveEventCardMe
 // form's responses right here. Used on the Events Committee page and on Event Overviews (Hub and Portal).
 const DECLINED = /can'?t|cannot|not attending|decline|\bno\b/i;
 // "Attending" = 1 person, "Attending +1" = 2, a decline = 0.
-const heads = (r) => (DECLINED.test(r.response || '') ? 0 : /\+\s*1|plus/i.test(r.response || '') ? 2 : 1);
+export const heads = (r) => (DECLINED.test(r.response || '') ? 0 : /\+\s*1|plus/i.test(r.response || '') ? 2 : 1);
 const FORM_BASE = 'https://northstarhouse.github.io/NSH-forms/';
 
 export default function RsvpPanel({ eventName, onSaved, hideToggle }) {
