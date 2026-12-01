@@ -455,6 +455,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   useEffect(() => { let live = true; setRsvpOnly(false); fetchEventCardMeta(ev.name).then(m => { if (live) setRsvpOnly(!!(m && m.rsvp_only)); }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
   const [financials, setFinancials] = useState(null);
   const [flyerUrl, setFlyerUrl] = useState(null);
+  const [flyerChecked, setFlyerChecked] = useState(false);
   const [uploadingFlyer, setUploadingFlyer] = useState(false);
   const [expandedSection, setExpandedSection] = useState(null);
   // Planning sections read as a finished sheet until someone presses Edit; shift sign-ups still work either way.
@@ -464,7 +465,8 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   useEffect(() => {
     fetchEventTicketStats(ev.name).then(setTicketStats).catch(() => setTicketStats({ ticketsSold: 0, revenue: 0 }));
     fetchEventFinancials(ev.name).then(setFinancials).catch(() => setFinancials({ expenses: [], earnings: [] }));
-    fetchEventCardImage(ev.name).then(setFlyerUrl).catch(() => setFlyerUrl(null));
+    setFlyerChecked(false);
+    fetchEventCardImage(ev.name).then(u => { setFlyerUrl(u); setFlyerChecked(true); }).catch(() => { setFlyerUrl(null); setFlyerChecked(true); });
   }, [ev.name]);
 
   // Vendor costs log themselves as expenses (and a share of ticket sales follows the sales so far).
@@ -478,7 +480,12 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   const openNeeds = ev.vendors.filter(v => !needHandled(v));
   const doneT = ev.checklist.filter(t => t.done).length + (ev.vendors.length - openNeeds.length);
   const total = ev.checklist.length + ev.vendors.length;
-  const cardRows = [...ev.checklist.filter(t => !t.done).map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
+  // Two reminders that appear on their own and disappear once done: a flyer (until one is uploaded) and a website listing (until the event is on the website). Both are Haley's.
+  const autoRows = (ev.status === 'cancelled' || ev.status === 'completed' || (ev.date && ev.date < new Date().toISOString().slice(0, 10))) ? [] : [
+    ...(flyerChecked && !flyerUrl ? [{ auto: true, key: 'auto-flyer', text: 'Make a flyer' }] : []),
+    ...(!ev.siteEventId ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing' }] : []),
+  ];
+  const cardRows = [...autoRows, ...ev.checklist.filter(t => !t.done).map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
   const pct = total ? Math.round((doneT / total) * 100) : 0;
 
   // Ticket Sales and Other Earnings are two separate, non-overlapping
@@ -609,9 +616,14 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
             <div style={{ fontSize: 14, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif" }}>Planning checklist</div>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           </div>
-          {ev.checklist.length + ev.vendors.length === 0 ? (
+          {ev.checklist.length + ev.vendors.length + autoRows.length === 0 ? (
             <div style={{ fontSize: 12, color: 'var(--muted)' }}>No checklist items yet -- add some in Checklist.</div>
-          ) : cardRows.map(row => row.need ? (
+          ) : cardRows.map(row => row.auto ? (
+            <div key={row.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
+              <span style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, border: '1.5px dashed var(--border)' }} />
+              <span style={{ fontSize: 13 }}>{row.text}<span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  Haley Wright</span></span>
+            </div>
+          ) : row.need ? (
             <div key={row.v.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0' }}>
               <span style={{ width: 20, height: 20, borderRadius: '50%', flexShrink: 0, border: '1.5px dashed var(--border)' }} />
               <span style={{ fontSize: 13 }}>Find: {needTitle(row.v)}{row.v.kind ? <span style={{ fontSize: 11, color: 'var(--muted)' }}> · {NEED_TAG[row.v.kind]}</span> : null}{(() => { const n = whoOn(row.v, volunteers).map(x => x.name).join(', ') || row.v.who || ''; return n ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {n}</span> : null; })()}</span>
