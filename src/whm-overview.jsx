@@ -55,7 +55,7 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
       expected_attendance: String(a.whm_attend || '').trim() || null, pricing: pricing || null,
       committee_notes: [MARK(r.id), details].filter(Boolean).join(NL), hidden: false, volunteers_needed: 2,
       // A "volunteers" need with a target of 2: it shows in the planning checklist under Volunteers & vendors with a Sign up button.
-      vendors: [{ id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), name: 'NSH volunteers', kind: 'volunteer', target: 2, assignedIds: [], people: [], who: '', contact: '', notes: 'Each Women\x27s History Month event needs two NSH volunteers.', confirmed: false }],
+      vendors: [{ id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), name: 'Day-of volunteers', kind: 'volunteer', target: 2, assignedIds: [], people: [], who: '', contact: '', notes: 'Each Women\x27s History Month event needs two NSH volunteers on the day.', confirmed: false }],
     };
     // One event per submission (found by the tag, not the name, so it can be renamed on Event Overviews without being copied).
     fetch(supabaseUrl + '/rest/v1/events_committee?select=id&committee_notes=ilike.' + encodeURIComponent('*' + MARK(r.id) + '*') + '&limit=1', { headers: H })
