@@ -9,6 +9,7 @@ import {
 } from '../lib/db.js';
 import AreasTab, { PLANNING_PROMPTS, NSH_SPACES, MARKETING_CHANNELS, channelLabel, eventDetailsText, copyText, ChamberDraftButton, CHAMBER_CHANNEL } from './eventsCommitteeAreas.jsx';
 import EventOverviews from './EventOverviews.jsx';
+import { EventListView } from '../../event-list.jsx';
 import RsvpPanel from './RsvpPanel.jsx';
 import EventPlan from './EventPlan.jsx';
 
@@ -308,7 +309,7 @@ function EventCardsGrid({ onOpen }) {
 const REPORT_TABS = [
   { key: 'pnl', label: 'Profit & Loss' },
   { key: 'feedback', label: 'Feedback' },
-  { key: 'plans', label: 'Plans' },
+  { key: 'eventlist', label: '2027 Event List' },
 ];
 function ReportsMenu() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -339,7 +340,7 @@ function ReportsMenu() {
               <div style={{ fontSize: 18, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif", color: 'var(--gold)' }}>{report.label}</div>
               <button onClick={() => setReport(null)} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 24, cursor: 'pointer', color: '#999', lineHeight: 1 }}>×</button>
             </div>
-            <EventOverviews initialTab={report.key} embedded />
+            {report.key === 'eventlist' ? <EventListView navigate={() => {}} /> : <EventOverviews initialTab={report.key} embedded />}
           </div>
         </div>
       )}
