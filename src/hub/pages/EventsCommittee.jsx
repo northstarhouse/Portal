@@ -291,7 +291,7 @@ function EventCardsGrid({ onOpen }) {
         </div>
       )}
       {cards.past.length > 0 && (
-        <div style={{ borderTop: '2px solid var(--gold)', paddingTop: 22 }}>
+        <div style={{ borderTop: '1px solid rgba(136,108,68,0.35)', paddingTop: 22 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>Past Events</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 14, opacity: 0.62, filter: 'grayscale(0.5)' }}>
             {cards.past.map(c => <EventFlyerCard key={c.name} c={c} onOpen={onOpen} onMerge={setMerging} />)}
@@ -316,7 +316,7 @@ function ReportsMenu() {
   return (
     <>
       <div style={{ position: 'relative' }}>
-        <button className="btn-ghost" onClick={() => setMenuOpen(o => !o)} aria-haspopup="menu" aria-expanded={menuOpen}>Reports ▾</button>
+        <button className="btn-ghost" onClick={() => setMenuOpen(o => !o)} aria-haspopup="menu" aria-expanded={menuOpen} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Tools ▾</button>
         {menuOpen && (
           <>
             <div onClick={() => setMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 30 }} />
@@ -593,7 +593,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
       </div>
 
       {basicsOpen && (
-        <div className="card" style={{ padding: '18px 22px', marginBottom: 24 }}>
+        <div id="ec-basics" className="card" style={{ padding: '18px 22px', marginBottom: 24 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <div style={{ fontSize: 15, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif" }}>Event Basics</div>
             <button className="btn-ghost" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => setBasicsOpen(false)}>Close</button>
@@ -671,7 +671,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
         <div className="card" style={{ padding: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
             <div style={{ fontSize: 14, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif" }}>Event details</div>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <button className="btn-ghost" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => { setBasicsOpen(true); setTimeout(() => { const el = document.getElementById('ec-basics'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); }}>Edit</button>
           </div>
           {(() => {
             // Everything here comes from Event Basics.

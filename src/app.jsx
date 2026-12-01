@@ -2956,7 +2956,7 @@ function EventsView({ navigate, initialTab }) {
               </div>
             )}
 
-            <div style={{ borderTop: '2px solid ' + gold, margin: '10px 0 22px' }} />
+            <div style={{ borderTop: '1px solid ' + gold, opacity: 0.35, margin: '10px 0 22px' }} />
             <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Past Events</div>
             {pastCards.length === 0 ? (
               <div style={{ color: '#ccc', fontSize: 13, textAlign: 'center', padding: '24px 0' }}>No past events yet.</div>
