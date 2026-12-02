@@ -23840,18 +23840,29 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                           var fu = followupSent[em] || null;
                           var after = !!(fu && isBooked && tour && tour.created_at && tour.created_at > fu);
                           var pre = !!bookedEmails[em];
-                          var steps;
-                          if ((isBooked && !after) || noShow) steps = [['Booked a tour', true], ['After-tour email', !!(isBooked && tour && tour.prebooking_form_sent_at)], ['Pre-booking form', pre]];
-                          else steps = [['Didn’t book a tour', true], ['48-hour follow-up sent', !!fu], ['Booked afterward', after], ['Pre-booking form', after && pre]];
+                          // Only what this person actually did, in order. Nothing greyed out for steps that haven't happened.
+                          var steps = [];
+                          if ((isBooked && !after) || noShow) {
+                            steps.push(['Booked a tour', true]);
+                            if (noShow) steps.push(['No-show', false]);
+                            else {
+                              if (isBooked && tour && tour.prebooking_form_sent_at) steps.push(['After-tour email', true]);
+                              if (pre) steps.push(['Pre-booking form', true]);
+                            }
+                          } else {
+                            steps.push(['Didn’t book a tour', true]);
+                            if (fu) steps.push(['48-hour follow-up sent', true]);
+                            if (after) steps.push(['Booked afterward', true]);
+                            if (after && pre) steps.push(['Pre-booking form', true]);
+                          }
                           return (
                             <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 8, flexWrap: 'wrap' }}>
                               {steps.map(function(s, si) { return (
                                 <React.Fragment key={si}>
                                   {si > 0 && <span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>}
-                                  <span style={{ fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 20, color: s[1] ? gold : '#b5aea3', background: s[1] ? '#f3ead9' : '#fff', border: '1px solid ' + (s[1] ? gold + '60' : '#e8e0d5') }}>{(s[1] ? '✓ ' : '') + s[0]}</span>
+                                  <span style={{ fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 20, color: s[1] ? gold : '#8a3d3d', background: s[1] ? '#f3ead9' : '#f6e4e4', border: '1px solid ' + (s[1] ? gold + '60' : '#e8c9c9') }}>{(s[1] ? '✓ ' : '') + s[0]}</span>
                                 </React.Fragment>
                               ); })}
-                              {noShow && <span style={{ fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 20, color: '#8a3d3d', background: '#f6e4e4', border: '1px solid #e8c9c9' }}>Didn’t show up</span>}
                             </div>
                           );
                         })()}
