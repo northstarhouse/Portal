@@ -23767,7 +23767,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 } else {
                   if (after) add('48-hour follow-up', '', 'good');
                   if (key === 'requested') add('Tour requested', fmtTourWhen(tour), 'warn');
-                  else if (key === 'cancelled') add('Tour cancelled', tour.date ? 'Was ' + fmtTourWhen(tour) : '', 'bad');
+                  else if (key === 'cancelled') add('Tour cancelled', tour.date ? fmtTourWhen(tour) : '', 'bad');
                   else if (key === 'no_show') add('No-show', tour.date ? fmtTourWhen(tour) : '', 'bad');
                   else if (key === 'booked' && tour.rescheduled_at) add('Tour rescheduled', fmtTourWhen(tour), 'warn');
                   else add('Venue tour', fmtTourWhen(tour), key === 'booked' ? 'soon' : 'good');
