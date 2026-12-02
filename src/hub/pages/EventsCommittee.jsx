@@ -390,7 +390,8 @@ const PLANNING_SECTION_ICONS = {
 };
 
 PLANNING_SECTION_ICONS.attendance = PLANNING_SECTION_ICONS.volunteers;
-PLANNING_SECTION_ICONS.sponsoritems = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>;
+PLANNING_SECTION_ICONS.guestlist = PLANNING_SECTION_ICONS.volunteers;
+PLANNING_SECTION_ICONS.sponsoritems =<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>;
 
 PLANNING_SECTION_ICONS.committeenotes = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>;
 
@@ -398,6 +399,7 @@ const PLANNING_SECTIONS = [
   { key: 'committeenotes', title: 'General Planning Notes', desc: 'Decisions and notes from committee meetings (internal, never shown on the website)' },
   { key: 'checklist', title: 'Checklist', desc: 'Type the duties in fast, then assign and date them' },
   { key: 'attendance', title: 'Volunteers in Attendance', desc: 'Everyone assigned on the checklist, plus anyone you add' },
+  { key: 'guestlist', title: 'Guest List', desc: 'Last name, first name, number of tickets, with a printable check-in list' },
   { key: 'sponsoritems', title: 'Sponsor Provided Items', desc: 'Pick sponsor items to use at this event, or add new ones' },
   { key: 'marketing', title: 'Marketing & Promotion', desc: 'Flyers, newsletters, website, social media', area: 'marketing' },
   { key: 'budget', title: 'Budget & Transactions', desc: 'Income, expenses, reimbursements' },
@@ -786,6 +788,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                   {s.key === 'preplanning' && <PreplanningTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} onRsvpChange={setRsvpOnly} />}
                   {s.key === 'attendance' && <AttendanceTab ev={ev} volunteers={volunteers} />}
                   {s.key === 'committeenotes' && <CommitteeNotes ev={ev} onUpdate={onUpdate} />}
+                  {s.key === 'guestlist' && <GuestList ev={ev} onUpdate={onUpdate} />}
                   {s.key === 'sponsoritems' && <SponsorItems ev={ev} />}
                   {s.key === 'checklist' && <ChecklistTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} showMarketing={!marketingNA} />}
                   {s.key === 'budget' && <FinancialsTab ev={ev} />}
@@ -1385,6 +1388,50 @@ function CommitteeNotes({ ev, onUpdate }) {
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
         <button className="btn-gold" style={{ fontSize: 12, padding: '6px 16px' }} onClick={save}>Save</button>
         <button className="btn-ghost" style={{ fontSize: 12, padding: '6px 14px' }} onClick={() => { setText(cleanNotes); setOffName(dets.officialName || ''); setOverview(dets.overview || ''); setEditing(false); }}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// Guest list: last name, first name, number of tickets. Saved on the event (website.guestList) and printable as a check-in table.
+function GuestList({ ev, onUpdate }) {
+  const list = Array.isArray(ev.website && ev.website.guestList) ? ev.website.guestList : [];
+  const [d, setD] = useState({ last: '', first: '', tickets: '1' });
+  const save = (next) => onUpdate(e => ({ ...e, website: { ...(e.website || {}), guestList: next } }));
+  const sorted = [...list].sort((a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''));
+  const total = list.reduce((n, g) => n + (parseInt(g.tickets, 10) || 0), 0);
+  function add() {
+    if (!d.last.trim() && !d.first.trim()) return;
+    save([...list, { id: cryptoId(), last: d.last.trim(), first: d.first.trim(), tickets: Math.max(1, parseInt(d.tickets, 10) || 1) }]);
+    setD({ last: '', first: '', tickets: '1' });
+  }
+  function print() {
+    const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const rows = sorted.map(g => '<tr><td class="box"></td><td>' + esc(g.last) + '</td><td>' + esc(g.first) + '</td><td class="n">' + esc(g.tickets) + '</td><td class="box2"></td></tr>').join('');
+    const when = ev.date ? new Date(ev.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
+    const w = window.open('', '_blank');
+    if (!w) { window.alert('Allow pop-ups to print the guest list.'); return; }
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Guest list</title><style>body{font-family:Georgia,serif;margin:28px;color:#222}h1{font-size:22px;margin:0 0 2px}.sub{color:#666;font-size:13px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;border-bottom:2px solid #222;padding:6px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}td{border-bottom:1px solid #ccc;padding:9px 8px}td.n{text-align:center;width:70px}th.n{text-align:center}td.box{width:34px}td.box:after{content:"";display:inline-block;width:18px;height:18px;border:1.5px solid #222;border-radius:3px;vertical-align:middle}td.box2{width:110px}tr{page-break-inside:avoid}@media print{body{margin:14px}}</style></head><body><h1>' + esc(ev.name) + ' – Guest List</h1><div class="sub">' + esc(when) + (when ? ' · ' : '') + list.length + ' parties · ' + total + ' tickets</div><table><thead><tr><th></th><th>Last name</th><th>First name</th><th class="n">Tickets</th><th>Arrived</th></tr></thead><tbody>' + rows + '</tbody></table></body></html>');
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 250);
+  }
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: '6px 0 10px', flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' guest' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') : 'No guests yet.'}</div>
+        <button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} disabled={!list.length} onClick={print}>Print check-in list</button>
+      </div>
+      {sorted.map(g => (
+        <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>
+          <span style={{ flex: 1 }}>{g.last}{g.last && g.first ? ', ' : ''}{g.first}</span>
+          <span style={{ color: 'var(--muted)' }}>x{g.tickets}</span>
+          <button className="edit-only" title="Remove" onClick={() => save(list.filter(x => x.id !== g.id))} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16 }}>×</button>
+        </div>
+      ))}
+      <div className="edit-only" style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+        <input className="input" style={{ flex: '2 1 120px' }} placeholder="Last name" value={d.last} onChange={e => setD(x => ({ ...x, last: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
+        <input className="input" style={{ flex: '2 1 120px' }} placeholder="First name" value={d.first} onChange={e => setD(x => ({ ...x, first: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
+        <input className="input" type="number" min="1" style={{ flex: '0 0 80px' }} placeholder="Tickets" value={d.tickets} onChange={e => setD(x => ({ ...x, tickets: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
+        <button className="btn-gold" style={{ padding: '8px 14px' }} onClick={add}>Add</button>
       </div>
     </div>
   );
