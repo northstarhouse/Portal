@@ -23781,7 +23781,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 }
                 if (isBookedInquiry(sub) === 'paid') {
                   var bd = bookedDates[em] || '';
-                  add('Venue booked', /^\d{4}-\d{2}-\d{2}$/.test(bd) ? new Date(bd + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '', 'good');
+                  add('Venue booked', /^\d{4}-\d{2}-\d{2}$/.test(bd) ? new Date(bd + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '', 'booked');
                 }
               })();
               var bookedKind = !sub.tourOnly && isBookedInquiry(sub);
@@ -23790,7 +23790,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 var want = String(ans.w_date || ans.ugavm4wi || '').slice(0, 10);
                 return /^\d{4}-\d{2}-\d{2}$/.test(want) ? new Date(want + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
               })();
-              var stepColor = { soon: '#1565c0', good: '#4f7d4f', warn: '#c27a00', bad: '#b3261e' };
+              var stepColor = { booked: '#2e7d32', soon: '#1565c0', good: '#4f7d4f', warn: '#c27a00', bad: '#b3261e' };
               return (
                 <React.Fragment key={sub.id}>
                 {newMonth && (
@@ -23825,14 +23825,15 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                         {gSteps.map(function(st, si) { var col = stepColor[st.k]; return (
                           <div key={si} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0 }}>
                             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
-                              <circle cx="12" cy="12" r="9" />
+                              <circle cx="12" cy="12" r="9" fill={st.k === 'booked' ? col : 'none'} />
                               {st.k === 'good' && <polyline points="8 12.5 11 15.5 16 9" />}
+                              {st.k === 'booked' && <polyline points="8 12.5 11 15.5 16 9" stroke="#fff" strokeWidth={2.4} />}
                               {st.k === 'soon' && <polyline points="12 7 12 12 15.5 14" />}
                               {st.k === 'warn' && <g><line x1="12" y1="7.5" x2="12" y2="13" /><line x1="12" y1="16.5" x2="12" y2="16.6" /></g>}
                               {st.k === 'bad' && <g><line x1="9" y1="9" x2="15" y2="15" /><line x1="15" y1="9" x2="9" y2="15" /></g>}
                             </svg>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, color: '#3a3226' }}>{st.t}{st.s && <span style={{ fontWeight: 500, color: st.k === 'good' ? '#777' : col }}>{' - ' + st.s}</span>}</div>
+                              <div style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, color: '#3a3226' }}>{st.t}{st.s && <span style={{ fontWeight: 500, color: (st.k === 'good' || st.k === 'booked') ? '#777' : col }}>{' - ' + st.s}</span>}</div>
                             </div>
                           </div>
                         ); })}
