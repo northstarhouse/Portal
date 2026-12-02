@@ -23814,7 +23814,13 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                     style={{ flex: 1, minWidth: 0, textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
                       <div style={{ minWidth: 0 }}>
-                        {preview && <div style={{ fontSize: 14, fontWeight: 600, color: isHandled ? '#aaa' : '#2a2a2a' }}>{preview + ' - ' + String(sub.form_name || '').replace(/\s*inquiry\s*$/i, '')}</div>}
+                        {preview && <div style={{ fontSize: 14, fontWeight: 600, color: isHandled ? '#aaa' : '#2a2a2a' }}>{preview + ' - ' + String(sub.form_name || '').replace(/\s*inquiry\s*$/i, '')}{(function() {
+                          // The date they want: "Preferred Wedding Date" (w_date) or "Desired Event Date" (ugavm4wi) on the other inquiry forms.
+                          var ans = sub.answers || {};
+                          var want = String(ans.w_date || ans.ugavm4wi || '').slice(0, 10);
+                          if (!/^\d{4}-\d{2}-\d{2}$/.test(want)) return null;
+                          return <span style={{ fontWeight: 500, color: isHandled ? '#aaa' : gold }}>{' (Date: ' + new Date(want + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ')'}</span>;
+                        })()}</div>}
                         <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>Inquired {fmtTs(sub.created_at)}</div>
                         {p.email && p.email !== preview && <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>{p.email}</div>}
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
