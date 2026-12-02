@@ -23762,15 +23762,15 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 var sd = function(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { return d; } };
                 var add = function(t, s, k) { gSteps.push({ t: t, s: s, k: k }); };
                 if (!tour) {
-                  add('Didn’t book a tour', 'No tour on record', 'warn');
+                  add('Didn’t book a tour', '', 'warn');
                   if (fu) add('48-hour follow-up', '', 'good');
                 } else {
                   if (after) add('48-hour follow-up', '', 'good');
                   if (key === 'requested') add('Tour requested', fmtTourWhen(tour), 'warn');
                   else if (key === 'cancelled') add('Tour cancelled', tour.date ? 'Was ' + fmtTourWhen(tour) : '', 'bad');
-                  else if (key === 'no_show') add('No-show', tour.date ? sd(tour.date) : '', 'bad');
+                  else if (key === 'no_show') add('No-show', tour.date ? fmtTourWhen(tour) : '', 'bad');
                   else if (key === 'booked' && tour.rescheduled_at) add('Tour rescheduled', fmtTourWhen(tour), 'warn');
-                  else add('Venue tour', key === 'completed' && tour.date ? sd(tour.date) : fmtTourWhen(tour), 'good');
+                  else add('Venue tour', fmtTourWhen(tour), 'good');
                   if (key === 'booked' || key === 'completed') {
                     if (tour.reminder_24h_sent_at) add('24-hour confirmation', '', 'good');
                     if (tour.reminder_1h_sent_at) add('1-hour reminder', '', 'good');
