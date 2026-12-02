@@ -23824,7 +23824,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                       <div style={{ borderTop: '1px solid #e8e2d4', marginTop: 16, paddingTop: 16, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '14px 18px' }}>
                         {gSteps.map(function(st, si) { var col = stepColor[st.k]; return (
                           <div key={si} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0 }}>
-                            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 2 }}>
+                            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
                               <circle cx="12" cy="12" r="9" />
                               {st.k === 'good' && <polyline points="8 12.5 11 15.5 16 9" />}
                               {st.k === 'soon' && <polyline points="12 7 12 12 15.5 14" />}
@@ -23832,7 +23832,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                               {st.k === 'bad' && <g><line x1="9" y1="9" x2="15" y2="15" /><line x1="15" y1="9" x2="9" y2="15" /></g>}
                             </svg>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 15, fontWeight: 600, color: '#3a3226' }}>{st.t}{st.s && <span style={{ fontWeight: 500, color: st.k === 'good' ? '#777' : col }}>{' - ' + st.s}</span>}</div>
+                              <div style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, color: '#3a3226' }}>{st.t}{st.s && <span style={{ fontWeight: 500, color: st.k === 'good' ? '#777' : col }}>{' - ' + st.s}</span>}</div>
                             </div>
                           </div>
                         ); })}
@@ -25306,7 +25306,7 @@ function EstateToursView() {
             ].filter(function(pair) { return pair[1]; }).map(function(pair, i) {
               return (
                 <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                  <span style={{ flexShrink: 0, marginTop: 2 }}>{pair[0]}</span>
+                  <span style={{ flexShrink: 0, marginTop: 1 }}>{pair[0]}</span>
                   <span style={{ color: '#2a2a2a' }}>{pair[1]}</span>
                 </div>
               );
