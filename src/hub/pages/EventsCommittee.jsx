@@ -3278,6 +3278,20 @@ export default function EventsCommittee() {
       if (e.id !== selectedId) return e;
       const next = updater(e);
       updateCommitteeEvent(e.id, toDb(next));
+      // Haley owns the event overviews; when anyone else writes or changes one, it goes on the activity log.
+      const ovBefore = String(((e.website || {}).details || {}).overview || '').trim();
+      const ovAfter = String(((next.website || {}).details || {}).overview || '').trim();
+      if (ovBefore !== ovAfter) {
+        const who = `${volunteer?.['First Name'] || ''} ${volunteer?.['Last Name'] || ''}`.trim();
+        if (who.toLowerCase() !== 'haley wright') {
+          logActivity({
+            vol: volunteer,
+            authUserId: session.user.id,
+            action: 'event_overview_updated',
+            description: `${who || 'A volunteer'} ${ovBefore ? 'updated' : 'wrote'} the event overview for "${e.name}"`,
+          }).catch(() => {});
+        }
+      }
       if (next.status !== e.status) {
         const fullName = `${volunteer?.['First Name'] || ''} ${volunteer?.['Last Name'] || ''}`.trim();
         logActivity({
