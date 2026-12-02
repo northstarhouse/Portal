@@ -23844,7 +23844,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                           var ans = sub.answers || {};
                           var want = String(ans.w_date || ans.ugavm4wi || '').slice(0, 10);
                           if (!/^\d{4}-\d{2}-\d{2}$/.test(want)) return null;
-                          return <span style={{ fontWeight: 500, color: isHandled ? '#aaa' : gold }}>{' (Date: ' + new Date(want + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ')'}</span>;
+                          return <span style={{ fontWeight: 500, color: isHandled ? '#aaa' : gold }}>{' (Desired Date: ' + new Date(want + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ')'}</span>;
                         })()}</div>}
                         <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>Inquired {fmtTs(sub.created_at)}{p.email && p.email !== preview && <span style={{ color: '#666' }}>{'  ·  ' + p.email}</span>}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
