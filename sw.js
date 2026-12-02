@@ -1,16 +1,8 @@
-<<<<<<< HEAD
-var CACHE = 'nsh-v1796189368830';
+var CACHE = 'nsh-v1796234472508';
 var STATIC = [
   '/Portal/',
   '/Portal/index.html',
-  '/Portal/assets/app.js?v=1796189368830',
-=======
-var CACHE = 'nsh-v1796177882287';
-var STATIC = [
-  '/Portal/',
-  '/Portal/index.html',
-  '/Portal/assets/app.js?v=1796177882287',
->>>>>>> 7a11e8f (Inquiry rows: tour badge is the timeline's tour step, desired date on top line, inquired date and email on one line)
+  '/Portal/assets/app.js?v=1796234472508',
   '/Portal/assets/logo.png',
   '/Portal/favicon.svg',
   'https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js',
