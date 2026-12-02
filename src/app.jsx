@@ -476,10 +476,12 @@ function inquiryPreviewFields(inq) {
   var fields = inq.fields || [];
   var nameField = fields.find(function(f) { return /name/i.test(f.label) && !/partner/i.test(f.label); });
   var emailField = fields.find(function(f) { return /email/i.test(f.label); });
+  var dateField = fields.find(function(f) { return /event date|wedding date|preferred.*date|desired.*date/i.test(f.label); });
   var answers = inq.answers || {};
   return {
     name: nameField ? answers[nameField.id] : null,
     email: emailField ? answers[emailField.id] : null,
+    eventDate: dateField ? answers[dateField.id] : null,
   };
 }
 
@@ -23790,6 +23792,29 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
               var newMonth = i === 0 || monthOf(shownRows[i - 1]) !== monthOf(sub);
               var monthTotal = newMonth ? shownRows.filter(function(s) { return monthOf(s) === monthOf(sub); }).length : 0;
               var monthLabel = newMonth ? (function() { try { return new Date(monthOf(sub) + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }); } catch (e) { return monthOf(sub); } })() : '';
+              // This person's own path. The tour badge (green "Tour booked", "Toured", "Cancelled"...) is the tour step itself, so the
+              // timeline only adds what happened around it: before the badge (the 48-hour follow-up, when the tour came after it) and
+              // after it (after-tour email, pre-booking form). With no tour at all it reads "Didn't book a tour" then the follow-up.
+              var tlLead = [], tlTrail = [];
+              if (!clientsOnly && !sub.tourOnly && tours !== null && (p.email || '').trim()) (function() {
+                var em = (p.email || '').trim().toLowerCase();
+                var key = tourStateKey(sub);
+                if (key === 'requested') return;
+                var isBooked = key === 'booked' || key === 'completed';
+                var fu = followupSent[em] || null;
+                var after = !!(fu && isBooked && tour && tour.created_at && tour.created_at > fu);
+                var pre = !!bookedEmails[em];
+                if (!tour) { tlLead.push('Didn’t book a tour'); if (fu) tlTrail.push('48-hour follow-up sent'); return; }
+                if (after) tlLead.push('48-hour follow-up sent');
+                if (isBooked && tour.prebooking_form_sent_at) tlTrail.push('After-tour email');
+                if (pre && (isBooked || after)) tlTrail.push('Pre-booking form');
+              })();
+              var tlPill = function(label, k, first) { return (
+                <React.Fragment key={k}>
+                  {!first && <span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>}
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: gold, background: '#f3ead9', border: '1px solid ' + gold + '60' }}>{'✓ ' + label}</span>
+                </React.Fragment>
+              ); };
               return (
                 <React.Fragment key={sub.id}>
                 {newMonth && (
@@ -23821,12 +23846,14 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                           if (!/^\d{4}-\d{2}-\d{2}$/.test(want)) return null;
                           return <span style={{ fontWeight: 500, color: isHandled ? '#aaa' : gold }}>{' (Date: ' + new Date(want + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ')'}</span>;
                         })()}</div>}
-                        <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>Inquired {fmtTs(sub.created_at)}</div>
-                        {p.email && p.email !== preview && <div style={{ fontSize: 12, color: '#666', marginTop: 2 }}>{p.email}</div>}
+                        <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>Inquired {fmtTs(sub.created_at)}{p.email && p.email !== preview && <span style={{ color: '#666' }}>{'  ·  ' + p.email}</span>}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                          {tlLead.map(function(l, li) { return [li > 0 && <span key={'a' + li} aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>, tlPill(l, 'l' + li, true)]; })}
+                          {tlLead.length > 0 && tour && <span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>}
                           {tour && (function() { var stk = tourStateKey(sub); var st = TOUR_STATES[stk]; var tdate = (stk === 'completed' && tour.date) ? new Date(tour.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; return (
                             <span title={st.label + ': ' + fmtTourWhen(tour)} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: st.color, background: st.bg }}>{tdate ? 'Toured on ' + tdate : (stk === 'booked' && tour.date) ? (tour.rescheduled_at ? 'Rescheduled' : st.label) + ' · ' + fmtTourWhen(tour) : (stk === 'cancelled' && tour.date) ? 'Cancelled · was ' + fmtTourWhen(tour) : st.label}</span>
                           ); })()}
+                          {tlTrail.map(function(l, li) { return tlPill(l, 't' + li, false); })}
                           {!sub.tourOnly && isBookedInquiry(sub) && <span title={isBookedInquiry(sub) === 'paid' ? 'Booked: first payment received' : 'Soft hold: pre-booking form submitted, no payment yet'} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: isBookedInquiry(sub) === 'paid' ? '#fff' : '#886c44', background: isBookedInquiry(sub) === 'paid' ? '#886c44' : '#f3ead9' }}>{isBookedInquiry(sub) === 'paid' ? 'Booked' : 'Soft hold'}</span>}
                           {tour && tour.confirmed_at && <span title={'Confirmed from the reminder email: ' + tourConfirmedText(tour)} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: '#1b5e20', background: '#e3f4e3' }}>✓ Confirmed</span>}
                           {false && tour && (
@@ -23836,42 +23863,6 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                             </span>
                           )}
                         </div>
-                        {!clientsOnly && !sub.tourOnly && tours !== null && (function() {
-                          // This person's own path through the funnel above.
-                          var em = (p.email || '').trim().toLowerCase();
-                          if (!em) return null;
-                          var key = tourStateKey(sub);
-                          if (key === 'requested') return null;
-                          var isBooked = key === 'booked' || key === 'completed', noShow = key === 'no_show';
-                          var fu = followupSent[em] || null;
-                          var after = !!(fu && isBooked && tour && tour.created_at && tour.created_at > fu);
-                          var pre = !!bookedEmails[em];
-                          // Only what this person actually did, in order. Nothing greyed out for steps that haven't happened.
-                          var steps = [];
-                          if ((isBooked && !after) || noShow) {
-                            steps.push(['Booked a tour', true]);
-                            if (noShow) steps.push(['No-show', false]);
-                            else {
-                              if (isBooked && tour && tour.prebooking_form_sent_at) steps.push(['After-tour email', true]);
-                              if (pre) steps.push(['Pre-booking form', true]);
-                            }
-                          } else {
-                            steps.push(['Didn’t book a tour', true]);
-                            if (fu) steps.push(['48-hour follow-up sent', true]);
-                            if (after) steps.push(['Booked afterward', true]);
-                            if (after && pre) steps.push(['Pre-booking form', true]);
-                          }
-                          return (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 8, flexWrap: 'wrap' }}>
-                              {steps.map(function(s, si) { return (
-                                <React.Fragment key={si}>
-                                  {si > 0 && <span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>}
-                                  <span style={{ fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 20, color: s[1] ? gold : '#8a3d3d', background: s[1] ? '#f3ead9' : '#f6e4e4', border: '1px solid ' + (s[1] ? gold + '60' : '#e8c9c9') }}>{(s[1] ? '✓ ' : '') + s[0]}</span>
-                                </React.Fragment>
-                              ); })}
-                            </div>
-                          );
-                        })()}
                       </div>
                     </div>
                   </button>
