@@ -59,7 +59,7 @@ export function WhmAddToCalendar({ r, supabaseUrl, supabaseKey, logActivity, onA
       .then((res) => res.json().catch(() => ({})).then((j) => { if (!res.ok || j.error) throw new Error(j.error || 'Something went wrong. Please try again.'); return j; }))
       .then((j) => {
         const id = j.event && j.event.id;
-        const details = [['Setup starts', a.whm_setup], ['Out by', a.whm_out], ['Expected attendance', a.whm_attend], ['Food or drink', a.whm_food], ['Cleaning needed', a.whm_clean], ['Needs', a.whm_needs], ['Contact', [a.whm_contact, a.whm_email, a.whm_phone].filter(Boolean).join(' · ')]]
+        const details = [['Setup starts', a.whm_setup], ['Out by', a.whm_out], ['Expected attendance', a.whm_attend], ['Food or drink', a.whm_food], ['Needs', a.whm_needs], ['Contact', [a.whm_contact, a.whm_email, a.whm_phone].filter(Boolean).join(' · ')]]
           .filter((p) => p[1]).map((p) => p[0] + ': ' + p[1]).join(NL);
         const note = [r.internal_notes, 'Event page drafted for ' + nice(f.date) + ' (' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '), not live until published.' + (id ? ' [draft:' + id + ']' : ''), details].filter(Boolean).join(NL);
         return fetch(supabaseUrl + '/rest/v1/nsh_form_responses?id=eq.' + r.id, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'handled', internal_notes: note }) })
@@ -69,7 +69,28 @@ export function WhmAddToCalendar({ r, supabaseUrl, supabaseKey, logActivity, onA
       .finally(() => setBusy(false));
   }
 
-  if (already) return <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span style={{ fontSize: 12, fontWeight: 600, color: '#8a6d1d', background: '#fff8ec', border: '1px solid #f0dba6', borderRadius: 7, padding: '6px 10px' }}>Draft event page created. Not on the website or calendar until you publish it.</span><button onClick={() => openEditor(draftId)} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Open event page</button></div>;
+  // Undo: deletes the event page this made and puts the request back to unhandled.
+  function undo() {
+    if (busy) return;
+    if (!window.confirm('Delete the event page that was created for this request? If it was already published, it comes off the website and calendar.')) return;
+    setBusy(true); setMsg(null);
+    const H = { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey, 'Content-Type': 'application/json' };
+    const gone = draftId
+      ? fetch(supabaseUrl + '/functions/v1/site-events-admin', { method: 'POST', headers: H, body: JSON.stringify({ action: 'delete', id: draftId }) })
+          .then((res) => res.json().catch(() => ({})).then((j) => { if (!res.ok || j.error) throw new Error(j.error || 'Could not delete the event page.'); }))
+      : Promise.resolve();
+    gone
+      .then(() => {
+        const labels = /^(Setup starts|Out by|Expected attendance|Food or drink|Cleaning needed|Needs|Contact): /;
+        const note = notes.split(NL).filter((l) => !/Event page drafted/i.test(l) && !labels.test(l)).join(NL).trim();
+        return fetch(supabaseUrl + '/rest/v1/nsh_form_responses?id=eq.' + r.id, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ status: null, internal_notes: note }) })
+          .then(() => { logActivity("Women's History Month event page removed (undo): " + (f.title || ''), 'whm_calendar_undo'); onAdded(r.id, note, true); });
+      })
+      .catch((e) => setMsg({ ok: false, text: e.message }))
+      .finally(() => setBusy(false));
+  }
+
+  if (already) return <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}><span style={{ fontSize: 12, fontWeight: 600, color: '#8a6d1d', background: '#fff8ec', border: '1px solid #f0dba6', borderRadius: 7, padding: '6px 10px' }}>Draft event page created. Not on the website or calendar until you publish it.</span><button onClick={() => openEditor(draftId)} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Open event page</button><button onClick={undo} disabled={busy} style={{ background: 'none', border: '1px solid #e0d8cc', borderRadius: 7, padding: '6px 12px', fontSize: 12, color: '#666', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Undoing…' : 'Undo'}</button>{msg && <span style={{ fontSize: 12, color: '#b3402a' }}>{msg.text}</span>}</div>;
   return (
     <div style={{ marginBottom: 12 }}>
       {!open && <button onClick={() => setOpen(true)} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Create event page</button>}

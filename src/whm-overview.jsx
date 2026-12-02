@@ -46,7 +46,7 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
     const H = { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey, 'Content-Type': 'application/json' };
     const charge = String(a.whm_charge || '').trim(), price = String(a.whm_price || '').trim();
     const pricing = [charge, price ? '$' + price.replace(/^\$/, '') : ''].filter(Boolean).join(' · ');
-    const details = [['Setup starts', a.whm_setup], ['Event starts', a.whm_start], ['Out by', a.whm_out], ['Food or drink', a.whm_food], ['Cleaning needed', a.whm_clean], ['Needs', a.whm_needs], ['Tickets sold', a.whm_where], ['Contact', [a.whm_contact, a.whm_email, a.whm_phone].filter(Boolean).join(' · ')]]
+    const details = [['Setup starts', a.whm_setup], ['Event starts', a.whm_start], ['Out by', a.whm_out], ['Food or drink', a.whm_food], ['Needs', a.whm_needs], ['Tickets sold', a.whm_where], ['Contact', [a.whm_contact, a.whm_email, a.whm_phone].filter(Boolean).join(' · ')]]
       .filter((p) => p[1]).map((p) => p[0] + ': ' + p[1]).join(NL);
     const row = {
       name, date: f.date || null, start_time: f.start || null, end_time: f.end || null,
@@ -55,7 +55,7 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
       expected_attendance: String(a.whm_attend || '').trim() || null, pricing: pricing || null,
       committee_notes: null, hidden: false, volunteers_needed: 2,
       // The form's answers become the event's Event Basics (website.details), in the same words as the form.
-      website: { details: { whmSource: r.id, org, who: String(a.whm_who || '').trim(), setup: String(a.whm_setup || '').trim(), out: String(a.whm_out || '').trim(), food: String(a.whm_food || '').trim(), clean: String(a.whm_clean || '').trim(), needs: String(a.whm_needs || '').trim(), where: String(a.whm_where || '').trim(), contact: String(a.whm_contact || '').trim(), email: String(a.whm_email || '').trim(), phone: String(a.whm_phone || '').trim() } },
+      website: { details: { whmSource: r.id, org, who: String(a.whm_who || '').trim(), setup: String(a.whm_setup || '').trim(), out: String(a.whm_out || '').trim(), food: String(a.whm_food || '').trim(), needs: String(a.whm_needs || '').trim(), where: String(a.whm_where || '').trim(), contact: String(a.whm_contact || '').trim(), email: String(a.whm_email || '').trim(), phone: String(a.whm_phone || '').trim() } },
       // A "volunteers" need with a target of 2: it shows in the planning checklist under Volunteers & vendors with a Sign up button.
       // The person who sent the request goes on the Volunteers, Staffing & Vendors list with their contact info.
       vendors: [{ id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now() + 1), name: String(a.whm_contact || '').trim() || org || 'Event presenter', kind: 'vendor', who: String(a.whm_contact || '').trim(), contact: [a.whm_email, a.whm_phone].filter(Boolean).join(' · '), notes: [org, "Submitted the Women's History Month request."].filter(Boolean).join(' · '), confirmed: true }, { id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), name: 'Day-of volunteers', kind: 'volunteer', target: 2, assignedIds: [], people: [], who: '', contact: '', notes: 'Each Women\x27s History Month event needs two NSH volunteers on the day.', confirmed: false }],
@@ -77,7 +77,30 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
       .finally(() => setBusy(false));
   }
 
-  if (done) return <div style={{ fontSize: 12, fontWeight: 600, color: '#2e7d32', background: '#eef7ee', border: '1px solid #bfe0bf', borderRadius: 7, padding: '6px 10px', marginBottom: 10, display: 'inline-block' }}>✓ On Event Overviews</div>;
+  // Undo: removes the event this submission made on Event Overviews and puts the request back to unhandled.
+  function undo() {
+    if (busy) return;
+    if (!window.confirm('Remove this event from Event Overviews? Anything added to it there (checklist, volunteers, notes) is deleted too, and its date is freed up for venue rentals.')) return;
+    setBusy(true); setMsg(null);
+    const H = { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey, 'Content-Type': 'application/json' };
+    fetch(supabaseUrl + '/rest/v1/events_committee?website->details->>whmSource=eq.' + encodeURIComponent(r.id), { method: 'DELETE', headers: { ...H, Prefer: 'return=minimal' } })
+      .then((res) => { if (!res.ok) throw new Error('Could not remove it from Event Overviews (' + res.status + ').'); })
+      .then(() => {
+        const note = notes.split(NL).filter((l) => !/^Pushed to Event Overviews/i.test(l)).join(NL).trim();
+        return fetch(supabaseUrl + '/rest/v1/nsh_form_responses?id=eq.' + r.id, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ status: null, internal_notes: note }) })
+          .then(() => { logActivity("Women's History Month event removed from Event Overviews (undo): " + (f.name || ''), 'whm_pushed_overview_undo'); onPushed(r.id, note, true); });
+      })
+      .catch((e) => setMsg({ ok: false, text: e.message }))
+      .finally(() => setBusy(false));
+  }
+
+  if (done) return (
+    <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      <span style={{ fontSize: 12, fontWeight: 600, color: '#2e7d32', background: '#eef7ee', border: '1px solid #bfe0bf', borderRadius: 7, padding: '6px 10px' }}>✓ On Event Overviews</span>
+      <button onClick={undo} disabled={busy} style={{ background: 'none', border: '1px solid #e0d8cc', borderRadius: 7, padding: '6px 12px', fontSize: 12, color: '#666', cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Undoing…' : 'Undo'}</button>
+      {msg && <span style={{ fontSize: 12, color: '#b3402a' }}>{msg.text}</span>}
+    </div>
+  );
   return (
     <div style={{ marginBottom: 12 }}>
       {!open && <button onClick={() => setOpen(true)} style={{ background: '#fff', color: GOLD, border: '1px solid ' + GOLD, borderRadius: 7, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Push to Events Overview</button>}
