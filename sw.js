@@ -1,9 +1,9 @@
 <<<<<<< HEAD
-var CACHE = 'nsh-v1796179147628';
+var CACHE = 'nsh-v1796179411534';
 var STATIC = [
   '/Portal/',
   '/Portal/index.html',
-  '/Portal/assets/app.js?v=1796179147628',
+  '/Portal/assets/app.js?v=1796179411534',
 =======
 var CACHE = 'nsh-v1796177882287';
 var STATIC = [

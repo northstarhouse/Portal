@@ -23763,25 +23763,25 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 var add = function(t, s, k) { gSteps.push({ t: t, s: s, k: k }); };
                 if (!tour) {
                   add('Didn’t book a tour', 'No tour on record', 'warn');
-                  if (fu) add('48-hour follow-up', 'Sent', 'good');
+                  if (fu) add('48-hour follow-up', '', 'good');
                 } else {
-                  if (after) add('48-hour follow-up', 'Sent', 'good');
+                  if (after) add('48-hour follow-up', '', 'good');
                   if (key === 'requested') add('Tour requested', fmtTourWhen(tour), 'warn');
                   else if (key === 'cancelled') add('Tour cancelled', tour.date ? 'Was ' + fmtTourWhen(tour) : '', 'bad');
                   else if (key === 'no_show') add('No-show', tour.date ? sd(tour.date) : '', 'bad');
                   else if (key === 'booked' && tour.rescheduled_at) add('Tour rescheduled', fmtTourWhen(tour), 'warn');
                   else add('Venue tour', key === 'completed' && tour.date ? sd(tour.date) : fmtTourWhen(tour), 'good');
                   if (key === 'booked' || key === 'completed') {
-                    if (tour.reminder_24h_sent_at) add('24-hour confirmation', 'Sent', 'good');
-                    if (tour.reminder_1h_sent_at) add('1-hour reminder', 'Sent', 'good');
-                    if (tour.confirmed_at) add('Confirmed attendance', 'Completed', 'good');
-                    if (tour.prebooking_form_sent_at) add('After-tour email', 'Sent', 'good');
+                    if (tour.reminder_24h_sent_at) add('24-hour confirmation', '', 'good');
+                    if (tour.reminder_1h_sent_at) add('1-hour reminder', '', 'good');
+                    if (tour.confirmed_at) add('Confirmed attendance', '', 'good');
+                    if (tour.prebooking_form_sent_at) add('After-tour email', '', 'good');
                   }
-                  if (bookedEmails[em] && (isBooked || after)) add('Pre-booking form', 'Completed', 'good');
+                  if (bookedEmails[em] && (isBooked || after)) add('Pre-booking form', '', 'good');
                 }
                 if (isBookedInquiry(sub) === 'paid') {
                   var bd = bookedDates[em] || '';
-                  add('Venue booked', /^\d{4}-\d{2}-\d{2}$/.test(bd) ? new Date(bd + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Completed', 'good');
+                  add('Venue booked', /^\d{4}-\d{2}-\d{2}$/.test(bd) ? new Date(bd + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '', 'good');
                 }
               })();
               var bookedKind = !sub.tourOnly && isBookedInquiry(sub);
@@ -23832,8 +23832,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                               {st.k === 'bad' && <g><line x1="9" y1="9" x2="15" y2="15" /><line x1="15" y1="9" x2="9" y2="15" /></g>}
                             </svg>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 15, fontWeight: 600, color: '#3a3226' }}>{st.t}</div>
-                              {st.s && <div style={{ fontSize: 14, color: st.k === 'good' ? '#777' : col, marginTop: 1 }}>{st.s}</div>}
+                              <div style={{ fontSize: 15, fontWeight: 600, color: '#3a3226' }}>{st.t}{st.s && <span style={{ fontWeight: 500, color: st.k === 'good' ? '#777' : col }}>{' - ' + st.s}</span>}</div>
                             </div>
                           </div>
                         ); })}
