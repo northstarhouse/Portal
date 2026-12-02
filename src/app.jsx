@@ -23434,7 +23434,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
     var d;
     try { d = new Date(t.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { d = t.date; }
     var tm = String(t.start_time || '').match(/^(\d{1,2}):(\d{2})/);
-    var tmText = tm ? ((+tm[1] % 12) || 12) + ':' + tm[2] + ' ' + (+tm[1] >= 12 ? 'PM' : 'AM') : t.start_time;
+    var tmText = tm ? ((+tm[1] % 12) || 12) + (tm[2] === '00' ? '' : ':' + tm[2]) + ' ' + (+tm[1] >= 12 ? 'PM' : 'AM') : t.start_time;
     return t.start_time ? d + ' at ' + tmText : d;
   }
   useEffect(function() {
