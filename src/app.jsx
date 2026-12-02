@@ -23806,13 +23806,13 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 var pre = !!bookedEmails[em];
                 if (!tour) { tlLead.push('Didn’t book a tour'); if (fu) tlTrail.push('48-hour follow-up sent'); return; }
                 if (after) tlLead.push('48-hour follow-up sent');
-                if (isBooked && tour.prebooking_form_sent_at) tlTrail.push('After-tour email');
-                if (pre && (isBooked || after)) tlTrail.push('Pre-booking form');
+                if (isBooked && tour.prebooking_form_sent_at) tlTrail.push('Received after-tour email');
+                if (pre && (isBooked || after)) tlTrail.push('Filled out pre-booking form');
               })();
-              var tlPill = function(label, k, first) { return (
+              var tlPill = function(label, k, first) { var warn = label === 'Didn’t book a tour'; return (
                 <React.Fragment key={k}>
                   {!first && <span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>}
-                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: gold, background: '#f3ead9', border: '1px solid ' + gold + '60' }}>{'✓ ' + label}</span>
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: warn ? '#a15c00' : '#2e7d32', background: warn ? '#fdf3e3' : '#eafaf0' }}>{(warn ? '' : '✓ ') + label}</span>
                 </React.Fragment>
               ); };
               return (
@@ -23851,7 +23851,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                           {tlLead.map(function(l, li) { return [li > 0 && <span key={'a' + li} aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>, tlPill(l, 'l' + li, true)]; })}
                           {tlLead.length > 0 && tour && <span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>}
                           {tour && (function() { var stk = tourStateKey(sub); var st = TOUR_STATES[stk]; var tdate = (stk === 'completed' && tour.date) ? new Date(tour.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; return (
-                            <span title={st.label + ': ' + fmtTourWhen(tour)} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: st.color, background: st.bg }}>{tdate ? 'Toured on ' + tdate : (stk === 'booked' && tour.date) ? (tour.rescheduled_at ? 'Rescheduled' : st.label) + ' · ' + fmtTourWhen(tour) : (stk === 'cancelled' && tour.date) ? 'Cancelled · was ' + fmtTourWhen(tour) : st.label}</span>
+                            <span title={st.label + ': ' + fmtTourWhen(tour)} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: (stk === 'booked' && tour.rescheduled_at) ? '#a15c00' : st.color, background: (stk === 'booked' && tour.rescheduled_at) ? '#fdf3e3' : st.bg }}>{tdate ? 'Toured on ' + tdate : (stk === 'booked' && tour.date) ? (tour.rescheduled_at ? 'Rescheduled' : st.label) + ' · ' + fmtTourWhen(tour) : (stk === 'cancelled' && tour.date) ? 'Cancelled · was ' + fmtTourWhen(tour) : st.label}</span>
                           ); })()}
                           {tour && tour.status !== 'cancelled' && tour.status !== 'requested' && [[tour.reminder_24h_sent_at, 'Received 24-hour email confirmation'], [tour.reminder_1h_sent_at, 'Received 1-hour email reminder']].map(function(r, ri) {
                             if (!r[0]) return null;
