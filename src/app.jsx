@@ -23770,7 +23770,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                   else if (key === 'cancelled') add('Tour cancelled', tour.date ? 'Was ' + fmtTourWhen(tour) : '', 'bad');
                   else if (key === 'no_show') add('No-show', tour.date ? fmtTourWhen(tour) : '', 'bad');
                   else if (key === 'booked' && tour.rescheduled_at) add('Tour rescheduled', fmtTourWhen(tour), 'warn');
-                  else add('Venue tour', fmtTourWhen(tour), 'good');
+                  else add('Venue tour', fmtTourWhen(tour), key === 'booked' ? 'soon' : 'good');
                   if (key === 'booked' || key === 'completed') {
                     if (tour.reminder_24h_sent_at) add('24-hour confirmation', '', 'good');
                     if (tour.reminder_1h_sent_at) add('1-hour reminder', '', 'good');
@@ -23790,7 +23790,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 var want = String(ans.w_date || ans.ugavm4wi || '').slice(0, 10);
                 return /^\d{4}-\d{2}-\d{2}$/.test(want) ? new Date(want + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
               })();
-              var stepColor = { good: '#4f7d4f', warn: '#c27a00', bad: '#b3261e' };
+              var stepColor = { soon: '#1565c0', good: '#4f7d4f', warn: '#c27a00', bad: '#b3261e' };
               return (
                 <React.Fragment key={sub.id}>
                 {newMonth && (
@@ -23827,6 +23827,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={col} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 2 }}>
                               <circle cx="12" cy="12" r="9" />
                               {st.k === 'good' && <polyline points="8 12.5 11 15.5 16 9" />}
+                              {st.k === 'soon' && <polyline points="12 7 12 12 15.5 14" />}
                               {st.k === 'warn' && <g><line x1="12" y1="7.5" x2="12" y2="13" /><line x1="12" y1="16.5" x2="12" y2="16.6" /></g>}
                               {st.k === 'bad' && <g><line x1="9" y1="9" x2="15" y2="15" /><line x1="15" y1="9" x2="9" y2="15" /></g>}
                             </svg>
