@@ -50,6 +50,7 @@ export function MyChecklistCard() {
   const [showLater, setShowLater] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [expanded, setExpanded] = React.useState(false); // starts closed; click the header to pop it open
 
   const run = React.useCallback((action, args, optimistic) => {
     setErr('');
@@ -151,14 +152,15 @@ export function MyChecklistCard() {
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
   const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['mine', 'Mine']];
   return (
-    <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 10, padding: '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: 400, boxSizing: 'border-box' }}>
-      <div style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-        <span>My Checklist</span>
+    <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 10, padding: '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded ? 400 : 0, boxSizing: 'border-box' }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: expanded ? 10 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }} onClick={() => setExpanded(x => !x)}>
+        <span><span style={{ display: 'inline-block', width: 14, fontSize: 10 }}>{expanded ? '▼' : '▶'}</span>My Checklist</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
           {items && <span style={{ color: MUTED }}>{all.filter(i => !i.done).length} to do</span>}
-          <button onClick={refresh} disabled={busy} style={{ background: 'none', border: '0.5px solid ' + BORDER_LIGHT, borderRadius: 6, padding: '3px 8px', fontSize: 11.5, color: GOLD, cursor: 'pointer', fontFamily: FONT }}>{busy ? 'Refreshing…' : 'Refresh'}</button>
+          {expanded && <button onClick={e => { e.stopPropagation(); refresh(); }} disabled={busy} style={{ background: 'none', border: '0.5px solid ' + BORDER_LIGHT, borderRadius: 6, padding: '3px 8px', fontSize: 11.5, color: GOLD, cursor: 'pointer', fontFamily: FONT }}>{busy ? 'Refreshing…' : 'Refresh'}</button>}
         </span>
       </div>
+      {expanded && <>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
         {chips.map(([k, l]) => (
           <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 11.5, fontWeight: 500, padding: '3px 12px', borderRadius: 8, cursor: 'pointer', fontFamily: FONT, border: '0.5px solid ' + (filter === k ? GOLD : BORDER), background: filter === k ? '#f0ebe2' : '#fff', color: GOLD }}>{l}</button>
@@ -179,6 +181,7 @@ export function MyChecklistCard() {
         </div>
       ))}
       {totalNow > LIMIT && <div style={{ marginTop: 6, fontSize: 12, color: MUTED }}>{totalNow - LIMIT} more due now · <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer" style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>Open the full list in the Volunteer Hub</a></div>}
+      </>}
     </div>
   );
 }
