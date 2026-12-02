@@ -23,6 +23,16 @@ const EMAIL_FIELD = 'nzic6lad';
 const INQUIRY_SELECT = 'id,name,email,status,event_type,event_date,created_at,prebooking_form_response_id,insurance_uploaded_at,questionnaire_form_response_id,brick_lines,venue_payment_schedule(id,sequence,label,amount_cents,amount_paid_cents,due_date,status)';
 const TOUR_ADDRESS = '12075 Auburn Rd. Grass Valley, CA 95949';
 
+// Tours need 24 hours notice. Slot times are Pacific wall-clock, so compare in Pacific.
+function tourCutoff() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(Date.now() + 24 * 3600 * 1000)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+function tourTooSoon(date: string, start: string) {
+  const c = tourCutoff();
+  return `${date} ${String(start).slice(0, 5)}` < `${c.date} ${c.time}`;
+}
+
 const PAGE_URL = 'https://venue.northstarhouse.org/';
 const TOUR_DIRECTIONS_TEXT = `When you arrive, please enter through the main gate on Auburn Road and disregard any event parking signs. You're welcome to park directly in front of the house.
 
@@ -624,8 +634,8 @@ Deno.serve(async req => {
 
     // Second walk-through: the same open tour times the website offers.
     if (action === 'tour_slots') {
-      const today = new Date().toISOString().slice(0, 10);
-      const slots = await rest(`estate_tours?select=id,date,start_time&status=eq.open&date=gte.${today}&order=date.asc,start_time.asc&limit=200`);
+      const cut = tourCutoff();
+      const slots = ((await rest(`estate_tours?select=id,date,start_time&status=eq.open&date=gte.${cut.date}&order=date.asc,start_time.asc&limit=200`)) || []).filter((s: any) => !tourTooSoon(s.date, s.start_time));
       return json({ slots });
     }
     if (action === 'tour_book') {
@@ -633,6 +643,8 @@ Deno.serve(async req => {
       if (!/^[0-9a-f-]{8,40}$/i.test(slotId) && !/^\d+$/.test(slotId)) throw new Fail('Please pick a time.');
       const phone = String(body.phone || '').trim().slice(0, 40);
       messageBrake(ip);
+      const slotRows = await rest(`estate_tours?id=eq.${encodeURIComponent(slotId)}&status=eq.open&select=date,start_time`);
+      if (slotRows?.[0] && tourTooSoon(slotRows[0].date, slotRows[0].start_time)) throw new Fail('Tours need at least 24 hours notice. Please pick a later time, or call us.', 409);
       const claim = await rest(`estate_tours?id=eq.${encodeURIComponent(slotId)}&status=eq.open`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status: 'booked', visitor_name: inq.name, visitor_email: inq.email || null, visitor_phone: phone || null, category: 'Wedding second walk-through', venue_inquiry_id: inq.id }) });
       const row = claim?.[0];
       if (!row) throw new Fail('That time was just taken. Please pick another.', 409);

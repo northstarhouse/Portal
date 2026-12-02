@@ -23827,6 +23827,31 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                             </span>
                           )}
                         </div>
+                        {!clientsOnly && !sub.tourOnly && tours !== null && (function() {
+                          // This person's own path through the funnel above.
+                          var em = (p.email || '').trim().toLowerCase();
+                          if (!em) return null;
+                          var key = tourStateKey(sub);
+                          if (key === 'requested') return null;
+                          var isBooked = key === 'booked' || key === 'completed', noShow = key === 'no_show';
+                          var fu = followupSent[em] || null;
+                          var after = !!(fu && isBooked && tour && tour.created_at && tour.created_at > fu);
+                          var pre = !!bookedEmails[em];
+                          var steps;
+                          if ((isBooked && !after) || noShow) steps = [['Booked a tour', true], ['After-tour email', !!(isBooked && tour && tour.prebooking_form_sent_at)], ['Pre-booking form', pre]];
+                          else steps = [['Didn’t book a tour', true], ['48-hour follow-up sent', !!fu], ['Booked afterward', after], ['Pre-booking form', after && pre]];
+                          return (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 8, flexWrap: 'wrap' }}>
+                              {steps.map(function(s, si) { return (
+                                <React.Fragment key={si}>
+                                  {si > 0 && <span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>}
+                                  <span style={{ fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 20, color: s[1] ? gold : '#b5aea3', background: s[1] ? '#f3ead9' : '#fff', border: '1px solid ' + (s[1] ? gold + '60' : '#e8e0d5') }}>{(s[1] ? '✓ ' : '') + s[0]}</span>
+                                </React.Fragment>
+                              ); })}
+                              {noShow && <span style={{ fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 20, color: '#8a3d3d', background: '#f6e4e4', border: '1px solid #e8c9c9' }}>Didn’t show up</span>}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   </button>
