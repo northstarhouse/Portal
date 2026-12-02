@@ -22000,6 +22000,7 @@ function VenueRentalsView({ navigate, initialTab }) {
                     { title: 'Client & Booking Management', items: [
                       { icon: 'venue-following', name: 'Following', desc: 'Track couples from tour to wedding', run: go(function() { navigate('venue-following'); }) },
                       { icon: 'tool-tour', name: 'Add a tour to the calendar', desc: 'Schedule a tour and send confirmation', run: go(function() { setAddTourOpen(true); }) },
+                      { icon: 'tool-fill', name: 'Fill out a pre-booking form', desc: 'For a client who skipped the form', run: go(function() { setManualFormOpen(true); }) },
                       { icon: 'tool-send', name: 'Send out a pre-booking form', desc: 'Email the form to a prospective client', run: go(function() { setSendFormOpen(true); }) },
                       { icon: 'tool-movement', name: 'Pending Movement', desc: 'Track sent and pending communications', run: go(function() { setMovementOpen(true); }) },
                       { icon: 'person-activity', name: 'Activity Log', desc: 'Review client and booking activity', run: go(function() { navigate('person-activity'); }) }
