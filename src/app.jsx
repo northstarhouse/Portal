@@ -23810,7 +23810,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                     </span>
                   </div>
                 )}
-                <div style={{ margin: '10px 14px', background: '#fff', border: '1px solid ' + ((selected && selected.id === sub.id) ? gold : '#ece4d6'), borderRadius: 12, opacity: isHandled ? 0.75 : 1 }}>
+                <div style={{ margin: '14px 14px', background: '#fff', border: '1px solid ' + ((selected && selected.id === sub.id) ? gold : '#d3c5a6'), borderRadius: 12, opacity: isHandled ? 0.75 : 1 }}>
                   <button onClick={function() { setSelected(function(prev) { return prev && prev.id === sub.id ? null : sub; }); }}
                     style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: '18px 22px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
