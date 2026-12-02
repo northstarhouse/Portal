@@ -17865,7 +17865,7 @@ function TourDetails({ tourId }) {
 
 // Emails the Portal sent to one person (found by email address), newest first: inquiry replies and follow-ups, tour
 // reminders, the pre-booking email, proposal, questionnaire and feedback requests. Emails only.
-function InquiryEmailTimeline({ email }) {
+function InquiryEmailTimeline({ email, name }) {
   var [rows, setRows] = useState(null);
   useEffect(function() {
     var em = String(email || '').trim().toLowerCase();
@@ -17878,7 +17878,9 @@ function InquiryEmailTimeline({ email }) {
       g('venue_inquiries?select=initial_sent_at,follow_up_sent_at,final_follow_up_sent_at,proposal_sent_at,questionnaire_sent_at,questionnaire_reminder_2_sent_at,feedback_sent_at&email=ilike.' + like),
       g('estate_tours?select=date,start_time,status,reminder_24h_sent_at,reminder_1h_sent_at,prebooking_form_sent_at&visitor_email=ilike.' + like),
       g('inquiry_followups?select=sent_at&email=ilike.' + like),
-      g('prebooking_manual_sends?select=sent_at,sent_by&email=ilike.' + like)
+      g('prebooking_manual_sends?select=sent_at,sent_by&email=ilike.' + like),
+      // The tour confirmation is only recorded in the activity log, by name.
+      String(name || '').trim().length > 2 ? g('activity_log?select=created_at,description&action=eq.tour_confirmation_sent&description=ilike.' + encodeURIComponent('*sent to ' + String(name).trim().replace(/[\\%_*,()]/g, ' ') + ' —*')) : Promise.resolve([])
     ]).then(function(res) {
       var out = [];
       var add = function(at, what, by) { if (at) out.push({ at: at, what: what, by: by || '' }); };
@@ -17899,6 +17901,7 @@ function InquiryEmailTimeline({ email }) {
       });
       res[2].forEach(function(f) { add(f.sent_at, 'Inquiry follow-up'); });
       res[3].forEach(function(s) { add(s.sent_at, 'Pre-booking form (sent by hand)', s.sent_by); });
+      res[4].forEach(function(a) { add(a.created_at, 'Tour confirmation' + (a.description && a.description.indexOf('—') > -1 ? ' (' + a.description.split('—').pop().trim() + ')' : '')); });
       out.sort(function(a, b) { return String(b.at).localeCompare(String(a.at)); });
       setRows(out);
     });
@@ -23888,7 +23891,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 );
               })()}
               <InquiryFlagNotes who={inquiryPreviewFields(selected).email || ('id-' + selected.id)} />
-              <InquiryEmailTimeline email={inquiryPreviewFields(selected).email} />
+              <InquiryEmailTimeline email={inquiryPreviewFields(selected).email} name={inquiryPreviewFields(selected).name} />
               {pendingTourEmails && !inquiryFollowUpAllowed(selected, pendingTourEmails) && (
                 <div style={{ fontSize: 12, color: '#a15c00', marginBottom: 12 }}>Follow-up paused while different tour times await coordination.</div>
               )}
