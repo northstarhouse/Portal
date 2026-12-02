@@ -23337,6 +23337,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
   // Everyone who has filled out a pre-booking form (wedding or events), by email address: their inquiry stays in the list and
   // gets a "Booked" tag. The form's own email, and the second signer's if there is one, both count.
   var [bookedEmails, setBookedEmails] = useState({});
+  var [bookedDates, setBookedDates] = useState({});
   // 'paid' = booked (first payment received, or a HoneyBook client); 'hold' = pre-booking form in, no payment yet (soft hold).
   function isBookedInquiry(sub) {
     var e = (inquiryPreviewFields(sub).email || '').trim().toLowerCase();
@@ -23360,6 +23361,9 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
             ['c9u1sxb4', 'pt4mail1', 'evp_email'].forEach(function(k) { var v = String(a[k] || '').trim().toLowerCase(); if (v && booked[v] !== 'paid') booked[v] = paid ? 'paid' : 'hold'; });
           });
           setBookedEmails(booked);
+          var bdates = {};
+          clientRows.forEach(function(sub) { var a = sub.answers || {}; var d = String(a.sn9urgfr || a.evp_date || '').slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; ['c9u1sxb4', 'pt4mail1', 'evp_email'].forEach(function(k) { var v = String(a[k] || '').trim().toLowerCase(); if (v) bdates[v] = d; }); });
+          setBookedDates(bdates);
         });
     });
   }
@@ -23858,7 +23862,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                             return <React.Fragment key={'r' + ri}><span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span><span title={'Sent ' + fmtTs(r[0])} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: '#2e7d32', background: '#eafaf0' }}>{r[1]}</span></React.Fragment>;
                           })}
                           {tlTrail.map(function(l, li) { return tlPill(l, 't' + li, false); })}
-                          {!sub.tourOnly && isBookedInquiry(sub) && <span title={isBookedInquiry(sub) === 'paid' ? 'Booked: first payment received' : 'Soft hold: pre-booking form submitted, no payment yet'} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: isBookedInquiry(sub) === 'paid' ? '#2e7d32' : '#886c44', background: isBookedInquiry(sub) === 'paid' ? '#eafaf0' : '#f3ead9' }}>{isBookedInquiry(sub) === 'paid' ? '→ ✓ Booked the venue' + (function() { var w = String((sub.answers || {}).w_date || (sub.answers || {}).ugavm4wi || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(w) ? ' · ' + new Date(w + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; })() : 'Soft hold'}</span>}
+                          {!sub.tourOnly && isBookedInquiry(sub) && <span title={isBookedInquiry(sub) === 'paid' ? 'Booked: first payment received' : 'Soft hold: pre-booking form submitted, no payment yet'} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: isBookedInquiry(sub) === 'paid' ? '#2e7d32' : '#886c44', background: isBookedInquiry(sub) === 'paid' ? '#eafaf0' : '#f3ead9' }}>{isBookedInquiry(sub) === 'paid' ? '→ ✓ Booked the venue' + (function() { var w = bookedDates[(p.email || '').trim().toLowerCase()] || ''; return /^\d{4}-\d{2}-\d{2}$/.test(w) ? ' · ' + new Date(w + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; })() : 'Soft hold'}</span>}
                           {tour && tour.confirmed_at && <span title={'Confirmed from the reminder email: ' + tourConfirmedText(tour)} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: '#1b5e20', background: '#e3f4e3' }}>✓ Confirmed</span>}
                           {false && tour && (
                             <span title={(tour.status === 'booked' ? 'Tour booked: ' : 'Tour requested: ') + fmtTourWhen(tour)}
