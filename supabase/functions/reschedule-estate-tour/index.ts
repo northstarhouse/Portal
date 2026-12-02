@@ -252,7 +252,7 @@ Deno.serve(async (req) => {
       method: 'PATCH',
       headers: { Prefer: 'return=minimal' },
       // a moved tour gets its reminders AND its after-tour pre-booking email for the new time, not the old one
-      body: JSON.stringify({ date, start_time: time, reminder_24h_sent_at: null, reminder_1h_sent_at: null, prebooking_form_sent_at: null }),
+      body: JSON.stringify({ date, start_time: time, reminder_24h_sent_at: null, reminder_1h_sent_at: null, prebooking_form_sent_at: null, ...(changed ? { rescheduled_at: new Date().toISOString() } : {}) }),
     })
     if (!up.ok) {
       const err = await up.text()
