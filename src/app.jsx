@@ -23770,7 +23770,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
               var tlPill = function(label, k, first) { var warn = label === 'Didn’t book a tour'; return (
                 <React.Fragment key={k}>
                   {!first && <span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span>}
-                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: warn ? '#a15c00' : '#2e7d32', background: warn ? '#fdf3e3' : '#eafaf0' }}>{(warn ? '' : '✓ ') + label}</span>
+                  <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: warn ? '#a15c00' : '#2e7d32', background: warn ? '#fdf3e3' : '#eafaf0' }}>{label}</span>
                 </React.Fragment>
               ); };
               return (
@@ -23816,8 +23816,8 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                             return <React.Fragment key={'r' + ri}><span aria-hidden="true" style={{ color: gold, fontSize: 12 }}>{'→'}</span><span title={'Sent ' + fmtTs(r[0])} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: '#2e7d32', background: '#eafaf0' }}>{r[1]}</span></React.Fragment>;
                           })}
                           {tlTrail.map(function(l, li) { return tlPill(l, 't' + li, false); })}
-                          {!sub.tourOnly && isBookedInquiry(sub) && <span title={isBookedInquiry(sub) === 'paid' ? 'Booked: first payment received' : 'Soft hold: pre-booking form submitted, no payment yet'} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: isBookedInquiry(sub) === 'paid' ? '#2e7d32' : '#886c44', background: isBookedInquiry(sub) === 'paid' ? '#eafaf0' : '#f3ead9' }}>{isBookedInquiry(sub) === 'paid' ? '→ ✓ Booked the venue' + (function() { var w = bookedDates[(p.email || '').trim().toLowerCase()] || ''; return /^\d{4}-\d{2}-\d{2}$/.test(w) ? ' · ' + new Date(w + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; })() : 'Soft hold'}</span>}
-                          {tour && tour.confirmed_at && <span title={'Confirmed from the reminder email: ' + tourConfirmedText(tour)} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: '#1b5e20', background: '#e3f4e3' }}>✓ Confirmed</span>}
+                          {!sub.tourOnly && isBookedInquiry(sub) && <span title={isBookedInquiry(sub) === 'paid' ? 'Booked: first payment received' : 'Soft hold: pre-booking form submitted, no payment yet'} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: isBookedInquiry(sub) === 'paid' ? '#2e7d32' : '#886c44', background: isBookedInquiry(sub) === 'paid' ? '#eafaf0' : '#f3ead9' }}>{isBookedInquiry(sub) === 'paid' ? '→ Booked the venue' + (function() { var w = bookedDates[(p.email || '').trim().toLowerCase()] || ''; return /^\d{4}-\d{2}-\d{2}$/.test(w) ? ' · ' + new Date(w + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; })() : 'Soft hold'}</span>}
+                          {tour && tour.confirmed_at && <span title={'Confirmed from the reminder email: ' + tourConfirmedText(tour)} style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, color: '#1b5e20', background: '#e3f4e3' }}>Confirmed</span>}
                           {false && tour && (
                             <span title={(tour.status === 'booked' ? 'Tour booked: ' : 'Tour requested: ') + fmtTourWhen(tour)}
                               style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4, padding: '2px 8px', borderRadius: 20, color: tour.status === 'booked' ? '#2e7d32' : '#a15c00', background: tour.status === 'booked' ? '#eafaf0' : '#fdf3e3' }}>
@@ -23856,7 +23856,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 return (
                   <div style={{ fontSize: 12, fontWeight: 600, color: booked ? '#2e7d32' : '#a15c00', background: booked ? '#eafaf0' : '#fdf3e3', border: '1px solid ' + (booked ? '#bfe0bf' : '#f0d9a8'), borderRadius: 7, padding: '6px 10px', marginBottom: 12 }}>
                     🗓 {st.label} — {fmtTourWhen(tour)}
-                    {tour.confirmed_at && <span style={{ marginLeft: 8, color: '#1b5e20' }}>✓ Confirmed by email {tourConfirmedText(tour)}</span>}
+                    {tour.confirmed_at && <span style={{ marginLeft: 8, color: '#1b5e20' }}>Confirmed by email {tourConfirmedText(tour)}</span>}
                   </div>
                 );
               })()}
@@ -23938,7 +23938,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 }
                 var conflicts = calendarEvents.filter(function(e) { return icalDateKey(e.DTSTART || e['DTSTART;VALUE=DATE']) === dateStr; });
                 if (!conflicts.length) {
-                  return <div style={{ fontSize: 12, fontWeight: 600, color: '#2e7d32', background: '#eef7ee', border: '1px solid #bfe0bf', borderRadius: 7, padding: '6px 10px', marginBottom: 12, display: 'inline-block' }}>📅 {dispDate} — ✓ Available</div>;
+                  return <div style={{ fontSize: 12, fontWeight: 600, color: '#2e7d32', background: '#eef7ee', border: '1px solid #bfe0bf', borderRadius: 7, padding: '6px 10px', marginBottom: 12, display: 'inline-block' }}>📅 {dispDate} — Available</div>;
                 }
                 return <div style={{ fontSize: 12, fontWeight: 600, color: '#a15c00', background: '#fdf3e3', border: '1px solid #f0d9a8', borderRadius: 7, padding: '6px 10px', marginBottom: 12 }}>📅 {dispDate} — ⚠ Already on the calendar: {conflicts.map(function(c) { return c.SUMMARY || 'Untitled'; }).join(', ')}</div>;
               })()}
