@@ -20774,10 +20774,30 @@ function WixFormsView({ navigate }) {
 
   useE(function() { setNotesDraft(selected ? (selected.internal_notes || '') : ''); }, [selected]);
 
+  // Online donations (PayPal): shown as their own area here so everything the donor wrote is readable.
+  var DON_KEY = '__donations__';
+  var [donations, setDonations] = useS(null);
+  useE(function() {
+    fetch(SUPABASE_URL + '/rest/v1/rpc/donation_submissions', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setDonations(Array.isArray(d) ? d : []); }).catch(function() { setDonations([]); });
+  }, []);
+  function donationWords(d) {
+    // Everything the donor added: the dedication that follows "Donation to ..." in the item text, plus any PayPal note.
+    var parts = [];
+    var item = String(d.items || '').trim();
+    var m = item.match(/^donation[^—]*—\s*(.+)$/i);
+    if (m && m[1].trim()) parts.push(m[1].trim());
+    else if (item && !/^donation to north star historic conservancy$/i.test(item)) parts.push(item);
+    var subj = String(d.subject || '').trim();
+    if (subj && item.indexOf(subj) === -1 && subj.indexOf(item) === -1) parts.push(subj);
+    if (d.note && String(d.note).trim()) parts.push(String(d.note).trim());
+    return parts;
+  }
+
   var rows = (data && data.submissions ? data.submissions : []).filter(function(r) { return (r.form_name || '').trim().toLowerCase() !== 'other form'; });
   var formNames = Array.from(new Set(rows.map(function(r) { return r.form_name; }))).sort();
   var grouped = formNames.map(function(name) { return { name: name, items: rows.filter(function(r) { return r.form_name === name; }) }; });
-  var activeFormName = activeForm && formNames.indexOf(activeForm) !== -1 ? activeForm : (formNames[0] || null);
+  var activeFormName = activeForm === DON_KEY ? DON_KEY : (activeForm && formNames.indexOf(activeForm) !== -1 ? activeForm : (formNames[0] || null));
   var activeGroup = grouped.filter(function(g) { return g.name === activeFormName; })[0] || null;
 
   function fmtTs(ts) { return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
@@ -20833,7 +20853,7 @@ function WixFormsView({ navigate }) {
 
       {data === null ? (
         <div style={{ textAlign: 'center', padding: 48, color: '#aaa', fontSize: 13 }}>Loading…</div>
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && !(donations && donations.length) ? (
         <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, padding: 40, textAlign: 'center', color: '#bbb', fontSize: 13 }}>No form submissions found.</div>
       ) : (
         <React.Fragment>
@@ -20852,11 +20872,47 @@ function WixFormsView({ navigate }) {
                 </button>
               );
             })}
+            {donations && donations.length > 0 && (
+              <button onClick={function() { setActiveForm(DON_KEY); setSelected(null); }}
+                style={{ textAlign: 'left', background: activeFormName === DON_KEY ? '#fdf8ee' : '#fff', border: activeFormName === DON_KEY ? '0.5px solid #dcc9a0' : '0.5px solid #e0d8cc', borderRadius: 10, padding: 14, cursor: 'pointer' }}>
+                <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: activeFormName === DON_KEY ? gold : '#aaa', marginBottom: 6 }}>Online</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', lineHeight: 1.3 }}>Donation Submissions</div>
+                <div style={{ fontSize: 20, fontWeight: 700, color: '#2a2a2a', marginTop: 8 }}>{donations.length}</div>
+                <div style={{ fontSize: 11, color: '#aaa' }}>donation{donations.length !== 1 ? 's' : ''}</div>
+                <div style={{ fontSize: 10, color: '#ccc', marginTop: 6 }}>{'Latest: ' + fmtTs(donations[0].occurred_at)}</div>
+              </button>
+            )}
           </div>
 
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {activeGroup && (
+              {activeFormName === DON_KEY && donations && (
+                <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, overflow: 'hidden' }}>
+                  <div style={{ padding: '12px 16px', background: '#fdfcfb', borderBottom: '0.5px solid #f0ece6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: gold, marginBottom: 2 }}>Selected Area</div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>Donation Submissions</div>
+                    </div>
+                    <div style={{ fontSize: 11, color: '#aaa', textAlign: 'right' }}>{donations.length} donation{donations.length !== 1 ? 's' : ''} · {'$' + donations.reduce(function(t, d) { return t + (Number(d.gross) || 0); }, 0).toLocaleString('en-US', { maximumFractionDigits: 2 })} total</div>
+                  </div>
+                  {donations.map(function(d, i) {
+                    var words = donationWords(d);
+                    return (
+                      <div key={d.transaction_id} style={{ padding: '14px 16px', borderBottom: i < donations.length - 1 ? '0.5px solid #f5f1eb' : 'none' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'baseline' }}>
+                          <div style={{ fontSize: 15, fontWeight: 600, color: '#2a2a2a' }}>{d.payer_name || 'Unknown donor'}</div>
+                          <div style={{ fontSize: 15, fontWeight: 700, color: gold, whiteSpace: 'nowrap' }}>{'$' + Number(d.gross || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                        </div>
+                        <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>{fmtTs(d.occurred_at)}{d.payer_email ? '  ·  ' + d.payer_email : ''}</div>
+                        {words.length > 0
+                          ? <div style={{ marginTop: 8, background: '#fffbea', border: '1px solid #e8d48a', borderRadius: 8, padding: '8px 12px', fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap', color: '#3a3226' }}>{words.join('\n')}</div>
+                          : <div style={{ marginTop: 6, fontSize: 12, color: '#bbb', fontStyle: 'italic' }}>No message or dedication</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {activeFormName !== DON_KEY && activeGroup && (
                 <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, overflow: 'hidden' }}>
                   <div style={{ padding: '12px 16px', background: '#fdfcfb', borderBottom: '0.5px solid #f0ece6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
