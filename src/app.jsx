@@ -24281,28 +24281,28 @@ function SendPreBookingModal({ onClose }) {
         <label style={label}>Event type
           <select value={f.event_type} onChange={function(e) { set('event_type', e.target.value); }} style={field}>
             <option value="">Choose…</option>
-            <option>Wedding</option>
-            <option>Private Event</option>
-                  <option>Public Event</option>
-            <option>Memorial</option>
-            <option>Nonprofit Event</option>
-            <option>Other</option>
+            <option value="Wedding">Wedding — $5,000</option>
+            <option value="Private Event">Private Event — Sat $1,200 / Sun $1,000 / weekdays $800</option>
+            <option value="Public Event">Public Event — $2,000</option>
+            <option value="Memorial">Memorial — Fri $400 / Sat $800 / Sun $600</option>
+            <option value="Nonprofit Event">Nonprofit Event — $600 small / $800 large / $2,000 public</option>
+            <option value="Other">Other</option>
           </select>
         </label>
         <label style={label}>Special arrangement
           <select value={f.arrangement} onChange={function(e) { set('arrangement', e.target.value); }} style={field}>
             <option value="standard">None (standard rates)</option>
             <option value="bylt">BYLT: special rate</option>
-            <option value="custom">Custom price</option>
+            <option value="custom">Special rate (enter price below)</option>
           </select>
         </label>
-        {f.arrangement === 'custom' && f.event_type && f.event_type !== 'Wedding' && (
+        {f.arrangement === 'custom' && f.event_type !== 'Wedding' && (
           <div style={{ display: 'flex', gap: 10 }}>
             <label style={Object.assign({}, label, { flex: 1 })}>Event price ($, optional)<input inputMode="decimal" value={f.price} onChange={function(e) { set('price', e.target.value); }} placeholder="e.g. 1200" style={field} /></label>
             <label style={Object.assign({}, label, { flex: 1 })}>Security deposit ($, optional)<input inputMode="decimal" value={f.deposit} onChange={function(e) { set('deposit', e.target.value); }} placeholder="e.g. 800" style={field} /></label>
           </div>
         )}
-        {f.arrangement === 'custom' && f.event_type && f.event_type !== 'Wedding' && <div style={{ fontSize: 12, color: '#888', marginTop: -4, marginBottom: 12 }}>These show on their pre-booking form, and become their payment schedule and agreement pricing once they submit it.</div>}
+        {f.arrangement === 'custom' && f.event_type !== 'Wedding' && <div style={{ fontSize: 12, color: '#888', marginTop: -4, marginBottom: 12 }}>These show on their pre-booking form, and become their payment schedule and agreement pricing once they submit it.</div>}
         {f.arrangement === 'custom' && f.event_type === 'Wedding' && <div style={{ fontSize: 12, color: '#b3402a', marginTop: -4, marginBottom: 12 }}>Custom prices are not available for weddings yet. Weddings use the standard $5,000 plan.</div>}
         {msg && <div style={{ fontSize: 13, marginBottom: 12, color: msg.bad ? '#b3402a' : '#2e7d32' }}>{msg.text}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
