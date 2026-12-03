@@ -22227,7 +22227,7 @@ function VenueRentalsView({ navigate, initialTab }) {
               return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
             };
             var fmtMadeContactDate = function(iso) { try { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } };
-            var archivedRequests = (tours || []).filter(function(t) { return t.status === 'requested' && (t.request_status === 'not_interested' || (t.request_status === 'made_contact' && t.made_contact_at && (Date.now() - new Date(t.made_contact_at).getTime()) > THIRTY)); })
+            var archivedRequests = (tours || []).filter(function(t) { return t.status === 'requested' && (t.request_status === 'not_interested' || t.request_status === 'made_contact'); })
               .sort(function(x, y) { return (y.made_contact_at || '').localeCompare(x.made_contact_at || ''); });
             return (
               <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, padding: '18px 20px', maxWidth: 760 }}>
@@ -22235,7 +22235,7 @@ function VenueRentalsView({ navigate, initialTab }) {
                   <div style={{ fontSize: 18, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>Archived Tour Requests</div>
                   <button type="button" onClick={function() { setVenueTab('inquiries'); window.scrollTo(0, 0); }} style={{ background: '#fff', color: gold, border: '0.5px solid ' + gold, borderRadius: 8, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>&larr; Back to tour requests</button>
                 </div>
-                <div style={{ fontSize: 12, color: '#999', marginBottom: 10 }}>Not interested, or contacted more than 30 days ago. Change the dropdown to bring one back.</div>
+                <div style={{ fontSize: 12, color: '#999', marginBottom: 10 }}>Not interested, or we have already reached out. Change the dropdown to bring one back.</div>
                 {tours === null && <div style={{ fontSize: 13, color: '#777', padding: '16px 0' }}>Loading&hellip;</div>}
                 {tours !== null && archivedRequests.length === 0 && <div style={{ fontSize: 13, color: '#777', padding: '16px 0' }}>Nothing archived.</div>}
                 <div style={{ display: 'flex', flexDirection: 'column', marginTop: 0 }}>
@@ -22283,8 +22283,8 @@ function VenueRentalsView({ navigate, initialTab }) {
           return '(' + digits.slice(0, 3) + ') ' + digits.slice(3, 6) + '-' + digits.slice(6);
         };
         var THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-        // Not Interested archives immediately; Made Contact archives after 30 days.
-        var isArchived = function(t) { return t.request_status === 'not_interested' || (t.request_status === 'made_contact' && t.made_contact_at && (Date.now() - new Date(t.made_contact_at).getTime()) > THIRTY_DAYS_MS); };
+        // Not Interested and Made Contact both move to the archive page right away.
+        var isArchived = function(t) { return t.request_status === 'not_interested' || t.request_status === 'made_contact'; };
         var allRequests = (tours || []).filter(function(t) { return t.status === 'requested'; });
         var requests = allRequests.filter(function(t) { return !isArchived(t); })
           .sort(function(a, b) {
@@ -22401,7 +22401,7 @@ function VenueRentalsView({ navigate, initialTab }) {
             )}
             {archivedRequests.length > 0 && (
               <div style={{ marginTop: 14, borderTop: '0.5px solid #f0ece2', paddingTop: 10 }}>
-                <button type="button" onClick={function() { setVenueTab('tour-archive'); window.scrollTo(0, 0); }} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#999', textAlign: 'left' }}>Archived &mdash; not interested, or made contact 30+ days ago ({archivedRequests.length}) &rarr;</button>
+                <button type="button" onClick={function() { setVenueTab('tour-archive'); window.scrollTo(0, 0); }} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#999', textAlign: 'left' }}>Archived &mdash; reached out, or not interested ({archivedRequests.length}) &rarr;</button>
               </div>
             )}
             </div>
