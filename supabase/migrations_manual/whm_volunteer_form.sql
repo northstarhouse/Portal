@@ -19,3 +19,15 @@ update public.nsh_forms
 set fields = (select coalesce(jsonb_agg(f), '[]'::jsonb) from jsonb_array_elements(fields) f where f->>'id' <> 'whm_clean')
 where title like 'Women%History Month at North Star House%';
 update nsh_forms set slug='womens-history-month-volunteer' where title like 'Women%History Month 2027%Volunteer Sign Up' and slug is null;
+
+-- Organization question and the volunteer exchange (15 volunteer hours = a private event rental in March for the organization).
+update public.nsh_forms
+set fields = (
+  select jsonb_agg(f order by ord) from (
+    select f, ord from jsonb_array_elements(fields) with ordinality as t(f, ord) where f->>'id' <> 'wv_org'
+    union all select '{"id":"wv_connected","type":"single_choice","label":"Are you connected to an organization?","required":true,"options":["Yes","No"]}'::jsonb, 4.1
+    union all select '{"id":"wv_org","type":"short_text","label":"Organization name (if yes)","required":false}'::jsonb, 4.2
+    union all select '{"id":"wv_exchange","type":"single_choice","label":"Volunteer exchange: 15 volunteer hours earns your organization a private event rental in March. Are you interested?","required":false,"options":["Yes","No","Tell me more"]}'::jsonb, 4.3
+  ) x
+)
+where title like 'Women%History Month 2027%Volunteer Sign Up';
