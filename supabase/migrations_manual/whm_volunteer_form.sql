@@ -31,3 +31,8 @@ set fields = (
   ) x
 )
 where title like 'Women%History Month 2027%Volunteer Sign Up';
+
+-- The volunteer exchange is a single checkbox on the website; the answer is saved as Yes or No.
+update public.nsh_forms
+set fields = (select jsonb_agg(case when f->>'id' = 'wv_exchange' then jsonb_set(jsonb_set(f, '{options}', '["Yes","No"]'), '{label}', '"Volunteer exchange: 15 volunteer hours earns your organization a private event rental in March. Interested?"') else f end order by ord) from jsonb_array_elements(fields) with ordinality t(f, ord))
+where title like 'Women%History Month 2027%Volunteer Sign Up';
