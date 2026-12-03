@@ -20791,6 +20791,15 @@ function WixFormsView({ navigate }) {
     var subj = String(d.subject || '').trim();
     if (subj && item.indexOf(subj) === -1 && subj.indexOf(item) === -1) parts.push(subj);
     if (d.note && String(d.note).trim()) parts.push(String(d.note).trim());
+    // What PayPal kept of the donor's own entries: item description/options, custom field, message.
+    var ex = d.extra || {};
+    var add = function(v) { v = String(v == null ? '' : v).trim(); if (v && parts.indexOf(v) === -1 && item.indexOf(v) === -1) parts.push(v); };
+    add(ex.message); add(ex.custom_field);
+    (ex.items || []).forEach(function(it) {
+      add(it && it.description);
+      (Array.isArray(it && it.options) ? it.options : []).forEach(function(o) { add(o && (o.item_option_name ? o.item_option_name + ': ' + (o.item_option_value || '') : o.item_option_value)); });
+      (Array.isArray(it && it.checkout_options) ? it.checkout_options : []).forEach(function(o) { add(o && (o.checkout_option_name ? o.checkout_option_name + ': ' + (o.checkout_option_value || '') : o.checkout_option_value)); });
+    });
     return parts;
   }
 

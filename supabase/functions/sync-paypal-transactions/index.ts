@@ -68,6 +68,12 @@ function toRow(t: any) {
     note: ti.transaction_note || null,
     items: items || null,
     invoice_id: ti.invoice_id || null,
+    // Everything else the donor could have filled in: item description/options, the custom field, the checkout options.
+    extra: {
+      custom_field: ti.custom_field || null,
+      items: (t.cart_info?.item_details || []).map((i: Record<string, unknown>) => ({ name: i.item_name, description: i.item_description, options: i.item_options, checkout_options: i.checkout_options, code: i.item_code })),
+      message: t.transaction_info?.transaction_note || t.cart_info?.message || null,
+    },
   }
 }
 
