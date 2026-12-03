@@ -14332,9 +14332,8 @@ function CashInTheBoxCard({ rentals, cashLog, loading }) {
             </div>
             <div style={{ padding: '16px 18px' }}>
               <div style={{ fontSize: 30, fontWeight: 700, color: loading ? '#ccc' : total < 0 ? '#c0392b' : gold, fontFamily: "'Cardo', serif", lineHeight: 1.1, marginBottom: 12 }}>{loading ? '…' : fmt(total)}</div>
-              {!loading && row('Cash earnings', '+ ' + fmt(earnCash), '#059669')}
-              {!loading && row('Cash log in', '+ ' + fmt(logIn), '#059669')}
-              {!loading && row('Cash log out', '− ' + fmt(logOut), '#c0392b')}
+              {!loading && row('Cash in', '+ ' + fmt(earnCash + logIn), '#059669')}
+              {!loading && row('Cash out', '− ' + fmt(logOut), '#c0392b')}
               {!loading && total < 0 && <div style={{ fontSize: 11, color: '#c0392b', marginTop: 8 }}>Below zero: an entry may be missing or logged twice.</div>}
               {!loading && <OfficeCashCounts expected={Math.round(total * 100) / 100} fmt={fmt} />}
             </div>
@@ -23746,7 +23745,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 <select value={manualForm.arrangement} onChange={function(e) { var v = e.target.value; setManualForm(function(f) { return Object.assign({}, f, { arrangement: v }); }); }}
                   style={{ padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: '#fff' }}>
                   <option value="standard">None (standard rates)</option>
-                  <option value="bylt">BYLT: special rate</option>
+                  <option value="bylt">BYLT: special rate (no fixed price, arranged separately)</option>
                   <option value="custom">Custom price</option>
                 </select>
               </label>
@@ -24292,7 +24291,7 @@ function SendPreBookingModal({ onClose }) {
         <label style={label}>Special arrangement
           <select value={f.arrangement} onChange={function(e) { set('arrangement', e.target.value); }} style={field}>
             <option value="standard">None (standard rates)</option>
-            <option value="bylt">BYLT: special rate</option>
+            <option value="bylt">BYLT: special rate (no fixed price, arranged separately)</option>
             <option value="custom">Special rate (enter price below)</option>
           </select>
         </label>
