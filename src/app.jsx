@@ -20774,32 +20774,27 @@ function WixFormsView({ navigate }) {
 
   useE(function() { setNotesDraft(selected ? (selected.internal_notes || '') : ''); }, [selected]);
 
-  // Online donations (PayPal): shown as their own area here so everything the donor wrote is readable.
+  // Online donations: shown as their own area here so everything the donor wrote is readable.
+  // Read from the donation records the website saves at checkout (full text of the donor's note).
   var DON_KEY = '__donations__';
   var [donations, setDonations] = useS(null);
   useE(function() {
-    fetch(SUPABASE_URL + '/rest/v1/rpc/donation_submissions', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}' })
-      .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setDonations(Array.isArray(d) ? d : []); }).catch(function() { setDonations([]); });
+    fetch(SUPABASE_URL + '/rest/v1/ticket_orders?kind=eq.donation&status=eq.completed&select=id,created_at,buyer_name,buyer_email,paypal_payer_name,paypal_payer_email,amount,note,heard_about,answers&order=created_at.desc&limit=2000', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.ok ? r.json() : []; })
+      .then(function(d) {
+        setDonations((Array.isArray(d) ? d : []).map(function(o) {
+          return Object.assign({}, o, { transaction_id: o.id, occurred_at: o.created_at, payer_name: String(o.buyer_name || o.paypal_payer_name || '').trim(), payer_email: o.buyer_email || o.paypal_payer_email || '', gross: o.amount });
+        }));
+      }).catch(function() { setDonations([]); });
   }, []);
   function donationWords(d) {
-    // Everything the donor added: the dedication that follows "Donation to ..." in the item text, plus any PayPal note.
+    // Everything the donor wrote: their note, how they heard about us, and any other answers.
     var parts = [];
-    var item = String(d.items || '').trim();
-    var m = item.match(/^donation[^—]*—\s*(.+)$/i);
-    if (m && m[1].trim()) parts.push(m[1].trim());
-    else if (item && !/^donation to north star historic conservancy$/i.test(item)) parts.push(item);
-    var subj = String(d.subject || '').trim();
-    if (subj && item.indexOf(subj) === -1 && subj.indexOf(item) === -1) parts.push(subj);
-    if (d.note && String(d.note).trim()) parts.push(String(d.note).trim());
-    // What PayPal kept of the donor's own entries: item description/options, custom field, message.
-    var ex = d.extra || {};
-    var add = function(v) { v = String(v == null ? '' : v).trim(); if (v && parts.indexOf(v) === -1 && item.indexOf(v) === -1) parts.push(v); };
-    add(ex.message); add(ex.custom_field);
-    (ex.items || []).forEach(function(it) {
-      add(it && it.description);
-      (Array.isArray(it && it.options) ? it.options : []).forEach(function(o) { add(o && (o.item_option_name ? o.item_option_name + ': ' + (o.item_option_value || '') : o.item_option_value)); });
-      (Array.isArray(it && it.checkout_options) ? it.checkout_options : []).forEach(function(o) { add(o && (o.checkout_option_name ? o.checkout_option_name + ': ' + (o.checkout_option_value || '') : o.checkout_option_value)); });
-    });
+    var add = function(v) { v = String(v == null ? '' : v).trim(); if (v && parts.indexOf(v) === -1) parts.push(v); };
+    add(d.note);
+    if (d.heard_about) add('Heard about us: ' + d.heard_about);
+    var ans = d.answers && typeof d.answers === 'object' ? d.answers : {};
+    Object.keys(ans).forEach(function(k) { var v = ans[k]; if (v && typeof v !== 'object') add(k.replace(/_/g, ' ') + ': ' + v); });
     return parts;
   }
 
