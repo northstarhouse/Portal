@@ -12976,7 +12976,7 @@ var NSH_BILLS = [
 // received into. Money out leaves out in-kind (shown on its own), like the rest of Finance.
 var LEDGER_TYPE_LABELS = { venue: 'Venue rental', events: 'Event tickets', donation: 'Donation', membership: 'Membership', brick: 'Brick purchase', sponsorship: 'Sponsorship', grant: 'Grant', class_fees: 'Class fees', other: 'Other' };
 var LEDGER_PAID_FROM_LABELS = { nsh_direct: 'North Star House', cash_box: 'Cash box', reimbursement: 'Reimbursement', in_kind: 'In-kind' };
-var LEDGER_RECEIVED_LABELS = { paypal: 'PayPal', cash_box: 'Cash box', check: 'Check (to deposit)', bank: 'Bank', other: 'Other' };
+var LEDGER_RECEIVED_LABELS = { paypal: 'PayPal', cash_box: 'Cash box', check: 'Check (to deposit)', other: 'Other' };
 function FinanceLedgerPanel() {
   var hdrs = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
   var [rows, setRows] = useState(null);
@@ -13201,8 +13201,8 @@ function FinancialOverviewView({ navigate }) {
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?select=*', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Earnings') + '?select=area,event,earning_source,amount,date', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?select=amount,date,direction,description', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Creative Rentals') + '?select=amount,date,name', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?select=amount,date,direction,description,area', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Creative Rentals') + '?select=amount,date,name,area', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsor In-Kind') + '?select=*', hdrs),
       // Expenses not counted yet: a vendor's flat fee or ticket split until the event has passed, and the alcohol license costs until their checklist step is checked off.
       fetchAllPages(SUPABASE_URL + '/rest/v1/op_budget_held?select=id', hdrs).catch(function() { return []; })
@@ -13296,6 +13296,14 @@ function FinancialOverviewView({ navigate }) {
     var yearCash = cashLog.filter(function(c) { return inYear(c.date); });
     var cashLogIn = yearCash.reduce(function(s, c) { return s + (c.direction === 'In' ? (parseFloat(c.amount) || 0) : 0); }, 0);
     var cashOut = yearCash.reduce(function(s, c) { return s + (c.direction === 'Out' ? (parseFloat(c.amount) || 0) : 0); }, 0);
+
+    // Cash box money assigned to an area counts in that area's row (the Office Cash Flow totals above are unchanged).
+    yearCash.forEach(function(c) {
+      if (!c.area) return;
+      var amt = parseFloat(c.amount) || 0;
+      if (c.direction === 'In') areaBucket(c.area).earnings += amt; else areaBucket(c.area).purchases += amt;
+    });
+    rentals.filter(function(r) { return inYear(r.date) && r.area; }).forEach(function(r) { areaBucket(r.area).earnings += parseFloat(r.amount) || 0; });
 
     var yearRentals = rentals.filter(function(r) { return inYear(r.date); });
     var rentalTotal = yearRentals.reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0);
@@ -14097,9 +14105,19 @@ function OfficeCashCounts({ expected, fmt, onCounts }) {
 function OfficeCashFlowView({ navigate }) {
   var { useState, useEffect } = React;
 
-  var RENTAL_NAMES = ['Yoga with Teena Bates', 'Mahjong Group', 'Donation Box', 'Book Sales', 'Other'];
+  var RENTAL_NAMES = ['Yoga with Teena Bates', 'Mahjong Group', 'Donation Box', 'Book Sales', 'Private Docent Tours', 'Other'];
   var PAYMENT_TYPES = ['Cash', 'Card', 'Check'];
-  var emptyRentalForm = { name: 'Yoga with Teena Bates', custom_name: '', amount: '', date: new Date().toISOString().slice(0,10), payment_type: 'Cash' };
+  var emptyRentalForm = { name: 'Yoga with Teena Bates', custom_name: '', amount: '', date: new Date().toISOString().slice(0,10), payment_type: 'Cash', area: '' };
+  var [onlyUnassigned, setOnlyUnassigned] = useState(false);
+  // Assign one cash entry (an earning or a cash log entry) to an operational area; '' clears it.
+  function assignArea(table, id, area, setter) {
+    var val = area || null;
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent(table) + '?id=eq.' + id, {
+      method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ area: val })
+    }).then(function(r) { if (!r.ok) throw new Error(); setter(function(p) { return p.map(function(x) { return x.id === id ? Object.assign({}, x, { area: val }) : x; }); }); })
+      .catch(function() { alert('Could not save the area. Please try again.'); });
+  }
   var [rentals, setRentals] = useState([]);
   var [rentalsLoading, setRentalsLoading] = useState(true);
   var [rentalForm, setRentalForm] = useState(emptyRentalForm);
@@ -14108,7 +14126,7 @@ function OfficeCashFlowView({ navigate }) {
 
   var [cashLog, setCashLog] = useState([]);
   var [cashLoading, setCashLoading] = useState(true);
-  var emptyCashForm = { description: '', amount: '', date: new Date().toISOString().slice(0,10), direction: 'Out' };
+  var emptyCashForm = { description: '', amount: '', date: new Date().toISOString().slice(0,10), direction: 'Out', area: '' };
   var [cashForm, setCashForm] = useState(emptyCashForm);
   var [showCashForm, setShowCashForm] = useState(false);
   var [cashSaving, setCashSaving] = useState(false);
@@ -14138,9 +14156,9 @@ function OfficeCashFlowView({ navigate }) {
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Creative Rentals'), {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
-      body: JSON.stringify({ name: finalName, amount: parseFloat(rentalForm.amount), date: rentalForm.date, payment_type: rentalForm.payment_type })
+      body: JSON.stringify({ name: finalName, amount: parseFloat(rentalForm.amount), date: rentalForm.date, payment_type: rentalForm.payment_type, area: rentalForm.area || null })
     }).then(function(r) { return r.json(); }).then(function(rows) {
-      var newRow = (rows && rows[0]) ? rows[0] : { name: finalName, amount: parseFloat(rentalForm.amount), date: rentalForm.date, payment_type: rentalForm.payment_type };
+      var newRow = (rows && rows[0]) ? rows[0] : { name: finalName, amount: parseFloat(rentalForm.amount), date: rentalForm.date, payment_type: rentalForm.payment_type, area: rentalForm.area || null };
       setRentals(function(prev) { return [newRow].concat(prev); });
       setRentalForm(emptyRentalForm);
       setShowRentalForm(false);
@@ -14155,9 +14173,9 @@ function OfficeCashFlowView({ navigate }) {
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log'), {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
-      body: JSON.stringify({ description: cashForm.description, amount: parseFloat(cashForm.amount), date: cashForm.date, direction: cashForm.direction })
+      body: JSON.stringify({ description: cashForm.description, amount: parseFloat(cashForm.amount), date: cashForm.date, direction: cashForm.direction, area: cashForm.area || null })
     }).then(function(r) { return r.json(); }).then(function(rows) {
-      var newRow = rows && rows[0] ? rows[0] : { description: cashForm.description, amount: parseFloat(cashForm.amount), date: cashForm.date, direction: cashForm.direction };
+      var newRow = rows && rows[0] ? rows[0] : { description: cashForm.description, amount: parseFloat(cashForm.amount), date: cashForm.date, direction: cashForm.direction, area: cashForm.area || null };
       setCashLog(function(p) { return [newRow].concat(p); });
       setCashForm(emptyCashForm); setShowCashForm(false); setCashSaving(false);
     }).catch(function() { setCashSaving(false); });
@@ -14171,12 +14189,20 @@ function OfficeCashFlowView({ navigate }) {
 
   function fmt(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   var rentTotal = rentals.reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0);
+  // Cash box money that still needs an area: cash earnings (not card or check) and every cash log entry.
+  function earnNeedsArea(r) { return !r.area && (!r.payment_type || r.payment_type === 'Cash'); }
+  var needArea = rentals.filter(earnNeedsArea).length + cashLog.filter(function(c) { return !c.area; }).length;
+  function areaSel(has, needs) { return { flexShrink: 0, maxWidth: 130, fontSize: 11, padding: '4px 6px', borderRadius: 6, border: '0.5px solid ' + (needs ? '#e2b36b' : '#e0d8cc'), background: needs ? '#fff8ec' : '#fff', color: has ? '#555' : '#a15c00', fontWeight: 600 }; }
   var inpSt = { width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, background: '#fff', boxSizing: 'border-box' };
 
   return (
     <div style={{ paddingBottom: 60 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-        <div style={{ fontSize: 13, color: '#888' }}>Office earnings (Creative Rentals) and cash log — the day-to-day office cash flow ledger.</div>
+        <div style={{ fontSize: 13, color: '#888' }}>Office earnings (Creative Rentals) and cash log — the day-to-day office cash flow ledger.
+          {!rentalsLoading && !cashLoading && <span style={{ marginLeft: 10 }}>
+            <button type="button" onClick={function() { setOnlyUnassigned(function(v) { return !v; }); }} style={{ background: onlyUnassigned ? gold : '#fff8ec', color: onlyUnassigned ? '#fff' : '#a15c00', border: '0.5px solid #e2b36b', borderRadius: 14, padding: '3px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{onlyUnassigned ? 'Showing only entries without an area — show all' : (needArea ? needArea + ' cash entries need an area — show only those' : 'Every cash entry has an area')}</button>
+          </span>}
+        </div>
         <button onClick={function() { navigate('financial-overview'); }} style={{ background: gold, border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: '#fff', cursor: 'pointer', flexShrink: 0 }}>View All Financials</button>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16, alignItems: 'start' }}>
@@ -14204,6 +14230,13 @@ function OfficeCashFlowView({ navigate }) {
                   </select>
                 </div>
               </div>
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Area (where this money belongs)</label>
+                <select value={rentalForm.area} onChange={function(e) { setRentalForm(function(f) { return Object.assign({}, f, { area: e.target.value }); }); }} style={inpSt}>
+                  <option value="">Not assigned yet</option>
+                  {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
+                </select>
+              </div>
               {rentalForm.name === 'Other' && (
                 <div style={{ marginBottom: 12 }}>
                   <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Specify Name</label>
@@ -14227,13 +14260,17 @@ function OfficeCashFlowView({ navigate }) {
             <div style={{ padding: '24px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>Loading…</div>
           ) : rentals.length === 0 ? (
             <div style={{ padding: '24px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>No earnings logged yet.</div>
-          ) : rentals.map(function(r) {
+          ) : rentals.filter(function(r) { return !onlyUnassigned || earnNeedsArea(r); }).map(function(r) {
             return (
               <div key={r.id || r.date + r.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 18px', borderBottom: '0.5px solid #f9f6f2' }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 500 }}>{r.name}</div>
                   <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{r.date}{r.payment_type ? ' · ' + r.payment_type : ''}</div>
                 </div>
+                {r.id && <select value={r.area || ''} onChange={function(e) { assignArea('Creative Rentals', r.id, e.target.value, setRentals); }} style={areaSel(!!r.area, earnNeedsArea(r))}>
+                  <option value="">Assign area…</option>
+                  {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
+                </select>}
                 <div style={{ fontSize: 14, fontWeight: 700, color: '#059669', flexShrink: 0 }}>{fmt(parseFloat(r.amount) || 0)}</div>
               </div>
             );
@@ -14282,6 +14319,13 @@ function OfficeCashFlowView({ navigate }) {
                       </select>
                     </div>
                   </div>
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Area (where this money belongs)</label>
+                    <select value={cashForm.area} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { area: e.target.value }); }); }} style={inpSt}>
+                      <option value="">Not assigned yet</option>
+                      {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
+                    </select>
+                  </div>
                   <button type="submit" disabled={cashSaving} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 13, fontWeight: 500, cursor: 'pointer', opacity: cashSaving ? 0.7 : 1 }}>{cashSaving ? 'Saving…' : 'Save'}</button>
                 </form>
               )}
@@ -14289,7 +14333,7 @@ function OfficeCashFlowView({ navigate }) {
                 <div style={{ padding: '20px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>Loading…</div>
               ) : cashLog.length === 0 ? (
                 <div style={{ padding: '20px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>No cash entries yet.</div>
-              ) : cashLog.map(function(c) {
+              ) : cashLog.filter(function(c) { return !onlyUnassigned || !c.area; }).map(function(c) {
                 var isIn = c.direction === 'In';
                 return (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 18px', borderBottom: '0.5px solid #f9f6f2' }}>
@@ -14298,6 +14342,10 @@ function OfficeCashFlowView({ navigate }) {
                       <div style={{ fontSize: 13, color: '#2a2a2a' }}>{c.description}</div>
                       <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{c.date}</div>
                     </div>
+                    <select value={c.area || ''} onChange={function(e) { assignArea('Cash Log', c.id, e.target.value, setCashLog); }} style={areaSel(!!c.area, !c.area)}>
+                      <option value="">Assign area…</option>
+                      {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
+                    </select>
                     <div style={{ fontSize: 14, fontWeight: 700, color: isIn ? '#059669' : '#c62828', flexShrink: 0 }}>{isIn ? '+' : '-'}{fmt(parseFloat(c.amount) || 0)}</div>
                     <button onClick={function() { deleteCash(c.id); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ddd', fontSize: 14, padding: '2px 4px', flexShrink: 0 }}>×</button>
                   </div>
