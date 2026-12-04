@@ -86,6 +86,7 @@ function withoutDepositSection(terms){
   if(a>=0&&b>a)t=(t.slice(0,a)+t.slice(b)).replace(/^(\d+)\. /gm,(m,n)=>+n>=7?(+n-1)+'. ':m);
   // Every other mention goes too (cancellation, payment schedule, final meeting, clean-up).
   return t
+    .replace(/\n\nPayment of Venue Rental fees are subject to the following schedule:[\s\S]*?(?=\n\n4\. )/,'')
     .replace(/ except for the security deposit which is refundable according to section 6 below/g,'')
     .replace(/, except for the booking down payment which is non-refundable on the date received, and the security deposit which is refundable according to section 6 in this document/g,', except for the booking down payment which is non-refundable on the date received')
     .replace('Payment of Venue Rental Fees, Security Deposit and Other Costs.','Payment of Venue Rental Fees and Other Costs.')
