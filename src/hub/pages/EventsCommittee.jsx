@@ -1404,8 +1404,12 @@ function CommitteeNotes({ ev, onUpdate }) {
 function GuestList({ ev, onUpdate }) {
   const mine = Array.isArray(ev.website && ev.website.guestList) ? ev.website.guestList : [];
   // Guests who bought tickets on the website fill in by themselves (read-only here); anyone added by hand sits alongside them.
-  const [online, setOnline] = useState([]);
-  useEffect(() => { let live = true; fetchEventGuests(ev.name).then(r => { if (live) setOnline(r); }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
+  const [allOnline, setAllOnline] = useState([]);
+  useEffect(() => { let live = true; fetchEventGuests(ev.name).then(r => { if (live) setAllOnline(r); }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
+  // An event with more than one date (a show on Friday and Saturday) sells tickets under one title: only the guests for THIS event's date are listed.
+  const evDate = String(ev.date || '').slice(0, 10);
+  const online = evDate ? allOnline.filter(g => !g.date || g.date === evDate) : allOnline;
+  const otherDates = Array.from(new Set(allOnline.filter(g => g.date && evDate && g.date !== evDate).map(g => g.date))).sort();
   const list = [...online, ...mine];
   const [d, setD] = useState({ last: '', first: '', tickets: '1' });
   const save = (next) => onUpdate(e => ({ ...e, website: { ...(e.website || {}), guestList: next } }));
@@ -1428,7 +1432,7 @@ function GuestList({ ev, onUpdate }) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: '6px 0 10px', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' guest' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') + (online.length ? ' · ' + online.length + ' from website ticket sales' : '') : 'No guests yet. Website ticket buyers appear here by themselves.'}</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' guest' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') + (online.length ? ' · ' + online.length + ' from website ticket sales' : '') + (otherDates.length ? ' · tickets for ' + otherDates.map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(' and ') + ' are on that event' : '') : 'No guests yet. Website ticket buyers appear here by themselves.'}</div>
         <button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} disabled={!list.length} onClick={print}>Print check-in list</button>
       </div>
       {sorted.map(g => (

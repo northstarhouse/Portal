@@ -51,7 +51,8 @@ async function rentalPriceFor(client){
 }
 export async function contractExtras(client){
   const price=await rentalPriceFor(client).catch(()=>({}));
-  const out={rentalCents:price.cents||null,depositCents:price.depositCents||null};
+  // A Friend of the North Star House rental ($300 sent from the Portal, no deposit) has no security deposit: the contract must not fall back to the standard $800.
+  const out={rentalCents:price.cents||null,depositCents:price.depositCents||null,noDeposit:price.source==='custom'&&price.cents===30000&&!price.depositCents};
   const emails=(client.contacts||[]).map(c=>String(c.email||'').trim()).filter(Boolean);
   for(const email of emails){
     try{
@@ -95,7 +96,8 @@ export function prepareAgreementDraft(client,extras={}){
   const rentalCents=schedRental||extras.rentalCents||0;
   // No deposit on file: use the refundable amount the contract terms themselves state ("Security Deposit (refundable $800.00)").
   const termsDeposit=(()=>{const m=String(agreementTerms||'').match(/Security Deposit \(refundable \$([\d,]+(?:\.\d{2})?)\)/i);return m?Math.round(parseFloat(m[1].replace(/,/g,''))*100):0;})();
-  const depositCents=schedDeposit||extras.depositCents||termsDeposit||0;
+  const noDeposit=!!extras.noDeposit&&!schedDeposit;
+  const depositCents=noDeposit?0:(schedDeposit||extras.depositCents||termsDeposit||0);
   const lines=[
     'North Star House — Venue Rental Agreement',
     'Agreement between North Star Historic Conservancy (NSHC) and Client (Renter)',
@@ -105,7 +107,8 @@ export function prepareAgreementDraft(client,extras={}){
     ...(people.length?people.map(c=>c.name+' — '+(c.email||'[EMAIL TO COMPLETE]')):[client.name+' — [EMAIL TO COMPLETE]']),
     'Max Estimated Guest Count: '+guests,
     'Rental Fee: '+(rentalCents?money(rentalCents,client.currency||'USD'):'[TO COMPLETE]'),
-    'Refundable Security Deposit: '+(depositCents?money(depositCents,client.currency||'USD'):'[TO COMPLETE]'),
+    'Refundable Security Deposit: '+(depositCents?money(depositCents,client.currency||'USD'):noDeposit?'None required':'[TO COMPLETE]'),
+    ...(noDeposit?['Friend of the North Star House rental: no security deposit is required, so the security deposit provisions in the terms below do not apply.']:[]),
     ...(client.total!==null&&client.total!==undefined?['Venue rental invoice total, including any security deposit: '+money(client.total,client.currency)]:[]),
     ...scheduleLines(client),
     '',
