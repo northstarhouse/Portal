@@ -27896,8 +27896,8 @@ const views = {
 };
 
 var OPERATIONAL_AREAS = ['Construction','Grounds','Interiors','Docents','Fundraising','Events','Marketing','Venue'];
-// Areas a cash box entry can be assigned to: the operational areas plus Creative Rentals, Donations and Book Sales.
-var CASH_AREAS = OPERATIONAL_AREAS.concat(['Creative Rentals', 'Donations', 'Book Sales']);
+// Areas a cash box entry can be assigned to: the operational areas plus Creative Rentals, Donations, Book Sales, Volunteer Lunches and House Maintenance.
+var CASH_AREAS = OPERATIONAL_AREAS.concat(['Creative Rentals', 'Donations', 'Book Sales', 'Volunteer Lunches', 'House Maintenance']);
 var AREA_DEFAULTS = {
   'Construction':  { lead: 'Rick Panos',       budget: 12000, pic: 'https://drive.google.com/file/d/1hbFJxUUQEsuhoWnTDeARg6peSHCpiBFH/view?usp=drive_link', leadEmail: '', volunteerMessage: '' },
   'Grounds':       { lead: 'Paula Campbell',   budget: 14000, pic: 'https://drive.google.com/file/d/17J0cF_okHkAs_HCRjuYm0TnpM0v8Ek5-/view?usp=sharing', leadEmail: '', volunteerMessage: '' },
