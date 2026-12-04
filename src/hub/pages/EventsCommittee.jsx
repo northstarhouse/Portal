@@ -545,7 +545,12 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   }
   function signUpForItem(id) {
     if (!me) return;
-    onUpdate(e => ({ ...e, checklist: e.checklist.map(t => t.id === id ? { ...t, assignedIds: [me.id], people: [], assignee: volFullName(me), assigneeId: me.id } : t) }));
+    onUpdate(e => ({ ...e, checklist: e.checklist.map(t => {
+      if (t.id !== id) return t;
+      const cur = dutyPeople(t);
+      if (cur.assignedIds.some(i => String(i) === String(me.id))) return t;
+      return { ...t, assignedIds: [...cur.assignedIds, me.id], people: cur.people, assignee: t.assignee ? t.assignee + ', ' + volFullName(me) : volFullName(me), assigneeId: cur.assignedIds.length ? cur.assignedIds[0] : me.id };
+    }) }));
   }
   // Volunteer roles ("we still need 3 volunteers") with spots left: sign up adds the person to that role.
   function signUpForNeed(id) {
@@ -684,7 +689,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               }} title={!t.done && (t.updates || []).length > 0 ? 'In progress' : undefined}>
                 {t.done && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>}
               </span>
-              <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13, color: t.done ? 'var(--muted)' : 'var(--text)', textDecoration: 'none' }}>{t.text}{t.assignee ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {t.assignee}</span> : null}
+              <span style={{ flex: '1 1 0', minWidth: 0, fontSize: 13, color: t.done ? 'var(--muted)' : 'var(--text)', textDecoration: 'none' }}>{t.text}{dutyTarget(t) > 1 ? <span style={{ fontSize: 12, color: 'var(--muted)' }}>  ({dutyCount(t)} of {dutyTarget(t)})</span> : null}{t.assignee ? <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>  —  {t.assignee}</span> : null}
                 {(t.updates || []).length > 0 && (() => { const u = t.updates[t.updates.length - 1]; return (
                   <span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', marginTop: 2, lineHeight: 1.35 }}>
                     <span style={{ display: 'block' }}><span style={{ fontWeight: 700, color: 'var(--gold)' }}>Update</span>{' · '}{new Date(u.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
@@ -692,7 +697,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                   </span>
                 ); })()}
               </span>
-              {me && isOpenDuty(t) && signUpBtn(() => signUpForItem(t.id))}
+              {canSignUpDuty(t, me) && signUpBtn(() => signUpForItem(t.id))}
               {!t.done && t.signup === false && <button type="button" className="final-ok" title="Add a comment" onClick={e => { e.stopPropagation(); setCardCommentFor(cardCommentFor === t.id ? null : t.id); setCardCommentText(''); }} style={{ marginLeft: 'auto', flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: cardCommentFor === t.id ? 'var(--gold)' : '#fff', color: cardCommentFor === t.id ? '#fff' : 'var(--gold)', border: '1px solid var(--gold)', borderRadius: 999, cursor: 'pointer' }}>Comment</button>}
               {cardCommentFor === t.id && (
                 <div onClick={e => e.stopPropagation()} style={{ flexBasis: '100%', display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap', cursor: 'default' }}>
@@ -1233,8 +1238,10 @@ function useMe() {
   const v = ctx.volunteer;
   return (v && v.id != null) ? v : (ctx.signedInVolunteer || null);
 }
-// A duty nobody has taken yet: not done, and no one named on it.
-const isOpenDuty = (t) => !t.done && t.signup !== false && !t.assignee && !(t.assignedIds || []).length && !(t.people || []).length;
+// A duty with spots left: not done, can be signed up for, fewer people on it than "How many volunteers" (one if not set), and you are not already on it.
+const dutyCount = (t) => { const c = dutyPeople(t); return c.assignedIds.length + c.people.length; };
+const dutyTarget = (t) => Math.max(1, Number(t.target) || 1);
+const canSignUpDuty = (t, me) => !!me && !t.done && t.signup !== false && dutyCount(t) < dutyTarget(t) && !dutyPeople(t).assignedIds.some(i => String(i) === String(me.id));
 function DutyWho({ t, volunteers, onPatch, onSignUp }) {
   const roster = volunteers || [];
   const cur = dutyPeople(t);
@@ -1261,7 +1268,7 @@ function DutyWho({ t, volunteers, onPatch, onSignUp }) {
         {!known && <option value={String(primaryId)}>Volunteer no longer on the list</option>}
         {sorted.map(x => <option key={x.id} value={String(x.id)}>{volFullName(x)}</option>)}
       </select>
-      {total === 0 && onSignUp
+      {onSignUp
         ? <button type="button" className="final-ok" title="Put your name on this" onClick={onSignUp} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#e07b2a', color: '#fff', border: 'none', borderRadius: 999, cursor: 'pointer' }}>Sign up</button>
         : <span style={{ width: 28, flexShrink: 0, fontSize: 11, color: 'var(--gold)', fontWeight: 600 }}>{total > 1 ? '+' + (total - 1) : ''}</span>}
     </div>
@@ -2590,7 +2597,7 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
                   <option value="">General</option>
                   {CHECKLIST_CATEGORIES.filter(c => c !== 'General').map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
-                <DutyWho t={t} volunteers={volunteers} onPatch={pt => patchDutyPeople(t, pt)} onSignUp={me && isOpenDuty(t) ? () => patchDutyPeople(t, { assignedIds: [me.id] }) : null} />
+                <DutyWho t={t} volunteers={volunteers} onPatch={pt => patchDutyPeople(t, pt)} onSignUp={canSignUpDuty(t, me) ? () => patchDutyPeople(t, { assignedIds: [...dutyPeople(t).assignedIds, me.id] }) : null} />
                 {t.done && <span style={{ width: 152, flexShrink: 0, fontSize: 12, fontWeight: 600, color: '#2e7d32', paddingLeft: 8 }}>Done</span>}
                 {!t.done && !((t.timing === 'before' || (!t.timing && t.due)) && t.due) && <select className="input ec-when" value={t.timing || (t.due ? 'before' : '')} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}
                   onChange={e => { const v = e.target.value; patchItem(t.id, { timing: v, due: v === 'before' ? (t.timing === 'dayof' ? '' : (t.due || '')) : dueForTiming(v, ev.date) }); }}>
