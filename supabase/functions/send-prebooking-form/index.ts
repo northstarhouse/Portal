@@ -114,12 +114,31 @@ Rates for other kinds of events depend on size and type. We're happy to go over 
 ${SITE}/private-events`
 }
 
-function emailText(first: string, link: string, kind: Kind) {
+const BYLT_NOTE = 'Your rental pricing and payment plan are arranged separately with our team, so we will go over those with you directly. This form just tells us about you and your event.'
+const FRIEND_THANKS = 'Thank you for being a volunteer at North Star House. We are so grateful for your time, your care and your hard work, and we could not do this without you. As a Friend of the North Star House, we would love to host your event here as a small way of saying thank you: your rental is $300, and no security deposit is needed.'
+
+function emailText(first: string, link: string, kind: Kind, friend = false, bylt = false) {
+  if (friend) {
+    return `Hi ${first},
+
+${FRIEND_THANKS}
+
+When you're ready to reserve your date, the next step is our short pre-booking form. It tells us about you and your event so we can prepare your agreement: ${link}
+
+You can also see our booking availability here: ${AVAILABILITY_URL}
+(Note: if you have asked a venue coordinator to put a date on hold, that date may appear unavailable.)
+
+If you have any questions, just reply to this email. Thank you again for everything you do.
+
+With gratitude,
+The North Star House Venue Team
+www.NorthStarHouse.org`
+  }
   return `Hi ${first},
 
 Thank you for your interest in North Star House. When you're ready to reserve your date, the next step is our short pre-booking form. It tells us about you and your event so we can prepare your agreement: ${link}
 
-${detailsText(kind)}
+${bylt ? BYLT_NOTE : detailsText(kind)}
 
 You can also see our booking availability here: ${AVAILABILITY_URL}
 (Note: if you have asked a venue coordinator to put a date on hold, that date may appear unavailable.)
@@ -130,8 +149,25 @@ The North Star House Venue Team
 www.NorthStarHouse.org`
 }
 
-function emailHtml(first: string, link: string, kind: Kind) {
+function emailHtml(first: string, link: string, kind: Kind, friend = false, bylt = false) {
   const p = 'margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#444;'
+  if (friend) {
+    return `<div style="background:#e6ded0;padding:32px 16px;font-family:Georgia,'Times New Roman',serif;"><div style="max-width:560px;margin:0 auto;background:#fdfbf7;overflow:hidden;"><div style="height:14px;background:${GOLD};"></div><div style="padding:40px 40px 32px;">
+<h1 style="margin:0 0 16px;font-family:'Cardo',Georgia,'Times New Roman',serif;font-size:22px;font-weight:400;color:#2a2420;">Thank You for Volunteering</h1>
+<p style="${p}">Hi ${esc(first)},</p>
+<p style="${p}">${esc(FRIEND_THANKS)}</p>
+<p style="${p}">When you're ready to reserve your date, the next step is our short pre-booking form. It tells us about you and your event so we can prepare your agreement.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 20px;"><tr>
+<td><a href="${link}" style="display:inline-block;background:${GOLD};color:#ffffff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;padding:12px 24px;border-radius:8px;">Fill Out the Pre-Booking Form</a></td>
+</tr></table>
+<p style="${p}">If you have any questions, just reply to this email. Thank you again for everything you do.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:#f7f3ec;border-radius:10px;"><tr><td style="padding:16px 20px;text-align:center;">
+<a href="${AVAILABILITY_URL}" style="font-family:Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;color:${GOLD};text-decoration:none;">View Venue Availability Calendar &rarr;</a>
+<div style="font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#999;margin-top:6px;">If you've asked a venue coordinator to put a date on hold, that date may appear unavailable.</div>
+</td></tr></table>
+<p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#888;">With gratitude,<br/>The North Star House Venue Team<br/>www.NorthStarHouse.org</p>
+</div></div></div>`
+  }
   return `<div style="background:#e6ded0;padding:32px 16px;font-family:Georgia,'Times New Roman',serif;"><div style="max-width:560px;margin:0 auto;background:#fdfbf7;overflow:hidden;"><div style="height:14px;background:${GOLD};"></div><div style="padding:40px 40px 32px;">
 <h1 style="margin:0 0 16px;font-family:'Cardo',Georgia,'Times New Roman',serif;font-size:22px;font-weight:400;color:#2a2420;">Your Pre-Booking Form</h1>
 <p style="${p}">Hi ${esc(first)},</p>
@@ -139,7 +175,7 @@ function emailHtml(first: string, link: string, kind: Kind) {
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 20px;"><tr>
 <td><a href="${link}" style="display:inline-block;background:${GOLD};color:#ffffff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;padding:12px 24px;border-radius:8px;">Fill Out the Pre-Booking Form</a></td>
 </tr></table>
-${detailsHtml(kind)}
+${bylt ? para(BYLT_NOTE) : detailsHtml(kind)}
 <p style="${p}">If you have any questions or need further details, just reply to this email. We're here to support you every step of the way.</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:#f7f3ec;border-radius:10px;"><tr><td style="padding:16px 20px;text-align:center;">
 <a href="${AVAILABILITY_URL}" style="font-family:Helvetica,Arial,sans-serif;font-size:13px;font-weight:700;color:${GOLD};text-decoration:none;">View Venue Availability Calendar &rarr;</a>
@@ -177,11 +213,13 @@ async function manualSend(req: Request, body: Record<string, unknown>) {
   const baseLink = eventType === 'Wedding' ? PREBOOKING_FORM_URL_WEDDING : PREBOOKING_FORM_URL_EVENT
   const link = customPrice || customDeposit ? `${baseLink}&send=${sendId}` : baseLink
   const first = name.split(/\s+/)[0] || 'there'
-  const text = emailText(first, link, kindFromType(eventType))
+  const friend = body.friend === true && arrangement === 'custom' && customPrice === 30000 && !customDeposit  // Friend of the North Star House: $300, no deposit
+  const bylt = arrangement === 'bylt'  // BYLT: pricing is arranged separately, so no standard rate table
+  const text = emailText(first, link, kindFromType(eventType), friend, bylt)
   const mail = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
-    body: JSON.stringify({ to: email, subject: 'Your North Star House pre-booking form', body: text, html: emailHtml(first, link, kindFromType(eventType)), sender: 'Venue Team', fromEmail: 'venue@northstarhouse.org' }),
+    body: JSON.stringify({ to: email, subject: friend ? 'Thank you for volunteering with North Star House' : 'Your North Star House pre-booking form', body: text, html: emailHtml(first, link, kindFromType(eventType), friend, bylt), sender: 'Venue Team', fromEmail: 'venue@northstarhouse.org' }),
   })
   if (!mail.ok) return json({ error: 'The email could not be sent. Please try again.' }, 502)
 

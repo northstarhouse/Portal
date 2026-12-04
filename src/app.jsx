@@ -24351,7 +24351,7 @@ function PendingMovementModal({ onClose }) {
 // inquiry, such as a nonprofit or a group with a special arrangement. Same sending as the form on the Inquiries tab.
 var STANDARD_RATE_TEXT = { 'Wedding': '$5,000 (one price)', 'Private Event': 'Saturday $1,200 / Sunday $1,000 / weekdays $800', 'Public Event': '$2,000', 'Memorial': 'Friday $400 / Saturday $800 / Sunday $600', 'Nonprofit Event': '$600 small / $800 large / $2,000 public', 'Other': 'depends on the event' };
 var FRIEND_PRICE_CENTS = 30000; // Friend of the North Star House rental: $300, no security deposit
-function friendTerms(f) { return f.arrangement === 'friend' ? { arrangement: 'custom', event_type: 'Private Event', custom_price_cents: FRIEND_PRICE_CENTS, custom_deposit_cents: null } : null; }
+function friendTerms(f) { return f.arrangement === 'friend' ? { arrangement: 'custom', event_type: 'Private Event', custom_price_cents: FRIEND_PRICE_CENTS, custom_deposit_cents: null, friend: true } : null; }
 function centsFromDollars(v) { var n = parseFloat(String(v || '').replace(/[$,\s]/g, '')); return isFinite(n) && n > 0 ? Math.round(n * 100) : null; }
 function SendPreBookingModal({ onClose }) {
   var blank = { email: '', name: '', event_type: '', arrangement: 'standard', price: '', deposit: '' };
