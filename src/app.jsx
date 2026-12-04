@@ -14137,16 +14137,6 @@ function OfficeCashFlowView({ navigate }) {
   var RENTAL_NAMES = ['Yoga with Teena Bates', 'Mahjong Group', 'Donation Box', 'Book Sales', 'Private Docent Tours', 'Other'];
   var PAYMENT_TYPES = ['Cash', 'Card', 'Check'];
   var emptyRentalForm = { name: 'Yoga with Teena Bates', custom_name: '', amount: '', date: new Date().toISOString().slice(0,10), payment_type: 'Cash', area: '' };
-  var [onlyUnassigned, setOnlyUnassigned] = useState(false);
-  // Assign one cash entry (an earning or a cash log entry) to an operational area; '' clears it.
-  function assignArea(table, id, area, setter) {
-    var val = area || null;
-    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent(table) + '?id=eq.' + id, {
-      method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ area: val })
-    }).then(function(r) { if (!r.ok) throw new Error(); setter(function(p) { return p.map(function(x) { return x.id === id ? Object.assign({}, x, { area: val }) : x; }); }); })
-      .catch(function() { alert('Could not save the area. Please try again.'); });
-  }
   var [rentals, setRentals] = useState([]);
   var [rentalsLoading, setRentalsLoading] = useState(true);
   var [rentalForm, setRentalForm] = useState(emptyRentalForm);
@@ -14221,19 +14211,12 @@ function OfficeCashFlowView({ navigate }) {
 
   function fmt(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   var rentTotal = rentals.reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0);
-  // Cash box money that still needs an area: cash earnings (not card or check) and every cash log entry.
-  function earnNeedsArea(r) { return !r.area && (!r.payment_type || r.payment_type === 'Cash'); }
-  var needArea = rentals.filter(earnNeedsArea).length + cashLog.filter(function(c) { return !c.area; }).length;
-  function areaSel(has, needs) { return { flexShrink: 0, maxWidth: 130, fontSize: 11, padding: '4px 6px', borderRadius: 6, border: '0.5px solid ' + (needs ? '#e2b36b' : '#e0d8cc'), background: needs ? '#fff8ec' : '#fff', color: has ? '#555' : '#a15c00', fontWeight: 600 }; }
   var inpSt = { width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, background: '#fff', boxSizing: 'border-box' };
 
   return (
     <div style={{ paddingBottom: 60 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <div style={{ fontSize: 13, color: '#888' }}>Office earnings (Creative Rentals) and cash log — the day-to-day office cash flow ledger.
-          {!rentalsLoading && !cashLoading && <span style={{ marginLeft: 10 }}>
-            <button type="button" onClick={function() { setOnlyUnassigned(function(v) { return !v; }); }} style={{ background: onlyUnassigned ? gold : '#fff8ec', color: onlyUnassigned ? '#fff' : '#a15c00', border: '0.5px solid #e2b36b', borderRadius: 14, padding: '3px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{onlyUnassigned ? 'Showing only entries without an area — show all' : (needArea ? needArea + ' cash entries need an area — show only those' : 'Every cash entry has an area')}</button>
-          </span>}
         </div>
         <button onClick={function() { navigate('financial-overview'); }} style={{ background: gold, border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 11, fontWeight: 600, color: '#fff', cursor: 'pointer', flexShrink: 0 }}>View All Financials</button>
       </div>
@@ -14292,17 +14275,13 @@ function OfficeCashFlowView({ navigate }) {
             <div style={{ padding: '24px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>Loading…</div>
           ) : rentals.length === 0 ? (
             <div style={{ padding: '24px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>No earnings logged yet.</div>
-          ) : rentals.filter(function(r) { return !onlyUnassigned || earnNeedsArea(r); }).map(function(r) {
+          ) : rentals.map(function(r) {
             return (
               <div key={r.id || r.date + r.name} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 18px', borderBottom: '0.5px solid #f9f6f2' }}>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 500 }}>{r.name}</div>
                   <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{r.date}{r.payment_type ? ' · ' + r.payment_type : ''}</div>
                 </div>
-                {r.id && <select value={r.area || ''} onChange={function(e) { assignArea('Creative Rentals', r.id, e.target.value, setRentals); }} style={areaSel(!!r.area, earnNeedsArea(r))}>
-                  <option value="">Assign area…</option>
-                  {CASH_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
-                </select>}
                 <div style={{ fontSize: 14, fontWeight: 700, color: '#059669', flexShrink: 0 }}>{fmt(parseFloat(r.amount) || 0)}</div>
               </div>
             );
@@ -14369,7 +14348,7 @@ function OfficeCashFlowView({ navigate }) {
                 <div style={{ padding: '20px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>Loading…</div>
               ) : cashLog.length === 0 ? (
                 <div style={{ padding: '20px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>No cash entries yet.</div>
-              ) : cashLog.filter(function(c) { return !onlyUnassigned || !c.area; }).map(function(c) {
+              ) : cashLog.map(function(c) {
                 var isIn = c.direction === 'In';
                 return (
                   <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 18px', borderBottom: '0.5px solid #f9f6f2' }}>
@@ -14378,10 +14357,6 @@ function OfficeCashFlowView({ navigate }) {
                       <div style={{ fontSize: 13, color: '#2a2a2a' }}>{c.description}</div>
                       <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{c.date}</div>
                     </div>
-                    <select value={c.area || ''} onChange={function(e) { assignArea('Cash Log', c.id, e.target.value, setCashLog); }} style={areaSel(!!c.area, !c.area)}>
-                      <option value="">Assign area…</option>
-                      {CASH_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
-                    </select>
                     <div style={{ fontSize: 14, fontWeight: 700, color: isIn ? '#059669' : '#c62828', flexShrink: 0 }}>{isIn ? '+' : '-'}{fmt(parseFloat(c.amount) || 0)}</div>
                     <button onClick={function() { deleteCash(c.id); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ddd', fontSize: 14, padding: '2px 4px', flexShrink: 0 }}>×</button>
                   </div>

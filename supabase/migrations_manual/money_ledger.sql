@@ -27,7 +27,7 @@ create or replace view public.money_ledger with (security_invoker = true) as
   union all
   -- the cash box: money out, and money in
   select 'cash_log', c.id::text, c.date::date, case when c.direction = 'In' then 'in' else 'out' end, coalesce(c.amount, 0)::numeric,
-         case when c.direction = 'In' then null else 'Unassigned' end, case when c.direction = 'In' then 'other' else null end,
+         coalesce(nullif(btrim(c.area), ''), case when c.direction = 'In' then null else 'Unassigned' end), case when c.direction = 'In' then 'other' else null end,
          case when c.direction = 'In' then null else 'cash_box' end, case when c.direction = 'In' then 'cash_box' else null end,
          null, c.description, null
   from public."Cash Log" c
@@ -51,7 +51,7 @@ create or replace view public.money_ledger with (security_invoker = true) as
   from public."Op Earnings" e where coalesce(e.earning_source, '') <> 'Website tickets'
   union all
   -- creative rentals and class fees
-  select 'creative_rentals', r.id::text, r.date::date, 'in', coalesce(r.amount, 0)::numeric, null, 'class_fees', null,
+  select 'creative_rentals', r.id::text, r.date::date, 'in', coalesce(r.amount, 0)::numeric, nullif(btrim(r.area), ''), 'class_fees', null,
          case r.payment_type when 'Cash' then 'cash_box' when 'Check' then 'check' when 'Credit Card' then 'bank' when 'PayPal' then 'paypal' else 'other' end, null, r.name, null
   from public."Creative Rentals" r
   union all
