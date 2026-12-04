@@ -13412,7 +13412,7 @@ function FinancialOverviewView({ navigate }) {
     { id: 'bookings', label: 'Venue Bookings' },
     { id: 'cashflow', label: 'Office Cash Flow' },
     { id: 'outflow-detail', label: 'Spending Detail' },
-    { id: 'bills', label: 'Bills' },
+    // Bills tab hidden for now (its view below is kept): { id: 'bills', label: 'Bills' },
   ];
   function computeAreaItems(areaName) {
     return budget.filter(function(b) { return inYear(b.date) && (b.area || 'Unassigned') === areaName; })
@@ -14234,7 +14234,7 @@ function OfficeCashFlowView({ navigate }) {
                 <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Area (where this money belongs)</label>
                 <select value={rentalForm.area} onChange={function(e) { setRentalForm(function(f) { return Object.assign({}, f, { area: e.target.value }); }); }} style={inpSt}>
                   <option value="">Not assigned yet</option>
-                  {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
+                  {CASH_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
                 </select>
               </div>
               {rentalForm.name === 'Other' && (
@@ -14269,7 +14269,7 @@ function OfficeCashFlowView({ navigate }) {
                 </div>
                 {r.id && <select value={r.area || ''} onChange={function(e) { assignArea('Creative Rentals', r.id, e.target.value, setRentals); }} style={areaSel(!!r.area, earnNeedsArea(r))}>
                   <option value="">Assign area…</option>
-                  {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
+                  {CASH_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
                 </select>}
                 <div style={{ fontSize: 14, fontWeight: 700, color: '#059669', flexShrink: 0 }}>{fmt(parseFloat(r.amount) || 0)}</div>
               </div>
@@ -14323,7 +14323,7 @@ function OfficeCashFlowView({ navigate }) {
                     <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Area (where this money belongs)</label>
                     <select value={cashForm.area} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { area: e.target.value }); }); }} style={inpSt}>
                       <option value="">Not assigned yet</option>
-                      {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
+                      {CASH_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
                     </select>
                   </div>
                   <button type="submit" disabled={cashSaving} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 13, fontWeight: 500, cursor: 'pointer', opacity: cashSaving ? 0.7 : 1 }}>{cashSaving ? 'Saving…' : 'Save'}</button>
@@ -14344,7 +14344,7 @@ function OfficeCashFlowView({ navigate }) {
                     </div>
                     <select value={c.area || ''} onChange={function(e) { assignArea('Cash Log', c.id, e.target.value, setCashLog); }} style={areaSel(!!c.area, !c.area)}>
                       <option value="">Assign area…</option>
-                      {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
+                      {CASH_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
                     </select>
                     <div style={{ fontSize: 14, fontWeight: 700, color: isIn ? '#059669' : '#c62828', flexShrink: 0 }}>{isIn ? '+' : '-'}{fmt(parseFloat(c.amount) || 0)}</div>
                     <button onClick={function() { deleteCash(c.id); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ddd', fontSize: 14, padding: '2px 4px', flexShrink: 0 }}>×</button>
@@ -27860,6 +27860,8 @@ const views = {
 };
 
 var OPERATIONAL_AREAS = ['Construction','Grounds','Interiors','Docents','Fundraising','Events','Marketing','Venue'];
+// Areas a cash box entry can be assigned to: the operational areas plus Creative Rentals and Donations.
+var CASH_AREAS = OPERATIONAL_AREAS.concat(['Creative Rentals', 'Donations']);
 var AREA_DEFAULTS = {
   'Construction':  { lead: 'Rick Panos',       budget: 12000, pic: 'https://drive.google.com/file/d/1hbFJxUUQEsuhoWnTDeARg6peSHCpiBFH/view?usp=drive_link', leadEmail: '', volunteerMessage: '' },
   'Grounds':       { lead: 'Paula Campbell',   budget: 14000, pic: 'https://drive.google.com/file/d/17J0cF_okHkAs_HCRjuYm0TnpM0v8Ek5-/view?usp=sharing', leadEmail: '', volunteerMessage: '' },
