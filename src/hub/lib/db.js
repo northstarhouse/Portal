@@ -612,6 +612,19 @@ export async function fetchEventFinancials(eventName) {
 // donations/memberships/brick orders are real captures too, only rsvp/comp
 // are free (mirrors the same fix in Portal's Website Payments view).
 const TICKET_ORDER_MONEY_KINDS = new Set(['paid', 'donation', 'membership', 'brick']);
+// Who bought tickets (or RSVP'd) on the website for one event: the Guest List fills itself from this. One entry per order; tickets = quantity.
+export async function fetchEventGuests(eventName) {
+  if (!String(eventName || '').trim()) return [];
+  const rows = await get(`ticket_orders?status=eq.completed&event_title=eq.${encodeURIComponent(eventName)}&select=id,buyer_name,quantity,kind`);
+  return (Array.isArray(rows) ? rows : []).filter(o => ['paid', 'rsvp', 'comp'].includes(o.kind) || o.kind == null).map(o => {
+    let nm = String(o.buyer_name || '').trim();
+    if (nm && nm === nm.toUpperCase()) nm = nm.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()); // ALL CAPS names read as normal names
+    const parts = nm.split(/\s+/).filter(Boolean);
+    const last = parts.length > 1 ? parts[parts.length - 1] : (parts[0] || '');
+    const first = parts.length > 1 ? parts.slice(0, -1).join(' ') : '';
+    return { id: 'order-' + o.id, last, first, tickets: Math.max(1, parseInt(o.quantity, 10) || 1), online: true };
+  });
+}
 export async function fetchEventTicketStats(eventName) {
   const rows = await get(`ticket_orders?status=eq.completed&event_title=eq.${encodeURIComponent(eventName)}&select=kind,quantity,amount,paypal_fee,net_amount`);
   const paid = (Array.isArray(rows) ? rows : []).filter(o => TICKET_ORDER_MONEY_KINDS.has(o.kind));

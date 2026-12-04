@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { MediaPicker } from '../../media-library.jsx';
 import { useVol } from '../App.jsx';
 import {
-  insertReimbursement, fetchRsvpResponses, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
+  insertReimbursement, fetchRsvpResponses, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventGuests, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
   fetchAllActiveVolunteers, syncInHouseEvent, logActivity, fetchEventMarketingNA, setEventMarketingNA, fetchHiddenCommitteeEvents, syncOverviewCardsFromCommittee,
   fetchEventFeedback, insertEventFeedback, updateEventFeedback, deleteEventFeedback, SOLD_OUT_RIBBON_WRAP, SOLD_OUT_RIBBON_BAND,
 } from '../lib/db.js';
@@ -1402,14 +1402,18 @@ function CommitteeNotes({ ev, onUpdate }) {
 
 // Guest list: last name, first name, number of tickets. Saved on the event (website.guestList) and printable as a check-in table.
 function GuestList({ ev, onUpdate }) {
-  const list = Array.isArray(ev.website && ev.website.guestList) ? ev.website.guestList : [];
+  const mine = Array.isArray(ev.website && ev.website.guestList) ? ev.website.guestList : [];
+  // Guests who bought tickets on the website fill in by themselves (read-only here); anyone added by hand sits alongside them.
+  const [online, setOnline] = useState([]);
+  useEffect(() => { let live = true; fetchEventGuests(ev.name).then(r => { if (live) setOnline(r); }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
+  const list = [...online, ...mine];
   const [d, setD] = useState({ last: '', first: '', tickets: '1' });
   const save = (next) => onUpdate(e => ({ ...e, website: { ...(e.website || {}), guestList: next } }));
   const sorted = [...list].sort((a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''));
   const total = list.reduce((n, g) => n + (parseInt(g.tickets, 10) || 0), 0);
   function add() {
     if (!d.last.trim() && !d.first.trim()) return;
-    save([...list, { id: cryptoId(), last: d.last.trim(), first: d.first.trim(), tickets: Math.max(1, parseInt(d.tickets, 10) || 1) }]);
+    save([...mine, { id: cryptoId(), last: d.last.trim(), first: d.first.trim(), tickets: Math.max(1, parseInt(d.tickets, 10) || 1) }]);
     setD({ last: '', first: '', tickets: '1' });
   }
   function print() {
@@ -1424,14 +1428,15 @@ function GuestList({ ev, onUpdate }) {
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: '6px 0 10px', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' guest' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') : 'No guests yet.'}</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' guest' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') + (online.length ? ' · ' + online.length + ' from website ticket sales' : '') : 'No guests yet. Website ticket buyers appear here by themselves.'}</div>
         <button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} disabled={!list.length} onClick={print}>Print check-in list</button>
       </div>
       {sorted.map(g => (
         <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>
           <span style={{ flex: 1 }}>{g.last}{g.last && g.first ? ', ' : ''}{g.first}</span>
+          {g.online && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--light)', color: 'var(--gold)' }}>Website</span>}
           <span style={{ color: 'var(--muted)' }}>x{g.tickets}</span>
-          <button className="edit-only" title="Remove" onClick={() => save(list.filter(x => x.id !== g.id))} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16 }}>×</button>
+          {!g.online && <button className="edit-only" title="Remove" onClick={() => save(mine.filter(x => x.id !== g.id))} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16 }}>×</button>}
         </div>
       ))}
       <div className="edit-only" style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
