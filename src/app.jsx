@@ -13144,7 +13144,7 @@ function FinanceLedgerPanel() {
                   {r.area && out && pill(r.area, '#eef2f7', '#3a5068', function() { set('area', r.area); })}
                   {r.type && pill(LEDGER_TYPE_LABELS[r.type] || r.type, r.type === 'sponsorship' ? '#f6ecd4' : '#eef2f7', r.type === 'sponsorship' ? '#7a5a1e' : '#3a5068', function() { set('type', r.type); })}
                   {r.paid_from && (r.paid_from === 'nsh_direct' && r.area ? pill('Paid from: ' + r.area + ' Budget', '#f3efe7', '#6b5a3a', function() { set('paid', 'budget:' + r.area); }) : pill('Paid from: ' + (LEDGER_PAID_FROM_LABELS[r.paid_from] || r.paid_from), '#f3efe7', '#6b5a3a', function() { set('paid', r.paid_from); }))}
-                  {r.linked_to && pill('Linked: ' + r.linked_to, '#e3f2e6', '#2e6b4f')}
+                  {r.linked_to && pill('Linked to: ' + String(r.linked_to).replace(': ', ' — '), '#e3f2e6', '#2e6b4f')}
                   {r.received_into && pill('Into: ' + (LEDGER_RECEIVED_LABELS[r.received_into] || r.received_into), '#f3efe7', '#6b5a3a', function() { set('recv', r.received_into); })}
                 </div>
               </div>
