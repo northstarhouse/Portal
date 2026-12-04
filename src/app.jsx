@@ -13144,6 +13144,7 @@ function FinanceLedgerPanel() {
                   {r.area && out && pill(r.area, '#eef2f7', '#3a5068', function() { set('area', r.area); })}
                   {r.type && pill(LEDGER_TYPE_LABELS[r.type] || r.type, r.type === 'sponsorship' ? '#f6ecd4' : '#eef2f7', r.type === 'sponsorship' ? '#7a5a1e' : '#3a5068', function() { set('type', r.type); })}
                   {r.paid_from && (r.paid_from === 'nsh_direct' && r.area ? pill('Paid from: ' + r.area + ' Budget', '#f3efe7', '#6b5a3a', function() { set('paid', 'budget:' + r.area); }) : pill('Paid from: ' + (LEDGER_PAID_FROM_LABELS[r.paid_from] || r.paid_from), '#f3efe7', '#6b5a3a', function() { set('paid', r.paid_from); }))}
+                  {r.linked_to && pill('Linked: ' + r.linked_to, '#e3f2e6', '#2e6b4f')}
                   {r.received_into && pill('Into: ' + (LEDGER_RECEIVED_LABELS[r.received_into] || r.received_into), '#f3efe7', '#6b5a3a', function() { set('recv', r.received_into); })}
                 </div>
               </div>
@@ -13201,7 +13202,7 @@ function FinancialOverviewView({ navigate }) {
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?select=*', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Earnings') + '?select=area,event,earning_source,amount,date', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?select=amount,date,direction,description,area', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?select=amount,date,direction,description,area,linked_budget_id', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Creative Rentals') + '?select=amount,date,name,area', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsor In-Kind') + '?select=*', hdrs),
       // Expenses not counted yet: a vendor's flat fee or ticket split until the event has passed, and the alcohol license costs until their checklist step is checked off.
@@ -13298,8 +13299,9 @@ function FinancialOverviewView({ navigate }) {
     var cashOut = yearCash.reduce(function(s, c) { return s + (c.direction === 'Out' ? (parseFloat(c.amount) || 0) : 0); }, 0);
 
     // Cash box money assigned to an area counts in that area's row (the Office Cash Flow totals above are unchanged).
+    var budgetById = {}; budget.forEach(function(b) { budgetById[b.id] = b; });
     yearCash.forEach(function(c) {
-      if (!c.area) return;
+      if (!c.area || (c.linked_budget_id && budgetById[c.linked_budget_id])) return; // a linked payment is already in the area through its budget expense
       var amt = parseFloat(c.amount) || 0;
       if (c.direction === 'In') areaBucket(c.area).earnings += amt; else areaBucket(c.area).purchases += amt;
     });
@@ -13321,7 +13323,10 @@ function FinancialOverviewView({ navigate }) {
     // A donation linked to an Office Cash Flow earning is the same money (already in cashIn), so it is counted once in total income.
     var linkedDonationTotal = yearDonations.reduce(function(s, d) { return s + (d.linked_rental_id ? (parseFloat(d.amount) || 0) : 0); }, 0);
     var totalIncome = donationTotal - linkedDonationTotal + totalEarnings + cashIn + sponsorCashNotInDonations;
-    var totalOutflow = totalPurchases + cashOut;
+    // A cash payment linked to an Operational Budget expense is the same money (already in totalPurchases), so it is counted once.
+    // The cash amount is what physically left, so the budget side's amount is the one taken out.
+    var linkedBudgetAmt = yearCash.reduce(function(s, c) { var b = c.direction === 'Out' && c.linked_budget_id ? budgetById[c.linked_budget_id] : null; return s + (b ? (parseFloat(b.amount) || 0) : 0); }, 0);
+    var totalOutflow = totalPurchases - linkedBudgetAmt + cashOut;
 
     return {
       donationTotal: donationTotal, donationBoxTotal: donationBoxTotal, donationsByType: donationsByType,
