@@ -13574,6 +13574,33 @@ function FinancialOverviewView({ navigate }) {
                 </div>
               );
             })}
+            {(function() {
+              // Donation box: cash collected in the donation box, logged under Office Cash Flow earnings. Kept as its own running log here;
+              // it is already counted in Office Cash Flow, so it is not added to the donation total above.
+              var boxRows = rentals.filter(function(r) { return inYear(r.date) && /donation box/i.test(r.name || ''); })
+                .sort(function(a, b) { return (a.date || '').localeCompare(b.date || ''); });
+              var run = 0;
+              var withRun = boxRows.map(function(r) { run += parseFloat(r.amount) || 0; return { r: r, run: run }; }).reverse();
+              return (
+                <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid #ece4d8' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>Donation Box — {year}</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: '#2e7d32' }}>{money(run)}</div>
+                  </div>
+                  <div style={{ fontSize: 11, color: '#aaa', marginBottom: 8 }}>Running log of cash from the donation box (from Office Cash Flow earnings). Already counted there, so it is not added to the donation total above.</div>
+                  {withRun.length === 0 ? <div style={{ fontSize: 12, color: '#bbb' }}>No donation box entries for {year}.</div> : withRun.map(function(x, i) {
+                    return (
+                      <div key={x.r.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < withRun.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
+                        <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{x.r.date || '—'}</span>
+                        <span style={{ flex: 1, color: '#2a2a2a' }}>{x.r.name}</span>
+                        <span style={{ fontWeight: 600, color: '#2a2a2a', width: 80, textAlign: 'right' }}>{money(x.r.amount)}</span>
+                        <span style={{ color: '#999', fontSize: 11, width: 110, textAlign: 'right' }}>total {money(x.run)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
           )}
 
