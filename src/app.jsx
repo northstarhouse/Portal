@@ -14010,7 +14010,7 @@ function TreasuryReportsView() {
 
 // Box counts (office_cash_counts): what was actually in the cash box on a day, kept apart from the Cash Log so a count never
 // changes the ledger. Shows the latest count against the expected total, the history, and a form to record a new count.
-function OfficeCashCounts({ expected, fmt }) {
+function OfficeCashCounts({ expected, fmt, onCounts }) {
   var [counts, setCounts] = useState(null);
   var [showForm, setShowForm] = useState(false);
   var [showAll, setShowAll] = useState(false);
@@ -14023,6 +14023,7 @@ function OfficeCashCounts({ expected, fmt }) {
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setCounts(Array.isArray(rows) ? rows : []); }).catch(function() { setCounts([]); });
   }
   useEffect(load, []);
+  useEffect(function() { if (onCounts && counts) onCounts(counts[0] || null); }, [counts]);
   function save(e) {
     e.preventDefault();
     var amt = parseFloat(form.counted);
@@ -14314,6 +14315,7 @@ function OfficeCashFlowView({ navigate }) {
 // Cash in the box: cash earnings + cash log in - cash log out (earnings were logged under Earnings through
 // August 2026 and as Cash Log "In" entries from September on, so both count). Shown on Financial Overview > Office Cashflow.
 function CashInTheBoxCard({ rentals, cashLog, loading }) {
+  var [latestCount, setLatestCount] = useState(undefined); // undefined = still loading, null = no count yet
   function fmt(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
         var num = function(x) { return parseFloat(x) || 0; };
         // 2026 only (matches the Financials page totals).
@@ -14323,19 +14325,25 @@ function CashInTheBoxCard({ rentals, cashLog, loading }) {
         var logIn = cashLog.filter(function(c) { return inYear(c.date) && c.direction === 'In'; }).reduce(function(s, c) { return s + num(c.amount); }, 0);
         var logOut = cashLog.filter(function(c) { return inYear(c.date) && c.direction === 'Out'; }).reduce(function(s, c) { return s + num(c.amount); }, 0);
         var total = earnCash + logIn - logOut;
+        var expectedNow = Math.round(total * 100) / 100;
+        // The headline is what was actually counted; the records' total stays below it and the gap is shown as unreconciled.
+        var counted = latestCount ? num(latestCount.counted) : null;
+        var unreconciled = counted === null ? 0 : Math.round((expectedNow - counted) * 100) / 100;
         var row = function(label, value, color) { return <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 12, padding: '6px 0', borderTop: '0.5px solid #f3eee6' }}><span style={{ color: '#888' }}>{label}</span><span style={{ fontWeight: 600, color: color }}>{value}</span></div>; };
         return (
           <div style={{ background: '#fff', borderRadius: 12, border: '0.5px solid #e8e0d5', overflow: 'hidden' }}>
             <div style={{ padding: '12px 18px', borderBottom: '0.5px solid #f0ece6', background: '#fdfcfb' }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>Cash in the Box</div>
-              <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>What should be in the office cash box now · 2026</div>
+              <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{counted !== null ? 'What was counted in the office cash box · ' + new Date(latestCount.count_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'What should be in the office cash box now · 2026'}</div>
             </div>
             <div style={{ padding: '16px 18px' }}>
-              <div style={{ fontSize: 30, fontWeight: 700, color: loading ? '#ccc' : total < 0 ? '#c0392b' : gold, fontFamily: "'Cardo', serif", lineHeight: 1.1, marginBottom: 12 }}>{loading ? '…' : fmt(total)}</div>
+              <div style={{ fontSize: 30, fontWeight: 700, color: loading ? '#ccc' : (counted !== null ? counted : total) < 0 ? '#c0392b' : gold, fontFamily: "'Cardo', serif", lineHeight: 1.1, marginBottom: 12 }}>{loading ? '…' : fmt(counted !== null ? counted : total)}</div>
+              {!loading && counted !== null && row('Expected from records', fmt(total), '#555')}
+              {!loading && counted !== null && unreconciled !== 0 && row('Unreconciled', fmt(Math.abs(unreconciled)) + (unreconciled > 0 ? ' short' : ' over'), unreconciled > 0 ? '#c0392b' : '#b26a00')}
               {!loading && row('Cash in', '+ ' + fmt(earnCash + logIn), '#059669')}
               {!loading && row('Cash out', '− ' + fmt(logOut), '#c0392b')}
               {!loading && total < 0 && <div style={{ fontSize: 11, color: '#c0392b', marginTop: 8 }}>Below zero: an entry may be missing or logged twice.</div>}
-              {!loading && <OfficeCashCounts expected={Math.round(total * 100) / 100} fmt={fmt} />}
+              {!loading && <OfficeCashCounts expected={Math.round(total * 100) / 100} fmt={fmt} onCounts={setLatestCount} />}
             </div>
           </div>
         );
