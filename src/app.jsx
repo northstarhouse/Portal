@@ -23856,13 +23856,13 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                   <option>Other</option>
                 </select>
               </label>}
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#888', flex: '1 1 200px' }}>Special arrangement
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#888', flex: '1 1 200px' }}>Pricing (shown on their form)
                 <select value={manualForm.arrangement} onChange={function(e) { var v = e.target.value; setManualForm(function(f) { return Object.assign({}, f, { arrangement: v }); }); }}
                   style={{ padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: '#fff' }}>
-                  <option value="standard">None (standard rates)</option>
+                  <option value="standard">Standard rates{manualForm.event_type && STANDARD_RATE_TEXT[manualForm.event_type] ? ': ' + STANDARD_RATE_TEXT[manualForm.event_type] : ''}</option>
+                  <option value="friend">Friend of the North Star House: $300, no deposit</option>
+                  <option value="custom">Custom price (enter price and deposit)</option>
                   <option value="bylt">BYLT: special rate (no fixed price, arranged separately)</option>
-            <option value="friend">Friend of the North Star House: $300, no deposit</option>
-                  <option value="custom">Custom price</option>
                 </select>
               </label>
               {manualForm.arrangement === 'custom' && manualForm.event_type && manualForm.event_type !== 'Wedding' && (
@@ -24349,6 +24349,7 @@ function PendingMovementModal({ onClose }) {
 
 // Tools > "Send out a pre-booking form": emails the pre-booking form (with the client guide) to someone who never went through an
 // inquiry, such as a nonprofit or a group with a special arrangement. Same sending as the form on the Inquiries tab.
+var STANDARD_RATE_TEXT = { 'Wedding': '$5,000 (one price)', 'Private Event': 'Saturday $1,200 / Sunday $1,000 / weekdays $800', 'Public Event': '$2,000', 'Memorial': 'Friday $400 / Saturday $800 / Sunday $600', 'Nonprofit Event': '$600 small / $800 large / $2,000 public', 'Other': 'depends on the event' };
 var FRIEND_PRICE_CENTS = 30000; // Friend of the North Star House rental: $300, no security deposit
 function friendTerms(f) { return f.arrangement === 'friend' ? { arrangement: 'custom', event_type: 'Private Event', custom_price_cents: FRIEND_PRICE_CENTS, custom_deposit_cents: null } : null; }
 function centsFromDollars(v) { var n = parseFloat(String(v || '').replace(/[$,\s]/g, '')); return isFinite(n) && n > 0 ? Math.round(n * 100) : null; }
@@ -24406,12 +24407,12 @@ function SendPreBookingModal({ onClose }) {
             <option value="Other">Other</option>
           </select>
         </label>}
-        <label style={label}>Special arrangement
+        <label style={label}>Pricing (shown on their form)
           <select value={f.arrangement} onChange={function(e) { set('arrangement', e.target.value); }} style={field}>
-            <option value="standard">None (standard rates)</option>
-            <option value="bylt">BYLT: special rate (no fixed price, arranged separately)</option>
+            <option value="standard">Standard rates</option>
             <option value="friend">Friend of the North Star House: $300, no deposit</option>
-            <option value="custom">Special rate (enter price below)</option>
+            <option value="custom">Custom price (enter price and deposit)</option>
+            <option value="bylt">BYLT: special rate (no fixed price, arranged separately)</option>
           </select>
         </label>
         {f.arrangement === 'custom' && f.event_type !== 'Wedding' && (
@@ -24421,6 +24422,7 @@ function SendPreBookingModal({ onClose }) {
           </div>
         )}
         {f.arrangement === 'custom' && f.event_type !== 'Wedding' && <div style={{ fontSize: 12, color: '#888', marginTop: -4, marginBottom: 12 }}>These show on their pre-booking form, and become their payment schedule and agreement pricing once they submit it.</div>}
+        {f.arrangement === 'standard' && f.event_type && <div style={{ fontSize: 12, color: '#888', marginTop: -4, marginBottom: 12 }}>{f.event_type} standard rates: {STANDARD_RATE_TEXT[f.event_type] || 'see the rate sheet'}.</div>}
         {f.arrangement === 'friend' && <div style={{ fontSize: 12, color: '#888', marginTop: -4, marginBottom: 12 }}>They get the Friend of the North Star House form: a thank-you for volunteers, an event price of $300 and no security deposit. Their payment schedule is just the $300.</div>}
         {f.arrangement === 'custom' && f.event_type === 'Wedding' && <div style={{ fontSize: 12, color: '#b3402a', marginTop: -4, marginBottom: 12 }}>Custom prices are not available for weddings yet. Weddings use the standard $5,000 plan.</div>}
         {msg && <div style={{ fontSize: 13, marginBottom: 12, color: msg.bad ? '#b3402a' : '#2e7d32' }}>{msg.text}</div>}
