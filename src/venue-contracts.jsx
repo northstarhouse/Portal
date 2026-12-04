@@ -82,8 +82,17 @@ export function refreshDraftBody(body,client){
 }
 // Friend of the North Star House: no security deposit, so section 6 (Security Deposit) is left out and the sections after it move up one number.
 function withoutDepositSection(terms){
-  const t=String(terms||'');const a=t.indexOf('\n6. Security Deposit.');const b=t.indexOf('\n7. ');if(a<0||b<0||b<a)return t;
-  return (t.slice(0,a)+t.slice(b)).replace(/^(\d+)\. /gm,(m,n)=>+n>=7?(+n-1)+'. ':m);
+  let t=String(terms||'');const a=t.indexOf('\n6. Security Deposit.');const b=t.indexOf('\n7. ');
+  if(a>=0&&b>a)t=(t.slice(0,a)+t.slice(b)).replace(/^(\d+)\. /gm,(m,n)=>+n>=7?(+n-1)+'. ':m);
+  // Every other mention goes too (cancellation, payment schedule, final meeting, clean-up).
+  return t
+    .replace(/ except for the security deposit which is refundable according to section 6 below/g,'')
+    .replace(/, except for the booking down payment which is non-refundable on the date received, and the security deposit which is refundable according to section 6 in this document/g,', except for the booking down payment which is non-refundable on the date received')
+    .replace('Payment of Venue Rental Fees, Security Deposit and Other Costs.','Payment of Venue Rental Fees and Other Costs.')
+    .replace('subject to the payment of Venue Rental fees and a security deposit.','subject to the payment of Venue Rental fees.')
+    .replace(/^- Security Deposit \(refundable[^\n]*\n?/gm,'')
+    .replace('(payments due, insurance, security deposit, etc.)','(payments due, insurance, etc.)')
+    .replace(/ shall assess a charge to the Client’s Security Deposit \(per provision of Terms and Conditions\)/,' shall assess a charge to the Client');
 }
 export function prepareAgreementDraft(client,extras={}){
   const normalized=value=>String(value||'').toLowerCase().replace(/\s+/g,' ').trim();
