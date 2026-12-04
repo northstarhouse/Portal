@@ -509,7 +509,8 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
     ...(flyerChecked && !flyerUrl ? [{ auto: true, key: 'auto-flyer', text: 'Make a flyer', who: 'Haley Wright', upload: true }] : []),
     ...((!ev.siteEventId || siteLive === false) && !String((ev.website && ev.website.page_url) || '').trim() ? [{ auto: true, key: 'auto-listing', text: 'Make a website event listing', who: 'Haley Wright', fill: 'page_url', hint: 'Paste the link to the website event, then press Enter' }] : []),
   ];
-  const cardRows = [...autoRows, ...ev.checklist.filter(t => !t.done && t.id !== 'get-details').map(t => ({ need: false, t })), ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
+  // Spots still to fill (a Ticket Booth with 1 of 2 signed up) come right after the fill-in items, so the 6-row limit never pushes them off the card.
+  const cardRows = [...autoRows, ...openNeeds.map(v => ({ need: true, v })), ...ev.checklist.filter(t => !t.done && t.id !== 'get-details').map(t => ({ need: false, t })), ...ev.checklist.filter(t => t.done).map(t => ({ need: false, t }))].slice(0, 6);
   const pct = total ? Math.round((doneT / total) * 100) : 0;
 
   // Ticket Sales and Other Earnings are two separate, non-overlapping
@@ -1433,7 +1434,7 @@ function GuestList({ ev, onUpdate }) {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: '6px 0 10px', flexWrap: 'wrap' }}>
         <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' guest' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') + (online.length ? ' · ' + online.length + ' from website ticket sales' : '') + (otherDates.length ? ' · tickets for ' + otherDates.map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(' and ') + ' are on that event' : '') : 'No guests yet. Website ticket buyers appear here by themselves.'}</div>
-        <button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} disabled={!list.length} onClick={print}>Print check-in list</button>
+        <button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} onClick={print}>Print guest list</button>
       </div>
       {sorted.map(g => (
         <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>

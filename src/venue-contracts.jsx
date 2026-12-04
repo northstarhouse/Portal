@@ -80,6 +80,11 @@ export function refreshDraftBody(body,client){
   if(fresh.length){const L=b.split('\n');const i=L.indexOf('Payment schedule:');if(i>=0){let j=i+1;while(j<L.length&&L[j].startsWith('- '))j++;L.splice(i,j-i,...fresh);b=L.join('\n');}}
   return b;
 }
+// Friend of the North Star House: no security deposit, so section 6 (Security Deposit) is left out and the sections after it move up one number.
+function withoutDepositSection(terms){
+  const t=String(terms||'');const a=t.indexOf('\n6. Security Deposit.');const b=t.indexOf('\n7. ');if(a<0||b<0||b<a)return t;
+  return (t.slice(0,a)+t.slice(b)).replace(/^(\d+)\. /gm,(m,n)=>+n>=7?(+n-1)+'. ':m);
+}
 export function prepareAgreementDraft(client,extras={}){
   const normalized=value=>String(value||'').toLowerCase().replace(/\s+/g,' ').trim();
   const originalSigners=client.signatures?.signatures?.filter(s=>s.signee_type==='client'&&s.required) || [];
@@ -107,12 +112,11 @@ export function prepareAgreementDraft(client,extras={}){
     ...(people.length?people.map(c=>c.name+' — '+(c.email||'[EMAIL TO COMPLETE]')):[client.name+' — [EMAIL TO COMPLETE]']),
     'Max Estimated Guest Count: '+guests,
     'Rental Fee: '+(rentalCents?money(rentalCents,client.currency||'USD'):'[TO COMPLETE]'),
-    'Refundable Security Deposit: '+(depositCents?money(depositCents,client.currency||'USD'):noDeposit?'None required':'[TO COMPLETE]'),
-    ...(noDeposit?['Friend of the North Star House rental: no security deposit is required, so the security deposit provisions in the terms below do not apply.']:[]),
+    ...(noDeposit?[]:['Refundable Security Deposit: '+(depositCents?money(depositCents,client.currency||'USD'):'[TO COMPLETE]')]),
     ...(client.total!==null&&client.total!==undefined?['Venue rental invoice total, including any security deposit: '+money(client.total,client.currency)]:[]),
     ...scheduleLines(client),
     '',
-    /wedding/i.test(String(client.type||''))?weddingAgreementTerms:agreementTerms,
+    noDeposit?withoutDepositSection(agreementTerms):/wedding/i.test(String(client.type||''))?weddingAgreementTerms:agreementTerms,
     '',
     'Signatures',
     ...(people.length?people.map(c=>'Client: '+c.name):['Client: '+client.name]),
