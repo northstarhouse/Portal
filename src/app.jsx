@@ -13138,7 +13138,7 @@ function FinanceLedgerPanel() {
               <div style={{ flex: 1, minWidth: 0 }}>
                 {/* Money out is titled by what it was for (e.g. Alcohol License); who paid goes underneath. Money in stays titled by who it came from. */}
                 <div style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 600 }}>{out ? (r.description || r.who || '—') : (r.who || r.description || '—')}</div>
-                {out ? (r.who && r.description && <div style={{ fontSize: 12, color: '#888', marginTop: 1 }}>Paid by {r.who}</div>) : (r.who && r.description && <div style={{ fontSize: 12, color: '#888', marginTop: 1 }}>{r.description}</div>)}
+                {out ? null : (r.who && r.description && <div style={{ fontSize: 12, color: '#888', marginTop: 1 }}>{r.description}</div>)}
                 {r.event && <div style={{ fontSize: 12, color: '#8a8478', marginTop: 1 }}>{r.event}</div>}
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
                   {out ? pill('Money out', '#fbeae1', '#a8532b') : pill('Money in', '#e4f2e4', '#2e6b3a')}

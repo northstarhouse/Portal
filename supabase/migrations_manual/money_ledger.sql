@@ -20,7 +20,8 @@ create or replace view public.money_ledger with (security_invoker = true) as
   select 'op_budget'::text as src, b.id::text as src_id, b.date::date as date, 'out'::text as direction, coalesce((select cl.amount from public."Cash Log" cl where cl.linked_budget_id = b.id limit 1), b.amount, 0)::numeric as amount,  -- linked to a cash payment: the cash amount is what physically left
          coalesce(nullif(btrim(b.area), ''), 'Unassigned') as area, null::text as type,
          case when b.type = 'In-Kind' then 'in_kind' when exists (select 1 from public."Cash Log" cl where cl.linked_budget_id = b.id) then 'cash_box' when coalesce(b.needs_reimbursement, false) then 'reimbursement' else 'nsh_direct' end as paid_from,
-         null::text as received_into, coalesce(nullif(btrim(b.purchased_by), ''), nullif(btrim(b.volunteer_name), '')) as who,
+         null::text as received_into, null::text as who,  -- the staff member who logged or paid is not shown
+
          b.description as description, b.event_name as event,
          (select 'Cash log: ' || cl.description from public."Cash Log" cl where cl.linked_budget_id = b.id limit 1) as linked_to
   from public."Op Budget" b
@@ -65,9 +66,10 @@ create or replace view public.money_ledger with (security_invoker = true) as
   from public.ledger_venue_payments() p
   union all
   -- venue rental payments logged by hand on a client
-  select 'venue_manual', (f.id::text || ':' || coalesce(m.value ->> 'id', m.ordinality::text)), (m.value ->> 'date')::date, 'in', ((m.value ->> 'cents')::numeric / 100.0), null, 'venue', null, 'other',
-         nullif(m.value ->> 'by', ''), coalesce(nullif(m.value ->> 'note', ''), 'Venue rental payment (logged by hand)'), null, null
+  select 'venue_manual', (f.id::text || ':' || coalesce(m.value ->> 'id', m.ordinality::text)), (m.value ->> 'date')::date, 'in', ((m.value ->> 'cents')::numeric / 100.0), null, 'venue', null, case when coalesce(m.value ->> 'note', '') ilike '%paypal%' then 'paypal' else 'other' end,
+         nullif(btrim(vi.name), ''), coalesce(nullif(m.value ->> 'note', ''), 'Venue rental payment (logged by hand)'), null, null
   from public.nsh_form_responses f
+  left join public.venue_inquiries vi on vi.prebooking_form_response_id = f.id
   cross join lateral jsonb_array_elements(case when jsonb_typeof(f.answers #> '{__venue_checklist,manual_payments}') = 'array' then f.answers #> '{__venue_checklist,manual_payments}' else '[]'::jsonb end) with ordinality as m(value, ordinality)
   where coalesce((m.value ->> 'cents')::numeric, 0) > 0 and (m.value ->> 'date') ~ '^\d{4}-\d{2}-\d{2}'
   union all
