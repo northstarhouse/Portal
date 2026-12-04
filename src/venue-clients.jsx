@@ -936,7 +936,7 @@ export function BookingsExport({ clients, onClose, onOpen, inline }) {
   const [when, setWhen] = React.useState('all'), [pay, setPay] = React.useState('all'), [q, setQ] = React.useState(''), [closedF, setClosedF] = React.useState('all'), [openId, setOpenId] = React.useState(null);
   // Left out until they are real bookings: nobody who has neither signed nor paid anything yet.
   const all = bookingRows(clients.filter(c => c.clientsSigned || (c.paid || 0) > 0), today);
-  const yearOptions = [...new Set([String(Math.max(Number(today.slice(0, 4)), 2027)), ...all.map(r => String(r.c.eventDate || '').slice(0, 4)).filter(y => /^d{4}$/.test(y))])].sort();
+  const yearOptions = [...new Set([String(Math.max(Number(today.slice(0, 4)), 2027)), ...all.map(r => String(r.c.eventDate || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y))])].sort();
   const rows = all.filter(r => (year === 'all' || String(r.c.eventDate || '').slice(0, 4) === year) && (when === 'all' || (when === 'upcoming') === !r.c.isPast) && (pay === 'all' || (pay === 'paid' ? r.status === 'Paid in full' : pay === 'unpaid' ? r.status !== 'Paid in full' : r.status.indexOf('past due') !== -1)) && (closedF === 'all' || (closedF === 'closed') === (r.closed === 'Closed out')) && (!q || (r.c.name + ' ' + r.email + ' ' + r.who + ' ' + r.c.eventDate).toLowerCase().includes(q.toLowerCase())));
   const sum = f => rows.reduce((t, r) => t + f(r), 0);
   const money = c => amount(c, 'USD');

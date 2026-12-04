@@ -12974,7 +12974,19 @@ function FinanceLedgerPanel() {
       .then(function(r) { setRows(Array.isArray(r) ? r : []); setFailed(!Array.isArray(r)); })
       .catch(function() { setFailed(true); setRows([]); });
   }
-  useEffect(function() { loadRows(); }, []);
+  // Cash log "Reconciled through" time: entries dated on or before it get a Reconciled tag.
+  var [reconciledAt, setReconciledAt] = useState(null);
+  useEffect(function() {
+    loadRows();
+    fetch(SUPABASE_URL + '/rest/v1/financial_reconciliations?scope=eq.office_cash_flow&select=reconciled_at&order=reconciled_at.desc&limit=1', { headers: hdrs })
+      .then(function(r) { return r.json(); })
+      .then(function(rs) { if (Array.isArray(rs) && rs[0]) setReconciledAt(rs[0].reconciled_at); })
+      .catch(function() {});
+  }, []);
+  function isReconciled(dateStr) {
+    var d = String(dateStr || '').slice(0, 10);
+    return !!reconciledAt && /^\d{4}-\d{2}-\d{2}$/.test(d) && d + 'T23:59:59' <= reconciledAt;
+  }
   // Set "Into" on every ticked money-in entry at once.
   function applyBulkInto() {
     var keys = Object.keys(picked).filter(function(k) { return picked[k]; });
@@ -13170,6 +13182,7 @@ function FinanceLedgerPanel() {
                     return <span title={lt}>{pill('Linked to: ' + label, '#e3f2e6', '#2e6b4f')}</span>;
                   })()}
                   {r.received_into && pill('Into: ' + (LEDGER_RECEIVED_LABELS[r.received_into] || r.received_into), '#f3efe7', '#6b5a3a', function() { set('recv', r.received_into); })}
+                  {isReconciled(r.date) && <span title={'Reconciled through ' + new Date(reconciledAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}>{pill('Reconciled', '#eaf4ea', '#2e7d32')}</span>}
                 </div>
               </div>
               <div style={{ fontSize: 14, fontWeight: 700, color: out ? (r.paid_from === 'in_kind' ? '#886c44' : '#c07040') : '#2e7d32', whiteSpace: 'nowrap' }}>{out ? '-' : ''}{money(amt(r))}</div>
@@ -13269,7 +13282,7 @@ function FinancialOverviewView({ navigate }) {
   // Items dated on or before the cash log's "Reconciled through" date get a Reconciled tag in every section.
   function recTag(dateStr) {
     var d = String(dateStr || '').slice(0, 10);
-    if (!reconciledAt || !/^d{4}-d{2}-d{2}$/.test(d) || isSinceReconciliation(d)) return null;
+    if (!reconciledAt || !/^\d{4}-\d{2}-\d{2}$/.test(d) || isSinceReconciliation(d)) return null;
     return <span title={'Reconciled through ' + new Date(reconciledAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#eaf4ea', borderRadius: 10, padding: '1px 7px', whiteSpace: 'nowrap', flexShrink: 0 }}>Reconciled</span>;
   }
 
