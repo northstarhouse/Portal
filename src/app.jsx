@@ -13307,6 +13307,8 @@ function FinancialOverviewView({ navigate }) {
 
     var yearRentals = rentals.filter(function(r) { return inYear(r.date); });
     var rentalTotal = yearRentals.reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0);
+    // Donation box cash is ONE entry (an Office Cash Flow earning). It shows in Donations and in cash flow, and is counted once in total income.
+    var donationBoxTotal = yearRentals.filter(function(r) { return /donation box/i.test(r.name || ''); }).reduce(function(s, r) { return s + (parseFloat(r.amount) || 0); }, 0);
     var earningsByCategory = {};
     yearRentals.forEach(function(r) {
       var cat = r.name || 'Other';
@@ -13320,7 +13322,7 @@ function FinancialOverviewView({ navigate }) {
     var totalOutflow = totalPurchases + cashOut;
 
     return {
-      donationTotal: donationTotal, donationsByType: donationsByType,
+      donationTotal: donationTotal, donationBoxTotal: donationBoxTotal, donationsByType: donationsByType,
       currentSponsors: currentSponsors, sponsorCash: sponsorCash, sponsorInKind: sponsorInKind, sponsorDiscount: sponsorDiscount, sponsorUntagged: sponsorUntagged, sponsorEntriesBySponsor: sponsorEntriesBySponsor,
       areaRows: areaRows, totalPurchases: totalPurchases, totalInKind: totalInKind, totalEarnings: totalEarnings,
       pendingReimb: pendingReimb, cashIn: cashIn, cashOut: cashOut, rentalTotal: rentalTotal, earningsByCategory: earningsByCategory,
@@ -13531,7 +13533,8 @@ function FinancialOverviewView({ navigate }) {
           {activeTab === 'donations' && (
           <div style={{ background: '#fff', borderRadius: 12, border: '0.5px solid #e8e0d5', padding: '16px 18px' }}>
             <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>Donations — {year}</div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: '#2e7d32', marginBottom: 12 }}>{money(stats.donationTotal)}</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: '#2e7d32', marginBottom: 12 }}>{money(stats.donationTotal + stats.donationBoxTotal)}</div>
+            {stats.donationBoxTotal > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '0.5px solid #f0ece6', fontSize: 12 }}><span style={{ color: '#555' }}>Donation Box (cash) <span style={{ color: '#aaa' }}>— log below</span></span><span style={{ fontWeight: 600, color: '#2a2a2a' }}>{money(stats.donationBoxTotal)}</span></div>}
             {Object.keys(stats.donationsByType).length > 1 && (
               <div style={{ marginBottom: 10 }}>
                 <select value={donTypeFilter} onChange={function(e) { setDonTypeFilter(e.target.value); setExpandedDonationType(e.target.value === 'all' ? null : e.target.value); }} aria-label="Filter by type of donation" style={{ border: '0.5px solid #d8cfbf', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: '#4a3b24', background: '#fff' }}>
@@ -13575,8 +13578,7 @@ function FinancialOverviewView({ navigate }) {
               );
             })}
             {(function() {
-              // Donation box: cash collected in the donation box, logged under Office Cash Flow earnings. Kept as its own running log here;
-              // it is already counted in Office Cash Flow, so it is not added to the donation total above.
+              // Donation box: cash collected in the donation box, logged once under Office Cash Flow earnings and shown here too.
               var boxRows = rentals.filter(function(r) { return inYear(r.date) && /donation box/i.test(r.name || ''); })
                 .sort(function(a, b) { return (a.date || '').localeCompare(b.date || ''); });
               var run = 0;
@@ -13587,7 +13589,7 @@ function FinancialOverviewView({ navigate }) {
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>Donation Box — {year}</div>
                     <div style={{ fontSize: 16, fontWeight: 700, color: '#2e7d32' }}>{money(run)}</div>
                   </div>
-                  <div style={{ fontSize: 11, color: '#aaa', marginBottom: 8 }}>Running log of cash from the donation box (from Office Cash Flow earnings). Already counted there, so it is not added to the donation total above.</div>
+                  <div style={{ fontSize: 11, color: '#aaa', marginBottom: 8 }}>Running log of cash from the donation box. It is one entry, logged once in Office Cash Flow earnings. It counts in the donation total above and in office cash flow, and is only counted once in total income.</div>
                   {withRun.length === 0 ? <div style={{ fontSize: 12, color: '#bbb' }}>No donation box entries for {year}.</div> : withRun.map(function(x, i) {
                     return (
                       <div key={x.r.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < withRun.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
@@ -27887,8 +27889,8 @@ const views = {
 };
 
 var OPERATIONAL_AREAS = ['Construction','Grounds','Interiors','Docents','Fundraising','Events','Marketing','Venue'];
-// Areas a cash box entry can be assigned to: the operational areas plus Creative Rentals and Donations.
-var CASH_AREAS = OPERATIONAL_AREAS.concat(['Creative Rentals', 'Donations']);
+// Areas a cash box entry can be assigned to: the operational areas plus Creative Rentals, Donations and Book Sales.
+var CASH_AREAS = OPERATIONAL_AREAS.concat(['Creative Rentals', 'Donations', 'Book Sales']);
 var AREA_DEFAULTS = {
   'Construction':  { lead: 'Rick Panos',       budget: 12000, pic: 'https://drive.google.com/file/d/1hbFJxUUQEsuhoWnTDeARg6peSHCpiBFH/view?usp=drive_link', leadEmail: '', volunteerMessage: '' },
   'Grounds':       { lead: 'Paula Campbell',   budget: 14000, pic: 'https://drive.google.com/file/d/17J0cF_okHkAs_HCRjuYm0TnpM0v8Ek5-/view?usp=sharing', leadEmail: '', volunteerMessage: '' },
