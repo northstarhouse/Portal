@@ -31,6 +31,8 @@ const countPhotos = (map) => (map.sections || []).reduce((n, s) => n + s.images.
 const when = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const sized = (url, opts) => String(url).replace(/\/[^/]+$/, '/' + opts);
 const photoUrl = (id, opts) => 'https://imagedelivery.net/Rrohk4_BCOw-Pt2qc0eZDQ/' + id + '/' + opts;
+// Photos built into the page code (id "asset:...") are shown from the website itself; everything else comes from the photo library.
+const imgSrc = (img, opts) => (String(img.id).indexOf('asset:') === 0 ? img.thumb : photoUrl(img.id, opts));
 
 // "50% 35%" -> { x: 50, y: 35 } (anything else -> centered)
 function parsePos(s) {
@@ -304,7 +306,7 @@ function PhotoTile({ img, frame, framed, onReplace, onAdjust }) {
   const t = tileSize(frame);
   return (
     <div style={{ width: t.w, border: '0.5px solid #e0d8cc', borderRadius: 10, overflow: 'hidden', background: '#fdfcfb' }}>
-      <CroppedPhoto src={photoUrl(img.id, 'w=' + Math.min(900, t.w * 2) + ',fit=scale-down,q=70')} frame={frame} w={t.w} h={t.h} />
+      <CroppedPhoto src={imgSrc(img, 'w=' + Math.min(900, t.w * 2) + ',fit=scale-down,q=70')} frame={frame} w={t.w} h={t.h} />
       <div style={{ padding: '7px 8px' }}>
         {frame && <div style={{ fontSize: 10, color: '#aaa', marginBottom: 5 }}>{frame.w} × {frame.h} on the page{framed ? ' · framing set' : ''}</div>}
         <div style={{ display: 'flex', gap: 6 }}>
@@ -375,7 +377,7 @@ function AdjustDialog({ img, page, frames, saved, onClose, onSaved }) {
   const [touched, setTouched] = React.useState({ d: !!(saved && saved.d), m: !!(saved && saved.m) });
   const [busy, setBusy] = React.useState(false);
   const [err, setErr] = React.useState('');
-  const src = photoUrl(img.id, 'w=1400,fit=scale-down,q=75');
+  const src = imgSrc(img, 'w=1400,fit=scale-down,q=75');
   const box = frames[v];
   // Preview at most 260px on its long side.
   const ar = box.w / box.h;
@@ -410,7 +412,7 @@ function AdjustDialog({ img, page, frames, saved, onClose, onSaved }) {
           </div>
           <div style={{ flex: '0 0 auto' }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 6 }}>On the {VIEWS[v].label.toLowerCase()}</div>
-            <CroppedPhoto src={photoUrl(img.id, 'w=700,fit=scale-down,q=70')} frame={{ ...box, pos: pos[v] }} w={pw} h={ph} style={{ borderRadius: 6, border: '0.5px solid #e0d8cc' }} />
+            <CroppedPhoto src={imgSrc(img, 'w=700,fit=scale-down,q=70')} frame={{ ...box, pos: pos[v] }} w={pw} h={ph} style={{ borderRadius: 6, border: '0.5px solid #e0d8cc' }} />
             <div style={{ fontSize: 10, color: '#aaa', marginTop: 4 }}>{box.w} × {box.h} on the page</div>
             {v === 'd' && frames.m && !touched.m && <div style={{ fontSize: 11, color: '#999', marginTop: 8, maxWidth: 220 }}>The phone uses this framing too unless you set its own.</div>}
           </div>
@@ -470,7 +472,7 @@ function ReplaceDialog({ img, page, frame, supabaseUrl, supabaseKey, onClose, on
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
           <div>
             <div style={label}>Now</div>
-            <CroppedPhoto src={photoUrl(img.id, 'w=600,fit=scale-down,q=70')} frame={frame} w={fw} h={fh} style={{ borderRadius: 8, border: '0.5px solid #e0d8cc' }} />
+            <CroppedPhoto src={imgSrc(img, 'w=600,fit=scale-down,q=70')} frame={frame} w={fw} h={fh} style={{ borderRadius: 8, border: '0.5px solid #e0d8cc' }} />
           </div>
           <div>
             <div style={label}>New</div>
