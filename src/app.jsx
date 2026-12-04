@@ -23463,13 +23463,13 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
   function sendManual(e, resend) {
     if (e && e.preventDefault) e.preventDefault();
     if (manualBusy) return;
-    if (!manualForm.email.trim() || !manualForm.event_type) { setManualMsg({ bad: true, text: 'Add the email address and choose the event type.' }); return; }
+    if (!manualForm.email.trim() || (!manualForm.event_type && manualForm.arrangement !== 'friend')) { setManualMsg({ bad: true, text: 'Add the email address and choose the event type.' }); return; }
     setManualBusy(true); setManualMsg(null);
     whoIsSignedIn().then(function(who) {
       return fetch(SUPABASE_URL + '/functions/v1/send-prebooking-form', {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ manual: true, email: manualForm.email.trim(), name: manualForm.name.trim(), event_type: manualForm.event_type, arrangement: manualForm.arrangement, custom_price_cents: centsFromDollars(manualForm.price), custom_deposit_cents: centsFromDollars(manualForm.deposit), sent_by: who || '', resend: !!resend })
+        body: JSON.stringify(Object.assign({ manual: true, email: manualForm.email.trim(), name: manualForm.name.trim(), event_type: manualForm.event_type, arrangement: manualForm.arrangement, custom_price_cents: centsFromDollars(manualForm.price), custom_deposit_cents: centsFromDollars(manualForm.deposit), sent_by: who || '', resend: !!resend }, friendTerms(manualForm) || {}))
       });
     }).then(function(r) { return r.json().catch(function() { return {}; }).then(function(j) { return { ok: r.ok, status: r.status, j: j }; }); })
       .then(function(res) {
@@ -23844,7 +23844,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 <input value={manualForm.name} onChange={function(e) { var v = e.target.value; setManualForm(function(f) { return Object.assign({}, f, { name: v }); }); }}
                   style={{ padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit' }} />
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#888', flex: '1 1 170px' }}>Event type
+              {manualForm.arrangement !== 'friend' && <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#888', flex: '1 1 170px' }}>Event type
                 <select required value={manualForm.event_type} onChange={function(e) { var v = e.target.value; setManualForm(function(f) { return Object.assign({}, f, { event_type: v }); }); }}
                   style={{ padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: '#fff' }}>
                   <option value="">Choose…</option>
@@ -23855,12 +23855,13 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                   <option>Nonprofit Event</option>
                   <option>Other</option>
                 </select>
-              </label>
+              </label>}
               <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: '#888', flex: '1 1 200px' }}>Special arrangement
                 <select value={manualForm.arrangement} onChange={function(e) { var v = e.target.value; setManualForm(function(f) { return Object.assign({}, f, { arrangement: v }); }); }}
                   style={{ padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', background: '#fff' }}>
                   <option value="standard">None (standard rates)</option>
                   <option value="bylt">BYLT: special rate (no fixed price, arranged separately)</option>
+            <option value="friend">Friend of the North Star House: $300, no deposit</option>
                   <option value="custom">Custom price</option>
                 </select>
               </label>
@@ -24348,6 +24349,8 @@ function PendingMovementModal({ onClose }) {
 
 // Tools > "Send out a pre-booking form": emails the pre-booking form (with the client guide) to someone who never went through an
 // inquiry, such as a nonprofit or a group with a special arrangement. Same sending as the form on the Inquiries tab.
+var FRIEND_PRICE_CENTS = 30000; // Friend of the North Star House rental: $300, no security deposit
+function friendTerms(f) { return f.arrangement === 'friend' ? { arrangement: 'custom', event_type: 'Private Event', custom_price_cents: FRIEND_PRICE_CENTS, custom_deposit_cents: null } : null; }
 function centsFromDollars(v) { var n = parseFloat(String(v || '').replace(/[$,\s]/g, '')); return isFinite(n) && n > 0 ? Math.round(n * 100) : null; }
 function SendPreBookingModal({ onClose }) {
   var blank = { email: '', name: '', event_type: '', arrangement: 'standard', price: '', deposit: '' };
@@ -24357,14 +24360,14 @@ function SendPreBookingModal({ onClose }) {
   function set(k, v) { setF(function(o) { var n = Object.assign({}, o); n[k] = v; return n; }); }
   function send(resend) {
     if (busy) return;
-    if (!f.email.trim() || !f.event_type) { setMsg({ bad: true, text: 'Add the email address and choose the event type.' }); return; }
+    if (!f.email.trim() || (!f.event_type && f.arrangement !== 'friend')) { setMsg({ bad: true, text: 'Add the email address and choose the event type.' }); return; }
     if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(f.email.trim())) { setMsg({ bad: true, text: 'That email address does not look right.' }); return; }
     setBusy(true); setMsg(null);
     whoIsSignedIn().then(function(who) {
       return fetch(SUPABASE_URL + '/functions/v1/send-prebooking-form', {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ manual: true, email: f.email.trim(), name: f.name.trim(), event_type: f.event_type, arrangement: f.arrangement, custom_price_cents: centsFromDollars(f.price), custom_deposit_cents: centsFromDollars(f.deposit), sent_by: who || '', resend: !!resend })
+        body: JSON.stringify(Object.assign({ manual: true, email: f.email.trim(), name: f.name.trim(), event_type: f.event_type, arrangement: f.arrangement, custom_price_cents: centsFromDollars(f.price), custom_deposit_cents: centsFromDollars(f.deposit), sent_by: who || '', resend: !!resend }, friendTerms(f) || {}))
       });
     }).then(function(r) { return r.json().catch(function() { return {}; }).then(function(j) { return { ok: r.ok, status: r.status, j: j }; }); })
       .then(function(res) {
@@ -24392,7 +24395,7 @@ function SendPreBookingModal({ onClose }) {
         <div style={{ fontSize: 13, color: '#888', marginBottom: 16 }}>Emails them the right pre-booking form for their event. It is copied to media@.</div>
         <label style={label}>Email address<input type="email" value={f.email} onChange={function(e) { set('email', e.target.value); }} placeholder="name@example.org" style={field} /></label>
         <label style={label}>First name (optional)<input value={f.name} onChange={function(e) { set('name', e.target.value); }} style={field} /></label>
-        <label style={label}>Event type
+        {f.arrangement !== 'friend' && <label style={label}>Event type
           <select value={f.event_type} onChange={function(e) { set('event_type', e.target.value); }} style={field}>
             <option value="">Choose…</option>
             <option value="Wedding">Wedding — $5,000</option>
@@ -24402,11 +24405,12 @@ function SendPreBookingModal({ onClose }) {
             <option value="Nonprofit Event">Nonprofit Event — $600 small / $800 large / $2,000 public</option>
             <option value="Other">Other</option>
           </select>
-        </label>
+        </label>}
         <label style={label}>Special arrangement
           <select value={f.arrangement} onChange={function(e) { set('arrangement', e.target.value); }} style={field}>
             <option value="standard">None (standard rates)</option>
             <option value="bylt">BYLT: special rate (no fixed price, arranged separately)</option>
+            <option value="friend">Friend of the North Star House: $300, no deposit</option>
             <option value="custom">Special rate (enter price below)</option>
           </select>
         </label>
@@ -24417,6 +24421,7 @@ function SendPreBookingModal({ onClose }) {
           </div>
         )}
         {f.arrangement === 'custom' && f.event_type !== 'Wedding' && <div style={{ fontSize: 12, color: '#888', marginTop: -4, marginBottom: 12 }}>These show on their pre-booking form, and become their payment schedule and agreement pricing once they submit it.</div>}
+        {f.arrangement === 'friend' && <div style={{ fontSize: 12, color: '#888', marginTop: -4, marginBottom: 12 }}>They get the Friend of the North Star House form: a thank-you for volunteers, an event price of $300 and no security deposit. Their payment schedule is just the $300.</div>}
         {f.arrangement === 'custom' && f.event_type === 'Wedding' && <div style={{ fontSize: 12, color: '#b3402a', marginTop: -4, marginBottom: 12 }}>Custom prices are not available for weddings yet. Weddings use the standard $5,000 plan.</div>}
         {msg && <div style={{ fontSize: 13, marginBottom: 12, color: msg.bad ? '#b3402a' : '#2e7d32' }}>{msg.text}</div>}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
