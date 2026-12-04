@@ -14155,7 +14155,8 @@ function OfficeCashFlowView({ navigate }) {
 
   var [cashLog, setCashLog] = useState([]);
   var [cashLoading, setCashLoading] = useState(true);
-  var emptyCashForm = { description: '', amount: '', date: new Date().toISOString().slice(0,10), direction: 'Out', area: '' };
+  var CASH_EXPENSE_KINDS = ['Volunteer Lunches', 'House Maintenance'];
+  var emptyCashForm = { kind: '', description: '', amount: '', date: new Date().toISOString().slice(0,10), direction: 'Out', area: '' };
   var [cashForm, setCashForm] = useState(emptyCashForm);
   var [showCashForm, setShowCashForm] = useState(false);
   var [cashSaving, setCashSaving] = useState(false);
@@ -14197,14 +14198,16 @@ function OfficeCashFlowView({ navigate }) {
 
   function submitCash(e) {
     e.preventDefault();
-    if (!cashForm.description || !cashForm.amount || !cashForm.date) return;
+    var isKind = CASH_EXPENSE_KINDS.indexOf(cashForm.kind) >= 0;
+    var finalDesc = isKind ? (cashForm.description.trim() ? cashForm.kind + ' – ' + cashForm.description.trim() : cashForm.kind) : cashForm.description.trim();
+    if (!finalDesc || !cashForm.amount || !cashForm.date) return;
     setCashSaving(true);
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log'), {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
-      body: JSON.stringify({ description: cashForm.description, amount: parseFloat(cashForm.amount), date: cashForm.date, direction: cashForm.direction, area: cashForm.area || null })
+      body: JSON.stringify({ description: finalDesc, amount: parseFloat(cashForm.amount), date: cashForm.date, direction: cashForm.direction, area: cashForm.area || null })
     }).then(function(r) { return r.json(); }).then(function(rows) {
-      var newRow = rows && rows[0] ? rows[0] : { description: cashForm.description, amount: parseFloat(cashForm.amount), date: cashForm.date, direction: cashForm.direction, area: cashForm.area || null };
+      var newRow = rows && rows[0] ? rows[0] : { description: finalDesc, amount: parseFloat(cashForm.amount), date: cashForm.date, direction: cashForm.direction, area: cashForm.area || null };
       setCashLog(function(p) { return [newRow].concat(p); });
       setCashForm(emptyCashForm); setShowCashForm(false); setCashSaving(false);
     }).catch(function() { setCashSaving(false); });
@@ -14328,8 +14331,12 @@ function OfficeCashFlowView({ navigate }) {
               {showCashForm && (
                 <form onSubmit={submitCash} style={{ padding: '14px 18px', borderBottom: '0.5px solid #f0ece6', background: '#fefcf8' }}>
                   <div style={{ marginBottom: 10 }}>
-                    <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Description *</label>
-                    <input required value={cashForm.description} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { description: e.target.value }); }); }} placeholder="What is this for?" style={inpSt} />
+                    <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>What is this for? *</label>
+                    <select value={cashForm.kind} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { kind: e.target.value }); }); }} style={Object.assign({}, inpSt, { marginBottom: 8 })}>
+                      <option value="">Other (type it below)</option>
+                      {CASH_EXPENSE_KINDS.map(function(k) { return <option key={k} value={k}>{k}</option>; })}
+                    </select>
+                    <input required={CASH_EXPENSE_KINDS.indexOf(cashForm.kind) < 0} value={cashForm.description} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { description: e.target.value }); }); }} placeholder={CASH_EXPENSE_KINDS.indexOf(cashForm.kind) >= 0 ? 'Details (optional), e.g. who or what' : 'What is this for?'} style={inpSt} />
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 14 }}>
                     <div>
