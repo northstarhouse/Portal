@@ -39,7 +39,7 @@ create or replace view public.money_ledger with (security_invoker = true) as
          case d.payment_type when 'Website' then 'paypal' when 'Cash' then 'cash_box' when 'Check' then 'check' when 'Credit Card' then 'bank' when 'ACH' then 'bank' else 'other' end,
          dn.formal_name, d.donation_notes, d.event_name
   from public.donations d left join public.donors dn on dn.id = d.donor_id
-  where coalesce(d.amount, 0) > 0
+  where coalesce(d.amount, 0) > 0 and d.linked_rental_id is null  -- a donation linked to an Office Cash Flow earning is the same money, listed once (from the cash side)
   union all
   -- event tickets sold on the website (after PayPal's fee)
   select 'ticket_orders', o.id::text, (o.created_at at time zone 'America/Los_Angeles')::date, 'in', coalesce(o.net_amount, o.amount)::numeric, null, 'events', null, 'paypal',

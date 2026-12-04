@@ -13196,7 +13196,7 @@ function FinancialOverviewView({ navigate }) {
     var hdrs = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
     setLoading(true);
     Promise.all([
-      fetchAllPages(SUPABASE_URL + '/rest/v1/donations?select=amount,date,type,donor_id,payment_type,acknowledged,donation_notes,sponsor_inkind_id', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/donations?select=amount,date,type,donor_id,payment_type,acknowledged,donation_notes,sponsor_inkind_id,linked_rental_id', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/donors?select=id,formal_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?select=*', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
@@ -13318,7 +13318,9 @@ function FinancialOverviewView({ navigate }) {
     // "Office Cash Flow" = Creative Rentals (earnings) + Cash Log, matching the Financials page's own grouping.
     var cashIn = cashLogIn + rentalTotal;
 
-    var totalIncome = donationTotal + totalEarnings + cashIn + sponsorCashNotInDonations;
+    // A donation linked to an Office Cash Flow earning is the same money (already in cashIn), so it is counted once in total income.
+    var linkedDonationTotal = yearDonations.reduce(function(s, d) { return s + (d.linked_rental_id ? (parseFloat(d.amount) || 0) : 0); }, 0);
+    var totalIncome = donationTotal - linkedDonationTotal + totalEarnings + cashIn + sponsorCashNotInDonations;
     var totalOutflow = totalPurchases + cashOut;
 
     return {
