@@ -10889,7 +10889,9 @@ function SponsorsView() {
   var [showAdd, setShowAdd] = useState(false);
   var [addForm, setAddForm] = useState(emptyAddForm);
   var [addSaving, setAddSaving] = useState(false);
-  var [tab, setTab] = useState('current');
+  var [tab, setTab] = useState('sponsors');
+  // Which sponsors the Sponsors tab lists: 'current' (gave this year or since), one sponsor year, or 'all'.
+  var [yearFilter, setYearFilter] = useState('current');
   var [orgSettings, setOrgSettings] = useState(null);
 
   useEffect(function() {
@@ -11542,10 +11544,21 @@ function SponsorsView() {
     });
   }
 
-  var currentSponsors = sponsors ? sponsors.filter(function(s) { return resolvedTab(s) === 'current'; }) : [];
-  var pastSponsors = sponsors ? sponsors.filter(function(s) { return resolvedTab(s) === 'past'; }) : [];
   var potentialSponsors = sponsors ? sponsors.filter(function(s) { return resolvedTab(s) === 'potential'; }) : [];
-  var visibleSponsors = tab === 'current' ? currentSponsors : tab === 'past' ? pastSponsors : potentialSponsors;
+  // Every sponsor year that has a contribution on file, newest first (for the year filter).
+  var sponsorYears = (function() {
+    var seen = {};
+    allInKind.forEach(function(e) { var y = sponsorYearOf(e); if (y) seen[y] = true; });
+    return Object.keys(seen).sort().reverse();
+  })();
+  var listedSponsors = sponsors ? sponsors.filter(function(s) {
+    if (resolvedTab(s) === 'potential') return false;
+    if (yearFilter === 'all') return true;
+    if (yearFilter === 'current') return resolvedTab(s) === 'current';
+    return allInKind.some(function(e) { return e.sponsor_id === s.id && sponsorYearOf(e) === yearFilter; });
+  }) : [];
+  var visibleSponsors = tab === 'potential' ? potentialSponsors : listedSponsors;
+  var yearLabel = yearFilter === 'current' ? 'Current sponsors' : yearFilter === 'all' ? 'All years' : yearFilter + ' sponsors';
 
   return (
     <div>
@@ -11573,14 +11586,13 @@ function SponsorsView() {
           </div>
         );
       })()}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 24 }}>
-        <StatCard label="Current" value={sponsors === null ? '...' : currentSponsors.length} />
-        <StatCard label="Past" value={sponsors === null ? '...' : pastSponsors.length} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 12, marginBottom: 24 }}>
+        <StatCard label={yearLabel} value={sponsors === null ? '...' : listedSponsors.length} />
         <StatCard label="Potential" value={sponsors === null ? '...' : potentialSponsors.length} />
       </div>
 
       <div style={{ display: 'flex', gap: 2, marginBottom: 16, background: '#f5f0ea', borderRadius: 10, padding: 4 }}>
-        {[['current','Current'],['past','Past'],['potential','Potential'],['auction','Auction Items']].map(function(pair) {
+        {[['sponsors','Sponsors'],['potential','Potential'],['auction','Auction Items']].map(function(pair) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
@@ -11594,14 +11606,24 @@ function SponsorsView() {
       {/* Auction Items: in-kind items donated for auctions (src/auction-items.jsx) */}
       {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} /> : <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <div style={{ fontSize: 13, color: '#aaa' }}>{sponsors !== null ? visibleSponsors.length + ' sponsor' + (visibleSponsors.length !== 1 ? 's' : '') : ''}</div>
-        <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'current' ? null : tab })); setShowAdd(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>+ Add New Sponsor</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {tab === 'sponsors' && (
+            <select value={yearFilter} onChange={function(e) { setYearFilter(e.target.value); setSelected(null); }} aria-label="Show sponsors from"
+              style={{ padding: '6px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, background: '#fff', color: '#2a2a2a', cursor: 'pointer' }}>
+              <option value="current">Current sponsors</option>
+              {sponsorYears.map(function(y) { return <option key={y} value={y}>{y}</option>; })}
+              <option value="all">All years</option>
+            </select>
+          )}
+          <div style={{ fontSize: 13, color: '#aaa' }}>{sponsors !== null ? visibleSponsors.length + ' sponsor' + (visibleSponsors.length !== 1 ? 's' : '') : ''}</div>
+        </div>
+        <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>+ Add New Sponsor</button>
       </div>
 
       <div style={{ display: 'block' }}>
         <div style={{ minWidth: 0 }}>
           {sponsors === null &&<div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>Loading…</div>}
-          {sponsors !== null && visibleSponsors.length === 0 && <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>No {tab} sponsors yet.</div>}
+          {sponsors !== null && visibleSponsors.length === 0 && <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>{tab === 'potential' ? 'No potential sponsors yet.' : 'No sponsors in this view.'}</div>}
           {sponsors !== null && visibleSponsors.map(function(s) {
             var isSelected = selected && selected.id === s.id;
             return (
@@ -11620,7 +11642,7 @@ function SponsorsView() {
                     {s['Area Supported'] && <span style={{ fontSize: 12, color: '#aaa' }}>{s['Area Supported']}</span>}
                     {(function() {
                       var ents = sponsorEntries(s.id);
-                      var ly = levelYearOf(ents);
+                      var ly = (tab === 'sponsors' && yearFilter !== 'all' && yearFilter !== 'current') ? yearFilter : levelYearOf(ents);
                       var total = yearTotal(ents, ly);
                       var tier = getTier(total, ly);
                       return (
@@ -11649,8 +11671,8 @@ function SponsorsView() {
               <div style={{ flex: 1, paddingRight: 8 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#2a2a2a', lineHeight: 1.3, marginBottom: 6 }}>{selected['Business Name']}</div>
                 <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {[['current','Current'],['past','Past'],['potential','Potential']].map(function(pair) {
-                    var active = resolvedTab(selected) === pair[0];
+                  {[['current','Sponsor'],['potential','Potential']].map(function(pair) {
+                    var active = (resolvedTab(selected) === 'potential') === (pair[0] === 'potential');
                     return (
                       <button key={pair[0]} onClick={function() { setStatus(selected, pair[0]); }}
                         style={{ fontSize: 11, padding: '2px 9px', borderRadius: 20, border: '1px solid ' + (active ? gold : '#e0d8cc'), background: active ? '#faf5ee' : 'transparent', color: active ? gold : '#aaa', fontWeight: active ? 600 : 400, cursor: active ? 'default' : 'pointer' }}

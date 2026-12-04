@@ -161,13 +161,21 @@ const CHECKS_FOLDER_ID = "1H_XL4zTyR8la-QB5pty8pRiGzXJ9lvNT";
 const WYN_EMAIL = "wyn.spiller@gmail.com";
 const LOGO_URL = "https://northstarhouse.github.io/venue/assets/logo.png";
 
-function noticeHtml(headline: string, line: string, url: string) {
+const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// Where the file lives in Drive, in words and with a link to the folder.
+const driveFolderName = (kind: string) => (kind === "check" ? "Checks/Website Payments" : "Mail");
+const drivePath = (kind: string) => `Administrative > Portal Backend - Checks, Receipts & Mail > ${driveFolderName(kind)}`;
+const whereText = (kind: string, filename: string) => `Saved as "${filename}" in Google Drive: ${drivePath(kind)}.`;
+const whereHtml = (kind: string, filename: string, folderUrl: string) =>
+  `<p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#777;">Saved as <strong>${escHtml(filename)}</strong> in Google Drive:<br><a href="${folderUrl}" style="color:#886c44;">${escHtml(drivePath(kind))}</a></p>`;
+
+function noticeHtml(headline: string, line: string, url: string, previewHtml = "", whereBlock = "") {
   return `<div style="background:#f7f3ec;padding:32px 16px;font-family:Helvetica,Arial,sans-serif;"><div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e8e0d5;overflow:hidden;">
 <div style="background:#6b5232;padding:22px;text-align:center;"><img src="${LOGO_URL}" alt="North Star House" width="170" style="display:block;margin:0 auto;max-width:170px;height:auto;"></div>
 <div style="height:4px;background:#886c44;"></div>
 <div style="padding:30px 36px;text-align:center;"><h1 style="margin:0 0 12px;font-family:Georgia,serif;font-size:24px;font-weight:400;color:#2a2420;">${headline}</h1>
-<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#555;">${line}</p>
-<a href="${url}" style="display:inline-block;background:#886c44;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 26px;border-radius:6px;">View in Google Drive</a></div>
+<p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#555;">${line}</p>${previewHtml}
+<a href="${url}" style="display:inline-block;background:#886c44;color:#ffffff;text-decoration:none;font-weight:600;font-size:14px;padding:12px 26px;border-radius:6px;">View in Google Drive</a>${whereBlock}</div>
 <div style="background:#f7f3ec;padding:16px 36px;border-top:1px solid #e8e0d5;text-align:center;font-size:11px;color:#999;">North Star House</div></div></div>`;
 }
 
@@ -209,6 +217,19 @@ Deno.serve(async (req) => {
     // Tell Wyn (copy to media@ is added by send-email).
     const label = kind === "check" ? "Check" : "Mail";
     let emailed = false, emailError: string | null = null;
+    // The scan goes with the email. Mail images appear inline in the message; check scans (and PDFs) are attached as a file.
+    // Anything large or of another type stays a Drive link only.
+    const isImage = /^image\/(jpeg|png|gif|webp)$/i.test(String(mimeType));
+    const isPdf = /^application\/pdf$/i.test(String(mimeType));
+    const withCopy = bytes.length <= 8 * 1024 * 1024 && (isImage || isPdf);
+    const inline = kind === "mail" && isImage;
+    const attachments = withCopy
+      ? [{ filename: filename, content: base64, content_type: String(mimeType), ...(inline ? { content_id: "mailpreview" } : {}) }]
+      : [];
+    const previewHtml = withCopy && inline
+      ? `<div style="margin:0 0 24px;border:1px solid #e8e0d5;"><img src="cid:mailpreview" alt="Scan of the mail" style="display:block;width:100%;max-width:528px;height:auto;margin:0 auto;"></div>`
+      : "";
+    const copyLine = withCopy && !inline ? " A copy is attached." : "";
     try {
       const r = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
         method: "POST",
@@ -216,8 +237,9 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           to: [WYN_EMAIL],
           subject: `New ${label} Uploaded`,
-          body: `New ${label} Uploaded\n\n${kind === "check" ? "A new check" : "New mail"} has been uploaded for your review.\n\nView in Google Drive: ${uploaded.webViewLink}`,
-          html: noticeHtml(`New ${label} Uploaded`, `${kind === "check" ? "A new check has" : "New mail has"} been uploaded for your review.`, uploaded.webViewLink),
+          body: `New ${label} Uploaded\n\n${kind === "check" ? "A new check" : "New mail"} has been uploaded for your review.${copyLine}\n\nView in Google Drive: ${uploaded.webViewLink}\n\n${whereText(kind, filename)} Folder: https://drive.google.com/drive/folders/${folderId}`,
+          html: noticeHtml(`New ${label} Uploaded`, `${kind === "check" ? "A new check has" : "New mail has"} been uploaded for your review.${copyLine}`, uploaded.webViewLink, previewHtml, whereHtml(kind, filename, `https://drive.google.com/drive/folders/${folderId}`)),
+          ...(attachments.length ? { attachments } : {}),
         }),
       });
       emailed = r.ok;

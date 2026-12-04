@@ -36,7 +36,13 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
 
   try {
-    const { to, cc, bcc, subject, body, html, sender, fromEmail, replyTo: replyToRaw } = await req.json()
+    const { to, cc, bcc, subject, body, html, sender, fromEmail, replyTo: replyToRaw, attachments: attachmentsRaw } = await req.json()
+    // Optional attachments: [{ filename, content (base64), content_type?, content_id? }]. A content_id makes an image show inline
+    // (<img src="cid:that-id">). Kept to a safe total size so a large scan can never make the whole message fail.
+    const attachments = (Array.isArray(attachmentsRaw) ? attachmentsRaw : [])
+      .filter((a: any) => a && typeof a.filename === 'string' && typeof a.content === 'string' && a.content.length > 0)
+      .map((a: any) => ({ filename: a.filename.slice(0, 200), content: a.content, ...(a.content_type ? { content_type: String(a.content_type) } : {}), ...(a.content_id ? { content_id: String(a.content_id) } : {}) }))
+    const attachmentsOk = attachments.reduce((n: number, a: any) => n + a.content.length, 0) <= 20 * 1024 * 1024
     // Optional Reply-To (e.g. a client's address when their message is forwarded to the team).
     const callerReplyTo = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(replyToRaw || '')) ? String(replyToRaw).trim() : null
     const wantedFrom = ALLOWED_FROM.has(String(fromEmail || '').toLowerCase()) ? String(fromEmail).toLowerCase() : null
@@ -84,6 +90,7 @@ Deno.serve(async (req) => {
         ...(replyTo ? { reply_to: replyTo } : {}),
         ...(ccList.length ? { cc: ccList } : {}),
         ...(bccList.length ? { bcc: bccList } : {}),
+        ...(attachments.length && attachmentsOk ? { attachments } : {}),
       }),
     })
 
