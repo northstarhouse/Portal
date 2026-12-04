@@ -6142,10 +6142,6 @@ function DonorsView({ navigate }) {
                   ) : sortedDonors.map(function(d){
                     var tierInfo=nshGetTier(d.membership_year_total);
                     var isSelected=selected&&selected.id===d.id;
-                    // A sponsor's gifts are listed one by one under its row, newest first (in the year chosen, if one is).
-                    var sponsorGifts=d.donorKind==='sponsor'?(d.donations||[]).filter(function(x){return x.type==='Sponsorship'&&(filters.year==='all'||(x.date||'').startsWith(filters.year));}).sort(function(x,y){return (y.date||'')>(x.date||'')?1:(y.date||'')<(x.date||'')?-1:0;}):[];
-                    var giftKind=function(x){var n=String(x.donation_notes||'');return /^In-Kind \(Work\):/i.test(n)?'In-kind work':/^Discount:/i.test(n)?'Discount':'Monetary';};
-                    var giftNote=function(x){return String(x.donation_notes||'').replace(/^(In-Kind \(Work\)|Discount):\s*/i,'').trim();};
                                     return (
                       <React.Fragment key={d.id}>
                       <tr onClick={function(){setSelected(d);setEditDon(null);}}
@@ -6181,20 +6177,6 @@ function DonorsView({ navigate }) {
                           {fmtDate(d.last_gift_date)}
                         </td>
                       </tr>
-                      {sponsorGifts.map(function(x){
-                        var kind=giftKind(x), note=giftNote(x);
-                        return (
-                          <tr key={x.id} onClick={function(){setSelected(d);setEditDon(null);}} style={{borderBottom:'0.5px solid #f6f2ea',cursor:'pointer',background:isSelected?'#fdf8ee':'#fcfaf6'}}>
-                            <td style={{padding:'8px 18px 8px 34px',fontSize:13,color:'#5c5448'}}>
-                              <span style={{color:'#c9b28c',marginRight:8}}>↳</span>{note||'Sponsorship gift'}
-                            </td>
-                            <td style={{padding:'8px 18px',fontSize:11.5,color:'#8a7556',fontWeight:600,letterSpacing:0.3}}>{kind}</td>
-                            <td style={{padding:'8px 18px',fontSize:13.5,color:'#2a2a2a'}}>{Number(x.amount)>0?fmtAmt(Number(x.amount)):<span style={{color:'#aaa',fontSize:12}}>no cash value</span>}</td>
-                            <td style={{padding:'8px 18px'}}></td>
-                            <td style={{padding:'8px 18px',color:'#8a8478',fontSize:12.5,whiteSpace:'nowrap'}}>{fmtDate(x.date)}</td>
-                          </tr>
-                        );
-                      })}
                       </React.Fragment>
                     );
                   })}
@@ -6475,6 +6457,7 @@ function DonorsView({ navigate }) {
                                   check_number:don.check_number||'',signer_name:don.signer_name||'',signer_title:don.signer_title||''});}}
                                   style={{fontSize:11,color:'#888',background:'none',border:'0.5px solid #e0d8cc',borderRadius:6,padding:'3px 10px',cursor:'pointer',flexShrink:0,marginLeft:6}}>Edit</button>
                               </div>
+                              {String(don.donation_notes||'').replace('From Salesforce export: ','').trim() && <div style={{fontSize:12,color:'#666',marginTop:6,lineHeight:1.45,whiteSpace:'pre-wrap',wordBreak:'break-word'}}><span style={{fontWeight:600,color:'#8a8478'}}>Notes: </span>{String(don.donation_notes).replace('From Salesforce export: ','').trim()}</div>}
                               {don.acknowledgment_type && (
                                 <div style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',marginTop:6}}>
                                   <button onClick={function(e){e.stopPropagation();openGenerateFlow(don);}} style={{fontSize:11,color:gold,background:'none',border:'0.5px solid '+gold,borderRadius:6,padding:'3px 10px',cursor:'pointer'}}>{don.letter_drive_url?'Acknowledgment':'Write Acknowledgment'}</button>
