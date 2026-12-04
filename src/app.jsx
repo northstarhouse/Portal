@@ -13254,6 +13254,15 @@ function FinancialOverviewView({ navigate }) {
     loadReconciliation();
   }, []);
 
+  // Latest recorded office cash count, shown as "Cash on hand" in the Office Cash Flow log.
+  var [lastCount, setLastCount] = useState(null);
+  useEffect(function() {
+    fetch(SUPABASE_URL + '/rest/v1/office_cash_counts?select=count_date,counted,counted_by&order=count_date.desc,created_at.desc&limit=1', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); })
+      .then(function(rs) { if (Array.isArray(rs) && rs[0]) setLastCount(rs[0]); })
+      .catch(function() {});
+  }, []);
+
   function loadReconciliation() {
     fetch(SUPABASE_URL + '/rest/v1/financial_reconciliations?scope=eq.office_cash_flow&select=reconciled_at&order=reconciled_at.desc&limit=1', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
@@ -13934,7 +13943,9 @@ function FinancialOverviewView({ navigate }) {
                           onKeyDown={function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setCashDir(on ? 'all' : t[0]); } }}
                           style={{ color: t[2], cursor: 'pointer', padding: '3px 10px', borderRadius: 20, background: on ? t[3] : 'transparent', border: '1px solid ' + (on ? t[2] : 'transparent'), userSelect: 'none' }}>{t[1]}</span>;
                       })}
-                      <span onClick={function() { setCashDir('all'); }} title="Show everything" style={{ color: '#888', cursor: cashDir === 'all' ? 'default' : 'pointer', padding: '3px 6px' }}>Net {money(yearIn - yearOut)}</span>
+                      {lastCount
+                        ? <span onClick={function() { setCashDir('all'); }} title={'Counted in the office cash box on ' + new Date(lastCount.count_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + (lastCount.counted_by ? ' by ' + lastCount.counted_by : '') + '. Click to show everything.'} style={{ color: '#2a2a2a', cursor: cashDir === 'all' ? 'default' : 'pointer', padding: '3px 6px' }}>Cash on hand {money(lastCount.counted)} <span style={{ color: '#999', fontWeight: 400 }}>· counted {new Date(lastCount.count_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span></span>
+                        : <span onClick={function() { setCashDir('all'); }} title="Show everything" style={{ color: '#888', cursor: cashDir === 'all' ? 'default' : 'pointer', padding: '3px 6px' }}>Net {money(yearIn - yearOut)}</span>}
                     </span>
                   </div>
                   {(function() {
