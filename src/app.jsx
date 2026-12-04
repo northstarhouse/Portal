@@ -13182,7 +13182,7 @@ function FinanceLedgerPanel() {
                     return <span title={lt}>{pill('Linked to: ' + label, '#e3f2e6', '#2e6b4f')}</span>;
                   })()}
                   {r.received_into && pill('Into: ' + (LEDGER_RECEIVED_LABELS[r.received_into] || r.received_into), '#f3efe7', '#6b5a3a', function() { set('recv', r.received_into); })}
-                  {isReconciled(r.date) && <span title={'Reconciled through ' + new Date(reconciledAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}>{pill('Reconciled', '#eaf4ea', '#2e7d32')}</span>}
+                  {(r.paid_from === 'cash_box' || r.received_into === 'cash_box') && isReconciled(r.date) &&<span title={'Reconciled through ' + new Date(reconciledAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}>{pill('Reconciled', '#eaf4ea', '#2e7d32')}</span>}
                 </div>
               </div>
               <div style={{ fontSize: 14, fontWeight: 700, color: out ? (r.paid_from === 'in_kind' ? '#886c44' : '#c07040') : '#2e7d32', whiteSpace: 'nowrap' }}>{out ? '-' : ''}{money(amt(r))}</div>
@@ -13240,7 +13240,7 @@ function FinancialOverviewView({ navigate }) {
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Earnings') + '?select=area,event,earning_source,amount,date', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?select=amount,date,direction,description,area,linked_budget_id', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Creative Rentals') + '?select=amount,date,name,area', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Creative Rentals') + '?select=amount,date,name,area,payment_type', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsor In-Kind') + '?select=*', hdrs),
       // Expenses not counted yet: a vendor's flat fee or ticket split until the event has passed, and the alcohol license costs until their checklist step is checked off.
       fetchAllPages(SUPABASE_URL + '/rest/v1/op_budget_held?select=id', hdrs).catch(function() { return []; })
@@ -13280,7 +13280,11 @@ function FinancialOverviewView({ navigate }) {
   function money(n) { return '$' + (parseFloat(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function isSinceReconciliation(dateStr) { return !reconciledAt || (dateStr && dateStr + 'T23:59:59' > reconciledAt); }
   // Items dated on or before the cash log's "Reconciled through" date get a Reconciled tag in every section.
-  function recTag(dateStr) {
+  // Only cash box money (cash in or out of the box) is covered by the cash log reconciliation.
+  var cashBudgetIds = useMemo(function() { var m = {}; cashLog.forEach(function(c) { if (c.linked_budget_id != null) m[c.linked_budget_id] = true; }); return m; }, [cashLog]);
+  function isCashRental(r) { return r.payment_type === 'Cash' || /donation box/i.test(r.name || ''); }
+  function recTag(dateStr, isCash) {
+    if (!isCash) return null;
     var d = String(dateStr || '').slice(0, 10);
     if (!reconciledAt || !/^\d{4}-\d{2}-\d{2}$/.test(d) || isSinceReconciliation(d)) return null;
     return <span title={'Reconciled through ' + new Date(reconciledAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#eaf4ea', borderRadius: 10, padding: '1px 7px', whiteSpace: 'nowrap', flexShrink: 0 }}>Reconciled</span>;
@@ -13412,7 +13416,7 @@ function FinancialOverviewView({ navigate }) {
 
   function computeEventItems(eventName) {
     return budget.filter(function(b) { return inYear(b.date) && b.area === 'Events' && (b.event_name || 'Unassigned / General Events') === eventName; })
-      .map(function(b) { return { kind: b.type === 'In-Kind' ? 'In-Kind' : 'Expense', description: b.description || '—', by: b.purchased_by || (b.needs_reimbursement ? b.volunteer_name : null), amount: parseFloat(b.amount) || 0, date: b.date }; })
+      .map(function(b) { return { kind: b.type === 'In-Kind' ? 'In-Kind' : 'Expense', description: b.description || '—', by: b.purchased_by || (b.needs_reimbursement ? b.volunteer_name : null), amount: parseFloat(b.amount) || 0, date: b.date, cash: !!cashBudgetIds[b.id] }; })
       .concat(earnings.filter(function(e) { return inYear(e.date) && e.area === 'Events' && (e.event || 'Unassigned / General Events') === eventName; })
         .map(function(e) { return { kind: 'Earning', description: e.earning_source || '—', by: null, amount: parseFloat(e.amount) || 0, date: e.date }; }))
       .sort(function(a, b) { return (b.date || '').localeCompare(a.date || ''); });
@@ -13420,10 +13424,10 @@ function FinancialOverviewView({ navigate }) {
 
   var outflowDetail = useMemo(function() {
     var purchaseRows = budget.filter(function(b) { return inYear(b.date) && b.type !== 'In-Kind'; }).map(function(b) {
-      return { source: 'Op Budget', area: b.area || 'Unassigned', description: b.description || '—', by: b.purchased_by || (b.needs_reimbursement ? b.volunteer_name : null), amount: parseFloat(b.amount) || 0, date: b.date };
+      return { source: 'Op Budget', area: b.area || 'Unassigned', description: b.description || '—', by: b.purchased_by || (b.needs_reimbursement ? b.volunteer_name : null), amount: parseFloat(b.amount) || 0, date: b.date, cash: !!cashBudgetIds[b.id] };
     });
     var cashOutRows = cashLog.filter(function(c) { return inYear(c.date) && c.direction === 'Out'; }).map(function(c) {
-      return { source: 'Cash Log', area: 'Office', description: c.description || '—', by: null, amount: parseFloat(c.amount) || 0, date: c.date };
+      return { source: 'Cash Log', area: 'Office', description: c.description || '—', by: null, amount: parseFloat(c.amount) || 0, date: c.date, cash: true };
     });
     var all = purchaseRows.concat(cashOutRows);
 
@@ -13468,7 +13472,7 @@ function FinancialOverviewView({ navigate }) {
   ];
   function computeAreaItems(areaName) {
     return budget.filter(function(b) { return inYear(b.date) && (b.area || 'Unassigned') === areaName; })
-      .map(function(b) { return { kind: b.type === 'In-Kind' ? 'In-Kind' : 'Purchase', description: b.description || '—', by: b.purchased_by || (b.needs_reimbursement ? b.volunteer_name : null), amount: parseFloat(b.amount) || 0, date: b.date }; })
+      .map(function(b) { return { kind: b.type === 'In-Kind' ? 'In-Kind' : 'Purchase', description: b.description || '—', by: b.purchased_by || (b.needs_reimbursement ? b.volunteer_name : null), amount: parseFloat(b.amount) || 0, date: b.date, cash: !!cashBudgetIds[b.id] }; })
       .concat(earnings.filter(function(e) { return inYear(e.date) && (e.area || 'Unassigned') === areaName; })
         .map(function(e) { return { kind: 'Earning', description: e.event || '—', by: null, amount: parseFloat(e.amount) || 0, date: e.date }; }))
       .sort(function(a, b) { return (b.date || '').localeCompare(a.date || ''); });
@@ -13613,7 +13617,7 @@ function FinancialOverviewView({ navigate }) {
                       {typeDonations.map(function(d, i) {
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < typeDonations.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                            <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{d.date || '—'}</span>{recTag(d.date)}
+                            <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{d.date || '—'}</span>{recTag(d.date, d.payment_type === 'Cash' || d.linked_rental_id != null)}
                             <span style={{ width: 150, color: '#2a2a2a' }}>{donorNameById[d.donor_id] || 'Unknown donor'}</span>
                             {t === 'Sponsorship' && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 20, background: '#f6ecd4', color: '#7a5a1e', flexShrink: 0 }}>Sponsor</span>}
                             {d.payment_type && <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: '#eef2f7', color: '#3a5068', flexShrink: 0 }}>{d.payment_type}</span>}
@@ -13643,7 +13647,7 @@ function FinancialOverviewView({ navigate }) {
                   {withRun.length === 0 ? <div style={{ fontSize: 12, color: '#bbb' }}>No donation box entries for {year}.</div> : withRun.map(function(x, i) {
                     return (
                       <div key={x.r.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < withRun.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                        <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{x.r.date || '—'}</span>{recTag(x.r.date)}
+                        <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{x.r.date || '—'}</span>{recTag(x.r.date, isCashRental(x.r))}
                         <span style={{ flex: 1, color: '#2a2a2a' }}>{x.r.name}</span>
                         <span style={{ fontWeight: 600, color: '#2a2a2a', width: 80, textAlign: 'right' }}>{money(x.r.amount)}</span>
                         <span style={{ color: '#999', fontSize: 11, width: 110, textAlign: 'right' }}>total {money(x.run)}</span>
@@ -13697,7 +13701,7 @@ function FinancialOverviewView({ navigate }) {
                           {sortedEntries.map(function(e, i) {
                             return (
                               <div key={e.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < sortedEntries.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                                <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{e.date || '—'}</span>{recTag(e.date)}
+                                <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{e.date || '—'}</span>
                                 <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: '#f3ede1', color: '#886c44', flexShrink: 0 }}>{e.contribution_type || 'Untagged'}</span>
                                 <span style={{ flex: 1, color: '#2a2a2a' }}>{e.description || '—'}</span>
                                 <span style={{ fontWeight: 600, color: '#2a2a2a' }}>{money(e.value)}</span>
@@ -13760,7 +13764,7 @@ function FinancialOverviewView({ navigate }) {
                         var kc = kindColors[item.kind];
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < areaItems.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                            <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date)}
+                            <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date, item.cash)}
                             <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: kc.bg, color: kc.color, flexShrink: 0 }}>{item.kind}</span>
                             <span style={{ flex: 1, color: '#2a2a2a' }}>
                               {item.description}
@@ -13824,7 +13828,7 @@ function FinancialOverviewView({ navigate }) {
                         var kc = kindColors[item.kind];
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < eventItems.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                            <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date)}
+                            <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date, item.cash)}
                             <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: kc.bg, color: kc.color, flexShrink: 0 }}>{item.kind}</span>
                             <span style={{ flex: 1, color: '#2a2a2a' }}>
                               {item.description}
@@ -13859,7 +13863,7 @@ function FinancialOverviewView({ navigate }) {
                   <tbody>
                     {venueRows().map(function(r, i) {
                       return <tr key={i} style={{ borderBottom: '0.5px solid #f0ebe2' }}>
-                        <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>{r.Date}{recTag(r.Date)}</td>
+                        <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>{r.Date}</td>
                         <td style={{ padding: '9px 12px', fontWeight: 600, color: '#2a2420' }}>{r.Client}<div style={{ fontSize: 12, color: '#999', fontWeight: 400 }}>{r.Event}</div></td>
                         <td style={{ padding: '9px 12px', color: '#6b5d4a' }}>{r.Payment}</td>
                         <td style={{ padding: '9px 12px', fontWeight: 600 }}>{money(r.Amount)}</td>
@@ -13969,7 +13973,7 @@ function FinancialOverviewView({ navigate }) {
                           var isNew = isSinceReconciliation(r.date);
                           return (
                             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < catEntries.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12, opacity: isNew ? 1 : 0.45 }}>
-                              <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{r.date || '—'}</span>{recTag(r.date)}
+                              <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{r.date || '—'}</span>{recTag(r.date, isCashRental(r))}
                               <span style={{ flex: 1, color: '#2a2a2a' }}>{r.name || '—'}</span>
                               <span style={{ fontWeight: 600, color: '#2a2a2a' }}>{money(r.amount)}</span>
                             </div>
@@ -14039,7 +14043,7 @@ function FinancialOverviewView({ navigate }) {
                         {monthItems.map(function(item, i) {
                           return (
                             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < monthItems.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12, background: item.possibleDuplicate ? '#fffaf0' : 'transparent' }}>
-                              <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date)}
+                              <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date, item.cash)}
                               <span style={{ width: 100, color: '#555', fontSize: 11 }}>{item.area}</span>
                               <span style={{ width: 60, fontSize: 10, color: '#aaa' }}>{item.source}</span>
                               <span style={{ flex: 1, color: '#2a2a2a' }}>
