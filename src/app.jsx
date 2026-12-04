@@ -14182,7 +14182,7 @@ function OfficeCashCounts({ expected, fmt, onCounts }) {
 function OfficeCashFlowView({ navigate }) {
   var { useState, useEffect } = React;
 
-  var RENTAL_NAMES = ['Yoga with Teena Bates', 'Mahjong Group', 'Donation Box', 'Book Sales', 'Private Docent Tours', 'Other'];
+  var RENTAL_NAMES = ['Creative Rentals', 'Yoga with Teena Bates', 'Mahjong Group', 'Donation Box', 'Book Sales', 'Docent Tours', 'Private Docent Tours', 'Donation Box - Docent Tours', 'Student-Led Restoration Tour', 'Door Sales', 'Other'];
   var PAYMENT_TYPES = ['Cash', 'Card', 'Check'];
   var emptyRentalForm = { name: 'Yoga with Teena Bates', custom_name: '', amount: '', date: new Date().toISOString().slice(0,10), payment_type: 'Cash', area: '' };
   var [rentals, setRentals] = useState([]);
