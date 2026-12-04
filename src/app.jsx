@@ -12983,11 +12983,30 @@ function FinanceLedgerPanel() {
   var [failed, setFailed] = useState(false);
   var [f, setF] = useState({ year: String(new Date().getFullYear()), dir: 'all', area: 'all', type: 'all', paid: 'all', recv: 'all', cashbox: false, q: '' });
   var [limit, setLimit] = useState(150);
-  useEffect(function() {
-    fetchAllPages(SUPABASE_URL + '/rest/v1/money_ledger?select=*&order=date.desc.nullslast', hdrs)
+  var [picked, setPicked] = useState({});   // mass edit: entries ticked, by src:src_id
+  var [bulkInto, setBulkInto] = useState('');
+  var [bulkBusy, setBulkBusy] = useState(false);
+  function loadRows() {
+    return fetchAllPages(SUPABASE_URL + '/rest/v1/money_ledger?select=*&order=date.desc.nullslast', hdrs)
       .then(function(r) { setRows(Array.isArray(r) ? r : []); setFailed(!Array.isArray(r)); })
       .catch(function() { setFailed(true); setRows([]); });
-  }, []);
+  }
+  useEffect(function() { loadRows(); }, []);
+  // Set "Into" on every ticked money-in entry at once.
+  function applyBulkInto() {
+    var keys = Object.keys(picked).filter(function(k) { return picked[k]; });
+    if (!keys.length || !bulkInto) return;
+    if (!window.confirm('Set Into: ' + (LEDGER_RECEIVED_LABELS[bulkInto] || bulkInto) + ' on ' + keys.length + ' ' + (keys.length === 1 ? 'entry' : 'entries') + '?')) return;
+    setBulkBusy(true);
+    var body = keys.map(function(k) { var i = k.indexOf(':'); return { src: k.slice(0, i), src_id: k.slice(i + 1), received_into: bulkInto, updated_at: new Date().toISOString() }; });
+    fetch(SUPABASE_URL + '/rest/v1/money_ledger_into?on_conflict=src,src_id', {
+      method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify(body)
+    }).then(function(r) { if (!r.ok) throw new Error(); return loadRows(); })
+      .then(function() { setPicked({}); setBulkInto(''); })
+      .catch(function() { alert('Could not save. Please try again.'); })
+      .finally(function() { setBulkBusy(false); });
+  }
   function set(k, v) { setF(function(o) { var n = Object.assign({}, o); n[k] = v; return n; }); setLimit(150); }
   function money(n) { return '$' + (parseFloat(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   if (rows === null) return <div style={{ textAlign: 'center', padding: 30, color: '#aaa', fontSize: 13 }}>Loading every money entry…</div>;
@@ -13129,11 +13148,27 @@ function FinanceLedgerPanel() {
           <button type="button" onClick={exportRows} style={{ padding: '7px 12px', fontSize: 12, fontWeight: 600, border: '0.5px solid #e0d8cc', borderRadius: 8, background: '#fff', color: '#886c44', cursor: 'pointer' }} title="Downloads only the entries shown below">Export this list</button>
           <button type="button" onClick={exportOverview} style={{ padding: '7px 12px', fontSize: 12, fontWeight: 700, border: '1px solid #886c44', borderRadius: 8, background: '#886c44', color: '#fff', cursor: 'pointer' }} title="One Excel file for the chosen year: summary, money in, money out, in-kind, by month, by area, cash box">↓ Financial overview export</button>
         </div>
-        <div style={{ fontSize: 12, color: '#999', marginBottom: 6 }}>{shown.length.toLocaleString()} {shown.length === 1 ? 'entry' : 'entries'}</div>
+        <div style={{ fontSize: 12, color: '#999', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span>{shown.length.toLocaleString()} {shown.length === 1 ? 'entry' : 'entries'}</span>
+          {shown.some(function(r) { return r.direction === 'in'; }) && <a onClick={function() {
+            var all = {}; shown.forEach(function(r) { if (r.direction === 'in') all[r.src + ':' + r.src_id] = true; });
+            var n = Object.keys(all).length, have = Object.keys(picked).filter(function(k) { return picked[k]; }).length;
+            setPicked(have >= n ? {} : all);
+          }} style={{ cursor: 'pointer', color: '#886c44', fontWeight: 600 }}>Select / clear all money in shown (to edit Into)</a>}
+        </div>
+        {Object.keys(picked).filter(function(k) { return picked[k]; }).length > 0 && (
+          <div style={{ position: 'sticky', top: 0, zIndex: 5, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', background: '#faf6ef', border: '1px solid #e2d6bf', borderRadius: 10, padding: '8px 12px', marginBottom: 8 }}>
+            <b style={{ fontSize: 13, color: '#4a3b24' }}>{Object.keys(picked).filter(function(k) { return picked[k]; }).length} selected</b>
+            <select value={bulkInto} onChange={function(e) { setBulkInto(e.target.value); }} style={sel} aria-label="Set Into"><option value="">Set Into to…</option>{Object.keys(LEDGER_RECEIVED_LABELS).map(function(k) { return <option key={k} value={k}>{LEDGER_RECEIVED_LABELS[k]}</option>; })}</select>
+            <button type="button" disabled={!bulkInto || bulkBusy} onClick={applyBulkInto} style={{ padding: '6px 14px', fontSize: 12, fontWeight: 700, border: 'none', borderRadius: 8, background: bulkInto ? '#886c44' : '#d8cfbf', color: '#fff', cursor: bulkInto ? 'pointer' : 'default' }}>{bulkBusy ? 'Saving…' : 'Apply'}</button>
+            <a onClick={function() { setPicked({}); }} style={{ cursor: 'pointer', color: '#999', fontSize: 12 }}>Clear</a>
+          </div>
+        )}
         {shown.length === 0 ? <div style={{ color: '#bbb', fontSize: 13, textAlign: 'center', padding: '24px 0' }}>Nothing matches these filters.</div> : shown.slice(0, limit).map(function(r, i) {
           var out = r.direction === 'out';
           return (
             <div key={r.src + ':' + r.src_id + ':' + i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '10px 0', borderTop: '0.5px solid #f0ece6' }}>
+              {!out ? <input type="checkbox" aria-label="Select to edit Into" checked={!!picked[r.src + ':' + r.src_id]} onChange={function(e) { var k = r.src + ':' + r.src_id, v = e.target.checked; setPicked(function(o) { var n = Object.assign({}, o); n[k] = v; return n; }); }} style={{ marginTop: 3, flexShrink: 0 }} /> : <span style={{ width: 13, flexShrink: 0 }} />}
               <div style={{ width: 84, fontSize: 11.5, color: '#999', paddingTop: 2, flexShrink: 0 }}>{r.date || 'No date'}</div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 {/* Money out is titled by what it was for (e.g. Alcohol License); who paid goes underneath. Money in stays titled by who it came from. */}

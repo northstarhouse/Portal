@@ -15,7 +15,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.ledger_venue_payments() from public;
 grant execute on function public.ledger_venue_payments() to anon, authenticated;
-create or replace view public.money_ledger with (security_invoker = true) as
+create or replace view public.money_ledger_base with (security_invoker = true) as
   -- spending (Operational budget: Portal and Volunteer Hub both write here)
   select 'op_budget'::text as src, b.id::text as src_id, b.date::date as date, 'out'::text as direction, coalesce((select cl.amount from public."Cash Log" cl where cl.linked_budget_id = b.id limit 1), b.amount, 0)::numeric as amount,  -- linked to a cash payment: the cash amount is what physically left
          coalesce(nullif(btrim(b.area), ''), 'Unassigned') as area, null::text as type,
@@ -78,4 +78,24 @@ create or replace view public.money_ledger with (security_invoker = true) as
   from public."Sponsor In-Kind" k join public."Sponsors" s on s.id = k.sponsor_id
   where k.contribution_type = 'Monetary Value' and coalesce(k.value, 0) > 0
     and not exists (select 1 from public.donations d where d.sponsor_inkind_id = k.id);
+grant select on public.money_ledger_base to anon, authenticated;
+
+-- "Into" can be set by hand on any money-in entry (mass edit on Financial Overview). The choice is kept here, keyed by the entry,
+-- and wins over what the entry's own payment type implies.
+create table if not exists public.money_ledger_into (
+  src text not null, src_id text not null, received_into text not null,
+  updated_at timestamptz not null default now(), primary key (src, src_id)
+);
+alter table public.money_ledger_into enable row level security;
+drop policy if exists "portal session all money_ledger_into" on public.money_ledger_into;
+create policy "portal session all money_ledger_into" on public.money_ledger_into for all to anon, authenticated
+  using (public.has_valid_app_session()) with check (public.has_valid_app_session());
+grant select, insert, update, delete on public.money_ledger_into to anon, authenticated;
+
+create or replace view public.money_ledger with (security_invoker = true) as
+  select b.src, b.src_id, b.date, b.direction, b.amount, b.area, b.type, b.paid_from,
+         case when b.direction = 'in' then coalesce(o.received_into, b.received_into) else b.received_into end as received_into,
+         b.who, b.description, b.event, b.linked_to
+  from public.money_ledger_base b
+  left join public.money_ledger_into o on o.src = b.src and o.src_id = b.src_id;
 grant select on public.money_ledger to anon, authenticated;
