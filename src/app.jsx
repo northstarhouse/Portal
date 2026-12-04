@@ -14211,7 +14211,7 @@ function OfficeCashFlowView({ navigate }) {
   var [cashLog, setCashLog] = useState([]);
   var [cashLoading, setCashLoading] = useState(true);
   var CASH_EXPENSE_KINDS = ['Volunteer Lunches', 'House Maintenance'];
-  var emptyCashForm = { kind: '', description: '', amount: '', date: new Date().toISOString().slice(0,10), direction: 'Out', area: '' };
+  var emptyCashForm = { kind: '', description: '', amount: '', date: new Date().toISOString().slice(0,10), direction: 'Out', area: '', event: '', newEvent: '', eventKind: 'abc' };
   var [cashForm, setCashForm] = useState(emptyCashForm);
   var [showCashForm, setShowCashForm] = useState(false);
   var [cashSaving, setCashSaving] = useState(false);
@@ -14251,8 +14251,75 @@ function OfficeCashFlowView({ navigate }) {
     }).catch(function() { setRentalSaving(false); });
   }
 
+  // Events cash expenses (ABC license, Sheriff signature) are one piece of money: the cash log entry is linked to the
+  // event's Events committee expense, reusing a matching one that isn't linked yet instead of making a duplicate.
+  var EVENT_CASH_KINDS = {
+    abc: { label: 'ABC License (money order)', budgetDesc: 'ABC alcohol license fee (money order)', match: /abc|alcohol license|license fee/i },
+    sheriff: { label: 'Sheriff Signature', budgetDesc: 'Sheriff signature for alcohol license', match: /sheriff/i },
+    other: { label: 'Other event expense (type it above)', budgetDesc: '', match: null }
+  };
+  var [eventNames, setEventNames] = useState([]);
+  useEffect(function() {
+    var h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+    Promise.all([
+      fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=event_name,date&area=eq.Events&event_name=not.is.null', { headers: h }).then(function(r) { return r.json(); }),
+      fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Earnings') + '?select=event,date&area=eq.Events&event=not.is.null', { headers: h }).then(function(r) { return r.json(); })
+    ]).then(function(res) {
+      var latest = {};
+      (Array.isArray(res[0]) ? res[0] : []).map(function(b) { return [b.event_name, b.date]; })
+        .concat((Array.isArray(res[1]) ? res[1] : []).map(function(e) { return [e.event, e.date]; }))
+        .forEach(function(p) { var n = String(p[0] || '').trim(); if (n && (!latest[n] || (p[1] || '') > latest[n])) latest[n] = p[1] || ''; });
+      // Most recently used events first.
+      setEventNames(Object.keys(latest).sort(function(a, b) { return (latest[b] || '').localeCompare(latest[a] || '') || a.localeCompare(b); }));
+    }).catch(function() {});
+  }, []);
+  var isEventCash = cashForm.kind === '__event';
+  var chosenEvent = cashForm.event === '__new' ? (cashForm.newEvent || '').trim() : (cashForm.event || '');
+
+  function submitEventCash() {
+    var kind = EVENT_CASH_KINDS[cashForm.eventKind];
+    var details = cashForm.description.trim();
+    var budgetDesc = kind.budgetDesc || details;
+    if (!chosenEvent || !budgetDesc || !cashForm.amount || !cashForm.date) { alert('Choose the event, what it was for, the amount and the date.'); return; }
+    var amt = parseFloat(cashForm.amount);
+    var cashDesc = (cashForm.eventKind === 'other' ? details : kind.label.replace(' (money order)', '') + (details ? ' – ' + details : '')) + ' – ' + chosenEvent;
+    var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+    setCashSaving(true);
+    var linkedIds = {};
+    cashLog.forEach(function(c) { if (c.linked_budget_id != null) linkedIds[c.linked_budget_id] = true; });
+    // 1. Find this event's matching expense that no cash entry is linked to yet; otherwise add one to the Events committee.
+    var findExisting = kind.match
+      ? fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,description,amount&area=eq.Events&event_name=eq.' + encodeURIComponent(chosenEvent), { headers: H })
+          .then(function(r) { return r.json(); })
+          .then(function(rows) { return (Array.isArray(rows) ? rows : []).filter(function(b) { return kind.match.test(b.description || '') && !linkedIds[b.id]; })[0] || null; })
+      : Promise.resolve(null);
+    findExisting.then(function(existing) {
+      if (existing) return existing.id;
+      return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget'), {
+        method: 'POST', headers: H,
+        body: JSON.stringify({ area: 'Events', type: 'Purchase', description: budgetDesc, amount: amt, date: cashForm.date, event_name: chosenEvent, purchased_by: 'Office cash box' })
+      }).then(function(r) { return r.json(); }).then(function(rows) {
+        if (!Array.isArray(rows) || !rows[0]) throw new Error((rows && (rows.message || rows.hint)) || 'Could not add the Events expense.');
+        return rows[0].id;
+      });
+    }).then(function(budgetId) {
+      // 2. The cash log entry, linked to that expense.
+      return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log'), {
+        method: 'POST', headers: H,
+        body: JSON.stringify({ description: cashDesc, amount: amt, date: cashForm.date, direction: 'Out', area: 'Events', linked_budget_id: budgetId })
+      }).then(function(r) { return r.json(); });
+    }).then(function(rows) {
+      if (!Array.isArray(rows) || !rows[0]) throw new Error((rows && (rows.message || rows.hint)) || 'Could not save the cash entry.');
+      clearCache('Op Budget');
+      setCashLog(function(p) { return [rows[0]].concat(p); });
+      if (eventNames.indexOf(chosenEvent) < 0) setEventNames(function(p) { return [chosenEvent].concat(p); });
+      setCashForm(emptyCashForm); setShowCashForm(false); setCashSaving(false);
+    }).catch(function(err) { setCashSaving(false); alert(err.message || 'Could not save.'); });
+  }
+
   function submitCash(e) {
     e.preventDefault();
+    if (isEventCash) { submitEventCash(); return; }
     var isKind = CASH_EXPENSE_KINDS.indexOf(cashForm.kind) >= 0;
     var finalDesc = isKind ? (cashForm.description.trim() ? cashForm.kind + ' – ' + cashForm.description.trim() : cashForm.kind) : cashForm.description.trim();
     if (!finalDesc || !cashForm.amount || !cashForm.date) return;
@@ -14376,11 +14443,28 @@ function OfficeCashFlowView({ navigate }) {
                 <form onSubmit={submitCash} style={{ padding: '14px 18px', borderBottom: '0.5px solid #f0ece6', background: '#fefcf8' }}>
                   <div style={{ marginBottom: 10 }}>
                     <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>What is this for? *</label>
-                    <select value={cashForm.kind} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { kind: e.target.value }); }); }} style={Object.assign({}, inpSt, { marginBottom: 8 })}>
+                    <select value={cashForm.kind} onChange={function(e) { var v = e.target.value; setCashForm(function(f) { return Object.assign({}, f, { kind: v }, v === '__event' ? { direction: 'Out', area: 'Events' } : {}); }); }} style={Object.assign({}, inpSt, { marginBottom: 8 })}>
                       <option value="">Other (type it below)</option>
+                      <option value="__event">Events (ABC license, Sheriff signature…)</option>
                       {CASH_EXPENSE_KINDS.map(function(k) { return <option key={k} value={k}>{k}</option>; })}
                     </select>
-                    <input required={CASH_EXPENSE_KINDS.indexOf(cashForm.kind) < 0} value={cashForm.description} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { description: e.target.value }); }); }} placeholder={CASH_EXPENSE_KINDS.indexOf(cashForm.kind) >= 0 ? 'Details (optional), e.g. who or what' : 'What is this for?'} style={inpSt} />
+                    {isEventCash && (
+                      <div style={{ background: '#f7f3ec', border: '0.5px solid #e6dccb', borderRadius: 8, padding: '10px 12px', marginBottom: 8 }}>
+                        <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Event *</label>
+                        <select required value={cashForm.event} onChange={function(e) { var v = e.target.value; setCashForm(function(f) { return Object.assign({}, f, { event: v }); }); }} style={Object.assign({}, inpSt, { marginBottom: 8 })}>
+                          <option value="">Choose the event…</option>
+                          {eventNames.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
+                          <option value="__new">+ New event (type the name)</option>
+                        </select>
+                        {cashForm.event === '__new' && <input required value={cashForm.newEvent} onChange={function(e) { var v = e.target.value; setCashForm(function(f) { return Object.assign({}, f, { newEvent: v }); }); }} placeholder="Event name" style={Object.assign({}, inpSt, { marginBottom: 8 })} />}
+                        <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Expense *</label>
+                        <select value={cashForm.eventKind} onChange={function(e) { var v = e.target.value; setCashForm(function(f) { return Object.assign({}, f, { eventKind: v }); }); }} style={inpSt}>
+                          {Object.keys(EVENT_CASH_KINDS).map(function(k) { return <option key={k} value={k}>{EVENT_CASH_KINDS[k].label}</option>; })}
+                        </select>
+                        <div style={{ fontSize: 11, color: '#8a7a5e', marginTop: 6 }}>Also goes on the Events committee budget for this event — or links to the matching expense already there, so it isn't counted twice.</div>
+                      </div>
+                    )}
+                    <input required={isEventCash ? cashForm.eventKind === 'other' : CASH_EXPENSE_KINDS.indexOf(cashForm.kind) < 0} value={cashForm.description} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { description: e.target.value }); }); }} placeholder={isEventCash ? (cashForm.eventKind === 'other' ? 'What is this for?' : 'Details (optional)') : CASH_EXPENSE_KINDS.indexOf(cashForm.kind) >= 0 ? 'Details (optional), e.g. who or what' : 'What is this for?'} style={inpSt} />
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginBottom: 14 }}>
                     <div>
@@ -14393,7 +14477,7 @@ function OfficeCashFlowView({ navigate }) {
                     </div>
                     <div>
                       <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Direction</label>
-                      <select value={cashForm.direction} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { direction: e.target.value }); }); }} style={inpSt}>
+                      <select disabled={isEventCash} value={cashForm.direction} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { direction: e.target.value }); }); }} style={inpSt}>
                         <option value="Out">Cash Out</option>
                         <option value="In">Cash In</option>
                       </select>
@@ -14401,7 +14485,7 @@ function OfficeCashFlowView({ navigate }) {
                   </div>
                   <div style={{ marginBottom: 14 }}>
                     <label style={{ fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 }}>Area (where this money belongs)</label>
-                    <select value={cashForm.area} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { area: e.target.value }); }); }} style={inpSt}>
+                    <select disabled={isEventCash} value={cashForm.area} onChange={function(e) { setCashForm(function(f) { return Object.assign({}, f, { area: e.target.value }); }); }} style={inpSt}>
                       <option value="">Not assigned yet</option>
                       {CASH_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
                     </select>
