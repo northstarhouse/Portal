@@ -13266,6 +13266,12 @@ function FinancialOverviewView({ navigate }) {
   function inYear(dateStr) { return dateStr && dateStr.slice(0, 4) === String(year); }
   function money(n) { return '$' + (parseFloat(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function isSinceReconciliation(dateStr) { return !reconciledAt || (dateStr && dateStr + 'T23:59:59' > reconciledAt); }
+  // Items dated on or before the cash log's "Reconciled through" date get a Reconciled tag in every section.
+  function recTag(dateStr) {
+    var d = String(dateStr || '').slice(0, 10);
+    if (!reconciledAt || !/^d{4}-d{2}-d{2}$/.test(d) || isSinceReconciliation(d)) return null;
+    return <span title={'Reconciled through ' + new Date(reconciledAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#eaf4ea', borderRadius: 10, padding: '1px 7px', whiteSpace: 'nowrap', flexShrink: 0 }}>Reconciled</span>;
+  }
 
   var stats = useMemo(function() {
     var yearDonations = donations.filter(function(d) { return inYear(d.date); });
@@ -13594,7 +13600,7 @@ function FinancialOverviewView({ navigate }) {
                       {typeDonations.map(function(d, i) {
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < typeDonations.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                            <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{d.date || '—'}</span>
+                            <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{d.date || '—'}</span>{recTag(d.date)}
                             <span style={{ width: 150, color: '#2a2a2a' }}>{donorNameById[d.donor_id] || 'Unknown donor'}</span>
                             {t === 'Sponsorship' && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 20, background: '#f6ecd4', color: '#7a5a1e', flexShrink: 0 }}>Sponsor</span>}
                             {d.payment_type && <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: '#eef2f7', color: '#3a5068', flexShrink: 0 }}>{d.payment_type}</span>}
@@ -13624,7 +13630,7 @@ function FinancialOverviewView({ navigate }) {
                   {withRun.length === 0 ? <div style={{ fontSize: 12, color: '#bbb' }}>No donation box entries for {year}.</div> : withRun.map(function(x, i) {
                     return (
                       <div key={x.r.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < withRun.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                        <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{x.r.date || '—'}</span>
+                        <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{x.r.date || '—'}</span>{recTag(x.r.date)}
                         <span style={{ flex: 1, color: '#2a2a2a' }}>{x.r.name}</span>
                         <span style={{ fontWeight: 600, color: '#2a2a2a', width: 80, textAlign: 'right' }}>{money(x.r.amount)}</span>
                         <span style={{ color: '#999', fontSize: 11, width: 110, textAlign: 'right' }}>total {money(x.run)}</span>
@@ -13678,7 +13684,7 @@ function FinancialOverviewView({ navigate }) {
                           {sortedEntries.map(function(e, i) {
                             return (
                               <div key={e.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < sortedEntries.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                                <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{e.date || '—'}</span>
+                                <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{e.date || '—'}</span>{recTag(e.date)}
                                 <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: '#f3ede1', color: '#886c44', flexShrink: 0 }}>{e.contribution_type || 'Untagged'}</span>
                                 <span style={{ flex: 1, color: '#2a2a2a' }}>{e.description || '—'}</span>
                                 <span style={{ fontWeight: 600, color: '#2a2a2a' }}>{money(e.value)}</span>
@@ -13741,7 +13747,7 @@ function FinancialOverviewView({ navigate }) {
                         var kc = kindColors[item.kind];
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < areaItems.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                            <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>
+                            <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date)}
                             <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: kc.bg, color: kc.color, flexShrink: 0 }}>{item.kind}</span>
                             <span style={{ flex: 1, color: '#2a2a2a' }}>
                               {item.description}
@@ -13805,7 +13811,7 @@ function FinancialOverviewView({ navigate }) {
                         var kc = kindColors[item.kind];
                         return (
                           <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < eventItems.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12 }}>
-                            <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>
+                            <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date)}
                             <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: kc.bg, color: kc.color, flexShrink: 0 }}>{item.kind}</span>
                             <span style={{ flex: 1, color: '#2a2a2a' }}>
                               {item.description}
@@ -13840,7 +13846,7 @@ function FinancialOverviewView({ navigate }) {
                   <tbody>
                     {venueRows().map(function(r, i) {
                       return <tr key={i} style={{ borderBottom: '0.5px solid #f0ebe2' }}>
-                        <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>{r.Date}</td>
+                        <td style={{ padding: '9px 12px', whiteSpace: 'nowrap' }}>{r.Date}{recTag(r.Date)}</td>
                         <td style={{ padding: '9px 12px', fontWeight: 600, color: '#2a2420' }}>{r.Client}<div style={{ fontSize: 12, color: '#999', fontWeight: 400 }}>{r.Event}</div></td>
                         <td style={{ padding: '9px 12px', color: '#6b5d4a' }}>{r.Payment}</td>
                         <td style={{ padding: '9px 12px', fontWeight: 600 }}>{money(r.Amount)}</td>
@@ -13950,7 +13956,7 @@ function FinancialOverviewView({ navigate }) {
                           var isNew = isSinceReconciliation(r.date);
                           return (
                             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < catEntries.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12, opacity: isNew ? 1 : 0.45 }}>
-                              <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{r.date || '—'}</span>
+                              <span style={{ width: 90, color: '#aaa', fontSize: 11 }}>{r.date || '—'}</span>{recTag(r.date)}
                               <span style={{ flex: 1, color: '#2a2a2a' }}>{r.name || '—'}</span>
                               <span style={{ fontWeight: 600, color: '#2a2a2a' }}>{money(r.amount)}</span>
                             </div>
@@ -14020,7 +14026,7 @@ function FinancialOverviewView({ navigate }) {
                         {monthItems.map(function(item, i) {
                           return (
                             <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: i < monthItems.length - 1 ? '0.5px solid #f0ece6' : 'none', fontSize: 12, background: item.possibleDuplicate ? '#fffaf0' : 'transparent' }}>
-                              <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>
+                              <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{item.date || '—'}</span>{recTag(item.date)}
                               <span style={{ width: 100, color: '#555', fontSize: 11 }}>{item.area}</span>
                               <span style={{ width: 60, fontSize: 10, color: '#aaa' }}>{item.source}</span>
                               <span style={{ flex: 1, color: '#2a2a2a' }}>
