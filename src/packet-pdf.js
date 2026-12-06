@@ -1,6 +1,7 @@
 // Builds the "entire packet" PDF for Human Resources: a summary of every answer and both signatures,
 // followed by each official form the employee filled in (already made read-only by the caller).
 import { PDFDocument, PDFString, StandardFonts, rgb } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
 import { PACKET_SECTIONS } from './onboarding-spec.js';
 
 const GOLD = rgb(0.533, 0.424, 0.267);
@@ -39,13 +40,17 @@ function answerFor(f, data, hr) {
 }
 
 // p: the packet row. letterBytes: the letterhead JPEG (optional). formDocs: [{ label, bytes }] read-only filled forms.
-export async function buildPacketPdf({ p, letterBytes, formDocs }) {
+export async function buildPacketPdf({ p, letterBytes, formDocs, scriptFontBytes }) {
   const data = p.data || {}, hr = p.hr_received || {};
   const pdf = await PDFDocument.create();
   const reg = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const serifBold = await pdf.embedFont(StandardFonts.TimesRomanBold);
-  const script = await pdf.embedFont(StandardFonts.TimesRomanItalic);
+  // Signatures are drawn in the cursive Great Vibes font (the same one the packet shows on screen); italic Times is the fallback.
+  let script = await pdf.embedFont(StandardFonts.TimesRomanItalic);
+  if (scriptFontBytes) {
+    try { pdf.registerFontkit(fontkit); script = await pdf.embedFont(scriptFontBytes, { subset: true }); } catch (e) { /* keep the italic fallback */ }
+  }
 
   let page = pdf.addPage([W, H]);
   let y = H - M;
@@ -117,7 +122,7 @@ export async function buildPacketPdf({ p, letterBytes, formDocs }) {
       }
       const labelLines = wrap(safe(f.label), reg, 9, 250);
       const isSig = f.type === 'sig' || (f.type === 'pending' && hr.supervisor_sig);
-      const valFont = isSig ? script : reg, valSize = isSig ? 15 : 10;
+      const valFont = isSig ? script : reg, valSize = isSig ? 24 : 10;
       const isCheck = f.type === 'check';
       const valLines = isCheck ? [''] : wrap(safe(answerFor(f, data, hr)), valFont, valSize, 232);
       const rowH = Math.max(labelLines.length * 11, valLines.length * (valSize + 2)) + 8;

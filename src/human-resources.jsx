@@ -196,7 +196,9 @@ function PacketDetail({ p, onBack, onChanged }) {
       }
       let letterBytes = null;
       try { const r = await fetch(LETTERHEAD); if (r.ok) letterBytes = new Uint8Array(await r.arrayBuffer()); } catch (e) { /* the letterhead is optional */ }
-      const bytes = await buildPacketPdf({ p: { ...p, hr_received: hr }, letterBytes, formDocs });
+      let scriptFontBytes = null;
+      try { const r = await fetch('assets/fonts/GreatVibes-Regular.ttf'); if (r.ok) scriptFontBytes = new Uint8Array(await r.arrayBuffer()); } catch (e) { /* falls back to italic */ }
+      const bytes = await buildPacketPdf({ p: { ...p, hr_received: hr }, letterBytes, formDocs, scriptFontBytes });
       const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
       const a = document.createElement('a'); a.href = url; a.download = (p.person_name + ' - Onboarding Packet').replace(/[^A-Za-z0-9 -]/g, '').trim() + '.pdf'; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
