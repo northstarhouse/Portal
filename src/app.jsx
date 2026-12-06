@@ -19553,6 +19553,7 @@ function EmailNoticesView({ navigate }) {
   var [note, setNote] = useS('');
   var [images, setImages] = useS([]);
   var [pickImg, setPickImg] = useS(false);
+  var [skipMsg, setSkipMsg] = useS('');
   var [sending, setSending] = useS(false);
   var [sent, setSent] = useS(false);
   var [sentCount, setSentCount] = useS(0);
@@ -19586,6 +19587,7 @@ function EmailNoticesView({ navigate }) {
     setSelected({});
     setSent(false);
     setSendError(null);
+    setSkipMsg('');
     if (!slug) return;
     if (slug === '__test__') {
       // Test option: the only recipient is the office address, so a notice can be checked before it goes to real buyers.
@@ -19616,6 +19618,23 @@ function EmailNoticesView({ navigate }) {
     }).catch(function() { setBuyers([]); });
   }
 
+  // Re-send helper: unticks everyone this event's notice with the same subject line was already sent to, so only the rest are selected.
+  function skipAlreadySent() {
+    setSkipMsg('Checking…');
+    fetch(SUPABASE_URL + '/rest/v1/email_notices_log?event_slug=eq.' + encodeURIComponent(selectedEvent) + '&select=subject,recipients', {
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+    }).then(function(r) { return r.json(); }).then(function(rows) {
+      var done = {};
+      (Array.isArray(rows) ? rows : []).filter(function(r) { return String(r.subject || '').trim() === subject.trim(); }).forEach(function(r) {
+        (r.recipients || []).forEach(function(x) { var m = String(x).match(/<([^>]+)>/); done[(m ? m[1] : String(x)).trim().toLowerCase()] = true; });
+      });
+      var n = 0, sel = {};
+      (buyers || []).forEach(function(b) { if (done[b.buyer_email]) n++; else sel[b.buyer_email] = true; });
+      setSelected(sel);
+      setSkipMsg(n ? n + ' already sent this subject, unticked.' : 'No one has been sent this subject yet.');
+    }).catch(function() { setSkipMsg('Could not check the send log.'); });
+  }
+
   function toggleSelected(email) {
     setSelected(function(prev) { var n = Object.assign({}, prev); n[email] = !n[email]; return n; });
   }
@@ -19644,19 +19663,30 @@ function EmailNoticesView({ navigate }) {
     // One send-email call per recipient -- a single call with an array `to`
     // puts everyone in the same To: header (a group email, everyone sees
     // every other address), which is wrong for an external announcement.
-    Promise.all(recipients.map(function(b) {
+    // One at a time, a little apart: the mail service only accepts a couple of messages per second, so
+    // sending everyone at once made about half of a 21-person notice fail. A refused send is retried.
+    var wait = function(ms) { return new Promise(function(res) { setTimeout(res, ms); }); };
+    function sendOne(b, tries) {
       return fetch(SUPABASE_URL + '/functions/v1/send-email', {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ to: [b.buyer_email], subject: subject, body: text, html: html })
-      }).then(function(r) { return r.json().then(function(j) { return { ok: r.ok, json: j, email: b.buyer_email }; }); });
-    })).then(function(results) {
+      }).then(function(r) { return r.json().catch(function() { return {}; }).then(function(j) { return { ok: r.ok, json: j, email: b.buyer_email }; }); })
+        .catch(function(e) { return { ok: false, json: { error: String(e) }, email: b.buyer_email }; })
+        .then(function(res) {
+          if (!res.ok && tries < 4) return wait(1200 * (tries + 1)).then(function() { return sendOne(b, tries + 1); });
+          return res;
+        });
+    }
+    recipients.reduce(function(chain, b) {
+      return chain.then(function(acc) { return sendOne(b, 0).then(function(r) { return wait(600).then(function() { return acc.concat([r]); }); }); });
+    }, Promise.resolve([])).then(function(results) {
       var failed = results.filter(function(r) { return !r.ok; });
       if (failed.length === results.length) throw new Error(results[0].json.error || 'Send failed');
       var succeeded = recipients.filter(function(b) { return results.some(function(r) { return r.ok && r.email === b.buyer_email; }); });
       setSent(true);
       setSentCount(succeeded.length);
-      if (failed.length) setSendError(failed.length + ' of ' + results.length + ' failed: ' + failed.map(function(f) { return f.email; }).join(', '));
+      if (failed.length) setSendError(failed.length + ' of ' + results.length + ' failed: ' + failed.map(function(f) { return f.email + ' (' + String((f.json && f.json.error) || 'error').slice(0, 90) + ')'; }).join(', '));
       return fetch(SUPABASE_URL + '/rest/v1/email_notices_log', {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
@@ -19725,6 +19755,10 @@ function EmailNoticesView({ navigate }) {
                   <span style={{ fontSize: 11, fontWeight: 600, color: gold, background: '#f6f1e7', borderRadius: 20, padding: '2px 10px' }}>{selectedCount} of {(buyers || []).length} selected</span>
                 </div>
                 <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search buyers by name or email…" style={Object.assign({}, inp, { marginBottom: 8 })} />
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}>
+                  <button type="button" onClick={skipAlreadySent} disabled={!subject.trim() || !buyers || selectedEvent === '__test__'} title="Type the subject line first. Unticks everyone who already got a notice with that subject." style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (!subject.trim() || !buyers || selectedEvent === '__test__') ? 0.45 : 1 }}>Skip people already sent this subject</button>
+                  {skipMsg && <span style={{ fontSize: 12, color: '#8a7e6b' }}>{skipMsg}</span>}
+                </div>
                 <div style={{ background: '#faf8f4', border: '0.5px solid #eee6d8', borderRadius: 10, padding: '6px 12px', maxHeight: 230, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
                   {buyers === null ? (
                     <div style={{ fontSize: 12, color: '#aaa', padding: '10px 4px' }}>Loading buyers…</div>
