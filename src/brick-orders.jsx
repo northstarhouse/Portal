@@ -125,7 +125,7 @@ export function BrickOrdersView() {
   // BR-### numbers run oldest to newest, so the newest brick has the highest number
   const brNo = {};
   [...(rows || [])].sort((a, b) => String(a.when || '').localeCompare(String(b.when || ''))).forEach((r, i) => { brNo[r.key] = 'BR-' + String(i + 1).padStart(3, '0'); });
-  const sizeText = r => { const m = String(r.detail || '').match(/(\d+)\s*x\s*(\d+)/i); return m ? m[1] + ' × ' + m[2] : ''; };
+  const sizeText = r => { if (r.source === 'Venue rental') return '4 × 8'; const m = String(r.detail || '').match(/(\d+)\s*x\s*(\d+)/i); return m ? m[1] + ' × ' + m[2] : ''; };
   const sources = ['Website order', 'Venue rental', 'Entered by hand', 'Added here'].filter(k => (rows || []).some(r => r.source === k));
   const tabs = [['all', 'All bricks'], ['toorder', 'To order'], ['ordered', 'Ordered'], ['done', 'Fulfilled']];
   const line = '0.5px solid #e0dacd';
