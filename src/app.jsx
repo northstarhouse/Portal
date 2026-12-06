@@ -19052,15 +19052,17 @@ function AdminView({ navigate }) {
       { label: 'Voicemail Log', view: 'voicemail-log', icon: ic('voicemail-log') },
       { label: 'Human Resources', view: 'human-resources', icon: guestIcon, financeOnly: true },
     ] },
-    { title: 'Communications & Website', items: [
+    { title: 'Communications', items: [
       { label: 'North Star House Updates', view: 'nsh-updates', icon: ic('nsh-updates') },
       { label: 'Announcements', view: 'announcements', icon: megaIcon },
+      { label: 'Constant Contact', view: 'constant-contact', icon: emailIcon },
+    ] },
+    { title: 'Website Management', items: [
       { label: 'Blog Editor', view: 'blog-editor', icon: suClipboardIcon },
       { label: 'Website Photos', view: 'site-photos', icon: suClipboardIcon },
       { label: 'Media Library', view: 'site-media', icon: suClipboardIcon },
       { label: 'Website Forms', view: 'form-builder', icon: suCalendarIcon, badge: formsUnread > 0 ? '+' + formsUnread : '' },
       { label: 'Create Website Event', view: 'new-site-event', icon: suClipboardIcon },
-      { label: 'Constant Contact', view: 'constant-contact', icon: emailIcon },
     ] },
     { title: 'Finance', items: [
       { label: 'Financial Overview', view: 'financial-overview', icon: trendIcon },
@@ -19096,30 +19098,86 @@ function AdminView({ navigate }) {
     if (onlyMatch.view) navigate(onlyMatch.view);
     else if (onlyMatch.url) window.open(onlyMatch.url, '_blank', 'noopener');
   }
+  // Page design: title, wide search, Quick Access tiles, then the tool sections as two-column cards.
+  var big = function(icon, size) { return icon && React.isValidElement(icon) ? React.cloneElement(icon, { width: size, height: size }) : icon; };
+  var calPlusIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="13" x2="12" y2="19"/><line x1="9" y1="16" x2="15" y2="16"/></svg>;
+  var clockIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+  var walletIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13h2"/></svg>;
+  var globeIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>;
+  var calIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>;
+  var peopleIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+  var sectionIcons = { 'Events & Rentals': calIcon, 'Volunteers & Visitors': peopleIcon, 'House Operations': houseIcon, 'Communications': megaIcon, 'Website Management': globeIcon, 'Finance': walletIcon, 'Brick Program': brickIcon, 'Planning & Reference': targetIcon };
+  var goTool = function(t) { if (t.view) navigate(t.view); else if (t.url) window.open(t.url, '_blank', 'noopener'); };
+  var quick = [
+    SHOW_VENUE_RENTALS ? { label: 'Venue Rentals', view: 'venue', icon: calIcon } : null,
+    { label: 'Volunteer Hours', view: 'volunteer-hours', icon: clockIcon },
+    { label: 'Mail & Checks', view: 'mail-checks', icon: emailIcon },
+    { label: 'Create Event', view: 'new-site-event', icon: calPlusIcon },
+  ].filter(Boolean);
+  var cardBorder = '0.5px solid #e0dacd';
   return (
     <div>
-      <div style={{ position: 'relative', marginBottom: 22, maxWidth: 420 }}>
-        <span style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#aaa', pointerEvents: 'none', display: 'flex' }}>
-          <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <div style={{ marginBottom: 18 }}>
+        <div style={{ fontSize: 26, fontWeight: 700, color: '#1f1b16', lineHeight: 1.2 }}>Administration</div>
+        <div style={{ fontSize: 13, color: '#777', marginTop: 4 }}>Staff &amp; Volunteer Resource Center</div>
+      </div>
+      <div style={{ position: 'relative', marginBottom: 26 }}>
+        <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#888', pointerEvents: 'none', display: 'flex' }}>
+          <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </span>
-        <input type="text" value={toolSearch} placeholder="Search the admin area..." onChange={function(e) { setToolSearch(e.target.value); }}
+        <input type="text" value={toolSearch} placeholder="Find a tool, resource or department..." onChange={function(e) { setToolSearch(e.target.value); }}
           onKeyDown={function(e) { if (e.key === 'Enter') openOnlyMatch(); else if (e.key === 'Escape') setToolSearch(''); }}
-          style={{ width: '100%', padding: '9px 32px 9px 32px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, background: '#fff', boxSizing: 'border-box', outline: 'none' }} />
-        {toolSearch && <button onClick={function() { setToolSearch(''); }} aria-label="Clear search" style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', fontSize: 16, lineHeight: 1, padding: 2 }}>{'×'}</button>}
+          style={{ width: '100%', padding: '14px 40px 14px 42px', border: cardBorder, borderRadius: 12, fontSize: 14, background: '#fff', boxSizing: 'border-box', outline: 'none' }} />
+        {toolSearch && <button onClick={function() { setToolSearch(''); }} aria-label="Clear search" style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#999', fontSize: 18, lineHeight: 1, padding: 2 }}>{'×'}</button>}
       </div>
       {q && !visibleSections.length && <div style={{ color: '#888', fontSize: 13, padding: '8px 2px' }}>Nothing in the admin area matches "{toolSearch.trim()}".</div>}
-      {visibleSections.map(function(sec) {
-        return (
-          <div key={sec.title}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 14 }}>{sec.title}</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 28 }}>
+      {!q && (
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 12 }}>Quick access</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 14, marginBottom: 26 }}>
+            {quick.map(function(t) {
+              return (
+                <button key={t.label} type="button" onClick={function() { goTool(t); }}
+                  style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, minHeight: 108, background: '#fff', border: '1px solid #d9c9a8', borderRadius: 14, cursor: 'pointer', color: '#1f1b16', fontSize: 14, fontWeight: 600, fontFamily: 'inherit' }}
+                  onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 10px rgba(136,108,68,0.15)'; }}
+                  onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}>
+                  <span style={{ color: '#b5894a', display: 'flex' }}>{big(t.icon, 30)}</span>
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ height: 1, background: '#e4ded2', marginBottom: 26 }} />
+        </div>
+      )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
+        {visibleSections.map(function(sec) {
+          return (
+            <div key={sec.title} style={{ background: '#fff', border: cardBorder, borderRadius: 14, padding: '18px 22px 8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 14, borderBottom: '1px solid #e6dcc6', marginBottom: 6 }}>
+                <span style={{ color: '#b5894a', display: 'flex' }}>{big(sectionIcons[sec.title] || docIcon, 20)}</span>
+                <span style={{ fontSize: 17, fontWeight: 700, color: '#1f1b16' }}>{sec.title}</span>
+              </div>
               {sec.items.map(function(tool) {
-                return <AdminToolCard key={tool.label} tool={tool} icon={tool.icon} navigate={navigate} />;
+                var live = !!(tool.view || tool.url);
+                return (
+                  <div key={tool.label} role="button" tabIndex={live ? 0 : -1} onClick={function() { if (live) goTool(tool); }}
+                    onKeyDown={function(e) { if (live && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); goTool(tool); } }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 0', fontSize: 14, color: live ? '#2a2620' : '#aaa', cursor: live ? 'pointer' : 'default' }}
+                    onMouseEnter={function(e) { if (live) e.currentTarget.style.color = '#8a6d3b'; }}
+                    onMouseLeave={function(e) { e.currentTarget.style.color = live ? '#2a2620' : '#aaa'; }}>
+                    <span>{tool.label}</span>
+                    {tool.badge && <span style={{ background: '#c0392b', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 20, padding: '1px 7px' }}>{tool.badge}</span>}
+                    <span style={{ marginLeft: 'auto', color: '#aaa', display: 'flex' }}>
+                      <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    </span>
+                  </div>
+                );
               })}
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
