@@ -127,7 +127,7 @@ export function BrickOrdersView() {
   [...(rows || [])].sort((a, b) => String(a.when || '').localeCompare(String(b.when || ''))).forEach((r, i) => { brNo[r.key] = 'BR-' + String(i + 1).padStart(3, '0'); });
   const sizeText = r => { if (r.source === 'Venue rental') return '4 × 8'; const m = String(r.detail || '').match(/(\d+)\s*x\s*(\d+)/i); return m ? m[1] + ' × ' + m[2] : ''; };
   const sources = ['Website order', 'Venue rental', 'Entered by hand', 'Added here'].filter(k => (rows || []).some(r => r.source === k));
-  const tabs = [['all', 'All bricks'], ['toorder', 'To order'], ['ordered', 'Ordered'], ['done', 'Fulfilled']];
+  const tabs = [['all', 'All bricks'], ['toorder', 'To order'], ...(batches.length ? [['ordered', 'Ordered']] : []), ['done', 'Fulfilled']];
   const line = '0.5px solid #e0dacd';
   const stageTag = { toorder: ['To order', '#fde8de', '#b2502b'], ordered: ['Ordered', '#fff3d6', '#8a6d1f'], done: ['Fulfilled', '#e8f5e9', '#2e7d32'] };
   const ico = (children, size = 18, extra = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...extra}>{children}</svg>;
@@ -171,39 +171,6 @@ export function BrickOrdersView() {
       {statCard(ico(<><rect x="2" y="4" width="9" height="6" rx="1" /><rect x="13" y="4" width="9" height="6" rx="1" /><rect x="7" y="14" width="9" height="6" rx="1" /></>), total, 'Total bricks')}
       {statCard(ico(<><rect x="5" y="3" width="14" height="18" rx="2" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="9" y1="12" x2="15" y2="12" /></>), total - nDone, 'To engrave')}
       {statCard(ico(<><circle cx="12" cy="12" r="9" /><polyline points="8 12 11 15 16 9" /></>), nDone, 'Fulfilled')}
-    </div>
-
-    <div style={{ background: '#fff', border: line, borderRadius: 14, padding: '14px 16px', marginBottom: 18 }}>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 12 }}>
-        <span style={{ color: GOLD, display: 'flex', marginTop: 2 }}>{ico(<><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" /></>, 18)}</span>
-        <div>
-          <div style={{ fontSize: 15.5, fontWeight: 600, color: '#1f1b16' }}>Engraver orders</div>
-          <div style={{ fontSize: 13, color: '#777', marginTop: 2 }}>Create and track batches of bricks sent for engraving.</div>
-        </div>
-      </div>
-      <div style={{ display: 'flex', gap: 10 }}>
-        <button type="button" onClick={() => setHistoryOpen(h => !h)} style={{ flex: 1, border: line, background: '#fff', color: '#444', borderRadius: 22, padding: '11px 12px', fontSize: 14, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Order history{batches.length ? ' (' + batches.length + ')' : ''}</button>
-        <button type="button" onClick={() => { setPicking(p => !p); setPicked({}); setStatus('toorder'); }} style={{ flex: 1, border: 'none', background: '#111', color: '#fff', borderRadius: 22, padding: '11px 12px', fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>{picking ? 'Cancel new order' : 'Create new order'}</button>
-      </div>
-      {picking && <div style={{ marginTop: 12, paddingTop: 12, borderTop: line, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13, color: '#555', flex: '1 1 200px' }}>Tick the bricks to send to the engraver ({pickable.length} waiting to be ordered).</span>
-        <button type="button" onClick={() => { const all = {}; pickable.forEach(r => { all[r.key] = true; }); setPicked(nPicked === pickable.length ? {} : all); }} style={{ border: line, background: '#fff', borderRadius: 18, padding: '7px 14px', fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>{nPicked && nPicked === pickable.length ? 'Clear all' : 'Select all'}</button>
-        <button type="button" onClick={createOrder} disabled={!nPicked || busy} style={{ border: 'none', background: GOLD, color: '#fff', borderRadius: 18, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: nPicked ? 'pointer' : 'default', opacity: nPicked && !busy ? 1 : 0.5, fontFamily: 'inherit' }}>Create order{nPicked ? ' with ' + nPicked : ''}</button>
-      </div>}
-      {historyOpen && <div style={{ marginTop: 12, paddingTop: 12, borderTop: line }}>
-        {batches.length === 0 ? <div style={{ fontSize: 13, color: '#8a7e6b' }}>No engraver orders yet.</div> : [...batches].map((b, i) => ({ b, n: i + 1 })).reverse().map(({ b, n }) => {
-          const list = (b.keys || []).map(k => (rows || []).find(r => r.key === k)).filter(Boolean);
-          return <div key={b.id} style={{ border: line, borderRadius: 10, padding: '10px 12px', marginBottom: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 14, fontWeight: 600, flex: '1 1 160px' }}>Order {n} <span style={{ fontWeight: 400, color: '#777', fontSize: 12.5 }}>· {day(b.created_at)} · {list.length} brick{list.length === 1 ? '' : 's'}{b.note ? ' · ' + b.note : ''}</span></div>
-              <button type="button" onClick={() => copyText('b' + b.id, list.map(r => r.name + '\n' + r.lines.join('\n')).join('\n\n'))} style={{ border: line, background: '#fff', borderRadius: 14, padding: '4px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>{copied === 'b' + b.id ? 'Copied ✓' : 'Copy wording'}</button>
-              <button type="button" onClick={() => exportRows(list, 'NSH-engraver-order-' + n)} style={{ border: line, background: '#fff', borderRadius: 14, padding: '4px 10px', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>Download</button>
-              <button type="button" onClick={() => deleteOrder(b, n)} style={{ border: 'none', background: 'transparent', color: '#a04545', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>Delete</button>
-            </div>
-            <div style={{ fontSize: 12.5, color: '#6b5d4a', marginTop: 6, lineHeight: 1.5 }}>{list.map(r => r.name + (isDone(r) ? ' (fulfilled)' : '')).join(' · ') || 'Bricks no longer on the list'}</div>
-          </div>;
-        })}
-      </div>}
     </div>
 
     <div style={{ height: 1, background: '#e4ded2', marginBottom: 18 }} />
@@ -253,8 +220,8 @@ export function BrickOrdersView() {
             <div style={{ flex: '1 1 140px', fontSize: 12.5, color: '#777' }}>
               <div>Payment</div>
               <div style={{ fontSize: 17, fontWeight: 700, color: '#1f1b16', margin: '2px 0 10px' }}>{r.amount == null ? 'Included' : money(r.amount)}</div>
-              <div>Engraving order</div>
-              <div style={{ color: '#2a2620', fontWeight: 500, margin: '2px 0 10px' }}>{orderOf[r.key] ? 'Order ' + orderOf[r.key] : 'Not yet assigned'}</div>
+              {batches.length > 0 && <div>Engraving order</div>}
+              {batches.length > 0 && <div style={{ color: '#2a2620', fontWeight: 500, margin: '2px 0 10px' }}>{orderOf[r.key] ? 'Order ' + orderOf[r.key] : 'Not yet assigned'}</div>}
               <div>Came in on</div>
               <div style={{ color: '#2a2620', fontWeight: 500, marginTop: 2 }}>{r.form}</div>
               {done && <div style={{ marginTop: 10 }}>Fulfilled {day(fulfilled[r.key])}</div>}
