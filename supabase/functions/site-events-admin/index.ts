@@ -122,11 +122,25 @@ function toDocument(text: string) {
 }
 
 // deno-lint-ignore no-explicit-any
-function tiers(list: any[]) {
-  return (Array.isArray(list) ? list : []).filter((t) => t && String(t.name || '').trim()).slice(0, 12).map((t) => {
+// existing = the ticket types already saved on this event. A ticket type keeps its id across saves (matched by name,
+// or by position when a type was only renamed) so orders and checkout links that point at it stay valid.
+function tiers(list: any[], existing: any[] = []) {
+  const clean = (Array.isArray(list) ? list : []).filter((t) => t && String(t.name || '').trim()).slice(0, 12)
+  const old = Array.isArray(existing) ? existing.filter((t) => t && t.id) : []
+  const used = new Set<string>()
+  const norm = (s: unknown) => String(s || '').trim().toLowerCase()
+  const ids = clean.map((t) => {
+    const hit = old.find((o) => !used.has(o.id) && norm(o.name) === norm(t.name))
+    if (hit) used.add(hit.id)
+    return hit ? hit.id : ''
+  })
+  if (clean.length === old.length) {
+    clean.forEach((_t, i) => { if (!ids[i] && old[i] && !used.has(old[i].id)) { ids[i] = old[i].id; used.add(old[i].id) } })
+  }
+  return clean.map((t, i) => {
     const price = Math.max(0, Math.round(Number(t.price) * 100) / 100 || 0)
     const limit = Math.round(Number(t.limit)) || 50
-    return { id: crypto.randomUUID(), free: price === 0, name: String(t.name).trim().slice(0, 80), note: '', addon: false, price, hidden: false, onSale: true, soldOut: false, currency: 'USD', description: String(t.description || '').slice(0, 300), limitPerCheckout: Math.min(Math.max(limit, 1), 100) }
+    return { id: ids[i] || crypto.randomUUID(), free: price === 0, name: String(t.name).trim().slice(0, 80), note: '', addon: false, price, hidden: false, onSale: true, soldOut: false, currency: 'USD', description: String(t.description || '').slice(0, 300), limitPerCheckout: Math.min(Math.max(limit, 1), 100) }
   })
 }
 
@@ -241,7 +255,12 @@ Deno.serve(async (req) => {
 
       // 'RSVP' = free event with the website's own RSVP form (calendar button shows the RSVP button, no tickets)
       const regType = e.registration_type === 'TICKETING' ? 'TICKETING' : e.registration_type === 'RSVP' ? 'RSVP' : 'NONE'
-      const tierList = regType === 'TICKETING' ? tiers(e.ticket_tiers) : []
+      const eventId = String(e.id || '')
+      let existingTiers: unknown[] = []
+      if (regType === 'TICKETING' && /^[0-9a-f-]{36}$/i.test(eventId)) {
+        try { existingTiers = (await rest(`site_events?id=eq.${eventId}&select=ticket_tiers&limit=1`))?.[0]?.ticket_tiers || [] } catch (_e) { /* new ids are fine as a fallback */ }
+      }
+      const tierList = regType === 'TICKETING' ? tiers(e.ticket_tiers, existingTiers as any[]) : []
       if (regType === 'TICKETING' && !tierList.length) return json({ error: 'Add at least one ticket type with a name and price.' }, 400)
 
       // The web address (last part of the event's link): chosen by the team, or made from the title.
