@@ -1434,7 +1434,7 @@ function GuestList({ ev, onUpdate }) {
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: '6px 0 10px', flexWrap: 'wrap' }}>
         <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' guest' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') + (online.length ? ' · ' + online.length + ' from website ticket sales' : '') + (otherDates.length ? ' · tickets for ' + otherDates.map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(' and ') + ' are on that event' : '') : 'No guests yet. Website ticket buyers appear here by themselves.'}</div>
-        <button className="btn-ghost" style={{ fontSize: 12, padding: '5px 14px' }} onClick={print}>Print guest list</button>
+        <button className="btn-ghost final-ok" style={{ fontSize: 12, padding: '5px 14px' }} onClick={print}>Print guest list</button>
       </div>
       {sorted.map(g => (
         <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>
