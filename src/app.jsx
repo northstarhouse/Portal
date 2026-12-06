@@ -6,6 +6,7 @@ import { VenuePoliciesView } from './venue-policies.jsx';
 import { EventListView } from './event-list.jsx';
 import { OrgGuideView } from './org-guide.jsx';
 import { BrickOrdersView } from './brick-orders.jsx';
+import { KnownFactsView } from './known-facts.jsx';
 import { VolunteerHoursView } from './volunteer-hours.jsx';
 import { ConstantContactView } from './constant-contact.jsx';
 import { PersonalViewsView } from './personal-views.jsx';
@@ -869,6 +870,7 @@ var NAV_ICONS = {
   'brick-submission': '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4"/>',
   'email-notices': '<rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/>',
   'dev-log': '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  'known-facts': '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   'activity-log': '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
   'venue-policies': '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="14" y2="11"/>',
   'mail-checks': '<rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/><polyline points="15 17 17 19 21 15"/>',
@@ -911,7 +913,7 @@ function nshSetHidden(sections) {
     var extra = {
       donors: ['acknowledgments-queue', 'acknowledgment-templates'],
       volunteers: ['volunteer-hours', 'vol-email-lists', 'birthdays'],
-      admin: ['reviews', 'financial-overview', 'treasurer', 'website-payments', 'financials', 'office-cash-flow', 'operational-budgets', 'volunteer-hours', 'vol-email-lists', 'constant-contact', 'brick-orders', 'brick-submission', 'form-builder', 'personal-views', 'activity-log'],
+      admin: ['reviews', 'financial-overview', 'treasurer', 'website-payments', 'financials', 'office-cash-flow', 'operational-budgets', 'volunteer-hours', 'vol-email-lists', 'constant-contact', 'known-facts', 'brick-orders', 'brick-submission', 'form-builder', 'personal-views', 'activity-log'],
     }[sec] || [];
     extra.forEach(function(x) { m[x] = true; });
     if (sec === 'venue') Object.keys(views).forEach(function(k) { if (k.indexOf('venue') === 0) m[k] = true; });
@@ -19076,6 +19078,7 @@ function AdminView({ navigate }) {
       { label: 'Brick Order Wording', view: 'brick-orders', icon: ic('brick-orders') },
     ] },
     { title: 'Planning & Reference', items: [
+      { label: 'Known Facts', view: 'known-facts', icon: ic('known-facts') },
       { label: 'Organization Guide', view: 'org-guide', icon: ic('org-guide') },
       { label: 'Personalized Views', view: 'personal-views', icon: planIcon, haleyOnly: true },
       { label: 'Strategic Goal Progress', view: 'strategy', icon: targetIcon },
@@ -28126,6 +28129,7 @@ const views = {
   'event-list': EventListView,
   'org-guide': OrgGuideView,
   'brick-orders': BrickOrdersView,
+  'known-facts': KnownFactsView,
   'volunteer-hours': VolunteerHoursView,
   'constant-contact': ConstantContactView,
   'personal-views': PersonalViewsView,
@@ -28949,7 +28953,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
