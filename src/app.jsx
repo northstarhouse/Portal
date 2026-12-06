@@ -19110,7 +19110,7 @@ function AdminView({ navigate }) {
   var goTool = function(t) { if (t.view) navigate(t.view); else if (t.url) window.open(t.url, '_blank', 'noopener'); };
   var quick = [
     SHOW_VENUE_RENTALS ? { label: 'Venue Rentals', view: 'venue', icon: calIcon } : null,
-    { label: 'Volunteer Hours', view: 'volunteer-hours', icon: clockIcon },
+    { label: 'Event Overviews', view: 'event-overviews', icon: gridIcon },
     { label: 'Mail & Checks', view: 'mail-checks', icon: emailIcon },
     { label: 'Create Event', view: 'new-site-event', icon: calPlusIcon },
   ].filter(Boolean);
