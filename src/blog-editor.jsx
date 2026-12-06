@@ -82,20 +82,24 @@ const videoHtml = (id) => '<div class="nsh-video" contenteditable="false" style=
 function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, hasImg }) {
   const b = (label, title, fn, extra) => (
     <button type="button" key={title} title={title} onMouseDown={(e) => { e.preventDefault(); fn(); }}
-      style={{ background: '#fff', border: '0.5px solid #ddd3c0', borderRadius: 9, padding: '7px 12px', fontSize: 13, cursor: 'pointer', color: '#333', minWidth: 34, fontFamily: 'inherit', ...(extra || {}) }}>{label}</button>
+      style={{ background: '#fff', border: '0.5px solid #ddd3c0', borderRadius: 9, padding: '7px 13px', fontSize: 13, cursor: 'pointer', color: '#2a2620', minWidth: 36, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxShadow: '0 1px 1px rgba(80,60,30,0.06)', ...(extra || {}) }}>{label}</button>
   );
   const dim = { opacity: hasImg ? 1 : 0.5 };
+  const I = (children) => <Ico size={15}>{children}</Ico>;
+  const gold = { color: '#886c44', display: 'inline-flex' };
+  const withIcon = (icon, text) => <><span style={gold}>{icon}</span>{text}</>;
+  const lines = (w1, w2, w3, w4) => I(<><line x1="3" y1="6" x2={w1} y2="6" /><line x1="3" y1="10" x2={w2} y2="10" /><line x1="3" y1="14" x2={w3} y2="14" /><line x1="3" y1="18" x2={w4} y2="18" /></>);
   const group = (label, items) => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-      <span style={{ fontSize: 11, color: '#8a7e6b', fontWeight: 500 }}>{label}</span>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{items}</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <span style={{ fontSize: 12, color: '#555', fontWeight: 500 }}>{label}</span>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{items}</div>
     </div>
   );
-  const divider = <span style={{ width: 1, alignSelf: 'stretch', background: '#e0d6c3', margin: '0 6px' }} />;
+  const divider = <span style={{ width: 1, alignSelf: 'stretch', background: '#e0d6c3', margin: '0 8px' }} />;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '10px 12px 12px', background: '#f6f1e8', border: '0.5px solid #e0dacd', borderRadius: 14, margin: '4px 0 12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 16px 14px', background: 'linear-gradient(180deg, #f8f4ec, #f3ede2)', border: '0.5px solid #e0dacd', borderRadius: 14, boxShadow: '0 1px 3px rgba(80,60,30,0.08)', margin: '4px 0 12px' }}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
-        {group('Text style', [
+        {group('Text Style', [
           b('B', 'Bold', () => run('bold'), { fontWeight: 700 }),
           b('I', 'Italic', () => run('italic'), { fontStyle: 'italic' }),
           b('U', 'Underline', () => run('underline'), { textDecoration: 'underline' }),
@@ -110,19 +114,20 @@ function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, h
         ])}
         {divider}
         {group('Insert', [
-          b('“ Quote', 'Quote', () => run('formatBlock', 'blockquote')),
-          b('Link', 'Add or edit a link', onLink),
-          b('Unlink', 'Remove link', () => run('unlink')),
-          b(uploading ? 'Uploading…' : 'Image', 'Insert an image', onImage),
-          b('▶ Video', 'Insert a YouTube video (paste the embed code or link)', onVideo),
-          b('Slideshow', 'Insert a slideshow of several photos', onSlides),
+          b(withIcon(I(<><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" /><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z" /></>), 'Quote'), 'Quote', () => run('formatBlock', 'blockquote')),
+          b(withIcon(I(<><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>), 'Link'), 'Add or edit a link', onLink),
+          b(I(<><path d="M18.84 12.25l1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M5.17 11.75l-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71" /><line x1="8" y1="2" x2="8" y2="5" /><line x1="2" y1="8" x2="5" y2="8" /><line x1="16" y1="19" x2="16" y2="22" /><line x1="19" y1="16" x2="22" y2="16" /></>), 'Remove link', () => run('unlink'), { color: '#886c44' }),
+          b(withIcon(I(<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></>), uploading ? 'Uploading…' : 'Image'), 'Insert an image', onImage),
+          b(withIcon(I(<polygon points="6 3 20 12 6 21 6 3" fill="currentColor" />), 'Video'), 'Insert a YouTube video (paste the embed code or link)', onVideo),
+          b(withIcon(I(<><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M4 16V5a1 1 0 0 1 1-1h11" /></>), 'Slideshow'), 'Insert a slideshow of several photos', onSlides),
         ])}
       </div>
+      <div style={{ height: 1, background: '#e3dacb' }} />
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
-        {group(hasImg ? 'Image display' : 'Image display (click a photo first)', [
-          b('◧ Wrap Right', 'Photo on the left, text wraps around it', () => onWrap('left'), dim),
-          b('◨ Wrap Left', 'Photo on the right, text wraps around it', () => onWrap('right'), dim),
-          b('▬ Full Width', 'Photo on its own line, centered', () => onWrap('center'), dim),
+        {group(hasImg ? 'Image Display' : 'Image Display (click a photo first)', [
+          b(withIcon(lines(21, 21, 21, 21), 'Wrap Right'), 'Photo on the left, text wraps around it', () => onWrap('left'), dim),
+          b(withIcon(lines(21, 21, 21, 21), 'Wrap Left'), 'Photo on the right, text wraps around it', () => onWrap('right'), dim),
+          b(withIcon(I(<line x1="4" y1="12" x2="20" y2="12" />), 'Full Width'), 'Photo on its own line, centered', () => onWrap('center'), dim),
         ])}
         {divider}
         {group('Size', [
@@ -130,7 +135,7 @@ function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, h
           b('Larger', 'Make the photo larger', () => onWrap('larger'), dim),
         ])}
         {divider}
-        {group(' ', [b('Clear Formatting', 'Clear formatting', () => run('removeFormat'))])}
+        {group('\u00a0', [b(withIcon(I(<><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" /><path d="M22 21H7" /><path d="m5 11 9 9" /></>), 'Clear Formatting'), 'Clear formatting', () => run('removeFormat'))])}
       </div>
     </div>
   );
@@ -397,11 +402,11 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
         {msg && <div style={{ background: msg.ok ? '#e8f5e9' : '#fdecea', color: msg.ok ? '#2e7d32' : '#b3261e', borderRadius: 8, padding: '9px 13px', fontSize: 13, margin: '8px 0' }}>{msg.text}</div>}
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16, alignItems: 'stretch', marginTop: 14 }}>
-        <div style={panel}>
+        <div style={{ ...panel, display: 'flex', flexDirection: 'column' }}>
         <div style={panelHead}><span style={{ color: GOLD, display: 'flex' }}><Ico size={20}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></Ico></span>Post Details</div>
         <label style={labelStyle}>Title</label>
         <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-          <input value={post.title} onChange={(e) => { set('title', e.target.value); if (!slugTouched) set('slug', slugify(e.target.value)); }} style={{ ...inputStyle, fontSize: 20, fontFamily: "'Cardo', serif", flex: 1 }} placeholder="Post title" />
+          <textarea rows={2} value={post.title} onChange={(e) => { set('title', e.target.value); if (!slugTouched) set('slug', slugify(e.target.value)); }} style={{ ...inputStyle, fontSize: 16, lineHeight: 1.35, resize: 'none', fontFamily: "'Cardo', serif", flex: 1 }} placeholder="Post title" />
           <button type="button" onClick={copyPrompt} title="Copy the ChatGPT writing prompt with this title" style={iconBtn}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg></button>
           <button type="button" onClick={pasteDraft} title="Paste ChatGPT's finished blog to fill in this post" style={iconBtn}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></button>
         </div>
@@ -423,7 +428,7 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
         {post.id && post.status === 'published' && <div style={{ fontSize: 11, color: '#b3261e', marginTop: 4 }}>Changing the address of a live post breaks links people already have.</div>}
 
         <label style={labelStyle}>Short Summary</label>
-        <textarea value={post.excerpt || ''} onChange={(e) => set('excerpt', e.target.value)} rows={3} placeholder="A brief summary of the post (shows on the journal page and in search results)" style={{ ...inputStyle, resize: 'vertical' }} />
+        <textarea value={post.excerpt || ''} onChange={(e) => set('excerpt', e.target.value)} rows={3} placeholder="A brief summary of the post (shows on the journal page and in search results)" style={{ ...inputStyle, resize: 'vertical', flex: 1, minHeight: 110 }} />
         </div>
 
         <div style={panel}>
