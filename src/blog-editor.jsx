@@ -641,7 +641,7 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
             <div><div style={{ fontFamily: "'Cardo', serif", fontSize: 28, fontWeight: 700, color: '#1f1b16', lineHeight: 1 }}>{posts === null ? '–' : n}</div><div style={{ fontSize: 13.5, color: '#555', marginTop: 3 }}>{label}</div></div>
           </div>
         ))}
-        <button onClick={() => openPost(null)} style={{ flex: '0 0 auto', background: GOLD, color: '#fff', border: 'none', borderRadius: 14, padding: '0 28px', fontFamily: "'Cardo', serif", fontSize: 20, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, minHeight: 62 }}><Ico size={22}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Ico>New Post</button>
+        <button onClick={() => openPost(null)} style={{ flex: '0 0 auto', background: '#fff', color: GOLD, border: '1.5px solid ' + GOLD, borderRadius: 14, padding: '0 28px', fontFamily: "'Cardo', serif", fontSize: 20, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, minHeight: 62 }}><Ico size={22}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Ico>New Post</button>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
