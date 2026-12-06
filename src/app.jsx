@@ -1025,10 +1025,10 @@ function Badge({ status }) {
 
 function StatCard({ label, value, sub }) {
   return (
-    <div style={{ background: "#fff", border: "0.5px solid #e0d8cc", borderRadius: 10, padding: "14px 18px", minHeight: 90, display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1, minWidth: 120 }}>
-      <div style={{ fontSize: 12, color: "#888", marginBottom: 4 }}>{label}</div>
-      <div style={{ fontSize: 22, fontWeight: 500, color: "#2a2a2a" }}>{value}</div>
-      <div style={{ fontSize: 12, color: "#777", marginTop: 2, minHeight: 16 }}>{sub || ''}</div>
+    <div style={{ background: "#fff", border: "0.5px solid #e0d8cc", borderRadius: 10, padding: "9px 14px", display: 'flex', flexDirection: 'column', justifyContent: 'center', flex: 1, minWidth: 120 }}>
+      <div style={{ fontSize: 12, color: "#888", marginBottom: 2 }}>{label}</div>
+      <div style={{ fontSize: 20, fontWeight: 500, lineHeight: 1.2, color: "#2a2a2a" }}>{value}</div>
+      {sub ? <div style={{ fontSize: 12, color: "#777", marginTop: 1 }}>{sub}</div> : null}
     </div>
   );
 }
@@ -1299,7 +1299,6 @@ function HomeView({ navigate }) {
         </div>
       </div>
 
-      <div style={{ marginBottom: 14, border: '1px solid #e8dcc3', borderRadius: 8, overflow: 'hidden' }}><RsvpBar /></div>
 
       {(function() {
         var next = nextUpcomingDue();
@@ -1395,7 +1394,7 @@ function HomeView({ navigate }) {
 <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer', display: nshHides('sponsors') ? 'none' : undefined }}><StatCard label="Sponsors" value={sponsors === null ? '...' : sponsors.length} /></div>
         <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Vol. Hours This Month" value={volHoursMonth === null ? '...' : volHoursMonth.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
         <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Vol. Hours This Year" value={volHoursYear === null ? '...' : volHoursYear.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
-        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Board Volunteer Hours This Year" value={boardHours === null ? '...' : boardHours.year.toLocaleString('en-US', { maximumFractionDigits: 1 })} sub={boardHours === null ? '' : boardHours.month.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' this month'} /></div>
+        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Board Volunteer Hours This Year" value={boardHours === null ? '...' : boardHours.year.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 300px', gap: 16, marginBottom: 16 }}>
