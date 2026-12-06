@@ -82,7 +82,7 @@ const videoHtml = (id) => '<div class="nsh-video" contenteditable="false" style=
 function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, hasImg }) {
   const b = (label, title, fn, extra) => (
     <button type="button" key={title} title={title} onMouseDown={(e) => { e.preventDefault(); fn(); }}
-      style={{ background: '#fff', border: '0.5px solid #ddd3c0', borderRadius: 10, padding: '7px 12px', fontSize: 13, cursor: 'pointer', color: '#2a2620', minWidth: 34, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxShadow: '0 1px 2px rgba(80,60,30,0.14)', ...(extra || {}) }}>{label}</button>
+      style={{ background: '#fff', border: '0.5px solid #ddd3c0', borderRadius: 9, padding: '7px 10px', fontSize: 12.5, cursor: 'pointer', color: '#2a2620', minWidth: 32, whiteSpace: 'nowrap', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxShadow: '0 1px 2px rgba(80,60,30,0.14)', ...(extra || {}) }}>{label}</button>
   );
   const dim = { opacity: hasImg ? 1 : 0.5 };
   const I = (children) => <Ico size={15}>{children}</Ico>;
@@ -92,13 +92,13 @@ function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, h
   const group = (label, items) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <span style={{ fontSize: 12.5, color: '#444', fontWeight: 500 }}>{label}</span>
-      <div style={{ display: 'flex', gap: 7, flexWrap: 'nowrap' }}>{items}</div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>{items}</div>
     </div>
   );
-  const divider = <span style={{ width: 1, alignSelf: 'stretch', background: '#ddd2bd', margin: '0 12px' }} />;
+  const divider = <span style={{ width: 1, alignSelf: 'stretch', background: '#ddd2bd', margin: '0 8px' }} />;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 20px 16px', background: 'linear-gradient(180deg, #f8f4ec, #f3ede2)', border: '0.5px solid #e0dacd', borderRadius: 14, boxShadow: '0 1px 3px rgba(80,60,30,0.08)', margin: '4px 0 12px' }}>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap', overflowX: 'auto', alignItems: 'stretch' }}>
         {group('Text Style', [
           b('B', 'Bold', () => run('bold'), { fontWeight: 700 }),
           b('I', 'Italic', () => run('italic'), { fontStyle: 'italic' }),
