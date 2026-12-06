@@ -28294,7 +28294,7 @@ function buildBoardNotificationEmailHtml(opts) {
   function imgHtml(list, full) {
     return list.map(function(im) { return '<img src="' + im.url + '" alt="' + String(im.alt || '').replace(/"/g, '&quot;') + '" width="' + (full ? 560 : 480) + '" style="display:block;width:100%;max-width:100%;height:auto;border:0;' + (full ? '' : 'border-radius:4px;margin:0 0 18px;') + '">'; }).join('');
   }
-  var topImgs = imgHtml(images.filter(function(im) { return im.at === 'top'; }), true);
+  var topImgs = imgHtml(images.filter(function(im) { return im.at === 'top'; }));
   var bodyImgs = imgHtml(images.filter(function(im) { return im.at === 'body' || !im.at; }));
   var endImgs = imgHtml(images.filter(function(im) { return im.at === 'end'; }));
   var footerLinks = opts.footerLinks || [
@@ -28338,7 +28338,7 @@ function buildBoardNotificationEmailHtml(opts) {
           '<h1 style="margin:0 0 24px;font-size:30px;font-weight:400;color:#2a2420;">' + titleCase(headline) + '</h1>' +
           (topImgs ? '' : '<div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>') +
         '</div>' +
-        (topImgs ? '<div style="margin:0 0 28px;">' + topImgs + '</div>' : '') +
+        (topImgs ? '<div style="padding:0 40px;margin:0 0 10px;">' + topImgs + '</div>' : '') +
         '<div style="padding:' + (topImgs ? '0' : '0') + ' 40px 32px;text-align:center;">' +
           '<div style="margin:0 0 16px;">' + subtextHtml + '</div>' +
           bodyImgs +
