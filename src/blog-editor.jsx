@@ -82,7 +82,7 @@ const videoHtml = (id) => '<div class="nsh-video" contenteditable="false" style=
 function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, hasImg }) {
   const b = (label, title, fn, extra) => (
     <button type="button" key={title} title={title} onMouseDown={(e) => { e.preventDefault(); fn(); }}
-      style={{ background: '#fff', border: '0.5px solid #ddd3c0', borderRadius: 9, padding: '7px 13px', fontSize: 13, cursor: 'pointer', color: '#2a2620', minWidth: 36, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxShadow: '0 1px 1px rgba(80,60,30,0.06)', ...(extra || {}) }}>{label}</button>
+      style={{ background: '#fff', border: '0.5px solid #ddd3c0', borderRadius: 10, padding: '8px 16px', fontSize: 13.5, cursor: 'pointer', color: '#2a2620', minWidth: 38, fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxShadow: '0 1px 2px rgba(80,60,30,0.14)', ...(extra || {}) }}>{label}</button>
   );
   const dim = { opacity: hasImg ? 1 : 0.5 };
   const I = (children) => <Ico size={15}>{children}</Ico>;
@@ -91,13 +91,13 @@ function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, h
   const lines = (w1, w2, w3, w4) => I(<><line x1="3" y1="6" x2={w1} y2="6" /><line x1="3" y1="10" x2={w2} y2="10" /><line x1="3" y1="14" x2={w3} y2="14" /><line x1="3" y1="18" x2={w4} y2="18" /></>);
   const group = (label, items) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <span style={{ fontSize: 12, color: '#555', fontWeight: 500 }}>{label}</span>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{items}</div>
+      <span style={{ fontSize: 12.5, color: '#444', fontWeight: 500 }}>{label}</span>
+      <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>{items}</div>
     </div>
   );
-  const divider = <span style={{ width: 1, alignSelf: 'stretch', background: '#e0d6c3', margin: '0 8px' }} />;
+  const divider = <span style={{ width: 1, alignSelf: 'stretch', background: '#ddd2bd', margin: '0 16px' }} />;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 16px 14px', background: 'linear-gradient(180deg, #f8f4ec, #f3ede2)', border: '0.5px solid #e0dacd', borderRadius: 14, boxShadow: '0 1px 3px rgba(80,60,30,0.08)', margin: '4px 0 12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 20px 16px', background: 'linear-gradient(180deg, #f8f4ec, #f3ede2)', border: '0.5px solid #e0dacd', borderRadius: 14, boxShadow: '0 1px 3px rgba(80,60,30,0.08)', margin: '4px 0 12px' }}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
         {group('Text Style', [
           b('B', 'Bold', () => run('bold'), { fontWeight: 700 }),
