@@ -28326,10 +28326,12 @@ function buildBoardNotificationEmailHtml(opts) {
     '<div style="background:#e6ded0;padding:32px 16px;font-family:Georgia,\'Times New Roman\',serif;">' +
       '<div style="max-width:560px;margin:0 auto;background:#fdfbf7;border-radius:2px;overflow:hidden;">' +
         '<div style="height:14px;background:' + gold + ';"></div>' +
-        topImgs +
-        '<div style="padding:48px 40px 32px;text-align:center;">' +
+        '<div style="padding:48px 40px 0;text-align:center;">' +
           '<h1 style="margin:0 0 24px;font-size:30px;font-weight:400;color:#2a2420;">' + titleCase(headline) + '</h1>' +
-          '<div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>' +
+          (topImgs ? '' : '<div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>') +
+        '</div>' +
+        (topImgs ? '<div style="margin:0 0 28px;">' + topImgs + '</div>' : '') +
+        '<div style="padding:' + (topImgs ? '0' : '0') + ' 40px 32px;text-align:center;">' +
           '<div style="margin:0 0 16px;">' + subtextHtml + '</div>' +
           bodyImgs +
           boxHtml +
