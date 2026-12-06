@@ -29,7 +29,7 @@ export function BrickOrdersView() {
   const [q, setQ] = React.useState('');
   const [src, setSrc] = React.useState('all');
   const [copied, setCopied] = React.useState('');
-  const [status, setStatus] = React.useState('all');
+  const [status, setStatus] = React.useState('toorder');
   const [fulfilled, setFulfilled] = React.useState({}); // key -> fulfilled_at
   const [batches, setBatches] = React.useState([]); // engraver orders, oldest first
   const [picking, setPicking] = React.useState(false); // choosing bricks for a new engraver order
@@ -142,7 +142,7 @@ export function BrickOrdersView() {
   const field = { border: line, borderRadius: 10, padding: '9px 12px', fontSize: 13.5, fontFamily: 'inherit', background: '#fff', width: '100%', boxSizing: 'border-box' };
   const circle = on => ({ width: 20, height: 20, borderRadius: '50%', border: '1.5px solid ' + (on ? '#2e7d32' : '#bdb3a1'), background: on ? '#e8f5e9' : '#fff', cursor: 'pointer', padding: 0, marginTop: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 });
 
-  return <div style={{ padding: '4px 0 40px', maxWidth: 700, margin: '0 auto' }}>
+  return <div style={{ padding: '20px 20px 40px', maxWidth: 700, margin: '0 auto', background: '#fff', borderRadius: 16, border: '0.5px solid #e8e2d6' }}>
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 26, fontWeight: 700, color: '#1f1b16', lineHeight: 1.2 }}>Brick Orders</div>
