@@ -1392,8 +1392,8 @@ function HomeView({ navigate }) {
         <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer', display: nshHides('donors') ? 'none' : undefined }}><StatCard label="Donations" value={donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} /></div>
         <div onClick={function() { navigate('volunteers'); }} style={{ cursor: 'pointer', display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Active Volunteers" value={activeVols === null ? '...' : activeVols} /></div>
 <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer', display: nshHides('sponsors') ? 'none' : undefined }}><StatCard label="Sponsors" value={sponsors === null ? '...' : sponsors.length} /></div>
-        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Vol. Hours This Month" value={volHoursMonth === null ? '...' : volHoursMonth.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
-        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Vol. Hours This Year" value={volHoursYear === null ? '...' : volHoursYear.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
+        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Volunteer Hours This Month" value={volHoursMonth === null ? '...' : volHoursMonth.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
+        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Volunteer Hours This Year" value={volHoursYear === null ? '...' : volHoursYear.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
         <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Board Volunteer Hours This Year" value={boardHours === null ? '...' : boardHours.year.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
       </div>
 
