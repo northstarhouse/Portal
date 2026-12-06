@@ -97,7 +97,7 @@ function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, h
   );
   const divider = <span style={{ width: 1, alignSelf: 'stretch', background: '#ddd2bd', margin: '0 5px' }} />;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 20px 16px', background: 'linear-gradient(180deg, #f8f4ec, #f3ede2)', border: '0.5px solid #e0dacd', borderRadius: 14, boxShadow: '0 1px 3px rgba(80,60,30,0.08)', margin: '4px 0 12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '14px 20px 16px', background: 'transparent', border: '0.5px solid #e0dacd', borderRadius: 14, margin: '4px 0 12px' }}>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
         {group('Text Style', [
           b('B', 'Bold', () => run('bold'), { fontWeight: 700 }),
