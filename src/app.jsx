@@ -19587,6 +19587,13 @@ function EmailNoticesView({ navigate }) {
     setSent(false);
     setSendError(null);
     if (!slug) return;
+    if (slug === '__test__') {
+      // Test option: the only recipient is the office address, so a notice can be checked before it goes to real buyers.
+      var me = { buyer_name: 'Test send (media@)', buyer_email: 'media@thenorthstarhouse.org', totalQty: 1 };
+      setBuyers([me]);
+      var one = {}; one[me.buyer_email] = true; setSelected(one);
+      return;
+    }
     fetch(SUPABASE_URL + '/rest/v1/ticket_orders?status=eq.completed&event_slug=eq.' + encodeURIComponent(slug) + '&select=*&order=buyer_name.asc', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(rows) {
@@ -19656,7 +19663,7 @@ function EmailNoticesView({ navigate }) {
         body: JSON.stringify({
           sent_at: new Date().toISOString(),
           event_slug: selectedEvent,
-          event_title: eventMeta ? eventMeta.title : selectedEvent,
+          event_title: selectedEvent === '__test__' ? 'Test send' : (eventMeta ? eventMeta.title : selectedEvent),
           recipient_count: succeeded.length,
           recipients: succeeded.map(function(b) { return b.buyer_name + ' <' + b.buyer_email + '>'; }),
           subject: subject,
@@ -19704,6 +19711,7 @@ function EmailNoticesView({ navigate }) {
             <label style={lbl}>Event</label>
             <select value={selectedEvent} onChange={function(e) { loadBuyers(e.target.value); }} style={inp}>
               <option value="">{events === null ? 'Loading events…' : 'Choose an event…'}</option>
+              <option value="__test__">Test: send only to media@</option>
               {(events || []).map(function(e) {
                 var d = e.date ? new Date(e.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
                 return <option key={e.slug} value={e.slug}>{e.title}{d ? ' — ' + d : ''}</option>;
