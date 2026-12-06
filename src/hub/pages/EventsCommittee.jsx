@@ -396,7 +396,7 @@ PLANNING_SECTION_ICONS.sponsoritems =<svg width="16" height="16" viewBox="0 0 24
 PLANNING_SECTION_ICONS.committeenotes = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>;
 
 const PLANNING_SECTIONS = [
-  { key: 'committeenotes', title: 'General Planning Notes', desc: 'Decisions and notes from committee meetings (internal, never shown on the website)' },
+  { key: 'committeenotes', title: 'General Planning Notes', desc: 'Decisions and notes from committee meetings' },
   { key: 'checklist', title: 'Checklist', desc: 'Type the duties in fast, then assign and date them' },
   { key: 'attendance', title: 'Volunteers in Attendance', desc: 'Everyone assigned on the checklist, plus anyone you add' },
   { key: 'guestlist', title: 'Guest List', desc: 'Last name, first name, number of tickets, with a printable check-in list' },

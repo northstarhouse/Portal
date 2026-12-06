@@ -23,7 +23,7 @@ import { BlogEditorView as JournalEditor } from './blog-editor.jsx';
 import { NewSiteEventPage } from './site-event-editor.jsx';
 import { WhmAddToCalendar, WHM_FORM_ID } from './whm-calendar.jsx';
 import { WhmPushToOverview } from './whm-overview.jsx';
-import { MediaLibraryView as SiteMediaLibrary } from './media-library.jsx';
+import { MediaLibraryView as SiteMediaLibrary, MediaPicker as EmailMediaPicker } from './media-library.jsx';
 import { SitePhotosView } from './site-photos.jsx';
 import { installDateFormatter } from './date-format.js';
 installDateFormatter();
@@ -19551,6 +19551,8 @@ function EmailNoticesView({ navigate }) {
   var [buttonText, setButtonText] = useS('');
   var [buttonUrl, setButtonUrl] = useS('');
   var [note, setNote] = useS('');
+  var [images, setImages] = useS([]);
+  var [pickImg, setPickImg] = useS(false);
   var [sending, setSending] = useS(false);
   var [sent, setSent] = useS(false);
   var [sentCount, setSentCount] = useS(0);
@@ -19625,7 +19627,7 @@ function EmailNoticesView({ navigate }) {
     if (!recipients.length || !subject.trim() || !headline.trim()) return;
     setSending(true);
     setSendError(null);
-    var html = buildBoardNotificationEmailHtml({ headline: headline, subtext: subtext, boxText: boxText, boxCode: boxCode, closing: closing, buttonText: buttonText, buttonUrl: buttonUrl, note: note, footerLinks: [] });
+    var html = buildBoardNotificationEmailHtml({ headline: headline, subtext: subtext, boxText: boxText, boxCode: boxCode, closing: closing, buttonText: buttonText, buttonUrl: buttonUrl, note: note, images: images, footerLinks: [] });
     var text = headline + '\n\n' + subtext
       + ((boxText.trim() || boxCode.trim()) ? '\n\n' + boxText + (boxCode.trim() ? '\n' + boxCode : '') : '')
       + (closing.trim() ? '\n\n' + closing : '')
@@ -19760,6 +19762,25 @@ function EmailNoticesView({ navigate }) {
                 <label style={lbl}>Closing text <span style={hint}>optional · shown after the box · **word** for bold</span></label>
                 <textarea value={closing} onChange={function(e) { setClosing(e.target.value); }} placeholder="Any paragraphs that come after the highlight box…" rows={3} style={Object.assign({}, inp, { resize: 'vertical' })} />
               </div>
+              <div style={{ background: '#faf6ec', border: '0.5px solid #ece1c8', borderRadius: 10, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <label style={Object.assign({}, lbl, { marginBottom: 0 })}>Pictures <span style={hint}>optional · pick from the media library or upload</span></label>
+                {images.map(function(im, i) {
+                  return (
+                    <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', background: '#fff', border: '0.5px solid #e3dccd', borderRadius: 9, padding: 8 }}>
+                      <img src={im.url} alt="" style={{ width: 56, height: 42, objectFit: 'cover', borderRadius: 5, flexShrink: 0 }} />
+                      <select value={im.at} onChange={function(e) { var v = e.target.value; setImages(function(a) { return a.map(function(x, j) { return j === i ? Object.assign({}, x, { at: v }) : x; }); }); }} style={Object.assign({}, inp, { padding: '7px 8px', flex: 1, fontSize: 12 })}>
+                        <option value="top">Top of the email (full width)</option>
+                        <option value="body">After the body text</option>
+                        <option value="end">After the closing text</option>
+                      </select>
+                      <button type="button" title="Move up" disabled={i === 0} onClick={function() { setImages(function(a) { var n = a.slice(); var t = n[i - 1]; n[i - 1] = n[i]; n[i] = t; return n; }); }} style={{ background: 'none', border: 'none', cursor: i === 0 ? 'default' : 'pointer', color: i === 0 ? '#ddd' : gold, fontSize: 15 }}>{'\u2191'}</button>
+                      <button type="button" title="Remove" onClick={function() { setImages(function(a) { return a.filter(function(x, j) { return j !== i; }); }); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999', fontSize: 18 }}>{'\u00D7'}</button>
+                    </div>
+                  );
+                })}
+                <button type="button" onClick={function() { setPickImg(true); }} style={{ alignSelf: 'flex-start', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{'+ Add a picture'}</button>
+                {pickImg && <EmailMediaPicker supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} onClose={function() { setPickImg(false); }} onPick={function(img) { setPickImg(false); setImages(function(a) { return a.concat([{ url: img.url, alt: img.alt || '', at: a.length ? 'body' : 'top' }]); }); }} />}
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div>
                   <label style={lbl}>Button text <span style={hint}>optional</span></label>
@@ -19791,6 +19812,7 @@ function EmailNoticesView({ navigate }) {
                 buttonText: buttonText,
                 buttonUrl: buttonUrl,
                 note: note,
+                images: images,
                 footerLinks: []
               }) }}
             />
@@ -28259,6 +28281,14 @@ function buildBoardNotificationEmailHtml(opts) {
   var boxText = opts.boxText || '';
   var boxCode = opts.boxCode || '';
   var closing = opts.closing || '';
+  // Optional pictures: [{ url, alt, at }] where at is 'top' (full width under the gold bar), 'body' (after the body text) or 'end' (after the closing text).
+  var images = (opts.images || []).filter(function(im) { return im && im.url; });
+  function imgHtml(list, full) {
+    return list.map(function(im) { return '<img src="' + im.url + '" alt="' + String(im.alt || '').replace(/"/g, '&quot;') + '" width="' + (full ? 560 : 480) + '" style="display:block;width:100%;max-width:100%;height:auto;border:0;' + (full ? '' : 'border-radius:4px;margin:0 0 18px;') + '">'; }).join('');
+  }
+  var topImgs = imgHtml(images.filter(function(im) { return im.at === 'top'; }), true);
+  var bodyImgs = imgHtml(images.filter(function(im) { return im.at === 'body' || !im.at; }));
+  var endImgs = imgHtml(images.filter(function(im) { return im.at === 'end'; }));
   var footerLinks = opts.footerLinks || [
     { label: 'Portal', url: PORTAL_URL },
     { label: 'Volunteer Hub', url: VOLUNTEER_HUB_URL },
@@ -28296,12 +28326,15 @@ function buildBoardNotificationEmailHtml(opts) {
     '<div style="background:#e6ded0;padding:32px 16px;font-family:Georgia,\'Times New Roman\',serif;">' +
       '<div style="max-width:560px;margin:0 auto;background:#fdfbf7;border-radius:2px;overflow:hidden;">' +
         '<div style="height:14px;background:' + gold + ';"></div>' +
+        topImgs +
         '<div style="padding:48px 40px 32px;text-align:center;">' +
           '<h1 style="margin:0 0 24px;font-size:30px;font-weight:400;color:#2a2420;">' + titleCase(headline) + '</h1>' +
           '<div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>' +
           '<div style="margin:0 0 16px;">' + subtextHtml + '</div>' +
+          bodyImgs +
           boxHtml +
           (closingHtml ? '<div style="margin:0 0 16px;">' + closingHtml + '</div>' : '') +
+          endImgs +
           buttons.map(function(b) { return '<a href="' + b.url + '" style="display:inline-block;background:' + gold + ';color:#fff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-weight:bold;font-size:15px;padding:14px 26px;border-radius:6px;margin:0 6px 8px;">' + b.text + '</a>'; }).join('') +
           (note
             ? '<div style="border-top:1px solid #e5ddcf;width:60%;margin:20px auto 16px;"></div>' +
