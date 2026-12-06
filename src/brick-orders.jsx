@@ -86,73 +86,73 @@ export function BrickOrdersView() {
   const line = '0.5px solid #e0dacd';
   const copyIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>;
   const tickIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#2e7d32" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>;
-  const statCard = (icon, n, label) => <div style={{ flex: '1 1 140px', background: '#fff', border: line, borderRadius: 14, padding: '14px 16px' }}>
-    <div style={{ color: GOLD, display: 'flex', marginBottom: 6 }}>{icon}</div>
-    <div style={{ fontSize: 24, fontWeight: 700, color: '#1f1b16', lineHeight: 1.1 }}>{n}</div>
-    <div style={{ fontSize: 12, color: '#777', marginTop: 2 }}>{label}</div>
+  const statCard = (icon, n, label) => <div style={{ flex: '1 1 0', minWidth: 90, background: '#fff', border: line, borderRadius: 10, padding: '10px 12px' }}>
+    <div style={{ color: GOLD, display: 'flex', marginBottom: 4 }}>{icon}</div>
+    <div style={{ fontSize: 19, fontWeight: 600, color: '#1f1b16', lineHeight: 1.15 }}>{n}</div>
+    <div style={{ fontSize: 11, color: '#777', marginTop: 2 }}>{label}</div>
   </div>;
-  const tab = on => ({ border: 'none', background: on ? '#efebe3' : 'transparent', color: on ? '#1f1b16' : '#666', borderRadius: 16, padding: '6px 14px', fontSize: 12.5, fontWeight: on ? 600 : 500, cursor: 'pointer', fontFamily: 'inherit' });
+  const tab = on => ({ border: 'none', background: on ? '#efebe3' : 'transparent', color: on ? '#1f1b16' : '#666', borderRadius: 14, padding: '4px 11px', fontSize: 11.5, fontWeight: on ? 600 : 500, cursor: 'pointer', fontFamily: 'inherit' });
 
-  return <div style={{ padding: '4px 0 40px', maxWidth: 'none' }}>
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-      <div style={{ flex: 1, minWidth: 220 }}>
-        <div style={{ fontSize: 26, fontWeight: 700, color: '#1f1b16', lineHeight: 1.2 }}>Brick Orders</div>
-        <div style={{ fontSize: 13, color: '#777', marginTop: 4 }}>Every brick and exactly what goes on it, for the engraver.</div>
+  return <div style={{ padding: '4px 0 40px', maxWidth: 580, margin: '0 auto' }}>
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div style={{ flex: 1, minWidth: 200 }}>
+        <div style={{ fontSize: 20, fontWeight: 700, color: '#1f1b16', lineHeight: 1.2 }}>Brick Orders</div>
+        <div style={{ fontSize: 12, color: '#777', marginTop: 3 }}>Every brick and exactly what goes on it, for the engraver.</div>
       </div>
-      <button type="button" onClick={download} disabled={!shown.length} style={{ border: '1px solid #d9c9a8', background: '#fff', color: '#1f1b16', borderRadius: 20, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}>Download (.xlsx)</button>
+      <button type="button" onClick={download} disabled={!shown.length} style={{ border: '1px solid #d9c9a8', background: '#fff', color: '#1f1b16', borderRadius: 18, padding: '6px 14px', fontSize: 12, fontWeight: 500, cursor: 'pointer', fontFamily: 'inherit' }}>Download (.xlsx)</button>
     </div>
 
-    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
-      {statCard(<svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="9" height="6" rx="1" /><rect x="13" y="4" width="9" height="6" rx="1" /><rect x="7" y="14" width="9" height="6" rx="1" /></svg>, total, 'Total bricks')}
-      {statCard(<svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="9" y1="12" x2="15" y2="12" /></svg>, total - nDone, 'To engrave')}
-      {statCard(<svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><polyline points="8 12 11 15 16 9" /></svg>, nDone, 'Fulfilled')}
+    <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
+      {statCard(<svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="9" height="6" rx="1" /><rect x="13" y="4" width="9" height="6" rx="1" /><rect x="7" y="14" width="9" height="6" rx="1" /></svg>, total, 'Total bricks')}
+      {statCard(<svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="14" height="18" rx="2" /><line x1="9" y1="8" x2="15" y2="8" /><line x1="9" y1="12" x2="15" y2="12" /></svg>, total - nDone, 'To engrave')}
+      {statCard(<svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><polyline points="8 12 11 15 16 9" /></svg>, nDone, 'Fulfilled')}
     </div>
 
-    <div style={{ height: 1, background: '#e4ded2', marginBottom: 18 }} />
+    <div style={{ height: 1, background: '#e4ded2', marginBottom: 14 }} />
     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-      <div style={{ fontSize: 19, fontWeight: 700, color: '#1f1b16' }}>Brick records</div>
-      <div style={{ fontSize: 12.5, color: '#777' }}>Newest first</div>
+      <div style={{ fontSize: 15, fontWeight: 600, color: '#1f1b16' }}>Brick records</div>
+      <div style={{ fontSize: 11.5, color: '#777' }}>Newest first</div>
     </div>
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
       {tabs.map(([k, label]) => <button key={k} type="button" style={tab(status === k)} onClick={() => setStatus(k)}>{label}</button>)}
     </div>
-    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-      <select value={src} onChange={e => setSrc(e.target.value)} aria-label="Source" style={{ flex: '0 1 220px', border: line, borderRadius: 18, padding: '8px 14px', fontSize: 13, background: '#fff', fontFamily: 'inherit' }}>
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+      <select value={src} onChange={e => setSrc(e.target.value)} aria-label="Source" style={{ flex: '1 1 100%', border: line, borderRadius: 18, padding: '6px 12px', fontSize: 12, background: '#fff', fontFamily: 'inherit' }}>
         <option value="all">All sources</option>
         {sources.map(k => <option key={k} value={k}>{k} ({counts[k]})</option>)}
       </select>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or wording" style={{ flex: '1 1 220px', border: line, borderRadius: 18, padding: '8px 14px', fontSize: 13, fontFamily: 'inherit', background: '#fff' }} />
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search name or wording" style={{ flex: '1 1 100%', border: line, borderRadius: 18, padding: '6px 12px', fontSize: 12, fontFamily: 'inherit', background: '#fff' }} />
     </div>
     {err && <div role="alert" style={{ color: '#b3261e', marginBottom: 10 }}>{err}</div>}
-    {rows === null ? <div role="status" style={{ color: '#8a7e6b' }}>Loading brick orders…</div> : shown.length === 0 ? <div style={{ color: '#8a7e6b' }}>No bricks match.</div> : <div style={{ display: 'grid', gap: 14 }}>
+    {rows === null ? <div role="status" style={{ color: '#8a7e6b' }}>Loading brick orders…</div> : shown.length === 0 ? <div style={{ color: '#8a7e6b' }}>No bricks match.</div> : <div style={{ display: 'grid', gap: 10 }}>
       {shown.map(r => {
         const done = isDone(r);
-        return <div key={r.key} style={{ background: '#fff', border: line, borderRadius: 14, padding: '14px 14px 14px' }}>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 12 }}>
+        return <div key={r.key} style={{ background: '#fff', border: line, borderRadius: 10, padding: '10px 10px 10px' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 8 }}>
             <button type="button" onClick={() => toggleDone(r)} aria-pressed={done} aria-label={done ? 'Mark as not fulfilled' : 'Mark as fulfilled'} title={done ? 'Fulfilled ' + day(fulfilled[r.key]) + ' (click to undo)' : 'Mark as fulfilled'}
-              style={{ width: 20, height: 20, borderRadius: '50%', border: '1.5px solid ' + (done ? '#2e7d32' : '#bdb3a1'), background: done ? '#e8f5e9' : '#fff', cursor: 'pointer', padding: 0, marginTop: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{done && tickIcon}</button>
+              style={{ width: 16, height: 16, borderRadius: '50%', border: '1.5px solid ' + (done ? '#2e7d32' : '#bdb3a1'), background: done ? '#e8f5e9' : '#fff', cursor: 'pointer', padding: 0, marginTop: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{done && tickIcon}</button>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: '#1f1b16' }}>{r.name}</div>
-              <div style={{ fontSize: 12.5, color: '#777', marginTop: 2 }}>{brNo[r.key]} · {day(r.when)}</div>
-              <div style={{ fontSize: 12.5, color: '#777' }}>{r.source}{r.source === 'Venue rental' && r.detail ? ' · ' + r.detail : ''}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#1f1b16' }}>{r.name}</div>
+              <div style={{ fontSize: 11.5, color: '#777', marginTop: 1 }}>{brNo[r.key]} · {day(r.when)}</div>
+              <div style={{ fontSize: 11.5, color: '#777' }}>{r.source}{r.source === 'Venue rental' && r.detail ? ' · ' + r.detail : ''}</div>
             </div>
-            <span style={{ fontSize: 11, fontWeight: 600, borderRadius: 12, padding: '3px 10px', background: done ? '#e8f5e9' : '#fde8de', color: done ? '#2e7d32' : '#b2502b', whiteSpace: 'nowrap' }}>{done ? 'Fulfilled' : 'To engrave'}</span>
+            <span style={{ fontSize: 10, fontWeight: 500, borderRadius: 10, padding: '2px 8px', background: done ? '#e8f5e9' : '#fde8de', color: done ? '#2e7d32' : '#b2502b', whiteSpace: 'nowrap' }}>{done ? 'Fulfilled' : 'To engrave'}</span>
           </div>
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 240px', background: '#f3eee5', borderRadius: 10, padding: '12px 12px 10px', position: 'relative' }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 240px', background: '#f3eee5', borderRadius: 8, padding: '10px 10px 8px', position: 'relative' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8, position: 'relative' }}>
-                <span style={{ fontSize: 11.5, letterSpacing: '.06em', textTransform: 'uppercase', color: '#6b5d4a' }}>Engraving wording</span>
+                <span style={{ fontSize: 10.5, letterSpacing: '.04em', textTransform: 'uppercase', color: '#6b5d4a' }}>Engraving wording</span>
                 {r.lines.length > 0 && <button type="button" onClick={() => copy(r)} title={copied === r.key ? 'Copied' : 'Copy wording'} aria-label="Copy wording"
                   style={{ position: 'absolute', right: 0, top: -4, border: 'none', background: 'transparent', cursor: 'pointer', color: copied === r.key ? '#2e7d32' : GOLD, padding: 4, display: 'flex' }}>{copied === r.key ? tickIcon : copyIcon}</button>}
               </div>
-              <div style={{ background: '#eadfc8', border: '1px solid #c9ad7a', borderRadius: 8, padding: '12px 10px', textAlign: 'center', fontSize: 13.5, lineHeight: 1.55, color: '#2a2620' }}>
+              <div style={{ background: '#eadfc8', border: '1px solid #c9ad7a', borderRadius: 6, padding: '10px 8px', textAlign: 'center', fontSize: 12, lineHeight: 1.55, color: '#2a2620' }}>
                 {r.lines.length ? r.lines.map((l, i) => <div key={i}>{l}</div>) : <span style={{ color: '#9a8d78' }}>No wording on file</span>}
               </div>
-              {sizeText(r) && <div style={{ textAlign: 'center', fontSize: 12, color: '#6b5d4a', marginTop: 8 }}>{sizeText(r)}</div>}
+              {sizeText(r) && <div style={{ textAlign: 'center', fontSize: 11, color: '#6b5d4a', marginTop: 6 }}>{sizeText(r)}</div>}
             </div>
-            <div style={{ flex: '1 1 140px', fontSize: 12.5, color: '#777' }}>
+            <div style={{ flex: '1 1 130px', fontSize: 11.5, color: '#777' }}>
               <div>Payment</div>
-              <div style={{ fontSize: 17, fontWeight: 700, color: '#1f1b16', margin: '2px 0 10px' }}>{r.amount == null ? 'Included' : money(r.amount)}</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#1f1b16', margin: '2px 0 8px' }}>{r.amount == null ? 'Included' : money(r.amount)}</div>
               <div>Came in on</div>
               <div style={{ color: '#2a2620', fontWeight: 500, marginTop: 2 }}>{r.form}</div>
               {done && <div style={{ marginTop: 10 }}>Fulfilled {day(fulfilled[r.key])}</div>}
