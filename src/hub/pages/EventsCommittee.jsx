@@ -741,7 +741,6 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               ['Official event name', d.officialName],
               ['Organization, group or individual', d.org],
               ['What is it?', ev.description],
-              ['Detailed event overview', d.overview],
               ['Who can come?', d.who],
               ['Date and time', when, true],
               ['Event type', ev.purpose],
@@ -758,9 +757,9 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               ['Website', ev.siteEventId && siteLive !== false ? (siteLive ? 'Live on the website' : 'Checking…') : 'Not live'],
             ];
             return (
-              <div style={{ fontSize: 13, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {rows.filter(r => r[1] || r[2]).map(r => (
-                  <div key={r[0]} style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}><strong>{r[0]}:</strong> {r[1] ? r[1] : <span style={{ color: '#b8863b', fontStyle: 'italic' }}>not filled in yet</span>}</div>
+              <div style={{ fontSize: 14, display: 'flex', flexDirection: 'column' }}>
+                {rows.filter(r => r[1] || r[2]).map((r, i) => (
+                  <div key={r[0]} style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap', padding: '9px 0', borderTop: i ? '1px solid var(--border-light)' : 'none' }}><div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 0.9, textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 2 }}>{r[0]}</div>{r[1] ? <div style={{ fontWeight: 500, color: 'var(--text)', lineHeight: 1.45 }}>{r[1]}</div> : <span style={{ color: '#b8863b', fontStyle: 'italic' }}>not filled in yet</span>}</div>
                 ))}
               </div>
             );
