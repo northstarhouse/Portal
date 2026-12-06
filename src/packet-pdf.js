@@ -32,7 +32,7 @@ function wrap(text, font, size, maxW) {
 const fmtDate = d => (d ? new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '');
 
 function answerFor(f, data, hr) {
-  if (f.type === 'form') return data['doc_' + f.k] ? 'Filled out (attached after this summary)' : data['skip_' + f.k] ? 'Says already turned in' : '-';
+  if (f.type === 'form') return data['skip_' + f.k] ? 'Says already turned in' : data['doc_' + f.k] ? 'Filled out (attached after this summary)' : '-';
   if (f.type === 'pending') return hr && hr.supervisor_sig ? hr.supervisor_sig + '   ' + fmtDate(hr.supervisor_date) : 'Not yet signed';
   const v = data[f.k];
   if (f.type === 'check') return v ? 'Yes' : 'No';
