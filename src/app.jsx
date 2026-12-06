@@ -18951,6 +18951,7 @@ function AdminView({ navigate }) {
   var [uploadingMail, setUploadingMail] = useState(false);
   var [mailUploadResult, setMailUploadResult] = useState(null);
   var [formsUnread, setFormsUnread] = useState(0);
+  var [toolSearch, setToolSearch] = useState('');
   var mailFileInputRef = React.useRef(null);
 
   useEffect(function() {
@@ -19082,14 +19083,37 @@ function AdminView({ navigate }) {
       { label: 'Archives', url: formItem('Archives').url, icon: formItem('Archives').icon },
     ] },
   ];
+  // Search: filters the tool cards by name (a section title also matches, and shows its whole section).
+  var q = toolSearch.trim().toLowerCase();
+  var visibleSections = SECTIONS.map(function(sec) {
+    var items = sec.items.filter(Boolean).filter(function(t) { return !(t.financeOnly && !nshFinanceOK()) && !(t.haleyOnly && !nshIsHaley()); });
+    if (q && sec.title.toLowerCase().indexOf(q) === -1) items = items.filter(function(t) { return t.label.toLowerCase().indexOf(q) !== -1; });
+    return { title: sec.title, items: items };
+  }).filter(function(sec) { return sec.items.length > 0; });
+  var onlyMatch = q && visibleSections.length === 1 && visibleSections[0].items.length === 1 ? visibleSections[0].items[0] : null;
+  function openOnlyMatch() {
+    if (!onlyMatch) return;
+    if (onlyMatch.view) navigate(onlyMatch.view);
+    else if (onlyMatch.url) window.open(onlyMatch.url, '_blank', 'noopener');
+  }
   return (
     <div>
-      {SECTIONS.map(function(sec) {
+      <div style={{ position: 'relative', marginBottom: 22, maxWidth: 420 }}>
+        <span style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: '#aaa', pointerEvents: 'none', display: 'flex' }}>
+          <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+        <input type="text" value={toolSearch} placeholder="Search the admin area..." onChange={function(e) { setToolSearch(e.target.value); }}
+          onKeyDown={function(e) { if (e.key === 'Enter') openOnlyMatch(); else if (e.key === 'Escape') setToolSearch(''); }}
+          style={{ width: '100%', padding: '9px 32px 9px 32px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, background: '#fff', boxSizing: 'border-box', outline: 'none' }} />
+        {toolSearch && <button onClick={function() { setToolSearch(''); }} aria-label="Clear search" style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', fontSize: 16, lineHeight: 1, padding: 2 }}>{'×'}</button>}
+      </div>
+      {q && !visibleSections.length && <div style={{ color: '#888', fontSize: 13, padding: '8px 2px' }}>Nothing in the admin area matches "{toolSearch.trim()}".</div>}
+      {visibleSections.map(function(sec) {
         return (
           <div key={sec.title}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 14 }}>{sec.title}</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 28 }}>
-              {sec.items.filter(Boolean).filter(function(t) { return !(t.financeOnly && !nshFinanceOK()) && !(t.haleyOnly && !nshIsHaley()); }).map(function(tool) {
+              {sec.items.map(function(tool) {
                 return <AdminToolCard key={tool.label} tool={tool} icon={tool.icon} navigate={navigate} />;
               })}
             </div>
@@ -19240,8 +19264,16 @@ function AcknowledgmentsQueueView({ navigate }) {
     Promise.all([
       fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=not.is.null&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
       fetch(SUPABASE_URL+'/rest/v1/donors?select=id,formal_name,mailing_address_line1,mailing_city,mailing_state,mailing_zip,address',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
+      // Gifts that were never given an acknowledgment type (website donations, bricks, checks) still need thanking, so they belong here too.
+      fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=is.null&acknowledged=eq.false&amount=gt.0&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
     ]).then(function(results){
-      var dons=Array.isArray(results[0])?results[0]:[];
+      var typed=Array.isArray(results[0])?results[0]:[];
+      var untyped=(Array.isArray(results[2])?results[2]:[]).map(function(d){
+        var m=DONATION_TYPE_TO_ACK_TYPES[d.type]||[];
+        var guess=m.length===1?m[0]:d.type==='Donation'?'General Donation':'';
+        return Object.assign({},d,{_guessType:guess});
+      });
+      var dons=typed.concat(untyped).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
       var donorRows=Array.isArray(results[1])?results[1]:[];
       var donorById={};
       donorRows.forEach(function(d){donorById[d.id]=d;});
@@ -19289,7 +19321,9 @@ function AcknowledgmentsQueueView({ navigate }) {
   }
 
   function generateSelected(){
-    var targets=selectedRows.filter(function(r){return r.donor;});
+    var targets=selectedRows.filter(function(r){return r.donor&&(r.acknowledgment_type||r._guessType);});
+    var noType=selectedRows.filter(function(r){return !r.acknowledgment_type&&!r._guessType;}).length;
+    if(noType)window.alert(noType+' selected gift(s) have no acknowledgment type yet (for example Tribute: memorial or honorary?). Open the donor, pick the type, then come back. They were skipped.');
     if(targets.length===0)return;
     if(!window.confirm('Generate letters/envelopes for '+targets.length+' selected contribution(s)? Existing documents (if any) will be replaced.'))return;
     setGenerating(true);setGenSummary(null);
@@ -19303,8 +19337,10 @@ function AcknowledgmentsQueueView({ navigate }) {
       }
       var r=targets[i];
       setGenProgress({i:i+1,total:targets.length,name:r.donor.formal_name});
-      fetch(SUPABASE_URL+'/functions/v1/generate-acknowledgment',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
-        body:JSON.stringify({donationId:r.id,overrides:{}})})
+      // a gift with no type yet gets the usual one for its kind saved first, so the letter template can be chosen
+      var typeSaved=r.acknowledgment_type?Promise.resolve():fetch(SUPABASE_URL+'/rest/v1/donations?id=eq.'+r.id,{method:'PATCH',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({acknowledgment_type:r._guessType,acknowledgment_status:'ready_to_generate'})});
+      typeSaved.then(function(){return fetch(SUPABASE_URL+'/functions/v1/generate-acknowledgment',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({donationId:r.id,overrides:{}})});})
         .then(function(res){return res.json();}).then(function(data){
           if(data.success)ok++;else fail++;
           next(i+1);
@@ -19416,7 +19452,7 @@ function AcknowledgmentsQueueView({ navigate }) {
                   <tr key={r.id} style={{borderTop:'0.5px solid #f0ebe2',background:'#fff'}}>
                     <td style={{padding:'8px 10px'}}><input type="checkbox" checked={!!selectedIds[r.id]} onChange={function(){toggleOne(r.id);}} /></td>
                     <td style={{padding:'8px 10px',fontWeight:500}}>{r.donor?r.donor.formal_name:'Unknown donor'}</td>
-                    <td style={{padding:'8px 10px'}}>{r.acknowledgment_type}</td>
+                    <td style={{padding:'8px 10px'}}>{r.acknowledgment_type||(r._guessType?<span style={{color:'#888'}} title="Not set yet; this is saved when you generate">{r._guessType}</span>:<span style={{color:'#c0392b'}}>Set type ({r.type||'?'})</span>)}</td>
                     <td style={{padding:'8px 10px'}}>{fmtAmt(r.amount)}</td>
                     <td style={{padding:'8px 10px',color:'#888'}}>{fmtDate(r.date)}</td>
                     <td style={{padding:'8px 10px'}}><span style={{fontSize:11,padding:'2px 7px',borderRadius:20,fontWeight:500,...(ACK_STATUS_PILLS[r.acknowledgment_status]||{background:'#f3f4f6',color:'#6b7280'})}}>{ACK_STATUS_LABELS[r.acknowledgment_status]||r.acknowledgment_status}</span></td>

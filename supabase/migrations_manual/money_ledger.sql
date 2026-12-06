@@ -46,8 +46,8 @@ create or replace view public.money_ledger_base with (security_invoker = true) a
   where coalesce(d.amount, 0) > 0
   union all
   -- event tickets sold on the website (after PayPal's fee)
-  select 'ticket_orders', o.id::text, (o.created_at at time zone 'America/Los_Angeles')::date, 'in', coalesce(o.net_amount, o.amount)::numeric, null, 'events', null, 'paypal',
-         o.buyer_name, 'Tickets x' || coalesce(o.quantity, 1), o.event_title, null
+  select 'ticket_orders', o.id::text, (o.created_at at time zone 'America/Los_Angeles')::date, 'in', coalesce(o.net_amount, o.amount)::numeric, null, case when o.event_title ilike '%brick%' then 'brick' else 'events' end, null, 'paypal',
+         o.buyer_name, case when o.event_title ilike '%brick%' then 'Brick x' else 'Tickets x' end || coalesce(o.quantity, 1), o.event_title, null
   from public.ticket_orders o where o.kind = 'paid' and o.status = 'completed'
   union all
   -- other event earnings logged by hand (not the automatic website tickets line)
