@@ -127,7 +127,7 @@ export async function buildPacketPdf({ p, letterBytes, formDocs, scriptFontBytes
       const valLines = isCheck ? [''] : wrap(safe(answerFor(f, data, hr)), valFont, valSize, 232);
       const rowH = Math.max(labelLines.length * 11, valLines.length * (valSize + 2)) + 8;
       need(rowH);
-      const linked = f.link && f.type !== 'check';
+      const linked = f.link && f.type !== 'check' && f.type !== 'form';
       labelLines.forEach((ln, i) => {
         const ly = y - 9 - i * 11;
         page.drawText(ln, { x: M, y: ly, size: 9, font: linked ? bold : reg, color: linked ? GOLD : MUTED });
