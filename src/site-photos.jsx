@@ -173,9 +173,9 @@ function PageDetail({ page, onBack, supabaseUrl, supabaseKey, onCount }) {
       {map === null && <div style={{ color: '#999', fontSize: 13 }}>Loading sections…</div>}
       {map && !map.sections.length && <div style={{ color: '#999', fontSize: 13 }}>No sections found on this page.</div>}
 
-      {SLIDESHOW_PAGES.indexOf(page.path) !== -1 && (
-        <SlideshowPanel page={page} supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} onChanged={() => { setReload((n) => n + 1); load(); }} />
-      )}
+      {(map && map.slideshows && map.slideshows.length ? map.slideshows : SLIDESHOW_PAGES.indexOf(page.path) !== -1 ? [{ part: '', label: 'Slideshow', hint: 'The scrolling photo strip under the Host Your Event buttons.', min: 1 }] : []).map((sh) => (
+        <SlideshowPanel key={sh.part || 'main'} page={page} show={sh} supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} onChanged={() => { setReload((n) => n + 1); load(); }} />
+      ))}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {(map ? map.sections : []).map((s, i) => (
@@ -232,7 +232,9 @@ function PageDetail({ page, onBack, supabaseUrl, supabaseKey, onCount }) {
 // adding, removing or replacing a photo elsewhere never changes it (website side: siteImagesAdmin.js "slideshow-*").
 const SLIDESHOW_PAGES = ['/womens-history-month'];
 
-function SlideshowPanel({ page, supabaseUrl, supabaseKey, onChanged }) {
+function SlideshowPanel({ page, show, supabaseUrl, supabaseKey, onChanged }) {
+  const part = (show && show.part) || undefined;
+  const min = show && show.min != null ? show.min : 1;
   const [images, setImages] = React.useState(null);
   const [picking, setPicking] = React.useState(false);
   const [busy, setBusy] = React.useState('');
@@ -240,18 +242,18 @@ function SlideshowPanel({ page, supabaseUrl, supabaseKey, onChanged }) {
   const [ok, setOk] = React.useState('');
   const run = React.useCallback(async (body, done) => {
     setErr(''); setOk(''); setBusy('Saving…');
-    try { const o = await siteApi({ path: page.path, ...body }); setImages(o.images || []); if (done) setOk(done); if (body.action !== 'slideshow-list') onChanged(); }
+    try { const o = await siteApi({ path: page.path, part, ...body }); setImages(o.images || []); if (done) setOk(done); if (body.action !== 'slideshow-list') onChanged(); }
     catch (e) { setErr(e.message); }
     setBusy('');
-  }, [page.path]);
+  }, [page.path, part]);
   React.useEffect(() => { run({ action: 'slideshow-list' }); }, [run]);
 
   return (
     <div style={{ ...card, padding: '14px 16px', marginBottom: 14, borderColor: GOLD }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div>
-          <div style={{ fontSize: 15, fontWeight: 700, color: GOLD, fontFamily: "'Cardo', serif" }}>Slideshow</div>
-          <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>The scrolling photo strip under the Host Your Event buttons. Separate from the other photos on this page.</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: GOLD, fontFamily: "'Cardo', serif" }}>{(show && show.label) || 'Slideshow'}{images ? ' · ' + images.length + (images.length === 1 ? ' photo' : ' photos') : ''}</div>
+          <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>{(show && show.hint) || 'The scrolling photo strip under the Host Your Event buttons.'} Separate from the other photos on this page.</div>
         </div>
         <button onClick={() => setPicking(true)} disabled={!!busy} style={btn(true)}>+ Add photo</button>
       </div>
@@ -263,13 +265,17 @@ function SlideshowPanel({ page, supabaseUrl, supabaseKey, onChanged }) {
           {images.map((im, i) => (
             <div key={i + im.src} style={{ width: 130, border: '0.5px solid #e0d8cc', borderRadius: 8, overflow: 'hidden', background: '#fdfcfb' }}>
               <img src={sized(im.src, 'w=260,fit=scale-down,q=70')} alt={im.alt || ''} style={{ width: 130, height: 100, objectFit: 'cover', display: 'block' }} />
-              <div style={{ padding: 6 }}>
-                <button disabled={!!busy || images.length <= 1} onClick={() => { if (window.confirm('Remove this photo from the slideshow? It stays in the Media Library.')) run({ action: 'slideshow-remove', index: i }, 'Removed. The slideshow updates on the website within a few seconds.'); }}
-                  style={{ ...smallBtn(false), width: '100%', flex: 'none' }}>Remove</button>
+              <div style={{ padding: 6, display: 'flex', gap: 4 }}>
+                <button disabled={!!busy || i === 0} title="Move earlier" onClick={() => run({ action: 'slideshow-move', index: i, to: i - 1 }, 'Moved. The slideshow updates on the website within a few seconds.')}
+                  style={{ ...smallBtn(false), flex: 'none', padding: '4px 7px' }}>‹</button>
+                <button disabled={!!busy || images.length <= min} onClick={() => { if (window.confirm('Remove this photo from the slideshow? It stays in the Media Library.')) run({ action: 'slideshow-remove', index: i }, 'Removed. The slideshow updates on the website within a few seconds.'); }}
+                  style={{ ...smallBtn(false), flex: 1 }}>Remove</button>
+                <button disabled={!!busy || i === images.length - 1} title="Move later" onClick={() => run({ action: 'slideshow-move', index: i, to: i + 1 }, 'Moved. The slideshow updates on the website within a few seconds.')}
+                  style={{ ...smallBtn(false), flex: 'none', padding: '4px 7px' }}>›</button>
               </div>
             </div>
           ))}
-          {!images.length && <div style={{ color: '#bbb', fontSize: 13 }}>No photos yet.</div>}
+          {!images.length && <div style={{ color: '#bbb', fontSize: 13 }}>No photos yet{min === 0 ? ' — the website shows a text card for this one until you add some.' : '.'}</div>}
         </div>
       )}
       {picking && (
