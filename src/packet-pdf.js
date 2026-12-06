@@ -29,13 +29,15 @@ function wrap(text, font, size, maxW) {
   return out.length ? out : [''];
 }
 
-const fmtDate = d => (d ? new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '');
+const dayOf = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d); };
+const fmtDate = d => (d ? dayOf(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '');
 
 function answerFor(f, data, hr) {
   if (f.type === 'form') return data['skip_' + f.k] ? 'Marked as already turned in' : data['doc_' + f.k] ? 'Filled out (attached after this summary)' : '-';
   if (f.type === 'pending') return hr && hr.supervisor_sig ? hr.supervisor_sig + '   ' + fmtDate(hr.supervisor_date) : 'Not yet signed';
   const v = data[f.k];
   if (f.type === 'check') return v ? 'Yes' : 'No';
+  if (f.type === 'date' && v) return fmtDate(v);
   return String(v || '').trim() || '-';
 }
 
@@ -121,15 +123,17 @@ export async function buildPacketPdf({ p, letterBytes, formDocs, scriptFontBytes
         return;
       }
       const labelLines = wrap(safe(f.label), reg, 9, 250);
-      const isSig = f.type === 'sig' || f.type === 'initials' || (f.type === 'pending' && hr.supervisor_sig);
-      const valFont = isSig ? script : reg, valSize = isSig ? 24 : 10;
+      const isSig = f.type === 'sig' || f.type === 'initials' || f.type === 'date' || (f.type === 'pending' && hr.supervisor_sig);
+      const valFont = isSig ? script : reg, valSize = !isSig ? 10 : f.type === 'initials' ? 15 : f.type === 'date' ? 16 : 20;
       const isCheck = f.type === 'check';
       const valLines = isCheck ? [''] : wrap(safe(answerFor(f, data, hr)), valFont, valSize, 232);
-      const rowH = Math.max(labelLines.length * 11, valLines.length * (valSize + 2)) + 8;
+      const rowH = Math.max(labelLines.length * 11, valLines.length * (valSize + 2)) + (isSig ? 12 : 8);
+      // cursive rows are centered on the row so the writing sits level with its label and between the rules
+      const centered = isSig && valLines.length === 1 && labelLines.length === 1, cy = y - (rowH - 3) / 2;
       need(rowH);
       const linked = f.link && f.type !== 'check' && f.type !== 'form';
       labelLines.forEach((ln, i) => {
-        const ly = y - 9 - i * 11;
+        const ly = centered ? cy - 3 : y - 9 - i * 11;
         page.drawText(ln, { x: M, y: ly, size: 9, font: linked ? bold : reg, color: linked ? GOLD : MUTED });
         if (linked) {
           const lw = (linked ? bold : reg).widthOfTextAtSize(ln, 9);
@@ -149,7 +153,7 @@ export async function buildPacketPdf({ p, letterBytes, formDocs, scriptFontBytes
       }
       valLines.forEach((ln, i) => {
         const wd = valFont.widthOfTextAtSize(ln, valSize);
-        page.drawText(ln, { x: RIGHT - wd, y: y - 9 - i * (valSize + 2), size: valSize, font: valFont, color: INK });
+        page.drawText(ln, { x: RIGHT - wd, y: centered ? cy - valSize * 0.3 : y - 9 - i * (valSize + 2), size: valSize, font: valFont, color: INK });
       });
       y -= rowH;
       page.drawLine({ start: { x: M, y: y + 3 }, end: { x: RIGHT, y: y + 3 }, thickness: 0.4, color: RULE });

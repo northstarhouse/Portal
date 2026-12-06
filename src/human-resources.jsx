@@ -17,7 +17,8 @@ const hrReq = async (path, opts) => {
   return d;
 };
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const fmt = d => d ? new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
+const dayOf = d => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d); };
+const fmt = d => d ? dayOf(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
 const card = { background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, padding: 20, boxShadow: '0 1px 3px rgba(60,45,20,0.04)', marginBottom: 16 };
 const label = { fontSize: 11, fontWeight: 700, color: GOLD, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8 };
 
@@ -26,6 +27,7 @@ function answerText(f, data, hr) {
   if (f.type === 'form') return data['skip_' + f.k] ? 'Marked as already turned in. Please confirm.' : data['doc_' + f.k] ? 'Filled out (see Filled forms)' : '\u2014';
   const v = data[f.k];
   if (f.type === 'check') return v ? 'Yes' : 'No';
+  if (f.type === 'date' && v) return fmt(v);
   if (f.k === 'dd_account' && v) return v;
   return String(v || '').trim() || '—';
 }
@@ -33,7 +35,7 @@ function answerText(f, data, hr) {
 function printPacket(p) {
   const d = p.data || {};
   const sections = PACKET_SECTIONS.map(s => '<h3>' + esc(s.title) + '</h3><table>' + s.fields.map(f =>
-    (f.type === 'check' ? '<tr><td colspan="2">' + (d[f.k] ? '&#9745;' : '&#9744;') + ' ' + esc(f.label) + '</td></tr>' : '<tr><td class="k">' + esc(f.label) + '</td><td' + (f.type === 'sig' || f.type === 'initials' || (f.type === 'pending' && (p.hr_received || {}).supervisor_sig) ? ' class="sig"' : '') + '>' + (f.type === 'check' ? (d[f.k] ? 'Yes &#9745;' : 'No &#9744;') : esc(answerText(f, d, p.hr_received || {}))) + '</td></tr>')).join('') + '</table>').join('');
+    (f.type === 'check' ? '<tr><td colspan="2">' + (d[f.k] ? '&#9745;' : '&#9744;') + ' ' + esc(f.label) + '</td></tr>' : '<tr><td class="k">' + esc(f.label) + '</td><td' + (f.type === 'sig' || f.type === 'initials' || f.type === 'date' || (f.type === 'pending' && (p.hr_received || {}).supervisor_sig) ? ' class="sig"' : '') + '>' + (f.type === 'check' ? (d[f.k] ? 'Yes &#9745;' : 'No &#9744;') : esc(answerText(f, d, p.hr_received || {}))) + '</td></tr>')).join('') + '</table>').join('');
   const w = window.open('', '_blank');
   if (!w) { alert('Allow pop-ups to print the packet.'); return; }
   w.document.write('<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet"><title>Onboarding Packet - ' + esc(p.person_name) + '</title><style>' +
@@ -307,7 +309,7 @@ function PacketDetail({ p, onBack, onChanged }) {
         <span>{f.label}</span>
       </div> : <div key={f.k} style={{ display: 'flex', gap: 12, padding: '6px 0', borderBottom: '0.5px solid #f0ece6', fontSize: 13 }}>
         <div style={{ flex: '0 0 46%', color: '#8a7e6b' }}>{f.label}</div>
-        <div style={{ flex: 1, textAlign: 'right', color: '#2c2418', wordBreak: 'break-word', ...(f.type === 'sig' || f.type === 'initials' || (f.type === 'pending' && hr.supervisor_sig) ? { fontFamily: "'Great Vibes', 'Brush Script MT', cursive", fontSize: 28, lineHeight: 1.2 } : {}) }}>{f.type === 'form' && d['doc_' + f.k] && !d['skip_' + f.k] ? <button disabled={!!fv.busy} onClick={() => fv.open(f)} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '5px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{fv.busy === f.k ? 'Opening\u2026' : 'View'}</button> : f.type === 'check' ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span>{d[f.k] ? 'Yes' : 'No'}</span><span style={{ display: 'inline-block', width: 17, height: 17, boxSizing: 'border-box', border: '1.5px solid ' + GOLD, borderRadius: 3, textAlign: 'center', lineHeight: '14px', fontSize: 14, fontWeight: 700, color: GOLD, background: d[f.k] ? '#f7f2e8' : '#fff', verticalAlign: 'middle' }}>{d[f.k] ? '✓' : ''}</span></span> : answerText(f, d, hr)}</div>
+        <div style={{ flex: 1, textAlign: 'right', color: '#2c2418', wordBreak: 'break-word', ...(f.type === 'sig' || f.type === 'initials' || f.type === 'date' || (f.type === 'pending' && hr.supervisor_sig) ? { fontFamily: "'Great Vibes', 'Brush Script MT', cursive", fontSize: f.type === 'initials' || f.type === 'date' ? 22 : 28, lineHeight: 1.2 } : {}) }}>{f.type === 'form' && d['doc_' + f.k] && !d['skip_' + f.k] ? <button disabled={!!fv.busy} onClick={() => fv.open(f)} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '5px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{fv.busy === f.k ? 'Opening\u2026' : 'View'}</button> : f.type === 'check' ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><span>{d[f.k] ? 'Yes' : 'No'}</span><span style={{ display: 'inline-block', width: 17, height: 17, boxSizing: 'border-box', border: '1.5px solid ' + GOLD, borderRadius: 3, textAlign: 'center', lineHeight: '14px', fontSize: 14, fontWeight: 700, color: GOLD, background: d[f.k] ? '#f7f2e8' : '#fff', verticalAlign: 'middle' }}>{d[f.k] ? '✓' : ''}</span></span> : answerText(f, d, hr)}</div>
       </div>)}
     </div>)}
   </div>;
