@@ -32,7 +32,7 @@ function wrap(text, font, size, maxW) {
 const fmtDate = d => (d ? new Date(d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '');
 
 function answerFor(f, data, hr) {
-  if (f.type === 'form') return data['skip_' + f.k] ? 'Says already turned in' : data['doc_' + f.k] ? 'Filled out (attached after this summary)' : '-';
+  if (f.type === 'form') return data['skip_' + f.k] ? 'Marked as already turned in' : data['doc_' + f.k] ? 'Filled out (attached after this summary)' : '-';
   if (f.type === 'pending') return hr && hr.supervisor_sig ? hr.supervisor_sig + '   ' + fmtDate(hr.supervisor_date) : 'Not yet signed';
   const v = data[f.k];
   if (f.type === 'check') return v ? 'Yes' : 'No';
@@ -121,7 +121,7 @@ export async function buildPacketPdf({ p, letterBytes, formDocs, scriptFontBytes
         return;
       }
       const labelLines = wrap(safe(f.label), reg, 9, 250);
-      const isSig = f.type === 'sig' || (f.type === 'pending' && hr.supervisor_sig);
+      const isSig = f.type === 'sig' || f.type === 'initials' || (f.type === 'pending' && hr.supervisor_sig);
       const valFont = isSig ? script : reg, valSize = isSig ? 24 : 10;
       const isCheck = f.type === 'check';
       const valLines = isCheck ? [''] : wrap(safe(answerFor(f, data, hr)), valFont, valSize, 232);
