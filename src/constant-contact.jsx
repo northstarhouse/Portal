@@ -96,7 +96,7 @@ export function ConstantContactView() {
   return <div style={{ maxWidth: 820, paddingBottom: 40 }}>
     <div style={{ borderBottom: '1.5px solid ' + GOLD, paddingBottom: 14, marginBottom: 20 }}>
       <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, textTransform: 'uppercase', letterSpacing: 2 }}>Email sign-ups</div>
-      <div style={{ fontSize: 26, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", marginTop: 2 }}>Constant Contact</div>
+      <div style={{ fontSize: 26, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", marginTop: 2 }}>Newsletter Signups</div>
       <div style={{ fontSize: 13, color: '#8a7e6b', marginTop: 4 }}>New Newsletter Sign Up and Volunteer Sign Up submissions are added to Constant Contact automatically.</div>
     </div>
     {err && <div role="alert" style={{ color: '#b3261e', background: '#fce4e4', borderRadius: 9, padding: '10px 12px', fontSize: 13, marginBottom: 14 }}>{err}</div>}

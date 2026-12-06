@@ -230,6 +230,8 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
     }
     api('get', { id: row.id }).then((o) => { setPost(withLists(o.post)); setEditorKey((k) => k + 1); }).catch((e) => setMsg({ ok: false, text: e.message }));
   }
+  // The Admin "Add Blog Post" shortcut leaves a note so this page opens straight on a new, empty post.
+  React.useEffect(() => { try { if (sessionStorage.getItem("nsh_blog_new") === "1") { sessionStorage.removeItem("nsh_blog_new"); openPost(null); } } catch (_e) { /* storage unavailable */ } }, []);
 
   function run(cmd, val) {
     if (htmlMode) return;
