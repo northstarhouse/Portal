@@ -19846,6 +19846,8 @@ function VolEmailListsView({ navigate }) {
       }).then(function(r) { return r.json(); }).then(function(data) { setAllLogs(Array.isArray(data) ? data : []); }).catch(function() { setAllLogs([]); });
     }
   }
+  var [selTags, setSelTags] = useS({});
+  var [groupQ, setGroupQ] = useS('');
   var [activeOnly, setActiveOnly] = useS(true);
   var [expandedTeams, setExpandedTeams] = useS({});
   var [copied, setCopied] = useS(null);
@@ -20155,41 +20157,35 @@ function VolEmailListsView({ navigate }) {
     document.execCommand(cmd, false, val || null);
   }
 
+  var circleBtn = function(on, onClick, label) {
+    return <button type="button" aria-label={label} aria-pressed={on} onClick={onClick} style={{ width: 24, height: 24, borderRadius: '50%', border: on ? 'none' : '1.5px solid #cfc6b6', background: on ? gold : '#fff', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      {on && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+    </button>;
+  };
+  var rowGrid = { display: 'grid', gridTemplateColumns: '28px 1fr 110px 90px', alignItems: 'center', gap: 12, padding: '0 4px' };
   function renderGroupCard(g, colorFn, editable) {
     var withEmail = g.members.filter(function(v) { return v['Email'] && v['Email'].trim(); });
     var noEmail = g.members.filter(function(v) { return !v['Email'] || !v['Email'].trim(); });
     var isOpen = !!expandedTeams[g.tag];
     var isEditing = editable && editingTag === g.tag;
-    var tc = colorFn(g.tag);
+    var btnS = { display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 13px', fontSize: 12, fontWeight: 600, border: '1px solid #e0d8cc', borderRadius: 999, background: '#fff', color: gold, cursor: 'pointer' };
     return (
-      <div key={g.tag} style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, overflow: 'hidden' }}>
-        {/* Group header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', background: '#fdfcfb', borderBottom: (isOpen || isEditing) ? '0.5px solid #f0ece6' : 'none' }}>
-          <button onClick={function() { toggleTeam(g.tag); }} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: 0 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>{g.tag}</span>
-            <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: tc.bg, color: tc.color }}>
-              {withEmail.length}{withEmail.length !== g.members.length ? '/' + g.members.length : ''} with email
-            </span>
-            {noEmail.length > 0 && <span style={{ fontSize: 10, color: '#b45309' }}>⚠ {noEmail.length} no email</span>}
-            <span style={{ marginLeft: 'auto', fontSize: 12, color: '#ccc' }}>{isOpen ? '▲' : '▼'}</span>
+      <div key={g.tag} style={{ borderTop: '1px solid #f0ece6' }}>
+        <div style={Object.assign({}, rowGrid, { minHeight: 44, background: selTags[g.tag] ? '#faf6ef' : 'transparent' })}>
+          {circleBtn(!!selTags[g.tag], function() { setSelTags(function(p) { var n = Object.assign({}, p); if (n[g.tag]) delete n[g.tag]; else n[g.tag] = true; return n; }); }, 'Select ' + g.tag)}
+          <button onClick={function() { toggleTeam(g.tag); }} style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', padding: '12px 0', fontSize: 15, fontWeight: 700, color: '#1f1b16', display: 'flex', alignItems: 'center', gap: 8 }}>
+            {g.tag}<span style={{ fontSize: 11, color: '#c4b9a6', fontWeight: 400 }}>{isOpen ? '\u25B2' : '\u25BC'}</span>
           </button>
-          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-            {editable && (
-              <button onClick={function() { isEditing ? setEditingTag(null) : startEditGroup(g.tag); }} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 11, border: '0.5px solid #e0d8cc', borderRadius: 7, background: isEditing ? '#f0ece6' : '#fff', color: '#666', cursor: 'pointer' }}>
-                {isEditing ? 'Cancel edit' : '✎ Edit list'}
-              </button>
-            )}
-            <button onClick={function() { copyEmails(g.members, g.tag); }} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 11, border: '0.5px solid #e0d8cc', borderRadius: 7, background: '#fff', color: copied === g.tag ? '#2e7d32' : '#666', cursor: 'pointer' }}>
-              {copied === g.tag ? '✓ Copied' : '⧉ Copy emails'}
-            </button>
-            <button onClick={function() { downloadEmailsCsv(g.members, g.tag.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-emails.csv'); }} title="Download CSV" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '5px 8px', border: '0.5px solid #e0d8cc', borderRadius: 7, background: '#fff', color: '#666', cursor: 'pointer' }}>
-              <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            </button>
-            <button onClick={function() { openTemplateModalForGroup(g.tag, g.members); }} disabled={withEmail.length === 0} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 11, border: 'none', borderRadius: 7, background: gold, color: '#fff', fontWeight: 600, cursor: withEmail.length === 0 ? 'not-allowed' : 'pointer', opacity: withEmail.length === 0 ? 0.4 : 1 }}>
-              ✉ Email group
-            </button>
-          </div>
+          <div style={{ textAlign: 'right', fontSize: 15, color: '#2a2620' }}>{withEmail.length}</div>
+          <div style={{ textAlign: 'right', fontSize: 14, color: noEmail.length ? '#a8501c' : '#b5ab9a' }}>{noEmail.length ? <span>{'\u24D8 ' + noEmail.length}</span> : '\u2014'}</div>
         </div>
+        {(isOpen || isEditing) && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', padding: '2px 4px 12px 44px' }}>
+          {editable && <button onClick={function() { isEditing ? setEditingTag(null) : startEditGroup(g.tag); }} style={btnS}>{isEditing ? 'Cancel edit' : '\u270E Edit list'}</button>}
+          <button onClick={function() { copyEmails(g.members, g.tag); }} style={btnS}>{copied === g.tag ? '\u2713 Copied' : 'Copy emails'}</button>
+          <button onClick={function() { downloadEmailsCsv(g.members, g.tag.replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-emails.csv'); }} style={btnS}>Download CSV</button>
+          <button onClick={function() { openTemplateModalForGroup(g.tag, g.members); }} disabled={withEmail.length === 0} style={Object.assign({}, btnS, { background: gold, color: '#fff', border: '1px solid ' + gold, opacity: withEmail.length === 0 ? 0.5 : 1 })}>Email group</button>
+        </div>}
+        <div>
         {/* Edit panel */}
         {isEditing && (
           <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -20255,6 +20251,7 @@ function VolEmailListsView({ navigate }) {
             })}
           </div>
         )}
+        </div>
       </div>
     );
   }
@@ -20611,76 +20608,89 @@ function VolEmailListsView({ navigate }) {
         );
       })()}
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap', rowGap: 10 }}>
-        <div>
-          <div style={{ fontSize: 18, fontWeight: 600, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>Volunteer Email Lists</div>
-          <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>Auto-populated from volunteer database · click a group to expand</div>
+      <div style={{ background: '#fff', border: '1px solid #e8e0d5', borderRadius: 18, padding: '24px 28px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 260 }}>
+          <div style={{ fontSize: 26, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', serif" }}>Volunteer Communications</div>
+          <div style={{ fontSize: 14, color: '#7a7266', marginTop: 8 }}>Manage recipients, send updates and track communications.</div>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 12 }}>
+            {[['Update Info Reminder', openUpdateInfoModal], [copied === '__all_active__' ? '\u2713 Copied' : 'Copy all active emails', function() { copyEmails((volunteers || []).filter(isActive), '__all_active__'); }], ['Download CSV', function() { downloadEmailsCsv((volunteers || []).filter(isActive), 'active-volunteer-emails.csv'); }]].map(function(a) {
+              return <button key={a[0]} onClick={a[1]} disabled={!volunteers} style={{ background: 'none', border: 'none', padding: 0, fontSize: 13, fontWeight: 600, color: gold, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>{a[0]}</button>;
+            })}
+          </div>
         </div>
-        <button onClick={openTemplateModal} disabled={!volunteers} style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12, fontWeight: 600, border: 'none', borderRadius: 8, background: gold, color: '#fff', cursor: volunteers ? 'pointer' : 'not-allowed', opacity: volunteers ? 1 : 0.5 }}>
-          ✉ Template Email
+        <button onClick={openTemplateModal} disabled={!volunteers} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '16px 24px', fontSize: 17, fontWeight: 700, border: 'none', borderRadius: 14, background: gold, color: '#fff', cursor: 'pointer' }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /><path d="M19 16v6" /><path d="M16 19h6" /></svg>
+          Compose email
         </button>
-        <button onClick={openUpdateInfoModal} disabled={!volunteers} title="Personalized email to every active volunteer showing their info on file, with a link to update it" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12, fontWeight: 600, border: '1px solid ' + gold, borderRadius: 8, background: '#fff', color: gold, cursor: volunteers ? 'pointer' : 'not-allowed', opacity: volunteers ? 1 : 0.5 }}>
-          Update Info Reminder
-        </button>
-        <button onClick={function() { copyEmails((volunteers || []).filter(isActive), '__all_active__'); }} disabled={!volunteers} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12, fontWeight: 500, border: '0.5px solid #e0d8cc', borderRadius: 8, background: '#fff', color: '#666', cursor: volunteers ? 'pointer' : 'not-allowed', opacity: volunteers ? 1 : 0.5 }}>
-          {copied === '__all_active__' ? '✓ Copied' : '⧉ Copy All Active Volunteer Emails'}
-        </button>
-        <button onClick={function() { downloadEmailsCsv((volunteers || []).filter(isActive), 'active-volunteer-emails.csv'); }} disabled={!volunteers} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', fontSize: 12, fontWeight: 500, border: '0.5px solid #e0d8cc', borderRadius: 8, background: '#fff', color: '#666', cursor: volunteers ? 'pointer' : 'not-allowed', opacity: volunteers ? 1 : 0.5 }}>
-          ↓ Download CSV
-        </button>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#666', cursor: 'pointer' }}>
-          <input type="checkbox" checked={activeOnly} onChange={function(e) { setActiveOnly(e.target.checked); }} style={{ accentColor: gold }} />
-          Active only
-        </label>
       </div>
 
-      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-        {/* Group list */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {volunteers === null ? (
-            <div style={{ textAlign: 'center', padding: 48, color: '#aaa', fontSize: 13 }}>Loading…</div>
-          ) : groups.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: 48, color: '#ccc', fontSize: 13 }}>No volunteers found.</div>
-          ) : groups.map(function(g) { return renderGroupCard(g, function(tag) { if (tag === 'On-Call Supporter') return { bg: '#fef3c7', color: '#92400e' }; return TEAM_COLORS[tag] || { bg: '#f5f5f5', color: '#555' }; }); })}
-        </div>
-
-        {/* Recent sends sidebar */}
-        {logs.length > 0 && (
-          <div style={{ width: 220, flexShrink: 0 }}>
-            <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, overflow: 'hidden', position: 'sticky', top: 16 }}>
-              <div style={{ padding: '10px 14px', background: '#fdfcfb', borderBottom: '0.5px solid #f0ece6' }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1 }}>Recent Sends</div>
+      {(function() {
+        var needle = groupQ.trim().toLowerCase();
+        var keep = function(g) { return !needle || g.tag.toLowerCase().indexOf(needle) !== -1; };
+        var main = groups.filter(keep), custom = eventGroups.filter(keep);
+        var allG = groups.concat(eventGroups);
+        var chosen = allG.filter(function(g) { return selTags[g.tag]; });
+        var seen = {}, union = [], memberships = 0;
+        chosen.forEach(function(g) { g.members.forEach(function(v) { if (v['Email'] && v['Email'].trim()) { memberships++; if (!seen[v.id]) { seen[v.id] = 1; union.push(v); } } }); });
+        var th = { fontSize: 14, color: '#6b6256', fontWeight: 500 };
+        var head = function(title) { return <div style={Object.assign({}, rowGrid, { minHeight: 40 })}>
+          <span />
+          <span style={th}>{title}</span><span style={Object.assign({}, th, { textAlign: 'right' })}>With email</span><span style={Object.assign({}, th, { textAlign: 'right' })}>Missing</span>
+        </div>; };
+        return (
+          <div style={{ background: '#fff', border: '1px solid #e8e0d5', borderRadius: 18, padding: '20px 24px 18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14, flexWrap: 'wrap' }}>
+              <input value={groupQ} onChange={function(e) { setGroupQ(e.target.value); }} placeholder="Search volunteer groups..." style={{ flex: 1, minWidth: 220, padding: '12px 20px', border: '1px solid #d9d2c5', borderRadius: 999, fontSize: 15, outline: 'none', background: '#fff', fontFamily: 'inherit' }} />
+              <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 16, color: '#2a2620', cursor: 'pointer' }}>
+                {circleBtn(activeOnly, function() { setActiveOnly(!activeOnly); }, 'Active only')}
+                Active only
+              </label>
+            </div>
+            {volunteers === null ? (
+              <div style={{ textAlign: 'center', padding: 48, color: '#aaa', fontSize: 13 }}>Loading…</div>
+            ) : (
+              <div>
+                {head('Group')}
+                {main.length === 0 && <div style={{ padding: 20, color: '#aaa', fontSize: 13, borderTop: '1px solid #f0ece6' }}>No groups found.</div>}
+                {main.map(function(g) { return renderGroupCard(g, function() { return {}; }); })}
+                <div style={{ marginTop: 22 }}>
+                  <div style={{ fontFamily: "'Cardo', serif", fontSize: 17, fontWeight: 700, color: '#1f1b16', padding: '0 4px' }}>Custom Lists</div>
+                  <div style={{ fontSize: 12, color: '#8a8070', padding: '2px 4px 8px' }}>Any one-off group of volunteers: an event, an outreach group, anything you need to email as a batch</div>
+                  {custom.length === 0
+                    ? <div style={{ padding: 18, color: '#aaa', fontSize: 13, borderTop: '1px solid #f0ece6' }}>No custom lists yet. Create one below.</div>
+                    : custom.map(function(g) { return renderGroupCard(g, function() { return {}; }, true); })}
+                </div>
               </div>
-              {logs.map(function(log, i) {
-                return (
-                  <div key={i} style={{ padding: '10px 14px', borderBottom: '0.5px solid #f5f1eb' }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{log.team_tag}</div>
-                    <div style={{ fontSize: 11, color: '#888', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{log.subject}</div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                      <span style={{ fontSize: 10, color: '#aaa' }}>{log.recipient_count} recipients</span>
-                      <span style={{ fontSize: 10, color: '#ccc' }}>{new Date(log.sent_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
-                    </div>
-                  </div>
-                );
-              })}
-              <button onClick={openAllLogs} style={{ display: 'block', width: '100%', padding: '9px 14px', background: 'none', border: 'none', borderTop: '0.5px solid #f0ece6', color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                View Full Recent Send List →
-              </button>
+            )}
+            <div style={{ position: 'sticky', bottom: 12, marginTop: 16, zIndex: 5, background: '#fff', border: '1px solid #e3dccf', borderRadius: 12, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', boxShadow: '0 4px 16px rgba(60,40,10,0.08)' }}>
+              <div style={{ flex: 1, minWidth: 180 }}>
+                <div style={{ fontSize: 16, fontWeight: 700, color: '#1f1b16' }}>{chosen.length} group{chosen.length === 1 ? '' : 's'} selected</div>
+                <div style={{ fontSize: 13, color: '#6b6256', marginTop: 2 }}>{memberships} email membership{memberships === 1 ? '' : 's'} before deduplication{chosen.length > 1 ? ' \u00B7 ' + union.length + ' unique' : ''}</div>
+              </div>
+              <button disabled={!chosen.length} onClick={function() { copyEmails(union, '__sel__'); }} style={{ padding: '10px 20px', fontSize: 14, fontWeight: 600, border: '1px solid ' + (chosen.length ? gold : '#e0d8cc'), borderRadius: 999, background: '#fff', color: chosen.length ? gold : '#b5ab9a', cursor: chosen.length ? 'pointer' : 'not-allowed' }}>{copied === '__sel__' ? '\u2713 Copied' : 'Copy groups'}</button>
+              <button disabled={!chosen.length} onClick={function() { openTemplateModalForGroup(chosen.map(function(g) { return g.tag; }).join(', '), union); }} style={{ padding: '10px 20px', fontSize: 14, fontWeight: 600, border: 'none', borderRadius: 999, background: chosen.length ? gold : '#ece7de', color: chosen.length ? '#fff' : '#b5ab9a', cursor: chosen.length ? 'pointer' : 'not-allowed' }}>{'\u2709 Compose'}</button>
             </div>
           </div>
-        )}
-      </div>
+        );
+      })()}
 
-      {/* Custom / one-off lists */}
-      <div style={{ marginTop: 28 }}>
-        <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', fontFamily: "'Cardo', serif", marginBottom: 4 }}>Custom Lists</div>
-        <div style={{ fontSize: 11, color: '#aaa', marginBottom: 12 }}>Any one-off group of volunteers — an event, an outreach group, anything you need to email as a batch</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {volunteers === null ? null : eventGroups.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: 32, color: '#ccc', fontSize: 13, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12 }}>No custom lists yet — create one below.</div>
-          ) : eventGroups.map(function(g) { return renderGroupCard(g, function(tag) { var c = getTagColor(tag); return { bg: c + '22', color: c }; }, true); })}
+      {/* Recent sends */}
+      {logs.length > 0 && (
+        <div style={{ background: '#fff', border: '1px solid #e8e0d5', borderRadius: 18, padding: '18px 24px', marginTop: 16 }}>
+          <div style={{ fontFamily: "'Cardo', serif", fontSize: 17, fontWeight: 700, color: '#1f1b16', marginBottom: 6 }}>Recent Sends</div>
+          {logs.slice(0, 5).map(function(log, i) {
+            return (
+              <div key={i} style={{ display: 'flex', gap: 12, alignItems: 'baseline', padding: '10px 0', borderTop: '1px solid #f0ece6', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#2a2620', minWidth: 120 }}>{log.team_tag}</span>
+                <span style={{ fontSize: 13, color: '#6b6256', flex: 1, minWidth: 160 }}>{log.subject}</span>
+                <span style={{ fontSize: 12, color: '#8a8070' }}>{log.recipient_count} recipients</span>
+                <span style={{ fontSize: 12, color: '#a59b8a' }}>{new Date(log.sent_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              </div>
+            );
+          })}
+          <button onClick={openAllLogs} style={{ background: 'none', border: 'none', borderTop: '1px solid #f0ece6', width: '100%', textAlign: 'left', padding: '12px 0 0', color: gold, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>View Full Recent Send List →</button>
         </div>
-      </div>
+      )}
 
       {/* Create a new volunteer list */}
       <div style={{ marginTop: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, overflow: 'hidden' }}>
