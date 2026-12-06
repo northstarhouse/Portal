@@ -19146,7 +19146,7 @@ function AdminView({ navigate }) {
           <div style={{ height: 1, background: '#e4ded2', marginBottom: 26 }} />
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'stretch' }}>
         {visibleSections.map(function(sec) {
           return (
             <div key={sec.title} style={{ background: '#fff', border: cardBorder, borderRadius: 14, padding: '18px 22px 8px' }}>
