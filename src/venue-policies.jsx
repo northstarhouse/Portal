@@ -278,6 +278,35 @@ const TILE_ICONS = {
   info: <><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></>,
 };
 const TILES = [['pricing', 'Pricing & Packages', 'Annual rental rates'], ['templates', 'Contract Templates', 'Official documents'], ['faq', 'Policies & FAQs', 'Rules and answers'], ['sm', 'Site Manager', 'Event-day procedures'], ['vc', 'Venue Coordinator', 'Booking workflows'], ['info', 'Venue Information', 'Spaces and amenities']];
+const NAV_GROUPS = [
+  ['Policies & FAQs', [['faq', 'Policies & FAQs'], ['info', 'Venue Information']]],
+  ['Templates & Forms', [['templates', 'Contract Templates']]],
+  ['Venue Resources', [['pricing', 'Pricing & Packages'], ['info', 'Spaces & Amenities']]],
+  ['Team & Operations', [['sm', 'Site Manager'], ['vc', 'Venue Coordinator'], ['changes', 'Change History']]],
+];
+function NavMenu({ label, items, tab, onPick }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, [open]);
+  const active = items.some(([k]) => k === tab);
+  return (
+    <div ref={ref} style={{ position: 'relative' }}>
+      <button type="button" onClick={() => setOpen(!open)} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (active ? GOLD : 'transparent'), padding: '8px 4px', cursor: 'pointer', fontFamily: "'Cardo', Georgia, serif", fontSize: 16, color: active ? GOLD : '#2a2420', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        {label}
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
+      </button>
+      {open && <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: 4, minWidth: 210, background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, boxShadow: '0 8px 22px rgba(60,40,10,0.14)', padding: 6, zIndex: 30 }}>
+        {items.map(([k, t]) => <button key={t} type="button" onClick={() => { setOpen(false); onPick(k); }} style={{ display: 'block', width: '100%', textAlign: 'left', background: k === tab ? '#faf6ef' : 'none', border: 'none', borderRadius: 7, padding: '9px 12px', fontSize: 14, cursor: 'pointer', color: '#2a2420' }}>{t}</button>)}
+      </div>}
+    </div>
+  );
+}
+const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b5a68c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 6 15 12 9 18" /></svg>;
 function SectionTile({ id, title, sub, count, onClick }) {
   const [hover, setHover] = React.useState(false);
   return (
@@ -363,8 +392,9 @@ export function VenuePoliciesView() {
     <div style={{ maxWidth: 980 }}>
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search policies, pricing, templates, FAQs and procedures…"
         style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', border: '1px solid #ded7cb', borderRadius: 10, fontSize: 14, marginBottom: 12, background: '#fff' }} />
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
-        {TABS.map(([k, label]) => <button key={k} type="button" onClick={() => { setTab(k); setQ(''); }} style={{ background: tab === k && !needle ? GOLD : '#fff', color: tab === k && !needle ? '#fff' : GOLD, border: '0.5px solid ' + GOLD, borderRadius: 8, padding: '6px 13px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{label}</button>)}
+      <div style={{ display: 'flex', gap: 26, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #ece4d6', paddingBottom: 2 }}>
+        <button type="button" onClick={() => { setTab('home'); setQ(''); }} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (tab === 'home' && !needle ? GOLD : 'transparent'), padding: '8px 4px', cursor: 'pointer', fontFamily: "'Cardo', Georgia, serif", fontSize: 16, color: tab === 'home' && !needle ? GOLD : '#2a2420' }}>Dashboard</button>
+        {NAV_GROUPS.map(([label, items]) => <NavMenu key={label} label={label} items={items} tab={needle ? '' : tab} onPick={(k) => { setTab(k); setQ(''); }} />)}
         <button type="button" onClick={printPricingGuide} title="Opens the 2027 pricing guide and the non-profit guide as a printable handout" style={{ marginLeft: 'auto', background: '#fff', color: GOLD, border: '1px solid ' + GOLD, borderRadius: 8, padding: '6px 13px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 Print pricing guide</button>
         <label style={{ fontSize: 12, color: '#777', display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived</label>
       </div>
@@ -382,6 +412,28 @@ export function VenuePoliciesView() {
         </div>
       ) : tab === 'home' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 14 }}>
+            <div style={sectionCard}>
+              <div style={sectionHead}><div style={{ ...h2, margin: 0 }}>Quick Actions</div></div>
+              {[['Print Pricing Guide', printPricingGuide], ['Access Contract Templates', () => setTab('templates')], ['View Venue Information', () => setTab('info')], ['Site Manager Procedures', () => setTab('sm')], ['Contact the Venue Coordinator', () => setTab('vc')]].map(([t, fn]) =>
+                <button key={t} type="button" onClick={fn} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '11px 16px', background: '#fff', border: 'none', borderTop: '1px solid #f2ece2', cursor: 'pointer', fontSize: 14, color: '#2a2420', textAlign: 'left' }}>{t}<Chev /></button>)}
+            </div>
+            <div style={sectionCard}>
+              <div style={sectionHead}><div style={{ ...h2, margin: 0 }}>Recent Updates</div></div>
+              {history.filter(h => h.updated_by !== 'Setup').slice(0, 3).map(h => <div key={h.id} style={{ padding: '10px 16px', borderTop: '1px solid #f2ece2' }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}>{h.title}</div>
+                <div style={{ fontSize: 12, color: '#8a7a62', marginTop: 2 }}>{h.action ? h.action.charAt(0).toUpperCase() + h.action.slice(1) + ' · ' : ''}{fmtDate(h.at)}</div>
+              </div>)}
+              {history.filter(h => h.updated_by !== 'Setup').length === 0 && <div style={{ padding: '10px 16px', fontSize: 13, color: '#888', borderTop: '1px solid #f2ece2' }}>No changes yet.</div>}
+              <button type="button" onClick={() => setTab('changes')} style={{ width: '100%', padding: '11px 16px', background: '#fff', border: 'none', borderTop: '1px solid #f2ece2', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: GOLD, textAlign: 'left' }}>View All Updates →</button>
+            </div>
+            <div style={sectionCard}>
+              <div style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #a58558, #886c44)' }}><div style={{ ...h2, margin: 0, color: '#fff' }}>Quick Reference</div></div>
+              {live.filter(r => r.kind === 'faq' && r.status === 'approved').slice(0, 4).map(r =>
+                <button key={r.id} type="button" onClick={() => goTo(r)} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '11px 16px', background: '#fff', border: 'none', borderTop: '1px solid #f2ece2', cursor: 'pointer', fontSize: 14, color: '#2a2420', textAlign: 'left' }}>{r.title}<Chev /></button>)}
+              <button type="button" onClick={() => setTab('faq')} style={{ width: '100%', padding: '11px 16px', background: '#fff', border: 'none', borderTop: '1px solid #f2ece2', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: GOLD, textAlign: 'left' }}>View Full FAQs →</button>
+            </div>
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
             {TILES.map(([id, title, sub]) => <SectionTile key={id} id={id} title={title} sub={sub} count={live.filter(r => r.kind === TAB_KIND[id] && r.status !== 'archived').length} onClick={() => setTab(id)} />)}
           </div>

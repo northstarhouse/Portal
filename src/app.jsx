@@ -19078,7 +19078,6 @@ function AdminView({ navigate }) {
     { title: 'Planning & Reference', items: [
       { label: 'Organization Guide', view: 'org-guide', icon: ic('org-guide') },
       { label: 'Personalized Views', view: 'personal-views', icon: planIcon, haleyOnly: true },
-      { label: 'Planning', view: 'planning', icon: planIcon },
       { label: 'Strategic Goal Progress', view: 'strategy', icon: targetIcon },
       { label: 'Printable Forms', url: formItem('Printable Forms').url, icon: docIcon },
       { label: 'Archives', url: formItem('Archives').url, icon: formItem('Archives').icon },
