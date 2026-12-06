@@ -19262,10 +19262,10 @@ function AcknowledgmentsQueueView({ navigate }) {
 
   function load(){
     Promise.all([
-      fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=not.is.null&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
+      fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=not.is.null&amount=gt.50&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
       fetch(SUPABASE_URL+'/rest/v1/donors?select=id,formal_name,mailing_address_line1,mailing_city,mailing_state,mailing_zip,address',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
       // Gifts that were never given an acknowledgment type (website donations, bricks, checks) still need thanking, so they belong here too.
-      fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=is.null&acknowledged=eq.false&amount=gt.0&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
+      fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=is.null&acknowledged=eq.false&amount=gt.50&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
     ]).then(function(results){
       var typed=Array.isArray(results[0])?results[0]:[];
       var untyped=(Array.isArray(results[2])?results[2]:[]).map(function(d){
