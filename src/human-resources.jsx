@@ -53,6 +53,17 @@ function emailHtml(first) {
     '<p style="margin:20px 0 0"><a href="' + HUB_URL + '" style="display:inline-block;background:#886c44;color:#fff;text-decoration:none;font-family:system-ui,sans-serif;font-weight:600;padding:11px 22px;border-radius:8px">Open the Volunteer Hub</a></p></div></div>';
 }
 
+// The email that goes with "Request updates": HR's own note, then a button to the Hub.
+function updatesEmailHtml(first, note) {
+  const body = esc(note).split('\n').join('<br>');
+  return '<div style="font-family:Georgia,serif;background:#f6f1e7;padding:24px"><div style="max-width:520px;margin:0 auto;background:#fff;border:1px solid #e6dfd3;border-top:4px solid #886c44;border-radius:10px;padding:28px">' +
+    '<div style="font-size:12px;letter-spacing:.12em;color:#886c44;font-weight:700">NORTH STAR HOUSE</div><h2 style="margin:8px 0 14px;font-size:22px;color:#2c2418">A Few Updates Needed</h2>' +
+    '<p style="font-family:system-ui,sans-serif;color:#3a3226;line-height:1.6;margin:0 0 14px">Hi ' + first + ', thank you for sending in your onboarding packet. HR needs a couple of things before it can be finished:</p>' +
+    '<div style="font-family:system-ui,sans-serif;color:#2c2418;line-height:1.6;background:#f7f2e8;border-left:4px solid #886c44;padding:12px 16px;border-radius:6px;margin:0 0 14px">' + body + '</div>' +
+    '<p style="font-family:system-ui,sans-serif;color:#3a3226;line-height:1.6;margin:0 0 14px">Everything you already filled in is still there. Open your packet, take care of the items above, and submit it again.</p>' +
+    '<p style="margin:20px 0 0"><a href="' + HUB_URL + '" style="display:inline-block;background:#886c44;color:#fff;text-decoration:none;font-family:system-ui,sans-serif;font-weight:600;padding:11px 22px;border-radius:8px">Open the Volunteer Hub</a></p></div></div>';
+}
+
 function PreviewField({ f, value, onChange }) {
   const box = { width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 14, background: '#fff' };
   if (f.type === 'form') return <div style={{ margin: '14px 0 6px' }}>
@@ -205,6 +216,23 @@ function PacketDetail({ p, onBack, onChanged }) {
     } catch (e) { alert('Could not build the packet: ' + e.message); }
     setPkgBusy(false);
   };
+  const [reqNote, setReqNote] = React.useState('');
+  const [reqBusy, setReqBusy] = React.useState(false);
+  const [reqMsg, setReqMsg] = React.useState('');
+  // Sends the packet back to the person with HR's note. Everything they filled in stays; only the supervisor signature is cleared.
+  const requestUpdates = async () => {
+    const note = reqNote.trim();
+    if (!note) { setReqMsg('Write what you need first.'); return; }
+    if (!window.confirm('Send this packet back to ' + p.person_name + '?' + (hr.supervisor_sig ? ' Your supervisor signature will be removed so you can sign again after they resubmit.' : '') + ' Everything they already filled in stays filled in.')) return;
+    setReqBusy(true); setReqMsg('');
+    try {
+      await hrReq('onboarding_packets?id=eq.' + p.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'sent', submitted_at: null, hr_received: {}, update_note: note, update_requested_at: new Date().toISOString() }) });
+      const first = esc(String(p.person_name || '').split(' ')[0] || 'there');
+      const r = await fetch(HR_URL + '/functions/v1/send-email', { method: 'POST', headers: HR_H, body: JSON.stringify({ to: p.person_email, subject: 'A few updates needed on your onboarding packet', body: 'Hi ' + first + ', HR needs a few things on your onboarding packet:\n\n' + note + '\n\nEverything you already filled in is still there. Open the Volunteer Hub to finish: ' + HUB_URL, html: updatesEmailHtml(first, note) }) });
+      if (!r.ok) alert('The packet was sent back, but the email did not go out. Let ' + p.person_name + ' know to open the Volunteer Hub.');
+      onChanged(); onBack();
+    } catch (e) { setReqMsg(e.message); setReqBusy(false); }
+  };
   const [supSig, setSupSig] = React.useState('');
   const [supDate, setSupDate] = React.useState(new Date().toISOString().slice(0, 10));
   const [supErr, setSupErr] = React.useState('');
@@ -239,7 +267,11 @@ function PacketDetail({ p, onBack, onChanged }) {
         </div>
       </div>
     </div>
-    {p.status !== 'submitted' && <div style={{ ...card, color: '#8a7e6b', fontSize: 14 }}>{p.person_name} has not submitted this packet yet.</div>}
+    {p.status !== 'submitted' && <div style={{ ...card, color: '#8a7e6b', fontSize: 14 }}>{p.update_note ? p.person_name + ' has been asked for updates and has not resubmitted yet.' : p.person_name + ' has not submitted this packet yet.'}</div>}
+    {p.status !== 'submitted' && p.update_note && <div style={{ ...card, borderLeft: '4px solid ' + GOLD }}>
+      <div style={label}>Updates requested {p.update_requested_at ? fmt(p.update_requested_at) : ''}</div>
+      <div style={{ fontSize: 13, color: '#2c2418', whiteSpace: 'pre-wrap' }}>{p.update_note}</div>
+    </div>}
     {p.status === 'submitted' && !hr.supervisor_sig && <div style={{ ...card, borderLeft: '4px solid ' + GOLD }}>
       <div style={label}>Supervisor signature</div>
       <div style={{ fontSize: 13, color: '#5a4d36', marginBottom: 10 }}>{p.person_name} submitted this packet. Review it below, then sign to finish.</div>
@@ -257,6 +289,15 @@ function PacketDetail({ p, onBack, onChanged }) {
       {supErr && <div style={{ fontSize: 12, color: '#c0392b', marginTop: 8 }}>{supErr}</div>}
     </div>}
     {p.status === 'submitted' && hr.supervisor_sig && <div style={{ ...card, color: '#15803d', fontSize: 13 }}>Signed by {hr.supervisor_sig} on {fmt(hr.supervisor_date)}. This packet is complete.</div>}
+    {p.status === 'submitted' && <div style={card}>
+      <div style={label}>Request updates</div>
+      <div style={{ fontSize: 12, color: '#8a7e6b', marginBottom: 8 }}>Missing a signature, a blank form, something to fix? Write it out. {p.person_name} gets your note by email and the packet opens again for them. Everything they already filled in stays filled in.</div>
+      <textarea value={reqNote} onChange={e => setReqNote(e.target.value)} rows={3} placeholder="For example: Please sign the physician form and fill in the DE 4 (it was left blank)." style={{ width: '100%', boxSizing: 'border-box', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '8px 10px', fontSize: 13, fontFamily: 'inherit', resize: 'vertical' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
+        <button disabled={reqBusy} onClick={requestUpdates} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{reqBusy ? 'Sending…' : 'Send back for updates'}</button>
+        {reqMsg && <span style={{ fontSize: 12, color: '#c0392b' }}>{reqMsg}</span>}
+      </div>
+    </div>}
     {p.status === 'submitted' && <FilledForms p={p} fv={fv} />}
     {fv.modal}
     {p.status === 'submitted' && PACKET_SECTIONS.map(s => <div key={s.id} style={card}>
@@ -350,7 +391,7 @@ export function HumanResourcesView({ navigate }) {
             <div style={{ fontSize: 14, fontWeight: 600, color: '#2c2418' }}>{p.person_name}</div>
             <div style={{ fontSize: 12, color: '#8a7e6b' }}>Sent {fmt(p.sent_at)}{p.submitted_at ? ' · Submitted ' + fmt(p.submitted_at) : ''}</div>
           </div>
-          <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: p.status !== 'submitted' ? '#fdf3e0' : (p.hr_received || {}).supervisor_sig ? '#e3f6ec' : '#e6f0fb', color: p.status !== 'submitted' ? '#92600c' : (p.hr_received || {}).supervisor_sig ? '#15803d' : '#1d4ed8' }}>{p.status !== 'submitted' ? 'Waiting' : (p.hr_received || {}).supervisor_sig ? 'Complete' : 'Needs signature'}</span>
+          <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: p.status !== 'submitted' ? '#fdf3e0' : (p.hr_received || {}).supervisor_sig ? '#e3f6ec' : '#e6f0fb', color: p.status !== 'submitted' ? '#92600c' : (p.hr_received || {}).supervisor_sig ? '#15803d' : '#1d4ed8' }}>{p.status !== 'submitted' ? (p.update_note ? 'Updates requested' : 'Waiting') : (p.hr_received || {}).supervisor_sig ? 'Complete' : 'Needs signature'}</span>
         </div>)}
     </div>
   </div>;
