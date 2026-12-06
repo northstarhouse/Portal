@@ -1,6 +1,6 @@
 // Builds the "entire packet" PDF for Human Resources: a summary of every answer and both signatures,
 // followed by each official form the employee filled in (already made read-only by the caller).
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { PDFDocument, PDFString, StandardFonts, rgb } from 'pdf-lib';
 import { PACKET_SECTIONS } from './onboarding-spec.js';
 
 const GOLD = rgb(0.533, 0.424, 0.267);
@@ -51,6 +51,11 @@ export async function buildPacketPdf({ p, letterBytes, formDocs }) {
   let y = H - M;
   const newPage = () => { page = pdf.addPage([W, H]); y = H - M; };
   const need = h => { if (y - h < M + 20) newPage(); };
+  // A clickable area on the current page that opens a web address.
+  const addLink = (x, yy, w, h, url) => {
+    const annot = pdf.context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [x, yy, x + w, yy + h], Border: [0, 0, 0], A: { Type: 'Action', S: 'URI', URI: PDFString.of(url) } });
+    page.node.addAnnot(pdf.context.register(annot));
+  };
 
   if (letterBytes) {
     try {
@@ -90,6 +95,10 @@ export async function buildPacketPdf({ p, letterBytes, formDocs }) {
     y -= 6;
     page.drawLine({ start: { x: M, y }, end: { x: RIGHT, y }, thickness: 1, color: GOLD });
     y -= 14;
+    if (s.intro) {
+      wrap(safe(s.intro), reg, 9, W - 2 * M).forEach(ln => { need(12); page.drawText(ln, { x: M, y: y - 8, size: 9, font: reg, color: MUTED }); y -= 12; });
+      y -= 4;
+    }
     s.fields.forEach(f => {
       if (f.type === 'check') {
         const lines = wrap(safe(f.label), reg, 10, W - 2 * M - 22);
@@ -113,7 +122,16 @@ export async function buildPacketPdf({ p, letterBytes, formDocs }) {
       const valLines = isCheck ? [''] : wrap(safe(answerFor(f, data, hr)), valFont, valSize, 232);
       const rowH = Math.max(labelLines.length * 11, valLines.length * (valSize + 2)) + 8;
       need(rowH);
-      labelLines.forEach((ln, i) => page.drawText(ln, { x: M, y: y - 9 - i * 11, size: 9, font: reg, color: MUTED }));
+      const linked = f.link && f.type !== 'check';
+      labelLines.forEach((ln, i) => {
+        const ly = y - 9 - i * 11;
+        page.drawText(ln, { x: M, y: ly, size: 9, font: linked ? bold : reg, color: linked ? GOLD : MUTED });
+        if (linked) {
+          const lw = (linked ? bold : reg).widthOfTextAtSize(ln, 9);
+          page.drawLine({ start: { x: M, y: ly - 1.5 }, end: { x: M + lw, y: ly - 1.5 }, thickness: 0.6, color: GOLD });
+          addLink(M, ly - 3, lw, 12, f.link);
+        }
+      });
       if (isCheck) {
         const bx = RIGHT - 11, by = y - 12;
         const word = data[f.k] ? 'Yes' : 'No';

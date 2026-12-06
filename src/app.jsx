@@ -5002,7 +5002,7 @@ function DonorsView({ navigate }) {
   const [mergeError, setMergeError] = useState('');
   const avatarInputRef = React.useRef(null);
   const [filters, setFilters] = useState({search:'',status:'all',tier:'all',donationType:'all',year:String(THIS_YEAR),hasAddress:'all'});
-  const [viewMode, setViewMode] = useState('donors'); // 'donors' = one row per donor, 'gifts' = every donation
+  const [viewMode, setViewMode] = useState('gifts'); // 'gifts' = every donation (the default), 'donors' = one row per donor
   const [sortKey, setSortKey] = useState('last_gift_date');
   const [sortDir, setSortDir] = useState('desc');
   const [editDon, setEditDon] = useState(null);
