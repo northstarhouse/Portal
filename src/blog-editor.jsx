@@ -82,7 +82,7 @@ const videoHtml = (id) => '<div class="nsh-video" contenteditable="false" style=
 function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, hasImg }) {
   const b = (label, title, fn, extra) => (
     <button type="button" key={title} title={title} onMouseDown={(e) => { e.preventDefault(); fn(); }}
-      style={{ background: '#fff', border: '0.5px solid #ddd3c0', borderRadius: 9, padding: '7px 8px', fontSize: 12.5, cursor: 'pointer', color: '#2a2620', minWidth: 32, whiteSpace: 'nowrap', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxShadow: '0 1px 2px rgba(80,60,30,0.14)', ...(extra || {}) }}>{label}</button>
+      style={{ background: '#fff', border: '0.5px solid #ddd3c0', borderRadius: 9, padding: '7px 7px', fontSize: 12.5, cursor: 'pointer', color: '#2a2620', minWidth: 30, whiteSpace: 'nowrap', fontFamily: 'inherit', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, boxShadow: '0 1px 2px rgba(80,60,30,0.14)', ...(extra || {}) }}>{label}</button>
   );
   const dim = { opacity: hasImg ? 1 : 0.5 };
   const I = (children) => <Ico size={15}>{children}</Ico>;
@@ -116,14 +116,11 @@ function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, h
         {group('Insert', [
           b(withIcon(I(<><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" /><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z" /></>), 'Quote'), 'Quote', () => run('formatBlock', 'blockquote')),
           b(withIcon(I(<><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>), 'Link'), 'Add or edit a link', onLink),
+          b(I(<><path d="M18.84 12.25l1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M5.17 11.75l-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71" /><line x1="8" y1="2" x2="8" y2="5" /><line x1="2" y1="8" x2="5" y2="8" /><line x1="16" y1="19" x2="16" y2="22" /><line x1="19" y1="16" x2="22" y2="16" /></>), 'Remove link', () => run('unlink'), { color: '#886c44' }),
           b(withIcon(I(<><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><polyline points="21 15 16 10 5 21" /></>), uploading ? 'Uploading…' : 'Image'), 'Insert an image', onImage),
           b(withIcon(I(<polygon points="6 3 20 12 6 21 6 3" fill="currentColor" />), 'Video'), 'Insert a YouTube video (paste the embed code or link)', onVideo),
           b(withIcon(I(<><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M4 16V5a1 1 0 0 1 1-1h11" /></>), 'Slideshow'), 'Insert a slideshow of several photos', onSlides),
         ])}
-      </div>
-      <div style={{ height: 1, background: '#e3dacb' }} />
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
-        {group('\u00a0', [b(withIcon(I(<><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" /><path d="M22 21H7" /><path d="m5 11 9 9" /></>), 'Clear Formatting'), 'Clear formatting', () => run('removeFormat')), b(I(<><path d="M18.84 12.25l1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M5.17 11.75l-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71" /><line x1="8" y1="2" x2="8" y2="5" /><line x1="2" y1="8" x2="5" y2="8" /><line x1="16" y1="19" x2="16" y2="22" /><line x1="19" y1="16" x2="22" y2="16" /></>), 'Remove link', () => run('unlink'), { color: '#886c44' })])}
       </div>
     </div>
   );
