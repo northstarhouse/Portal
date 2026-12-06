@@ -123,17 +123,6 @@ function Toolbar({ run, onLink, onImage, onVideo, uploading, onWrap, onSlides, h
       </div>
       <div style={{ height: 1, background: '#e3dacb' }} />
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'stretch' }}>
-        {group(hasImg ? 'Image Display' : 'Image Display (click a photo first)', [
-          b(withIcon(lines(21, 21, 21, 21), 'Wrap Right'), 'Photo on the left, text wraps around it', () => onWrap('left'), dim),
-          b(withIcon(lines(21, 21, 21, 21), 'Wrap Left'), 'Photo on the right, text wraps around it', () => onWrap('right'), dim),
-          b(withIcon(I(<line x1="4" y1="12" x2="20" y2="12" />), 'Full Width'), 'Photo on its own line, centered', () => onWrap('center'), dim),
-        ])}
-        {divider}
-        {group('Size', [
-          b('Smaller', 'Make the photo smaller', () => onWrap('smaller'), dim),
-          b('Larger', 'Make the photo larger', () => onWrap('larger'), dim),
-        ])}
-        {divider}
         {group('\u00a0', [b(withIcon(I(<><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" /><path d="M22 21H7" /><path d="m5 11 9 9" /></>), 'Clear Formatting'), 'Clear formatting', () => run('removeFormat')), b(I(<><path d="M18.84 12.25l1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M5.17 11.75l-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71" /><line x1="8" y1="2" x2="8" y2="5" /><line x1="2" y1="8" x2="5" y2="8" /><line x1="16" y1="19" x2="16" y2="22" /><line x1="19" y1="16" x2="22" y2="16" /></>), 'Remove link', () => run('unlink'), { color: '#886c44' })])}
       </div>
     </div>
