@@ -1742,7 +1742,7 @@ function EventsView({ navigate, initialTab }) {
     // Real website ticket sales -- may not exist yet on installs that haven't
     // run the ticketing migration, so a failure here just means "no ticket
     // data to show" rather than a broken page (same handling as WebsitePaymentsView).
-    fetch(SUPABASE_URL + '/rest/v1/ticket_orders?status=eq.completed&select=id,created_at,buyer_name,buyer_email,buyer_phone,answers,event_title,event_slug,event_date,kind,quantity,amount,paypal_fee,net_amount&limit=5000', {
+    fetch(SUPABASE_URL + '/rest/v1/ticket_orders?status=eq.completed&select=id,created_at,buyer_name,buyer_email,buyer_phone,answers,event_title,event_slug,event_date,kind,quantity,amount,paypal_fee,net_amount,tickets&limit=5000', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(rows) {
       setTicketOrders(Array.isArray(rows) ? rows : []);
@@ -2868,12 +2868,22 @@ function EventsView({ navigate, initialTab }) {
                 var multiDate = Object.keys(c.ticketByDate || {}).length > 1;
                 var total = orders.reduce(function(sum, o) { return sum + (Number(o.quantity) || 0); }, 0);
                 var typeOf = function(o) { return o.kind === 'rsvp' ? 'RSVP' : (Number(o.amount) > 0 ? 'Ticket' : 'Free'); };
+                // Kids are counted from the ticket type name (e.g. "Kids", "Child", "Youth", "Under 12").
+                var isKidTier = function(name) { return /\b(kids?|child(ren)?|youth|junior|toddler|infant|under\s*\d+|ages?\s*\d+)\b/i.test(String(name || '')); };
+                var kidsOf = function(o) { return (Array.isArray(o.tickets) ? o.tickets : []).reduce(function(sum, t) { return sum + (isKidTier(t && t.tier) ? (Number(t.qty) || 0) : 0); }, 0); };
+                var kidsTotal = orders.reduce(function(sum, o) { return sum + kidsOf(o); }, 0);
+                var waiting = (waitlist || []).filter(function(w) { return keyOfName(w.event_title) === keyOfName(c.name); });
+                var waitingSpots = waiting.reduce(function(sum, w) { return sum + (Number(w.guests) || 0); }, 0);
                 function downloadCsv() {
                   var q = function(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-                  var lines = [['Name', 'Guests', 'Type', 'Date', 'Email', 'Phone', 'Team name', 'Captain'].map(q).join(',')].concat(orders.map(function(o) {
-                    var a = o.answers || {};
-                    return [o.buyer_name, o.quantity, typeOf(o), o.event_date, o.buyer_email, o.buyer_phone, a.team_name, a.captain].map(q).join(',');
+                  var lines = [['Name', 'Guests', 'Adults', 'Kids', 'Type', 'Date', 'Email', 'Phone', 'Team name', 'Captain'].map(q).join(',')].concat(orders.map(function(o) {
+                    var a = o.answers || {}; var k = kidsOf(o);
+                    return [o.buyer_name, o.quantity, Math.max((Number(o.quantity) || 0) - k, 0), k, typeOf(o), o.event_date, o.buyer_email, o.buyer_phone, a.team_name, a.captain].map(q).join(',');
                   }));
+                  if (waiting.length) {
+                    lines.push('', q('Waitlist'), ['Name', 'Spots wanted', 'Joined', 'Email', 'Phone'].map(q).join(','));
+                    waiting.forEach(function(w) { lines.push([w.name, w.guests, String(w.created_at || '').slice(0, 10), w.email, w.phone].map(q).join(',')); });
+                  }
                   var blob = new Blob([lines.join('\r\n')], { type: 'text/csv' });
                   var url = URL.createObjectURL(blob); var a2 = document.createElement('a');
                   a2.href = url; a2.download = 'guest-list-' + String(c.name || 'event').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '.csv'; a2.click(); URL.revokeObjectURL(url);
@@ -2882,8 +2892,26 @@ function EventsView({ navigate, initialTab }) {
                   <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, padding: '16px 18px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
                       <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>Guest List{orders.length > 0 && <span style={{ fontWeight: 400, color: '#999', marginLeft: 8 }}>{total} {total === 1 ? 'guest' : 'guests'} · {orders.length} {orders.length === 1 ? 'order' : 'orders'}</span>}</div>
-                      {orders.length > 0 && <button onClick={downloadCsv} style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '3px 12px', fontSize: 11, fontWeight: 500, color: gold, cursor: 'pointer' }}>Download CSV</button>}
+                      {(orders.length > 0 || waiting.length > 0) && <button onClick={downloadCsv} style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '3px 12px', fontSize: 11, fontWeight: 500, color: gold, cursor: 'pointer' }}>Download CSV</button>}
                     </div>
+                    {(orders.length > 0 || waiting.length > 0) && (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 8, marginBottom: 12 }}>
+                        {[
+                          { label: 'Guests', value: total },
+                          { label: 'Adults', value: Math.max(total - kidsTotal, 0) },
+                          { label: 'Kids', value: kidsTotal },
+                          { label: 'Waitlist', value: waiting.length, sub: waiting.length ? waitingSpots + (waitingSpots === 1 ? ' spot' : ' spots') + ' wanted' : null, warn: waiting.length > 0 }
+                        ].map(function(t) {
+                          return (
+                            <div key={t.label} style={{ background: '#faf8f4', border: '0.5px solid #ece4d6', borderRadius: 10, padding: '8px 12px' }}>
+                              <div style={{ fontSize: 10, color: '#999', textTransform: 'uppercase', letterSpacing: 0.4 }}>{t.label}</div>
+                              <div style={{ fontSize: 20, fontWeight: 600, color: t.warn ? '#b36b00' : '#2a2a2a', lineHeight: 1.2 }}>{t.value}</div>
+                              {t.sub && <div style={{ fontSize: 10, color: '#999' }}>{t.sub}</div>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     {orders.length === 0 ? <div style={{ fontSize: 12, color: '#aaa' }}>No tickets or RSVPs yet.</div> : orders.map(function(o, i) {
                       var a = o.answers && typeof o.answers === 'object' ? o.answers : null;
                       var team = a && (a.team_name || a.captain) ? [a.team_name && ('Team: ' + a.team_name), a.captain && ('Captain: ' + a.captain)].filter(Boolean).join(' · ') : '';
@@ -2899,17 +2927,17 @@ function EventsView({ navigate, initialTab }) {
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, fontSize: 12 }}>
                             {multiDate && o.event_date && <span style={{ color: '#999' }}>{o.event_date}</span>}
                             <span style={{ fontSize: 10, border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '1px 8px', color: gold, textTransform: 'uppercase', letterSpacing: 0.3 }}>{typeOf(o)}</span>
+                            {kidsOf(o) > 0 && <span style={{ fontSize: 11, color: '#999' }}>{kidsOf(o)} {kidsOf(o) === 1 ? 'kid' : 'kids'}</span>}
                             <span style={{ fontWeight: 600, color: '#2a2a2a', minWidth: 28, textAlign: 'right' }}>× {o.quantity}</span>
                           </div>
                         </div>
                       );
                     })}
                     {(function() {
-                      var waiting = (waitlist || []).filter(function(w) { return keyOfName(w.event_title) === keyOfName(c.name); });
                       if (!waiting.length) return null;
                       return (
                         <div style={{ marginTop: 14 }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, color: '#b36b00', marginBottom: 4 }}>Waitlist <span style={{ fontWeight: 400, color: '#999' }}>· {waiting.reduce(function(sum, w) { return sum + (Number(w.guests) || 0); }, 0)} wanted · {waiting.length} {waiting.length === 1 ? 'person' : 'people'}</span></div>
+                          <div style={{ fontSize: 12, fontWeight: 600, color: '#b36b00', marginBottom: 4 }}>Waitlist <span style={{ fontWeight: 400, color: '#999' }}>· {waitingSpots} wanted · {waiting.length} {waiting.length === 1 ? 'person' : 'people'}</span></div>
                           {waiting.map(function(w) {
                             return (
                               <div key={w.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderBottom: '0.5px solid #f5f1eb' }}>
