@@ -615,7 +615,7 @@ const TICKET_ORDER_MONEY_KINDS = new Set(['paid', 'donation', 'membership', 'bri
 // Who bought tickets (or RSVP'd) on the website for one event: the Guest List fills itself from this. One entry per order; tickets = quantity.
 export async function fetchEventGuests(eventName) {
   if (!String(eventName || '').trim()) return [];
-  const rows = await get(`ticket_orders?status=eq.completed&event_title=eq.${encodeURIComponent(eventName)}&select=id,buyer_name,quantity,kind,event_date`);
+  const rows = await get(`ticket_orders?status=eq.completed&event_title=eq.${encodeURIComponent(eventName)}&select=id,buyer_name,quantity,kind,event_date,tickets`);
   return (Array.isArray(rows) ? rows : []).filter(o => ['paid', 'rsvp', 'comp'].includes(o.kind) || o.kind == null).map(o => {
     let nm = String(o.buyer_name || '').trim();
     if (nm && nm === nm.toUpperCase()) nm = nm.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()); // ALL CAPS names read as normal names
@@ -625,8 +625,19 @@ export async function fetchEventGuests(eventName) {
     // ticket_orders.event_date is text ("October 23, 2026"); keep it as YYYY-MM-DD so a guest list can match the event's own date
     let date = null;
     if (o.event_date) { const dt = new Date(o.event_date); if (!isNaN(dt)) date = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
-    return { id: 'order-' + o.id, last, first, tickets: Math.max(1, parseInt(o.quantity, 10) || 1), online: true, date };
+    const kids = (Array.isArray(o.tickets) ? o.tickets : []).reduce((n, t) => n + (isKidTicket(t && t.tier) ? (parseInt(t.qty, 10) || 0) : 0), 0);
+    return { id: 'order-' + o.id, last, first, tickets: Math.max(1, parseInt(o.quantity, 10) || 1), kids, online: true, date };
   });
+}
+// A kids ticket is any ticket type whose name says so: "Kids", "Child", "Children 5-12", "Youth", "Under 12", "Ages 3-12".
+export function isKidTicket(name) {
+  return /\b(kids?|child(ren)?|youth|junior|toddler|infant|under\s*\d+|ages?\s*\d+)\b/i.test(String(name || ''));
+}
+// People waiting for a sold-out event (website "Join the waitlist"). One entry per person; guests = spots they want.
+export async function fetchEventWaitlist(eventName) {
+  if (!String(eventName || '').trim()) return [];
+  const rows = await get(`event_waitlist?status=eq.waiting&event_title=eq.${encodeURIComponent(eventName)}&select=id,created_at,name,email,phone,guests&order=created_at.asc`);
+  return Array.isArray(rows) ? rows : [];
 }
 export async function fetchEventTicketStats(eventName) {
   const rows = await get(`ticket_orders?status=eq.completed&event_title=eq.${encodeURIComponent(eventName)}&select=kind,quantity,amount,paypal_fee,net_amount`);

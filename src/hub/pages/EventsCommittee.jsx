@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { MediaPicker } from '../../media-library.jsx';
 import { useVol } from '../App.jsx';
 import {
-  insertReimbursement, fetchRsvpResponses, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventGuests, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
+  insertReimbursement, fetchRsvpResponses, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventGuests, fetchEventWaitlist, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
   fetchAllActiveVolunteers, syncInHouseEvent, logActivity, fetchEventMarketingNA, setEventMarketingNA, fetchHiddenCommitteeEvents, syncOverviewCardsFromCommittee,
   fetchEventFeedback, insertEventFeedback, updateEventFeedback, deleteEventFeedback, SOLD_OUT_RIBBON_WRAP, SOLD_OUT_RIBBON_BAND,
 } from '../lib/db.js';
@@ -1406,6 +1406,8 @@ function GuestList({ ev, onUpdate }) {
   // Guests who bought tickets on the website fill in by themselves (read-only here); anyone added by hand sits alongside them.
   const [allOnline, setAllOnline] = useState([]);
   useEffect(() => { let live = true; fetchEventGuests(ev.name).then(r => { if (live) setAllOnline(r); }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
+  const [waiting, setWaiting] = useState([]);
+  useEffect(() => { let live = true; fetchEventWaitlist(ev.name).then(r => { if (live) setWaiting(r); }).catch(() => {}); return () => { live = false; }; }, [ev.name]);
   // An event with more than one date (a show on Friday and Saturday) sells tickets under one title: only the guests for THIS event's date are listed.
   const evDate = String(ev.date || '').slice(0, 10);
   const online = evDate ? allOnline.filter(g => !g.date || g.date === evDate) : allOnline;
@@ -1415,6 +1417,8 @@ function GuestList({ ev, onUpdate }) {
   const save = (next) => onUpdate(e => ({ ...e, website: { ...(e.website || {}), guestList: next } }));
   const sorted = [...list].sort((a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''));
   const total = list.reduce((n, g) => n + (parseInt(g.tickets, 10) || 0), 0);
+  const kidsTotal = list.reduce((n, g) => n + (parseInt(g.kids, 10) || 0), 0);
+  const waitingSpots = waiting.reduce((n, w) => n + (parseInt(w.guests, 10) || 0), 0);
   function add() {
     if (!d.last.trim() && !d.first.trim()) return;
     save([...mine, { id: cryptoId(), last: d.last.trim(), first: d.first.trim(), tickets: Math.max(1, parseInt(d.tickets, 10) || 1) }]);
@@ -1422,27 +1426,55 @@ function GuestList({ ev, onUpdate }) {
   }
   function print() {
     const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const rows = sorted.map(g => '<tr><td class="box"></td><td>' + esc(g.last) + '</td><td>' + esc(g.first) + '</td><td class="n">' + esc(g.tickets) + '</td><td class="box2"></td></tr>').join('');
+    const rows = sorted.map(g => '<tr><td class="box"></td><td>' + esc(g.last) + '</td><td>' + esc(g.first) + '</td><td class="n">' + esc(g.tickets) + '</td><td class="n">' + (g.kids ? esc(g.kids) : '') + '</td><td class="box2"></td></tr>').join('');
     const when = ev.date ? new Date(ev.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
     const w = window.open('', '_blank');
     if (!w) { window.alert('Allow pop-ups to print the guest list.'); return; }
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Guest list</title><style>body{font-family:Georgia,serif;margin:28px;color:#222}h1{font-size:22px;margin:0 0 2px}.sub{color:#666;font-size:13px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;border-bottom:2px solid #222;padding:6px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}td{border-bottom:1px solid #ccc;padding:9px 8px}td.n{text-align:center;width:70px}th.n{text-align:center}td.box{width:34px}td.box:after{content:"";display:inline-block;width:18px;height:18px;border:1.5px solid #222;border-radius:3px;vertical-align:middle}td.box2{width:110px}tr{page-break-inside:avoid}@media print{body{margin:14px}}</style></head><body><h1>' + esc(ev.name) + ' – Guest List</h1><div class="sub">' + esc(when) + (when ? ' · ' : '') + list.length + ' parties · ' + total + ' tickets</div><table><thead><tr><th></th><th>Last name</th><th>First name</th><th class="n">Tickets</th><th>Arrived</th></tr></thead><tbody>' + rows + '</tbody></table></body></html>');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Guest list</title><style>body{font-family:Georgia,serif;margin:28px;color:#222}h1{font-size:22px;margin:0 0 2px}.sub{color:#666;font-size:13px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;border-bottom:2px solid #222;padding:6px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}td{border-bottom:1px solid #ccc;padding:9px 8px}td.n{text-align:center;width:70px}th.n{text-align:center}td.box{width:34px}td.box:after{content:"";display:inline-block;width:18px;height:18px;border:1.5px solid #222;border-radius:3px;vertical-align:middle}td.box2{width:110px}tr{page-break-inside:avoid}@media print{body{margin:14px}}</style></head><body><h1>' + esc(ev.name) + ' – Guest List</h1><div class="sub">' + esc(when) + (when ? ' · ' : '') + list.length + ' orders · ' + total + ' tickets · ' + (total - kidsTotal) + ' adults · ' + kidsTotal + ' kids' + (waiting.length ? ' · ' + waiting.length + ' on waitlist' : '') + '</div><table><thead><tr><th></th><th>Last name</th><th>First name</th><th class="n">Tickets</th><th class="n">Kids</th><th>Arrived</th></tr></thead><tbody>' + rows + '</tbody></table></body></html>');
     w.document.close(); w.focus(); setTimeout(() => w.print(), 250);
   }
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, margin: '6px 0 10px', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' guest' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') + (online.length ? ' · ' + online.length + ' from website ticket sales' : '') + (otherDates.length ? ' · tickets for ' + otherDates.map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(' and ') + ' are on that event' : '') : 'No guests yet. Website ticket buyers appear here by themselves.'}</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' order' + (list.length === 1 ? '' : 's') + ' · ' + total + ' ticket' + (total === 1 ? '' : 's') + (otherDates.length ? ' · tickets for ' + otherDates.map(d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })).join(' and ') + ' are on that event' : '') : 'No guests yet. Website ticket buyers appear here by themselves.'}</div>
         <button className="btn-ghost final-ok" style={{ fontSize: 12, padding: '5px 14px' }} onClick={print}>Print guest list</button>
       </div>
+      {(list.length > 0 || waiting.length > 0) && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(84px, 1fr))', gap: 8, marginBottom: 12 }}>
+          {[
+            { label: 'Tickets', value: total },
+            { label: 'Adults', value: Math.max(total - kidsTotal, 0) },
+            { label: 'Kids', value: kidsTotal },
+            { label: 'Waitlist', value: waiting.length, sub: waiting.length ? waitingSpots + (waitingSpots === 1 ? ' spot' : ' spots') + ' wanted' : '', warn: waiting.length > 0 },
+          ].map(t => (
+            <div key={t.label} style={{ background: 'var(--light)', border: '0.5px solid var(--border-light)', borderRadius: 10, padding: '8px 12px' }}>
+              <div style={{ fontSize: 10, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>{t.label}</div>
+              <div style={{ fontSize: 20, fontWeight: 600, color: t.warn ? '#b36b00' : '#2a2a2a', lineHeight: 1.2 }}>{t.value}</div>
+              {t.sub && <div style={{ fontSize: 10, color: 'var(--muted)' }}>{t.sub}</div>}
+            </div>
+          ))}
+        </div>
+      )}
       {sorted.map(g => (
         <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>
           <span style={{ flex: 1 }}>{g.last}{g.last && g.first ? ', ' : ''}{g.first}</span>
           {g.online && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--light)', color: 'var(--gold)' }}>Website</span>}
+          {g.kids > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{g.kids} {g.kids === 1 ? 'kid' : 'kids'}</span>}
           <span style={{ color: 'var(--muted)' }}>x{g.tickets}</span>
           {!g.online && <button className="edit-only" title="Remove" onClick={() => save(mine.filter(x => x.id !== g.id))} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16 }}>×</button>}
         </div>
       ))}
+      {waiting.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: '#b36b00', marginBottom: 4 }}>Waitlist <span style={{ fontWeight: 400, color: 'var(--muted)' }}>· {waitingSpots} wanted · {waiting.length} {waiting.length === 1 ? 'person' : 'people'}</span></div>
+          {waiting.map(w => (
+            <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>
+              <span style={{ flex: 1, minWidth: 0 }}>{w.name}<span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', wordBreak: 'break-word' }}>{[w.email, w.phone].filter(Boolean).join(' · ')}</span></span>
+              <span style={{ color: 'var(--muted)', whiteSpace: 'nowrap' }}>x{w.guests} · {new Date(w.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="edit-only" style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
         <input className="input" style={{ flex: '2 1 120px' }} placeholder="Last name" value={d.last} onChange={e => setD(x => ({ ...x, last: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
         <input className="input" style={{ flex: '2 1 120px' }} placeholder="First name" value={d.first} onChange={e => setD(x => ({ ...x, first: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
