@@ -1430,7 +1430,7 @@ function GuestList({ ev, onUpdate }) {
     const when = ev.date ? new Date(ev.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
     const w = window.open('', '_blank');
     if (!w) { window.alert('Allow pop-ups to print the guest list.'); return; }
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Guest list</title><style>body{font-family:Georgia,serif;margin:28px;color:#222}h1{font-size:22px;margin:0 0 2px}.sub{color:#666;font-size:13px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;border-bottom:2px solid #222;padding:6px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}td{border-bottom:1px solid #ccc;padding:9px 8px}td.n{text-align:center;width:70px}th.n{text-align:center}td.box{width:34px}td.box:after{content:"";display:inline-block;width:18px;height:18px;border:1.5px solid #222;border-radius:3px;vertical-align:middle}td.box2{width:110px}tr{page-break-inside:avoid}@media print{body{margin:14px}}</style></head><body><h1>' + esc(ev.name) + ' – Guest List</h1><div class="sub">' + esc(when) + (when ? ' · ' : '') + list.length + ' orders · ' + total + ' tickets · ' + (total - kidsTotal) + ' adults · ' + kidsTotal + ' kids' + (waiting.length ? ' · ' + waiting.length + ' on waitlist' : '') + '</div><table><thead><tr><th></th><th>Last name</th><th>First name</th><th class="n">Tickets</th><th class="n">Kids</th><th>Arrived</th></tr></thead><tbody>' + rows + '</tbody></table></body></html>');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Guest list</title><style>body{font-family:Georgia,serif;margin:28px;color:#222}h1{font-size:22px;margin:0 0 2px}.sub{color:#666;font-size:13px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;border-bottom:2px solid #222;padding:6px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}td{border-bottom:1px solid #ccc;padding:9px 8px}td.n{text-align:center;width:70px}th.n{text-align:center}td.box{width:34px}td.box:after{content:"";display:inline-block;width:18px;height:18px;border:1.5px solid #222;border-radius:3px;vertical-align:middle}td.box2{width:110px}tr{page-break-inside:avoid}@media print{body{margin:14px}}</style></head><body><h1>' + esc(ev.name) + ' – Guest List</h1><div class="sub">' + esc(when) + (when ? ' · ' : '') + list.length + ' orders · ' + total + ' tickets · ' + (total - kidsTotal) + ' adults · ' + kidsTotal + ' kids' + (waiting.length ? ' · ' + waitingSpots + ' on waitlist' : '') + '</div><table><thead><tr><th></th><th>Last name</th><th>First name</th><th class="n">Tickets</th><th class="n">Kids</th><th>Arrived</th></tr></thead><tbody>' + rows + '</tbody></table></body></html>');
     w.document.close(); w.focus(); setTimeout(() => w.print(), 250);
   }
   return (
@@ -1445,7 +1445,7 @@ function GuestList({ ev, onUpdate }) {
             { label: 'Tickets', value: total },
             { label: 'Adults', value: Math.max(total - kidsTotal, 0) },
             { label: 'Kids', value: kidsTotal },
-            { label: 'Waitlist', value: waiting.length, sub: waiting.length ? waitingSpots + (waitingSpots === 1 ? ' spot' : ' spots') + ' wanted' : '', warn: waiting.length > 0 },
+            { label: 'Waitlist', value: waitingSpots, sub: waiting.length ? waiting.length + (waiting.length === 1 ? ' person' : ' people') : '', warn: waiting.length > 0 },
           ].map(t => (
             <div key={t.label} style={{ background: 'var(--light)', border: '0.5px solid var(--border-light)', borderRadius: 10, padding: '8px 12px' }}>
               <div style={{ fontSize: 10, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>{t.label}</div>
@@ -1466,7 +1466,7 @@ function GuestList({ ev, onUpdate }) {
       ))}
       {waiting.length > 0 && (
         <div style={{ marginTop: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, color: '#b36b00', marginBottom: 4 }}>Waitlist <span style={{ fontWeight: 400, color: 'var(--muted)' }}>· {waitingSpots} wanted · {waiting.length} {waiting.length === 1 ? 'person' : 'people'}</span></div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: '#b36b00', marginBottom: 4 }}>Waitlist <span style={{ fontWeight: 400, color: 'var(--muted)' }}>· {waitingSpots} {waitingSpots === 1 ? 'spot' : 'spots'} · {waiting.length} {waiting.length === 1 ? 'person' : 'people'}</span></div>
           {waiting.map(w => (
             <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>
               <span style={{ flex: 1, minWidth: 0 }}>{w.name}<span style={{ display: 'block', fontSize: 11, color: 'var(--muted)', wordBreak: 'break-word' }}>{[w.email, w.phone].filter(Boolean).join(' · ')}</span></span>
