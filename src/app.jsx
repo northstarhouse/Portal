@@ -19283,6 +19283,7 @@ function AdminView({ navigate }) {
       { label: 'Mail & Checks', view: 'mail-checks', icon: emailIcon },
       { label: 'Starred Emails', view: 'starred-emails', icon: emailIcon, haleyOnly: true },
       { label: 'Voicemail Log', view: 'voicemail-log', icon: ic('voicemail-log') },
+      { label: 'Brick Orders', view: 'brick-orders', icon: ic('brick-orders') },
       { label: 'Human Resources', view: 'human-resources', icon: guestIcon, financeOnly: true },
     ] },
     { title: 'Communications', items: [
@@ -19305,10 +19306,6 @@ function AdminView({ navigate }) {
       { label: 'Office Cash Flow', view: 'office-cash-flow', icon: cashIcon },
       { label: 'Operational Budgets', view: 'operational-budgets', icon: cashIcon, financeOnly: true },
       { label: 'Finance Spreadsheet', url: TR_SHEET, icon: cashIcon, financeOnly: true },
-    ] },
-    { title: 'Brick Program', items: [
-      { label: 'Submit Brick Order', view: 'brick-submission', icon: brickIcon },
-      { label: 'Brick Order Wording', view: 'brick-orders', icon: ic('brick-orders') },
     ] },
     { title: 'Planning & Reference', items: [
       { label: 'Known Facts', view: 'known-facts', icon: ic('known-facts') },

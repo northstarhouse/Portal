@@ -14,11 +14,10 @@ export const PV_SECTIONS = [
 export const PV_ADMIN = [
   ['Events & Rentals', [['event-overviews', 'Event Overviews'], ['email-notices', 'Event Email Notices'], ['add-to-calendar', 'Add to Calendar']]],
   ['Volunteers & Visitors', [['volunteer-hours', 'Volunteer Hours'], ['vol-email-lists', 'Volunteer Email Lists'], ['walk-in-guests', 'Walk-In Guest List'], ['link:volunteer-kiosk', 'Volunteer Kiosk']]],
-  ['House Operations', [['maintenance-request', 'Submit Maintenance Request'], ['mail-checks', 'Mail & Checks'], ['voicemail-log', 'Voicemail Log'], ['human-resources', 'Human Resources']]],
+  ['House Operations', [['maintenance-request', 'Submit Maintenance Request'], ['mail-checks', 'Mail & Checks'], ['voicemail-log', 'Voicemail Log'], ['brick-orders', 'Brick Orders'], ['human-resources', 'Human Resources']]],
   ['Communications', [['nsh-updates', 'North Star House Updates'], ['send-email-notice', 'Send Email Notice'], ['announcements', 'Announcements'], ['constant-contact', 'Newsletter Signups']]],
   ['Website Management', [['blog-editor', 'Blog Editor'], ['site-photos', 'Website Photos'], ['site-media', 'Media Library'], ['form-builder', 'Website Forms'], ['new-site-event', 'Create Website Event']]],
   ['Finance', [['financial-overview', 'Financial Overview'], ['treasurer', "Treasurer's Payment Records"], ['financials', 'Reimbursements'], ['office-cash-flow', 'Office Cash Flow'], ['operational-budgets', 'Operational Budgets'], ['link:finance-spreadsheet', 'Finance Spreadsheet']]],
-  ['Brick Program', [['brick-submission', 'Submit Brick Order'], ['brick-orders', 'Brick Order Wording']]],
   ['Planning & Reference', [['known-facts', 'Known Facts'], ['org-guide', 'Organization Guide'], ['strategy', 'Strategic Goal Progress'], ['link:printable-forms', 'Printable Forms'], ['link:archives', 'Archives']]],
 ];
 const PV_ADMIN_IDS = PV_ADMIN.flatMap(([, items]) => items.map(i => i[0]));
