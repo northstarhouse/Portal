@@ -19510,7 +19510,7 @@ function AcknowledgmentsQueueView({ navigate }) {
   function load(){
     Promise.all([
       fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=not.is.null&amount=gt.50&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
-      fetch(SUPABASE_URL+'/rest/v1/donors?select=id,formal_name,mailing_address_line1,mailing_city,mailing_state,mailing_zip,address',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
+      fetch(SUPABASE_URL+'/rest/v1/donors?select=id,formal_name,email,mailing_address_line1,mailing_address_line2,mailing_city,mailing_state,mailing_zip,address',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
       // Gifts that were never given an acknowledgment type (website donations, bricks, checks) still need thanking, so they belong here too.
       fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=is.null&acknowledged=eq.false&amount=gt.50&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
     ]).then(function(results){
@@ -19524,7 +19524,16 @@ function AcknowledgmentsQueueView({ navigate }) {
       var donorRows=Array.isArray(results[1])?results[1]:[];
       var donorById={};
       donorRows.forEach(function(d){donorById[d.id]=d;});
-      setRows(dons.map(function(d){return Object.assign({},d,{donor:donorById[d.donor_id]||null});}));
+      var baseRows=dons.map(function(d){return Object.assign({},d,{donor:donorById[d.donor_id]||null});});
+      setRows(baseRows);
+      // What the donor chose on the website (how they want their tax receipt, and where it goes) rides on the website order.
+      var orderIds=baseRows.map(function(d){return d.source_ticket_order_id;}).filter(Boolean);
+      if(orderIds.length){
+        fetch(SUPABASE_URL+'/rest/v1/ticket_orders?id=in.('+orderIds.join(',')+')&select=id,buyer_email,answers',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}).then(function(os){
+          var byId={};(Array.isArray(os)?os:[]).forEach(function(o){byId[o.id]=o;});
+          setRows(function(cur){return (cur||[]).map(function(d){return d.source_ticket_order_id&&byId[d.source_ticket_order_id]?Object.assign({},d,{_order:byId[d.source_ticket_order_id]}):d;});});
+        }).catch(function(){});
+      }
     }).catch(function(err){setError(err.message);setRows([]);});
   }
 
@@ -19574,6 +19583,22 @@ function AcknowledgmentsQueueView({ navigate }) {
       {need.map(function(f){return <input key={f} placeholder={FIELD_LABELS[f]||f} autoFocus={!(e.vals&&e.vals[f])&&!r[f]} value={(e.vals&&e.vals[f]!=null?e.vals[f]:r[f])||''} onChange={function(ev){var v=ev.target.value;setEdits(function(x){var o=x[r.id]||{};return Object.assign({},x,{[r.id]:Object.assign({},o,{vals:Object.assign({},o.vals||{},{[f]:v})})});});}} onKeyDown={function(ev){if(ev.key==='Enter')saveEdit(r);}} style={Object.assign({},is,{marginTop:5})} />;})}
       {cur&&<button onClick={function(){saveEdit(r);}} disabled={!complete||savingId===r.id} style={{marginTop:5,padding:'4px 10px',background:gold,color:'#fff',border:'none',borderRadius:6,fontSize:11,fontWeight:600,cursor:complete?'pointer':'default',opacity:complete&&savingId!==r.id?1:0.5}}>{savingId===r.id?'Saving…':'Save'}</button>}
     </div>;
+  }
+
+  // How this donor wants their receipt, and where it goes: Email + the address, or Mail + the street address.
+  function receiptCell(r){
+    var a=(r._order&&r._order.answers)||{};
+    var m=String(a.receipt_method||'').toLowerCase();
+    if(!m)return <span style={{color:'#bbb',fontSize:11}} title="Not recorded: gifts made before the website saved this choice, or entered by hand">Not recorded</span>;
+    var d=r.donor||{};
+    if(m==='email'){
+      var em=(r._order&&r._order.buyer_email)||d.email||'';
+      return <div><b style={{fontSize:11}}>Email</b><div style={{fontSize:11,color:em?'#444':'#c0392b',wordBreak:'break-all'}}>{em||'No email on file'}</div></div>;
+    }
+    var line=[a.mail_line1,a.mail_line2].filter(Boolean).join(', ');
+    var cityLine=[a.mail_city,[a.mail_state,a.mail_zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    var addr=[line,cityLine].filter(Boolean).join(', ')||[d.mailing_address_line1,d.mailing_address_line2,d.mailing_city,d.mailing_state,d.mailing_zip].filter(Boolean).join(', ')||d.address||'';
+    return <div><b style={{fontSize:11}}>Mail</b><div style={{fontSize:11,color:addr?'#444':'#c0392b'}}>{addr||'No address given'}</div></div>;
   }
 
   var allIds=filtered.map(function(r){return r.id;});
@@ -19721,6 +19746,7 @@ function AcknowledgmentsQueueView({ navigate }) {
                 <th style={{padding:'8px 10px'}}>Date</th>
                 <th style={{padding:'8px 10px'}}>Status</th>
                 <th style={{padding:'8px 10px'}}>Address</th>
+                <th style={{padding:'8px 10px'}}>Receipt by</th>
                 <th style={{padding:'8px 10px'}}>Docs</th>
               </tr>
             </thead>
@@ -19736,6 +19762,7 @@ function AcknowledgmentsQueueView({ navigate }) {
                     <td style={{padding:'8px 10px',color:'#888'}}>{fmtDate(r.date)}</td>
                     <td style={{padding:'8px 10px'}}><span style={{fontSize:11,padding:'2px 7px',borderRadius:20,fontWeight:500,...(ACK_STATUS_PILLS[r.acknowledgment_status]||{background:'#f3f4f6',color:'#6b7280'})}}>{ACK_STATUS_LABELS[r.acknowledgment_status]||r.acknowledgment_status}</span></td>
                     <td style={{padding:'8px 10px',color:hasAddr?'#2e7d32':'#c0392b'}}>{hasAddr?'On file':'Missing'}</td>
+                    <td style={{padding:'8px 10px',maxWidth:200}}>{receiptCell(r)}</td>
                     <td style={{padding:'8px 10px'}}>
                       {r.letter_drive_url ? <a href={r.letter_drive_url} target="_blank" rel="noreferrer" style={{fontSize:11,color:gold,marginRight:8}}>Letter</a> : <span style={{fontSize:11,color:'#bbb',marginRight:8}}>—</span>}
                       {r.envelope_drive_url ? <a href={r.envelope_drive_url} target="_blank" rel="noreferrer" style={{fontSize:11,color:gold}}>Envelope</a> : <span style={{fontSize:11,color:'#bbb'}}>—</span>}
