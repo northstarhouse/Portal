@@ -11133,11 +11133,11 @@ function SponsorsView() {
     { name: 'Keystone Sponsor', min: 5000, color: '#1565c0', bg: '#e3f2fd', border: '#90caf9', range: '$5,000–$9,999', tickets: 6,
       ownBenefits: ['6 complimentary North Star House event tickets', '"{year} Keystone Sponsor" personalized brick placed on grounds'] },
     { name: 'Preservation Leader', min: 2500, color: '#2e7d32', bg: '#e8f5e9', border: '#a5d6a7', range: '$2,500–$4,999', tickets: 2,
-      ownBenefits: ['Large logo placement on banner', '"{year} Preservation Leader" personalized brick placed on grounds'] },
+      ownBenefits: ['"{year} Preservation Leader" personalized brick placed on grounds'] },
     { name: 'Heritage Partner', min: 1000, color: '#b45309', bg: '#fffbeb', border: '#fcd34d', range: '$1,000–$2,499', tickets: 2,
       ownBenefits: ['Website & newsletter feature', '"{year} Heritage Partner" personalized brick placed on grounds'] },
     { name: 'Friend of the North Star House', min: 300, color: '#0f766e', bg: '#f0fdfa', border: '#5eead4', range: '$300–$999', tickets: 2,
-      ownBenefits: ['Sponsorship recognition & logo on website', 'Logo placement on banner', '2 complimentary North Star House event tickets'] },
+      ownBenefits: ['Sponsorship recognition & logo on website', '2 complimentary North Star House event tickets'] },
     { name: 'Community Supporter', min: 0, color: '#6b7280', bg: '#f3f4f6', border: '#d1d5db', range: 'Under $300', tickets: 0,
       ownBenefits: ['Public thank-you on website'] },
   ];
@@ -11146,11 +11146,10 @@ function SponsorsView() {
     // one brick per sponsor, for their own tier only (not the lower tiers' bricks)
     var inherited = below.filter(function(b) { return b.indexOf('personalized brick') === -1 && b !== 'Thank you note sent' && b !== 'Invitation to State of the Star'; });
     var combined = inherited.concat(TIERS[tierIdx].ownBenefits);
-    // a higher level replaces the lower level's version of the same benefit: only the biggest ticket count, the larger banner logo, and the fuller website listing show
+    // a higher level replaces the lower level's version of the same benefit: only the biggest ticket count and the fuller website listing show
     var isTix = function(b) { return /complimentary .*tickets/i.test(b); };
     var lastTix = -1; combined.forEach(function(b, i) { if (isTix(b)) lastTix = i; });
     combined = combined.filter(function(b, i) { return !isTix(b) || i === lastTix; });
-    if (combined.indexOf('Large logo placement on banner') >= 0) combined = combined.filter(function(b) { return b !== 'Logo placement on banner'; });
     if (combined.indexOf('Sponsorship recognition & logo on website') >= 0) combined = combined.filter(function(b) { return b !== 'Public thank-you on website'; });
     TIERS[tierIdx].benefits = combined;
     // every sponsor, at any level, is invited to State of the Star
