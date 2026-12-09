@@ -127,7 +127,7 @@ function EmailList({ client, api, messages, guideSentAt, onHandleMessage, extra 
           if (e.action !== 'email_delivery' || !e.detail) return;
           const r = people[e.detail.signer_id] || {};
           const kind = r.role === 'venue' ? 'Countersignature request' : r.status === 'signed' && v.status === 'completed' ? 'Signed agreement copy' : 'Agreement signing link';
-          out.push({ at: e.created_at, what: kind + (v.version > 1 ? ' (version ' + v.version + ')' : ''), who: [r.name, r.email].filter(Boolean).join(' · '), failed: e.detail.delivered === false });
+          out.push({ at: e.created_at, what: kind + (v.version > 1 ? ' (version ' + v.version + ')' : ''), who: [r.name, r.email].filter(Boolean).join(' · '), failed: e.detail.delivered === false, body: e.detail.text ? (e.detail.subject ? 'Subject: ' + e.detail.subject + '\n\n' : '') + e.detail.text : undefined });
         });
       });
       const q = inq && inq[0] || {};

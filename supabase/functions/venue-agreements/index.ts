@@ -136,7 +136,8 @@ async function mailLink(version:any,signer:any,value:string,copyTo='',note='',cu
  // Activity log: who got which agreement email, so the team can see it was sent.
  // The first send is already one "Sent contract: A + B" line (written by the Portal), so it gets no line per person.
  if(signed||venue)try{await rest('activity_log',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({description:(signed?'Signed agreement copy sent to ':venue?'Countersignature request sent to ':'Contract sent to ')+(signer.name||signer.email),action:signed?'contract_copy_sent':venue?'contract_countersign_requested':'contract_sent',tag:'Venue',detail:{version_id:version.id,signer_id:signer.id,email:signer.email,title:version.title}})});}catch(_e){/* the email already went out */}
- await rpc('delivery',{version_id:version.id,detail:{signer_id:signer.id,delivered:true}});return {delivered:true};}catch(e){await rpc('delivery',{version_id:version.id,detail:{signer_id:signer.id,delivered:false}});return {delivered:false,error:(e as Error).message};}}
+ // The subject and wording are kept with the delivery record so the client's Email history can show exactly what was sent (staff only; the signing page never receives event details).
+ await rpc('delivery',{version_id:version.id,detail:{signer_id:signer.id,delivered:true,subject,text:String(text||'').slice(0,8000)}});return {delivered:true};}catch(e){await rpc('delivery',{version_id:version.id,detail:{signer_id:signer.id,delivered:false}});return {delivered:false,error:(e as Error).message};}}
 
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:CORS});
