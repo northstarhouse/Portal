@@ -5412,10 +5412,28 @@ function DonorsView({ navigate }) {
     };
   }
 
+  // The usual Acknowledgment Type for a gift that has none saved yet. Only when there is one obvious answer
+  // (Tribute could be memorial or honorary, so that one still has to be picked).
+  function guessAckType(don){
+    var m=DONATION_TYPE_TO_ACK_TYPES[don.type||'Donation']||[];
+    return m.length===1?m[0]:(don.type||'Donation')==='Donation'?'General Donation':'';
+  }
+  // Saves the suggested type on the gift so it does not have to be chosen again, then hands back the updated gift.
+  function saveGuessedType(don,type,cb){
+    fetch(SUPABASE_URL+'/rest/v1/donations?id=eq.'+don.id,{method:'PATCH',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({acknowledgment_type:type,acknowledgment_status:don.acknowledgment_status||'ready_to_generate'})})
+      .then(function(r){return r.json();}).then(function(rows){
+        var updated=Object.assign({},don,Array.isArray(rows)&&rows[0]?rows[0]:{acknowledgment_type:type});
+        if(selected)updateDonorInState(selected.id,function(d){return{donations:d.donations.map(function(x){return x.id===don.id?Object.assign({},x,updated):x;})};});
+        cb(updated);
+      }).catch(function(){cb(don);});
+  }
+
   function openGenerateFlow(don){
     setAckDonation(don);setAckError(null);setAckResult(null);
-    if(don.letter_drive_url){setAckStep('exists-choice');}
-    else{prepareReview(don);}
+    if(don.letter_drive_url){setAckStep('exists-choice');return;}
+    var g=!don.acknowledgment_type&&guessAckType(don);
+    if(g){saveGuessedType(don,g,function(d){setAckDonation(d);prepareReview(d);});return;}
+    prepareReview(don);
   }
 
   // One-click generate for when a donation's Acknowledgment Type (and everything else) is
@@ -5424,7 +5442,16 @@ function DonorsView({ navigate }) {
   function quickGenerate(don){
     setAckDonation(don);setAckError(null);setAckResult(null);
     if(don.letter_drive_url){setAckStep('exists-choice');return;}
-    if(!don.acknowledgment_type){prepareReview(don);return;}
+    if(!don.acknowledgment_type){
+      var g=guessAckType(don);
+      if(!g){prepareReview(don);return;}
+      saveGuessedType(don,g,function(d){
+        var missing=ackRequiredFields(d.acknowledgment_type||g).some(function(f){return !d[f];});
+        if(!d.acknowledgment_type||missing){setAckDonation(d);prepareReview(d);return;}
+        runGenerate(d,computeDefaultOverrides(selected,d));
+      });
+      return;
+    }
     runGenerate(don,computeDefaultOverrides(selected,don));
   }
 
@@ -6487,7 +6514,7 @@ function DonorsView({ navigate }) {
                                   style={{fontSize:11,color:'#888',background:'none',border:'0.5px solid #e0d8cc',borderRadius:6,padding:'3px 10px',cursor:'pointer',flexShrink:0,marginLeft:6}}>Edit</button>
                               </div>
                               {String(don.donation_notes||'').replace('From Salesforce export: ','').trim() && <div style={{fontSize:12,color:'#666',marginTop:6,lineHeight:1.45,whiteSpace:'pre-wrap',wordBreak:'break-word'}}><span style={{fontWeight:600,color:'#8a8478'}}>Notes: </span>{String(don.donation_notes).replace('From Salesforce export: ','').trim()}</div>}
-                              {don.acknowledgment_type && (
+                              {(don.acknowledgment_type||guessAckType(don)) && (
                                 <div style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',marginTop:6}}>
                                   <button onClick={function(e){e.stopPropagation();openGenerateFlow(don);}} style={{fontSize:11,color:gold,background:'none',border:'0.5px solid '+gold,borderRadius:6,padding:'3px 10px',cursor:'pointer'}}>{don.letter_drive_url?'Acknowledgment':'Write Acknowledgment'}</button>
                                   {don.acknowledgment_status==='error' && don.generation_error && <span style={{fontSize:11,color:'#c0392b'}} title={don.generation_error}>Error: {don.generation_error.slice(0,60)}</span>}
