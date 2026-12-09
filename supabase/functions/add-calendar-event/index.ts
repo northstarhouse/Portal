@@ -105,7 +105,43 @@ Deno.serve(async (req) => {
       const del = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID)}/events/${encodeURIComponent(String(reqBody.deleteEventId))}`, { method: "DELETE", headers: { Authorization: `Bearer ${tk}` } });
       return del.ok || del.status === 410 ? json({ ok: true, deleted: true }) : json({ error: `Calendar delete failed: ${del.status}` }, 502);
     }
-    const { summary, description, date, startTime, durationMin, colorId } = reqBody;
+    const { summary, description, date, startTime, durationMin, colorId, location, allDay, endDate } = reqBody;
+    // All-day block (Admin > Add to Calendar). A multi-day block (endDate, inclusive, max 62 days) is made as one
+    // all-day event per day, so every date the Portal checks for conflicts shows as taken, not just the first.
+    if (allDay) {
+      const isDay = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+      if (!summary || !isDay(date)) return json({ error: "summary and date are required" }, 400);
+      const first = new Date(date + "T00:00:00Z");
+      const lastD = new Date((isDay(endDate) ? endDate : date) + "T00:00:00Z");
+      const days = Math.round((lastD.getTime() - first.getTime()) / 86400000) + 1;
+      if (!Number.isFinite(days) || days < 1) return json({ error: "The end date is before the start date" }, 400);
+      if (days > 62) return json({ error: "A block can cover at most 62 days" }, 400);
+      const tk = await getCalendarAccessToken();
+      const ids: string[] = [];
+      for (let i = 0; i < days; i++) {
+        const d0 = new Date(first.getTime() + i * 86400000), d1 = new Date(first.getTime() + (i + 1) * 86400000);
+        const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID)}/events`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            summary,
+            description: description || undefined,
+            location: location || undefined,
+            start: { date: d0.toISOString().slice(0, 10) },
+            end: { date: d1.toISOString().slice(0, 10) },
+            organizer: { displayName: "North Star House" },
+            colorId: /^([1-9]|1[01])$/.test(String(colorId ?? "")) ? String(colorId) : undefined,
+          }),
+        });
+        if (!r.ok) return json({ error: `Calendar insert failed: ${r.status} ${await r.text()}`, created: ids.length }, 502);
+        ids.push((await r.json()).id);
+      }
+      fetch(`${SUPABASE_URL}/functions/v1/refresh-calendar-cache`, {
+        method: "POST",
+        headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
+      }).catch(() => {});
+      return json({ ok: true, eventIds: ids, days });
+    }
     if (!summary || !date || !startTime) return json({ error: "summary, date, and startTime are required" }, 400);
 
     const duration = Number(durationMin ?? 45);
@@ -127,6 +163,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           summary,
           description: description || undefined,
+          location: location || undefined,
           start: { dateTime: startDateTime, timeZone: TIME_ZONE },
           end: { dateTime: endDateTime, timeZone: TIME_ZONE },
           organizer: { displayName: "North Star House" },

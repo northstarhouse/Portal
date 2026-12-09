@@ -18924,6 +18924,99 @@ function AdminToolCard(props) {
   return <a href={tool.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>{card}</a>;
 }
 
+// Admin > Add to Calendar: puts a block (name, date(s), color, details) on the North Star House Google Calendar.
+// Everything in the Portal reads that calendar (venue date checks, wedding inquiries, the Calendar view), so a block
+// here shows as taken everywhere. Multi-day blocks are made as one all-day event per day so each date counts as taken.
+var CAL_COLORS = [
+  { id: '11', name: 'Tomato', hex: '#d50000' }, { id: '4', name: 'Flamingo', hex: '#e67c73' }, { id: '6', name: 'Tangerine', hex: '#f4511e' },
+  { id: '5', name: 'Banana', hex: '#f6bf26' }, { id: '2', name: 'Sage', hex: '#33b679' }, { id: '10', name: 'Basil', hex: '#0b8043' },
+  { id: '7', name: 'Peacock', hex: '#039be5' }, { id: '9', name: 'Blueberry', hex: '#3f51b5' }, { id: '1', name: 'Lavender', hex: '#7986cb' },
+  { id: '3', name: 'Grape', hex: '#8e24aa' }, { id: '8', name: 'Graphite', hex: '#616161' },
+];
+function AddToCalendarView() {
+  var blank = { name: '', date: '', endDate: '', allDay: true, start: '09:00', end: '10:00', color: '11', location: '', details: '' };
+  var [f, setF] = useState(blank);
+  var [busy, setBusy] = useState(false);
+  var [msg, setMsg] = useState(null);
+  var [added, setAdded] = useState([]);
+  function set(k, v) { setF(function(p) { var n = Object.assign({}, p); n[k] = v; return n; }); }
+  var lbl = { fontSize: 12, color: '#666', fontWeight: 500 };
+  var inp = { width: '100%', padding: '9px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, marginTop: 4, boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', background: '#fff' };
+  function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    var body = { summary: f.name.trim(), description: f.details.trim() || undefined, location: f.location.trim() || undefined, date: f.date, colorId: f.color };
+    if (f.allDay) {
+      body.allDay = true;
+      if (f.endDate) {
+        if (f.endDate < f.date) { setMsg({ bad: true, text: 'The last day is before the first day.' }); return; }
+        body.endDate = f.endDate;
+      }
+    } else {
+      var sm = parseInt(f.start.slice(0, 2), 10) * 60 + parseInt(f.start.slice(3, 5), 10);
+      var em = parseInt(f.end.slice(0, 2), 10) * 60 + parseInt(f.end.slice(3, 5), 10);
+      if (!(em > sm)) { setMsg({ bad: true, text: 'The end time has to be after the start time.' }); return; }
+      body.startTime = f.start; body.durationMin = em - sm;
+    }
+    setBusy(true); setMsg(null);
+    fetch(SUPABASE_URL + '/functions/v1/add-calendar-event', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function(r) { return r.json(); }).then(function(res) {
+        setBusy(false);
+        if (!res.ok) { setMsg({ bad: true, text: res.error || 'Could not add it to the calendar.' }); return; }
+        var span = f.allDay && f.endDate && f.endDate !== f.date ? f.date + ' to ' + f.endDate : f.date;
+        logActivity('Added "' + body.summary + '" to the calendar (' + span + ')', 'calendar_block_added');
+        setAdded(function(a) { return [{ name: body.summary, span: span, color: f.color, link: res.htmlLink }].concat(a); });
+        setMsg({ bad: false, text: '"' + body.summary + '" is on the calendar.' + (res.days > 1 ? ' (' + res.days + ' days)' : '') + ' It can take a few minutes to show up everywhere in the Portal.' });
+        setF(Object.assign({}, blank, { color: f.color }));
+      }).catch(function() { setBusy(false); setMsg({ bad: true, text: 'Could not reach the calendar. Check the connection and try again.' }); });
+  }
+  return (
+    <div style={{ maxWidth: 640 }}>
+      <form onSubmit={submit} style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '18px 20px' }}>
+        <div style={{ fontSize: 12, color: '#888', marginBottom: 14, lineHeight: 1.5 }}>Adds this to the North Star House calendar, so the date shows as taken everywhere in the Portal.</div>
+        <div style={{ marginBottom: 12 }}><label style={lbl}>Name *</label><input required value={f.name} onChange={function(e) { set('name', e.target.value); }} style={inp} placeholder="Example: Closed for roof repair" /></div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+          <div><label style={lbl}>{f.allDay ? 'First day *' : 'Date *'}</label><input required type="date" value={f.date} onChange={function(e) { set('date', e.target.value); }} style={inp} /></div>
+          {f.allDay && <div><label style={lbl}>Last day (leave blank for one day)</label><input type="date" value={f.endDate} min={f.date || undefined} onChange={function(e) { set('endDate', e.target.value); }} style={inp} /></div>}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, marginBottom: 12, cursor: 'pointer' }}><input type="checkbox" checked={f.allDay} onChange={function(e) { set('allDay', e.target.checked); }} /> All day</label>
+        {!f.allDay && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+          <div><label style={lbl}>Starts</label><input required type="time" value={f.start} onChange={function(e) { set('start', e.target.value); }} style={inp} /></div>
+          <div><label style={lbl}>Ends</label><input required type="time" value={f.end} onChange={function(e) { set('end', e.target.value); }} style={inp} /></div>
+        </div>}
+        <div style={{ marginBottom: 12 }}><label style={lbl}>Color</label>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
+            {CAL_COLORS.map(function(c) {
+              var on = f.color === c.id;
+              return <button key={c.id} type="button" title={c.name} aria-label={c.name} onClick={function() { set('color', c.id); }} style={{ width: 28, height: 28, borderRadius: '50%', background: c.hex, border: on ? '3px solid #2a2420' : '2px solid #fff', boxShadow: '0 0 0 1px #d8d0c4', cursor: 'pointer', padding: 0 }} />;
+            })}
+          </div>
+          <div style={{ fontSize: 11, color: '#999', marginTop: 4 }}>{(CAL_COLORS.filter(function(c) { return c.id === f.color; })[0] || {}).name}</div>
+        </div>
+        <div style={{ marginBottom: 12 }}><label style={lbl}>Location</label><input value={f.location} onChange={function(e) { set('location', e.target.value); }} style={inp} /></div>
+        <div style={{ marginBottom: 14 }}><label style={lbl}>Details</label><textarea value={f.details} onChange={function(e) { set('details', e.target.value); }} rows={3} style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <button type="submit" disabled={busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 22px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Adding…' : 'Add to Calendar'}</button>
+          {msg && <span role="status" style={{ fontSize: 12, color: msg.bad ? '#a04545' : '#2e6b4f' }}>{msg.text}</span>}
+        </div>
+      </form>
+      {added.length > 0 && <div style={{ marginTop: 18 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8 }}>Added this visit</div>
+        <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, overflow: 'hidden' }}>
+          {added.map(function(a, i) {
+            var c = CAL_COLORS.filter(function(x) { return x.id === a.color; })[0] || CAL_COLORS[0];
+            return <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderTop: i ? '1px solid #f2ece2' : 'none', fontSize: 13 }}>
+              <span style={{ width: 12, height: 12, borderRadius: '50%', background: c.hex, flexShrink: 0 }} />
+              <span style={{ fontWeight: 600, color: '#2a2420' }}>{a.name}</span><span style={{ color: '#999', fontSize: 12 }}>{a.span}</span>
+              {a.link && <a href={a.link} target="_blank" rel="noopener noreferrer" style={{ marginLeft: 'auto', fontSize: 12, color: gold }}>Open in Google Calendar</a>}
+            </div>;
+          })}
+        </div>
+      </div>}
+    </div>
+  );
+}
+
 // Tools > Mail & Checks: upload scans of the mail or of checks. Each upload is filed in Google Drive (Mail folder or the
 // shared Checks folder) and Wyn is emailed a link (copy to media@); the list below shows every past upload, who did it,
 // and whether the email went out. Failed uploads are listed too, so "did that go through?" always has an answer.
@@ -19135,6 +19228,7 @@ function AdminView({ navigate }) {
       { label: 'Event Overviews', view: 'event-overviews', icon: gridIcon },
       SHOW_VENUE_RENTALS ? { label: 'Venue Rentals', view: 'venue', icon: houseIcon } : null,
       { label: 'Event Email Notices', view: 'email-notices', icon: sendIcon },
+      { label: 'Add to Calendar', view: 'add-to-calendar', icon: suCalendarIcon },
     ] },
     { title: 'Volunteers & Visitors', items: [
       { label: 'Volunteer Hours', view: 'volunteer-hours', icon: ic('volunteer-hours') },
@@ -28294,6 +28388,7 @@ const views = {
   'activity-log': ActivityLogView,
   'person-activity': PersonActivityView,
   'mail-checks': MailChecksView,
+  'add-to-calendar': AddToCalendarView,
   'venue-policies': VenuePoliciesView,
   'event-list': EventListView,
   'org-guide': OrgGuideView,
@@ -29135,7 +29230,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "add-to-calendar" ? "Add to Calendar" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
