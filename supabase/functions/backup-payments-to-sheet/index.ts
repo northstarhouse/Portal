@@ -34,7 +34,9 @@ const niceDate = (d: unknown) => {
 }
 const ppRow = (p: Record<string, unknown>) => {
   const gross = Number(p.amount)
-  const saved = p.fee != null && p.fee !== ''
+  // A check, cash or other non-PayPal payment has no PayPal fee: never estimate one.
+  if (!['PayPal', 'Website'].includes(String(p.method || ''))) return [p.payer, gross, 0, gross, niceDate(p.paid_on), [p.reference].filter(Boolean).join(' · '), [p.category, p.detail].filter(Boolean).join(' — ')]
+  const saved =p.fee != null && p.fee !== ''
   const known = saved && !p.fee_estimated
   // PayPal's nonprofit rate (1.99% + $0.49) reproduces every fee on record to the cent; used only when the real fee was not saved.
   const fee = saved ? Number(p.fee) : Math.round((gross * 0.0199 + 0.49) * 100) / 100
