@@ -20220,10 +20220,10 @@ function SendEmailNoticeView({ navigate }) {
     if (!files.length) return;
     setUploading(true); setMsg(null);
     Promise.all(files.map(function(file) {
-      if (!/^image//.test(file.type || '')) return Promise.reject(new Error(file.name + ' is not a picture.'));
+      if (String(file.type || '').indexOf('image/') !== 0) return Promise.reject(new Error(file.name + ' is not a picture.'));
       var path = 'notice_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       return fetch(SUPABASE_URL + '/storage/v1/object/board-attachments/' + path, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': file.type, 'x-upsert': 'true' }, body: file })
-        .then(function(r) { if (!r.ok) throw new Error('Could not upload ' + file.name + '.'); return { url: SUPABASE_URL + '/storage/v1/object/public/board-attachments/' + path, alt: file.name.replace(/.[^.]+$/, ''), at: 'body' }; });
+        .then(function(r) { if (!r.ok) throw new Error('Could not upload ' + file.name + '.'); return { url: SUPABASE_URL + '/storage/v1/object/public/board-attachments/' + path, alt: file.name.split('.').slice(0, -1).join('.') || file.name, at: 'body' }; });
     })).then(function(list) { setImages(function(p) { return p.concat(list); }); })
       .catch(function(err) { setMsg({ bad: true, text: String(err.message || err) }); })
       .finally(function() { setUploading(false); });
