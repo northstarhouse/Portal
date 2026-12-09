@@ -861,6 +861,8 @@ var NAV_ICONS = {
   'nsh-updates': '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>',
   'voicemail-log': '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>',
   'new-site-event': '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="14" x2="12" y2="18"/><line x1="10" y1="16" x2="14" y2="16"/>',
+  'acknowledgments-queue': '<path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><polyline points="22 6 12 13 2 6"/>',
+  'acknowledgment-templates': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/>',
   'add-to-calendar': '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="14" x2="12" y2="18"/><line x1="10" y1="16" x2="14" y2="16"/>',
   'blog-editor': '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   'website-payments': '<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/>',
@@ -19434,7 +19436,6 @@ function AcknowledgmentTemplatesView({ navigate }) {
     <div>
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:20}}>
         <button onClick={function(){navigate('admin');}} style={{background:'none',border:'none',fontSize:16,cursor:'pointer',color:'#aaa',padding:0}}>←</button>
-        <div style={{fontSize:18,fontWeight:600,color:'#2a2a2a'}}>Acknowledgment Templates</div>
       </div>
 
       <div style={{fontSize:11,fontWeight:700,color:'#888',textTransform:'uppercase',letterSpacing:1.2,marginBottom:12}}>Templates by Acknowledgment Type</div>
@@ -19506,6 +19507,7 @@ function AcknowledgmentsQueueView({ navigate }) {
   const [downloading, setDownloading] = useState(null);
   const [edits, setEdits] = useState({});
   const [savingId, setSavingId] = useState(null);
+  const [hideSent, setHideSent] = useState(false);
 
   function load(){
     Promise.all([
@@ -19513,6 +19515,8 @@ function AcknowledgmentsQueueView({ navigate }) {
       fetch(SUPABASE_URL+'/rest/v1/donors?select=id,formal_name,email,mailing_address_line1,mailing_address_line2,mailing_city,mailing_state,mailing_zip,address',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
       // Gifts that were never given an acknowledgment type (website donations, bricks, checks) still need thanking, so they belong here too.
       fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=is.null&acknowledged=eq.false&amount=gt.50&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
+      // This year's gifts that already have their thank-you, shown greyed out so the list reads as the whole year.
+      fetch(SUPABASE_URL+'/rest/v1/donations?select=*&date=gte.'+new Date().getFullYear()+'-01-01&amount=gt.50&or=(acknowledgment_status.in.(printed,mailed,not_required,email_sent),acknowledged.eq.true)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}).catch(function(){return [];}),
     ]).then(function(results){
       var typed=Array.isArray(results[0])?results[0]:[];
       var untyped=(Array.isArray(results[2])?results[2]:[]).map(function(d){
@@ -19520,7 +19524,9 @@ function AcknowledgmentsQueueView({ navigate }) {
         var guess=m.length===1?m[0]:d.type==='Donation'?'General Donation':'';
         return Object.assign({},d,{_guessType:guess});
       });
-      var dons=typed.concat(untyped).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
+      var seen={};typed.concat(untyped).forEach(function(d){seen[d.id]=true;});
+      var sent=(Array.isArray(results[3])?results[3]:[]).filter(function(d){return !seen[d.id];}).map(function(d){return Object.assign({},d,{_sent:true});});
+      var dons=typed.concat(untyped).concat(sent).sort(function(a,b){return String(b.date||'').localeCompare(String(a.date||''));});
       var donorRows=Array.isArray(results[1])?results[1]:[];
       var donorById={};
       donorRows.forEach(function(d){donorById[d.id]=d;});
@@ -19539,9 +19545,12 @@ function AcknowledgmentsQueueView({ navigate }) {
 
   useEffect(function(){load();}, []);
 
+  // Already thanked: printed, mailed or emailed (or not needed). Shown greyed out.
+  function isSent(r){return !!r._sent||['printed','mailed','email_sent','not_required'].indexOf(r.acknowledgment_status)>=0;}
   var availableTypes=(function(){var t={};(rows||[]).forEach(function(r){if(r.acknowledgment_type)t[r.acknowledgment_type]=true;});return Object.keys(t).sort();})();
 
   var filtered=(rows||[]).filter(function(r){
+    if(hideSent&&isSent(r))return false;
     if(filters.status!=='all'&&r.acknowledgment_status!==filters.status)return false;
     if(filters.type!=='all'&&r.acknowledgment_type!==filters.type)return false;
     if(filters.search){
@@ -19567,6 +19576,7 @@ function AcknowledgmentsQueueView({ navigate }) {
   }
   // Type cell: a plain label when everything is set; a drop-down (with the extra boxes that type needs) when something is missing.
   function typeCell(r){
+    if(isSent(r))return r.acknowledgment_type||donTypeLabel(r.type)||'';
     var eff=r.acknowledgment_type||r._guessType||'';
     var e=edits[r.id]||{};var cur=e.type!==undefined?e.type:eff;
     var need=ackRequiredFields(cur);
@@ -19693,8 +19703,7 @@ function AcknowledgmentsQueueView({ navigate }) {
     <div>
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:20}}>
         <button onClick={function(){navigate('donors');}} style={{background:'none',border:'none',fontSize:16,cursor:'pointer',color:'#aaa',padding:0}}>←</button>
-        <div style={{fontSize:18,fontWeight:600,color:'#2a2a2a'}}>Acknowledgments to Process</div>
-        <button onClick={function(){navigate('acknowledgment-templates');}} style={{marginLeft:'auto',padding:'6px 14px',background:'none',border:'0.5px solid #e0d8cc',color:gold,borderRadius:8,fontSize:12,fontWeight:600,cursor:'pointer'}}>Acknowledgment Templates</button>
+                <button onClick={function(){navigate('acknowledgment-templates');}} style={{marginLeft:'auto',padding:'6px 14px',background:'none',border:'0.5px solid #e0d8cc',color:gold,borderRadius:8,fontSize:12,fontWeight:600,cursor:'pointer'}}>Acknowledgment Templates</button>
       </div>
 
       <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,marginBottom:14}}>
@@ -19712,7 +19721,8 @@ function AcknowledgmentsQueueView({ navigate }) {
           <option value="yes">Missing Mailing Address</option>
           <option value="no">Has Mailing Address</option>
         </select>
-        <span style={{fontSize:11,color:'#aaa',marginLeft:'auto'}}>{filtered.length} in backlog</span>
+        <label style={{fontSize:12,color:'#666',display:'flex',alignItems:'center',gap:5,cursor:'pointer'}}><input type="checkbox" checked={hideSent} onChange={function(e){setHideSent(e.target.checked);}} />Hide already sent</label>
+        <span style={{fontSize:11,color:'#aaa',marginLeft:'auto'}}>{filtered.filter(function(r){return !isSent(r);}).length} to process · {filtered.filter(isSent).length} already sent</span>
       </div>
 
       {selectedRows.length>0 && (
@@ -19754,7 +19764,7 @@ function AcknowledgmentsQueueView({ navigate }) {
               {filtered.map(function(r){
                 var hasAddr=!!(r.donor&&r.donor.mailing_address_line1);
                 return (
-                  <tr key={r.id} style={{borderTop:'0.5px solid #f0ebe2',background:'#fff'}}>
+                  <tr key={r.id} style={{borderTop:'0.5px solid #f0ebe2',background:isSent(r)?'#faf8f4':'#fff',opacity:isSent(r)?0.55:1}}>
                     <td style={{padding:'8px 10px'}}><input type="checkbox" checked={!!selectedIds[r.id]} onChange={function(){toggleOne(r.id);}} /></td>
                     <td style={{padding:'8px 10px',fontWeight:500}}>{r.donor?r.donor.formal_name:'Unknown donor'}</td>
                     <td style={{padding:'8px 10px'}}>{typeCell(r)}</td>
@@ -29325,7 +29335,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "add-to-calendar" ? "Add to Calendar" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
