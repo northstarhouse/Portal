@@ -19504,6 +19504,8 @@ function AcknowledgmentsQueueView({ navigate }) {
   const [genProgress, setGenProgress] = useState(null);
   const [genSummary, setGenSummary] = useState(null);
   const [downloading, setDownloading] = useState(null);
+  const [edits, setEdits] = useState({});
+  const [savingId, setSavingId] = useState(null);
 
   function load(){
     Promise.all([
@@ -19541,6 +19543,38 @@ function AcknowledgmentsQueueView({ navigate }) {
     if(filters.missingAddress==='no'&&!(r.donor&&r.donor.mailing_address_line1))return false;
     return true;
   });
+
+  var FIELD_LABELS={membership_level:'Membership level',event_name:'Event or fund it supports',sponsorship_level:'Sponsorship level',brick_inscription:'Brick inscription',in_kind_description:'What was given',memorial_recipient:'In memory of',honoree_name:'In honor of'};
+  function setEdit(id,patch){setEdits(function(e){return Object.assign({},e,{[id]:Object.assign({},e[id]||{},patch)});});}
+  function saveEdit(r){
+    var e=edits[r.id]||{};var type=e.type||r.acknowledgment_type||r._guessType;
+    if(!type)return;
+    var body={acknowledgment_type:type,acknowledgment_status:'ready_to_generate',generation_error:null};
+    ackRequiredFields(type).forEach(function(f){var v=(e.vals&&e.vals[f]!=null?e.vals[f]:r[f])||'';body[f]=String(v).trim()||null;});
+    setSavingId(r.id);
+    fetch(SUPABASE_URL+'/rest/v1/donations?id=eq.'+r.id,{method:'PATCH',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(body)})
+      .then(function(res){if(!res.ok)throw new Error('Could not save ('+res.status+')');setSavingId(null);setEdits(function(x){var n=Object.assign({},x);delete n[r.id];return n;});load();})
+      .catch(function(err){setSavingId(null);window.alert(err.message);});
+  }
+  // Type cell: a plain label when everything is set; a drop-down (with the extra boxes that type needs) when something is missing.
+  function typeCell(r){
+    var eff=r.acknowledgment_type||r._guessType||'';
+    var e=edits[r.id]||{};var cur=e.type!==undefined?e.type:eff;
+    var need=ackRequiredFields(cur);
+    var missing=!eff||ackRequiredFields(eff).some(function(f){return !r[f];});
+    if(!missing&&e.type===undefined)return r.acknowledgment_type||<span style={{color:'#888'}} title="Not set yet; this is saved when you generate">{r._guessType}</span>;
+    var opts=ackTypesForDonationType(r.type||'Donation',cur);
+    var complete=!!cur&&need.every(function(f){var v=e.vals&&e.vals[f]!=null?e.vals[f]:r[f];return String(v||'').trim();});
+    var is={padding:'5px 7px',border:'0.5px solid #d9cfbe',borderRadius:6,fontSize:12,background:'#fff',width:'100%',boxSizing:'border-box'};
+    return <div style={{minWidth:170}}>
+      <select value={cur} onChange={function(ev){setEdit(r.id,{type:ev.target.value});}} style={Object.assign({},is,{color:cur?'#2a2a2a':'#c0392b',borderColor:cur?'#d9cfbe':'#c0392b'})}>
+        <option value="">Set type ({donTypeLabel(r.type)||'?'})…</option>
+        {opts.map(function(t){return <option key={t} value={t}>{t}</option>;})}
+      </select>
+      {need.map(function(f){return <input key={f} placeholder={FIELD_LABELS[f]||f} autoFocus={!(e.vals&&e.vals[f])&&!r[f]} value={(e.vals&&e.vals[f]!=null?e.vals[f]:r[f])||''} onChange={function(ev){var v=ev.target.value;setEdits(function(x){var o=x[r.id]||{};return Object.assign({},x,{[r.id]:Object.assign({},o,{vals:Object.assign({},o.vals||{},{[f]:v})})});});}} onKeyDown={function(ev){if(ev.key==='Enter')saveEdit(r);}} style={Object.assign({},is,{marginTop:5})} />;})}
+      {cur&&<button onClick={function(){saveEdit(r);}} disabled={!complete||savingId===r.id} style={{marginTop:5,padding:'4px 10px',background:gold,color:'#fff',border:'none',borderRadius:6,fontSize:11,fontWeight:600,cursor:complete?'pointer':'default',opacity:complete&&savingId!==r.id?1:0.5}}>{savingId===r.id?'Saving…':'Save'}</button>}
+    </div>;
+  }
 
   var allIds=filtered.map(function(r){return r.id;});
   var allChecked=allIds.length>0&&allIds.every(function(id){return !!selectedIds[id];});
@@ -19697,7 +19731,7 @@ function AcknowledgmentsQueueView({ navigate }) {
                   <tr key={r.id} style={{borderTop:'0.5px solid #f0ebe2',background:'#fff'}}>
                     <td style={{padding:'8px 10px'}}><input type="checkbox" checked={!!selectedIds[r.id]} onChange={function(){toggleOne(r.id);}} /></td>
                     <td style={{padding:'8px 10px',fontWeight:500}}>{r.donor?r.donor.formal_name:'Unknown donor'}</td>
-                    <td style={{padding:'8px 10px'}}>{r.acknowledgment_type||(r._guessType?<span style={{color:'#888'}} title="Not set yet; this is saved when you generate">{r._guessType}</span>:<span style={{color:'#c0392b'}}>Set type ({r.type||'?'})</span>)}</td>
+                    <td style={{padding:'8px 10px'}}>{typeCell(r)}</td>
                     <td style={{padding:'8px 10px'}}>{fmtAmt(r.amount)}</td>
                     <td style={{padding:'8px 10px',color:'#888'}}>{fmtDate(r.date)}</td>
                     <td style={{padding:'8px 10px'}}><span style={{fontSize:11,padding:'2px 7px',borderRadius:20,fontWeight:500,...(ACK_STATUS_PILLS[r.acknowledgment_status]||{background:'#f3f4f6',color:'#6b7280'})}}>{ACK_STATUS_LABELS[r.acknowledgment_status]||r.acknowledgment_status}</span></td>
