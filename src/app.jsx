@@ -9908,6 +9908,17 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
       setTodoLoading(false);
     }).catch(function() { setTodoLoading(false); });
   }
+  // Emails starred in the staff Gmail become to-do items; checked when the list opens and every few minutes while it is open.
+  function syncStarredEmails() {
+    fetch(SUPABASE_URL + '/functions/v1/sync-starred-emails', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}' })
+      .then(function(r) { return r.json(); }).then(function(d) { if (d && d.added) loadTodo(); }).catch(function() {});
+  }
+  useEffect(function() {
+    if (!showTodo) return;
+    syncStarredEmails();
+    var iv = setInterval(syncStarredEmails, 300000);
+    return function() { clearInterval(iv); };
+  }, [showTodo]);
 
   function todoGetDate(t) { return (t.date_submitted || '').slice(0, 10); }
   function todoGetTime(t) { var ds = t.date_submitted || ''; return (ds.length >= 16 && ds[10] === 'T') ? ds.slice(11, 16) : ''; }
@@ -10874,7 +10885,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                             <div key={t.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '11px 16px', borderBottom: '0.5px solid #f9f6f2' }}>
                               <input type="checkbox" checked={false} onChange={function() { toggleTodoItem(t.id, false); }} style={{ accentColor: gold, width: 15, height: 15, cursor: 'pointer', flexShrink: 0, marginTop: 2 }} />
                               <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: 13, color: '#2a2a2a', lineHeight: 1.4 }}>{t.item}</div>
+                                <div style={{ fontSize: 13, color: '#2a2a2a', lineHeight: 1.4 }}>{t.item}{t.gmail_link && <a href={t.gmail_link} target="_blank" rel="noreferrer" style={{ marginLeft: 8, fontSize: 11, color: gold, whiteSpace: 'nowrap' }}>Open in Gmail</a>}</div>
                                 <div style={{ display: 'flex', gap: 10, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                                   {isEditingTime ? (
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
