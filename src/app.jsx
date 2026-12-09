@@ -11747,12 +11747,17 @@ function SponsorsView() {
                       return (
                         <>
                           {total > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: gold }}>${total.toLocaleString()}</span>}
-                          {tier && <span style={{ fontSize: 11, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 20, padding: '1px 8px', whiteSpace: 'nowrap' }}>{ly + ' '}{tier.name}</span>}
                         </>
                       );
                     })()}
                   </div>
                 </div>
+                {(function() {
+                  var ents = sponsorEntries(s.id);
+                  var ly = (tab === 'sponsors' && yearFilter !== 'all' && yearFilter !== 'current') ? yearFilter : levelYearOf(ents);
+                  var tier = getTier(yearTotal(ents, ly), ly);
+                  return tier ? <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 11, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 6, padding: '4px 10px', whiteSpace: 'nowrap' }}>{ly + ' '}{tier.name}</span> : null;
+                })()}
               </div>
             );
           })}
