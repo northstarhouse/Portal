@@ -5011,8 +5011,8 @@ function DonorsView({ navigate }) {
   var DONATION_TYPES = ['Donation','Membership','Sponsorship','Tribute','Restricted','Membership, Donation','Brick Purchase','In-Kind Gift'];
   var PAYMENT_TYPES = ['Website','Check','Cash','Credit Card','ACH','Other'];
   var ACCOUNT_TYPES = ['Individual','Family','Household','Foundation','Corporate','Organization'];
-  var emptyAddForm = {formal_name:'',informal_first_name:'',account_type:'Individual',email:'',phone:'',address:'',amount:'',date:'',type:'Donation',payment_type:'Website',acknowledged:false,donation_notes:''};
-  var emptyGiftForm = {amount:'',date:'',type:'Donation',payment_type:'Website',acknowledged:false,donation_notes:''};
+  var emptyAddForm = {formal_name:'',informal_first_name:'',account_type:'Individual',email:'',phone:'',address:'',amount:'',date:'',type:'Donation',payment_type:'Check',acknowledged:false,donation_notes:''};
+  var emptyGiftForm = {amount:'',date:'',type:'Donation',payment_type:'Check',acknowledged:false,donation_notes:''};
 
   const [donors, setDonors] = useState([]);
   const [loading, setLoading] = useState(true);
