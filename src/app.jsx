@@ -20196,7 +20196,49 @@ function SendEmailNoticeView({ navigate }) {
   var [sending, setSending] = useState(false);
   var [saving, setSaving] = useState(false);
   var [msg, setMsg] = useState(null);
+  var [groups, setGroups] = useState([]);
   function set(k, v) { setF(function(p) { var n = Object.assign({}, p); n[k] = v; return n; }); setMsg(null); }
+
+  // Recipient groups for the "Add a group" drop-down: volunteer teams and tags, the board, current sponsors, donor lists and event groups.
+  useEffect(function() {
+    var get = function(path) { return fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: H }).then(function(r) { return r.json(); }).then(function(d) { return Array.isArray(d) ? d : []; }).catch(function() { return []; }); };
+    var okMail = function(e) { return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(String(e || '').trim()); };
+    var uniq = function(a) { return Array.from(new Set(a.map(function(e) { return String(e).trim().toLowerCase(); }).filter(okMail))); };
+    var splitTags = function(t) { return String(t || '').split(/[,|]/).map(function(x) { return x.replace(/\bNEW\b/g, '').trim(); }).filter(Boolean); };
+    Promise.all([
+      get(encodeURIComponent('2026 Volunteers') + '?select=Email,Status,Team,' + encodeURIComponent('Event Tags') + '&limit=1000'),
+      get('board_members?select=name,email'),
+      get(encodeURIComponent('Sponsors') + '?select=' + encodeURIComponent('Email Address') + ',sponsor_status&limit=1000'),
+      get('lists?select=id,name&order=name'),
+      get('list_donors?select=list_id,donor_id&limit=5000'),
+      get('donors?select=id,email&email=not.is.null&limit=5000'),
+      get('event_email_groups?select=name,recipients&order=name'),
+    ]).then(function(r) {
+      var vols = r[0], out = [];
+      var active = vols.filter(function(v) { return String(v['Status'] || '').trim().toLowerCase() === 'active'; });
+      out.push({ g: 'Volunteers', label: 'All active volunteers', emails: uniq(active.map(function(v) { return v['Email']; })) });
+      var teams = {}, tags = {};
+      active.forEach(function(v) {
+        splitTags(v['Team']).forEach(function(t) { (teams[t] = teams[t] || []).push(v['Email']); });
+        splitTags(v['Event Tags']).forEach(function(t) { (tags[t] = tags[t] || []).push(v['Email']); });
+      });
+      Object.keys(teams).sort().forEach(function(t) { out.push({ g: 'Volunteer teams', label: t, emails: uniq(teams[t]) }); });
+      Object.keys(tags).sort().forEach(function(t) { out.push({ g: 'Volunteer lists', label: t, emails: uniq(tags[t]) }); });
+      out.push({ g: 'Board and sponsors', label: 'Board members', emails: uniq(r[1].map(function(b) { return b.email; })) });
+      out.push({ g: 'Board and sponsors', label: 'Current sponsors', emails: uniq(r[2].filter(function(x) { return (x.sponsor_status || 'current') === 'current'; }).map(function(x) { return x['Email Address']; })) });
+      var donorMail = {}; r[5].forEach(function(d) { donorMail[d.id] = d.email; });
+      r[3].forEach(function(l) { out.push({ g: 'Donor lists', label: l.name, emails: uniq(r[4].filter(function(x) { return x.list_id === l.id; }).map(function(x) { return donorMail[x.donor_id]; })) }); });
+      r[6].forEach(function(g) { out.push({ g: 'Event groups', label: g.name, emails: uniq((Array.isArray(g.recipients) ? g.recipients : []).map(function(x) { return x && x.email; })) }); });
+      setGroups(out.filter(function(x) { return x.emails.length > 0; }));
+    });
+  }, []);
+  function addGroup(idx) {
+    var g = groups[idx]; if (!g) return;
+    var have = recipients();
+    var merged = Array.from(new Set(have.concat(g.emails)));
+    set('to', merged.join(', '));
+    setMsg({ text: 'Added ' + g.emails.length + ' from ' + g.label + (merged.length !== have.length + g.emails.length ? ' (duplicates skipped)' : '') + '.' });
+  }
 
   useEffect(function() {
     fetch(SUPABASE_URL + '/rest/v1/email_templates?select=*&order=name.asc', { headers: H })
@@ -20295,7 +20337,16 @@ function SendEmailNoticeView({ navigate }) {
             </div>
           </div>
           <div style={{ marginBottom: 12 }}><label style={lab}>To <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>{n ? '(' + n + ' recipient' + (n === 1 ? '' : 's') + ')' : '(separate addresses with commas or new lines)'}</span></label>
-            <textarea value={f.to} onChange={function(e) { set('to', e.target.value); }} rows={2} placeholder="name@example.com, another@example.com" style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+              <select value="" onChange={function(e) { if (e.target.value !== '') addGroup(parseInt(e.target.value, 10)); }} style={Object.assign({}, inp, { flex: '1 1 220px', width: 'auto' })}>
+                <option value="">{groups.length ? 'Add a group…' : 'Loading groups…'}</option>
+                {Array.from(new Set(groups.map(function(g) { return g.g; }))).map(function(title) {
+                  return <optgroup key={title} label={title}>{groups.map(function(g, i) { return g.g === title ? <option key={i} value={i}>{g.label} ({g.emails.length})</option> : null; })}</optgroup>;
+                })}
+              </select>
+              {f.to.trim() && <button type="button" onClick={function() { set('to', ''); }} style={{ background: 'none', border: '0.5px solid #d9cfbe', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: '#777', cursor: 'pointer' }}>Clear</button>}
+            </div>
+            <textarea value={f.to} onChange={function(e) { set('to', e.target.value); }} rows={3} placeholder="name@example.com, another@example.com" style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
           <div style={{ marginBottom: 12 }}><label style={lab}>Subject</label><input value={f.subject} onChange={function(e) { set('subject', e.target.value); }} style={inp} /></div>
           <div style={{ marginBottom: 12 }}><label style={lab}>Headline</label><input value={f.headline} onChange={function(e) { set('headline', e.target.value); }} placeholder="The big title inside the email" style={inp} /></div>
           <div style={{ marginBottom: 12 }}><label style={lab}>Message</label><textarea value={f.subtext} onChange={function(e) { set('subtext', e.target.value); }} rows={7} placeholder="Your message. Blank lines make new paragraphs; **bold** makes bold text." style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
