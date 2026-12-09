@@ -19310,7 +19310,7 @@ function AdminView({ navigate }) {
   // Search: filters the tool cards by name (a section title also matches, and shows its whole section).
   var q = toolSearch.trim().toLowerCase();
   var visibleSections = SECTIONS.map(function(sec) {
-    var items = sec.items.filter(Boolean).filter(function(t) { return !(t.financeOnly && !nshFinanceOK()) && !(t.haleyOnly && !nshIsHaley()); });
+    var items = sec.items.filter(Boolean).filter(function(t) { return !(t.financeOnly && !nshFinanceOK()) && !(t.haleyOnly && !nshIsHaley()) && !nshHides(t.view || ('link:' + String(t.label).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))); });
     if (q && sec.title.toLowerCase().indexOf(q) === -1) items = items.filter(function(t) { return t.label.toLowerCase().indexOf(q) !== -1; });
     return { title: sec.title, items: items };
   }).filter(function(sec) { return sec.items.length > 0; });
@@ -19335,7 +19335,7 @@ function AdminView({ navigate }) {
     { label: 'Event Overviews', view: 'event-overviews', icon: gridIcon },
     { label: 'Add Blog Post', view: 'blog-editor', icon: <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>, newPost: true },
     { label: 'Add Event', view: 'add-to-calendar', icon: calPlusIcon },
-  ].filter(Boolean);
+  ].filter(Boolean).filter(function(t) { return !nshHides(t.view); });
   var cardBorder = '0.5px solid #e0dacd';
   return (
     <div>

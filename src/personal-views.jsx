@@ -9,6 +9,19 @@ export const PV_SECTIONS = [
   ['donors', 'Donations'], ['sponsors', 'Sponsors'], ['volunteers', 'Volunteers'], ['venue', 'Venue Rentals'],
   ['admin', 'Admin'], ['board', 'Board Communication'], ['meeting-reports', 'Meeting & Board Reports'], ['ideas', 'Ideas & Initiatives'], ['quarterly', 'Quarterly Update'],
 ];
+// Every card on the Admin page, so each one can be hidden on its own. Ids are the page's view name (or link:name for cards that open
+// another site). Venue Rentals is the section tick above, so it is not repeated here. A new Admin card needs adding here to be hideable.
+export const PV_ADMIN = [
+  ['Events & Rentals', [['event-overviews', 'Event Overviews'], ['email-notices', 'Event Email Notices'], ['add-to-calendar', 'Add to Calendar']]],
+  ['Volunteers & Visitors', [['volunteer-hours', 'Volunteer Hours'], ['vol-email-lists', 'Volunteer Email Lists'], ['walk-in-guests', 'Walk-In Guest List'], ['link:volunteer-kiosk', 'Volunteer Kiosk']]],
+  ['House Operations', [['maintenance-request', 'Submit Maintenance Request'], ['mail-checks', 'Mail & Checks'], ['voicemail-log', 'Voicemail Log'], ['human-resources', 'Human Resources']]],
+  ['Communications', [['nsh-updates', 'North Star House Updates'], ['send-email-notice', 'Send Email Notice'], ['announcements', 'Announcements'], ['constant-contact', 'Newsletter Signups']]],
+  ['Website Management', [['blog-editor', 'Blog Editor'], ['site-photos', 'Website Photos'], ['site-media', 'Media Library'], ['form-builder', 'Website Forms'], ['new-site-event', 'Create Website Event']]],
+  ['Finance', [['financial-overview', 'Financial Overview'], ['treasurer', "Treasurer's Payment Records"], ['financials', 'Reimbursements'], ['office-cash-flow', 'Office Cash Flow'], ['operational-budgets', 'Operational Budgets'], ['link:finance-spreadsheet', 'Finance Spreadsheet']]],
+  ['Brick Program', [['brick-submission', 'Submit Brick Order'], ['brick-orders', 'Brick Order Wording']]],
+  ['Planning & Reference', [['known-facts', 'Known Facts'], ['org-guide', 'Organization Guide'], ['strategy', 'Strategic Goal Progress'], ['link:printable-forms', 'Printable Forms'], ['link:archives', 'Archives']]],
+];
+const PV_ADMIN_IDS = PV_ADMIN.flatMap(([, items]) => items.map(i => i[0]));
 const pvGet = path => fetch(PV_URL + '/rest/v1/' + path, { headers: PV_H }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error((d && d.message) || 'Request failed'); return d; });
 
 export function PersonalViewsView() {
@@ -17,6 +30,7 @@ export function PersonalViewsView() {
   const [err, setErr] = React.useState('');
   const [add, setAdd] = React.useState('');
   const [saved, setSaved] = React.useState('');
+  const [openAdmin, setOpenAdmin] = React.useState({});
 
   const load = React.useCallback(async () => {
     try {
@@ -103,6 +117,38 @@ export function PersonalViewsView() {
             </label>;
           })}
         </div>
+        {!(r.hidden || []).includes('admin') && (() => {
+          const hid = r.hidden || [];
+          const count = PV_ADMIN_IDS.filter(id => hid.includes(id)).length;
+          const isOpen = !!openAdmin[r.email];
+          const setMany = (ids, hide) => save(r, hide ? Array.from(new Set(hid.concat(ids))) : hid.filter(x => !ids.includes(x)));
+          return <div style={{ marginTop: 12, borderTop: '1px solid #f0e9db', paddingTop: 10 }}>
+            <button type="button" onClick={() => setOpenAdmin(o => ({ ...o, [r.email]: !o[r.email] }))} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: GOLD }}>
+              {isOpen ? '▾' : '▸'} Choose exactly what they see in Admin{count ? ' (' + count + ' hidden)' : ''}
+            </button>
+            {isOpen && <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {PV_ADMIN.map(([title, items]) => {
+                const ids = items.map(i => i[0]);
+                const allHidden = ids.every(id => hid.includes(id));
+                return <div key={title}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, fontWeight: 700, color: '#8a7e6b', textTransform: 'uppercase', letterSpacing: 0.8, cursor: 'pointer', marginBottom: 6 }}>
+                    <input type="checkbox" checked={allHidden} onChange={() => setMany(ids, !allHidden)} style={{ accentColor: GOLD, width: 14, height: 14 }} />{title}{allHidden && <span style={{ color: GOLD }}> · whole section hidden</span>}
+                  </label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))', gap: 6 }}>
+                    {items.map(([id, label]) => {
+                      const on = hid.includes(id);
+                      return <label key={id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', border: '1px solid ' + (on ? '#c9b48c' : '#ece4d6'), background: on ? '#faf3e3' : '#fffefc', borderRadius: 9, fontSize: 13, cursor: 'pointer' }}>
+                        <input type="checkbox" checked={on} onChange={() => setMany([id], !on)} style={{ accentColor: GOLD, width: 14, height: 14 }} />
+                        <span style={{ flex: 1 }}>{label}</span>{on && <span style={{ fontSize: 10, fontWeight: 700, color: GOLD, textTransform: 'uppercase' }}>Hidden</span>}
+                      </label>;
+                    })}
+                  </div>
+                </div>;
+              })}
+              <div style={{ fontSize: 11, color: '#a09580' }}>Ticked cards disappear from their Admin page, and from the menu if they open the address directly. Tick a section title to hide the whole group.</div>
+            </div>}
+          </div>;
+        })()}
       </div>)}
       <div style={{ ...card, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
         <div style={{ fontSize: 13, fontWeight: 600, color: '#2c2418' }}>Add someone else</div>
