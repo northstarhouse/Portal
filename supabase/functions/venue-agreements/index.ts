@@ -90,14 +90,29 @@ async function sendSignedUpdate(versionId:string,auto:boolean):Promise<any>{
 // The "ready to sign" email the clients get (used by the real send and by the staff preview, so they never differ).
 // "Britnee and Mark": every client on the agreement, so the greeting names both even though each gets their own email and link.
 const greetFor=(rec:any,fallback:string)=>{const n=(rec?.signers||[]).filter((x:any)=>x.role!=='venue').map((x:any)=>String(x.name||'').trim().split(' ')[0]).filter(Boolean);return n.length?joinNames(n):fallback;};
-function readyToSign(signerName:string,first:string,venueCode:string,url:string,expires:string,note:string,greet=''){
+// The standard "ready to sign" wording, as editable text. Staff can change the subject and this text for any send (Customize message);
+// {names} is the clients' first names, {code} their venue code and {sign_by} the signing deadline. The signing button and link are always added.
+const DEFAULT_EMAIL_SUBJECT='Your North Star House rental agreement is ready to sign';
+const DEFAULT_EMAIL_BODY='Hello {names},\n\nWe are so happy you have chosen to book with us, and we feel honored to be part of your day. Thank you for sending in your pre-booking form.\n\nThe next step is your rental agreement, and it is ready for you to review and sign.\n\nYour venue code is {code}. Open your event page and enter it. Your agreement opens first: you will read and initial each numbered term, confirm with a code we email you, and sign. Please sign by {sign_by}. Your date is on a soft hold until then. If the agreement is not signed by that date, the hold is released and the date becomes available to others.';
+function cleanCustom(c:any){const subject=String(c?.subject||'').replace(/[\r\n]+/g,' ').trim().slice(0,200),body=String(c?.body||'').replace(/\r\n?/g,'\n').trim().slice(0,6000);return body?{subject:subject||DEFAULT_EMAIL_SUBJECT,body}:null;}
+function readyToSign(signerName:string,first:string,venueCode:string,url:string,expires:string,note:string,greet='',custom:any=null){
  let subject:string,text:string,html:string;
+ const cu=cleanCustom(custom);
+ if(cu){
+  const who=greet||signerName||first,codeText=venueCode||'your wedding date, written like DEC-28-2026',signBy=expires||'the date on your event page';
+  const fill=(t:string)=>t.split('{names}').join(who).split('{code}').join(codeText).split('{sign_by}').join(signBy);
+  subject=cu.subject;
+  text=fill(cu.body)+'\n\nOpen your event page:\n'+url+'\n\nNorth Star House';
+  const paras=cu.body.split(/\n{2,}/).map(p=>esc(p).split('{names}').join(esc(who)).split('{code}').join(venueCode?'<strong style="font-size:20px;letter-spacing:2px;">'+esc(venueCode)+'</strong>':esc(codeText)).split('{sign_by}').join(esc(signBy)).replace(/\n/g,'<br>'));
+  html=brandedHtml(cu.subject,paras,'Open My Event Page',url);
+  return {subject,text,html};
+ }
   subject='Your North Star House rental agreement is ready to sign';
   text='Hello '+(greet||signerName)+',\n\n'+(note?note+'\n\n':'')+'We are so happy you have chosen to book with us, and we feel honored to be part of your day. Thank you for sending in your pre-booking form.\n\nThe next step is your rental agreement, and it is ready. Open your event page and enter your venue code'+(venueCode?': '+venueCode:' (your wedding date, like DEC-28-2026)')+'. Your agreement will open for you to review, initial and sign:\n'+url+'\n\nYou will receive a verification code at this email address when you are ready to sign.'+(expires?' Please sign by '+expires+'. Your date is on a soft hold until then. If the agreement is not signed by that date, the hold is released and the date becomes available to others.':'')+'\n\nNorth Star House';
   html=brandedHtml('Your Rental Agreement Is Ready',['Hello '+esc(greet||first)+',',...(note?[esc(note).replace(/\n/g,'<br>')]:[]),'We are so happy you have chosen to book with us, and we feel honored to be part of your day. Thank you for sending in your pre-booking form.','The next step is your rental agreement, and it is ready for you to review and sign.',(venueCode?'Your venue code is <strong style="font-size:20px;letter-spacing:2px;">'+venueCode+'</strong>':'Your venue code is your wedding date, written like <strong>DEC-28-2026</strong>')+'. Open your event page and enter it. Your agreement opens first: you will read and initial each numbered term, confirm with a code we email you, and sign.'+(expires?' Please sign by '+esc(expires)+'. Your date is on a soft hold until then. If the agreement is not signed by that date, the hold is released and the date becomes available to others.':'')],'Open My Event Page',url);
  return {subject,text,html};
 }
-async function mailLink(version:any,signer:any,value:string,copyTo='',note=''){try{
+async function mailLink(version:any,signer:any,value:string,copyTo='',note='',custom:any=null){try{
  note=String(note||'').trim().slice(0,1500);
  let venueCode='';try{const d=await eventDateFor(version.response_id);if(d){const [y,m,dd]=d.split('-');venueCode=MONTHS[+m-1]+'-'+dd+'-'+y;}}catch(_e){/* the email still goes out without the code */}
  const signed=signer.status==='signed',venue=signer.role==='venue',url=link(value,signer.role,venueCode),first=String(signer.name||'').split(' ')[0]||'there';
@@ -114,7 +129,7 @@ async function mailLink(version:any,signer:any,value:string,copyTo='',note=''){t
   text='Hello '+signer.name+',\n\nThe clients have signed. Please countersign version '+version.version+' here:\n'+url+'\n\nYou will receive a verification code at this email address when you are ready to sign.\n\nNorth Star House';
   html=brandedHtml('Countersignature Requested',['Hello '+esc(first)+', the clients have signed version '+version.version+' of the rental agreement. Please countersign. You will receive a verification code at this email address when you are ready.'],'Countersign Agreement',url);
  }else{
-  {const u=readyToSign(signer.name,first,venueCode,url,expires,note,greetFor(version,first));subject=u.subject;text=u.text;html=u.html;}
+  {const u=readyToSign(signer.name,first,venueCode,url,expires,note,greetFor(version,first),custom);subject=u.subject;text=u.text;html=u.html;}
  }
  if(copyTo){await email(copyTo,'[Copy of what '+signer.name+' receives] '+subject,'(This is a copy for the venue. It was NOT sent to '+signer.email+'.)\n\n'+text,false,html);return {delivered:true,copy:true};}
  await email(signer.email,subject,text,true,html);
@@ -163,6 +178,7 @@ Deno.serve(async req=>{
    const version=await rest('rpc/venue_agreement_record',{method:'POST',body:JSON.stringify({p_id:body.version_id})});if(!version)return json({error:'Agreement not found.'},404);
    return new Response(await agreementPdf({...version,body:tidyBody(version.body)}),{headers:{...CORS,'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="North-Star-House-agreement-v'+version.version+'.pdf"'}});
   }
+  if(action==='email_template')return json({subject:DEFAULT_EMAIL_SUBJECT,body:DEFAULT_EMAIL_BODY});
   if(action==='preview_email'){
    const rec=await rest('rpc/venue_agreement_record',{method:'POST',body:JSON.stringify({p_id:body.version_id})});if(!rec)return json({error:'Agreement not found.'},404);
    const clients=(rec.signers||[]).filter((x:any)=>x.role!=='venue');if(!clients.length)return json({error:'There are no client signers on this agreement.'},400);
@@ -170,14 +186,14 @@ Deno.serve(async req=>{
    const exp=rec.expires_at?new Date(rec.expires_at):new Date(Date.now()+7*24*3600*1000);
    const expires=exp.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
    const first=String(clients[0].name||'').split(' ')[0]||'there';
-   const u=readyToSign(clients[0].name||'there',first,venueCode,link('preview','client',venueCode),expires,String(body.note||'').trim().slice(0,1500),greetFor(rec,first));
+   const u=readyToSign(clients[0].name||'there',first,venueCode,link('preview','client',venueCode),expires,String(body.note||'').trim().slice(0,1500),greetFor(rec,first),{subject:body.email_subject,body:body.email_body});
    return json({subject:u.subject,html:u.html,to:clients.map((x:any)=>x.email)});
   }
   if(action==='issue'){
    const draft=await rest('rpc/venue_agreement_record',{method:'POST',body:JSON.stringify({p_id:body.version_id})});if(!draft)return json({error:'Draft not found.'},404);
    const values=(draft.signers||[]).map(()=>token());const hashes=await Promise.all(values.map(async(value:string)=>({hash:await tokenHash(value)})));
    const version=await rpc('issue',{version_id:body.version_id,expected_updated_at:body.expected_updated_at,tokens:hashes,expiry_days:body.expiry_days});
-   const links=await Promise.all((draft.signers||[]).map(async(s:any,index:number)=>{const recipient=version.recipients.find((r:any)=>r.email===s.email.trim().toLowerCase());return {signer_id:recipient.id,name:recipient.name,email:recipient.email,url:link(values[index]),...(body.send_email===true&&recipient.role!=='venue'?await mailLink(version,recipient,values[index],'',String(body.note||'')):{})};}));
+   const links=await Promise.all((draft.signers||[]).map(async(s:any,index:number)=>{const recipient=version.recipients.find((r:any)=>r.email===s.email.trim().toLowerCase());return {signer_id:recipient.id,name:recipient.name,email:recipient.email,url:link(values[index]),...(body.send_email===true&&recipient.role!=='venue'?await mailLink(version,recipient,values[index],'',String(body.note||''),{subject:body.email_subject,body:body.email_body}):{})};}));
    return json({version,links});
   }
   // The venue countersigner is already signed in to the Portal, so no emailed code: the server runs the same
@@ -203,7 +219,7 @@ Deno.serve(async req=>{
   }
   if(action==='link'){
    const value=token();const version=await rpc('link',{version_id:body.version_id,signer_id:body.signer_id,hash:await tokenHash(value)});const signer=version.recipients.find((s:any)=>s.id===body.signer_id);
-   return json({version,links:[{signer_id:signer.id,name:signer.name,email:signer.email,url:link(value,signer.role),...(body.send_email===true?await mailLink(version,signer,value,'',String(body.note||'')):{})}]});
+   return json({version,links:[{signer_id:signer.id,name:signer.name,email:signer.email,url:link(value,signer.role),...(body.send_email===true?await mailLink(version,signer,value,'',String(body.note||''),{subject:body.email_subject,body:body.email_body}):{})}]});
   }
   if(['list','draft','save','void','revoke_link','waive'].includes(action))return json(await rpc(action,{...body,actor:'Venue staff'}));
   return json({error:'Unknown agreement action.'},400);
