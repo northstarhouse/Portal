@@ -11145,7 +11145,14 @@ function SponsorsView() {
     var below = tierIdx < TIERS.length - 1 ? TIERS[tierIdx + 1].benefits : [];
     // one brick per sponsor, for their own tier only (not the lower tiers' bricks)
     var inherited = below.filter(function(b) { return b.indexOf('personalized brick') === -1 && b !== 'Thank you note sent' && b !== 'Invitation to State of the Star'; });
-    TIERS[tierIdx].benefits = inherited.concat(TIERS[tierIdx].ownBenefits);
+    var combined = inherited.concat(TIERS[tierIdx].ownBenefits);
+    // a higher level replaces the lower level's version of the same benefit: only the biggest ticket count, the larger banner logo, and the fuller website listing show
+    var isTix = function(b) { return /complimentary .*tickets/i.test(b); };
+    var lastTix = -1; combined.forEach(function(b, i) { if (isTix(b)) lastTix = i; });
+    combined = combined.filter(function(b, i) { return !isTix(b) || i === lastTix; });
+    if (combined.indexOf('Large logo placement on banner') >= 0) combined = combined.filter(function(b) { return b !== 'Logo placement on banner'; });
+    if (combined.indexOf('Sponsorship recognition & logo on website') >= 0) combined = combined.filter(function(b) { return b !== 'Public thank-you on website'; });
+    TIERS[tierIdx].benefits = combined;
     // every sponsor, at any level, is invited to State of the Star
     TIERS[tierIdx].benefits.push('Invitation to State of the Star');
     // the thank-you note always sits at the top of the checklist
