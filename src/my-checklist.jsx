@@ -40,7 +40,7 @@ function timeframe(it) {
   return n > 0 ? n + (n === 1 ? ' day' : ' days') + ' before' : n < 0 ? Math.abs(n) + (n === -1 ? ' day' : ' days') + ' after' : 'event day';
 }
 
-export function MyChecklistCard() {
+export function MyChecklistCard({ full }) {
   const [items, setItems] = React.useState(null);
   const [err, setErr] = React.useState('');
   const [text, setText] = React.useState('');
@@ -50,7 +50,7 @@ export function MyChecklistCard() {
   const [showLater, setShowLater] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const [expanded, setExpanded] = React.useState(false); // starts closed; click the header to pop it open
+  const [expanded, setExpanded] = React.useState(!!full); // starts closed; click the header to pop it open
 
   const run = React.useCallback((action, args, optimistic) => {
     setErr('');
@@ -73,17 +73,22 @@ export function MyChecklistCard() {
   const shown = all.filter(i => filter === 'all' || (filter === 'mine' ? !i.source : i.source === filter));
   const open = shown.filter(i => !i.done).sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
   const done = shown.filter(i => i.done).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
+  // Order of the list: starred emails first (even ahead of overdue), then anything with no date, then overdue, this week, coming up, later.
+  const notEmail = open.filter(i => i.source !== 'email');
   const groups = [
-    ['Overdue', open.filter(i => i.due_date && i.due_date < today)],
-    ['This week', open.filter(i => i.due_date && i.due_date >= today && i.due_date <= weekEnd)],
-    ['Coming up', open.filter(i => !i.due_date || (i.due_date > weekEnd && i.due_date < laterStart))],
+    ['Emails to answer', open.filter(i => i.source === 'email')],
+    ['No date', notEmail.filter(i => !i.due_date)],
+    ['Overdue', notEmail.filter(i => i.due_date && i.due_date < today)],
+    ['This week', notEmail.filter(i => i.due_date && i.due_date >= today && i.due_date <= weekEnd)],
+    ['Coming up', notEmail.filter(i => i.due_date && i.due_date > weekEnd && i.due_date < laterStart)],
+    ['Later', notEmail.filter(i => i.due_date && i.due_date >= laterStart)],
   ];
-  const later = open.filter(i => i.due_date && i.due_date >= laterStart);
   // Fixed card size: only the most urgent few show, so the card never grows or scrolls; the full list is in the Volunteer Hub.
-  const LIMIT = 4;
+  const LIMIT = full ? 100000 : 4;
   const totalNow = groups.reduce((t, g) => t + g[1].length, 0);
+  const isUrgent = l => l !== 'Later' || full;
   let budget = LIMIT;
-  const visibleGroups = groups.map(([label, list]) => { const take = list.slice(0, Math.max(0, budget)); budget -= take.length; return [label, list, take]; });
+  const visibleGroups = groups.filter(g => isUrgent(g[0])).map(([label, list]) => { const take = list.slice(0, Math.max(0, budget)); budget -= take.length; return [label, list, take]; });
 
   const toggle = it => run('toggle', { p_id: it.id }, prev => prev.map(x => x.id === it.id ? Object.assign({}, x, { done: !x.done, done_at: x.done ? null : new Date().toISOString() }) : x));
   const remove = it => run('remove', { p_id: it.id }, prev => prev.filter(x => x.id !== it.id));
@@ -164,9 +169,9 @@ export function MyChecklistCard() {
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
   const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['email', 'Emails'], ['mine', 'Mine']];
   return (
-    <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 10, padding: '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded ? 400 : 0, boxSizing: 'border-box' }}>
-      <div style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: expanded ? 10 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }} onClick={() => setExpanded(x => !x)}>
-        <span><span style={{ display: 'inline-block', width: 14, fontSize: 10 }}>{expanded ? '▼' : '▶'}</span>My Checklist</span>
+    <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 10, padding: '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: expanded ? 10 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }} onClick={() => { if (!full) setExpanded(x => !x); }}>
+        <span>{!full && <span style={{ display: 'inline-block', width: 14, fontSize: 10 }}>{expanded ? '▼' : '▶'}</span>}My Checklist</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
           {items && <span style={{ color: MUTED }}>{all.filter(i => !i.done).length} to do</span>}
           {expanded && <button onClick={e => { e.stopPropagation(); refresh(); }} disabled={busy} style={{ background: 'none', border: '0.5px solid ' + BORDER_LIGHT, borderRadius: 6, padding: '3px 8px', fontSize: 11.5, color: GOLD, cursor: 'pointer', fontFamily: FONT }}>{busy ? 'Refreshing…' : 'Refresh'}</button>}
@@ -188,11 +193,16 @@ export function MyChecklistCard() {
       {items !== null && open.length === 0 && <div style={{ fontSize: 13, color: MUTED, fontStyle: 'italic' }}>Nothing on your list. Nice.</div>}
       {visibleGroups.filter(([, list, take]) => take.length).map(([label, list, take]) => (
         <div key={label} style={{ marginBottom: 6 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6, color: label === 'Overdue' ? '#c0392b' : MUTED, margin: '8px 0 2px' }}>{label} · {list.length}</div>
+          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6, color: label === 'Overdue' || label === 'Emails to answer' ? (label === 'Overdue' ? '#c0392b' : GOLD) : MUTED, margin: '8px 0 2px' }}>{label} · {list.length}</div>
           {take.map(it => <Row key={it.id} it={it} />)}
         </div>
       ))}
-      {totalNow > LIMIT && <div style={{ marginTop: 6, fontSize: 12, color: MUTED }}>{totalNow - LIMIT} more due now · <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer" style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>Open the full list in the Volunteer Hub</a></div>}
+      {!full && <div style={{ marginTop: 6, fontSize: 12 }}><a href="#my-checklist" onClick={e => { e.preventDefault(); window.location.hash = 'my-checklist'; }} style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>See the whole checklist in the Portal</a></div>}
+      {!full && totalNow > LIMIT && <div style={{ marginTop: 6, fontSize: 12, color: MUTED }}>{totalNow - LIMIT} more due now · <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer" style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>Open the full list in the Volunteer Hub</a></div>}
+      {full && done.length > 0 && <div style={{ marginTop: 14 }}>
+        <button onClick={() => setShowDone(x => !x)} style={linkBtn}>{showDone ? 'Hide' : 'Show'} finished ({done.length})</button>
+        {showDone && done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}
+      </div>}
       </>}
     </div>
   );
