@@ -5580,9 +5580,13 @@ function DonorsView({ navigate }) {
       signer_name:editForm.signer_name||null,
       signer_title:editForm.signer_title||null,
     };
+    var extras=giftExtras(editForm);delete extras.acknowledgment_status;
+    if(extras.acknowledgment_type)Object.assign(patch,extras);
+    if(editForm.type==='Tribute'&&extras.memorial_recipient)patch.honoree_name=null;
+    if(editForm.type==='Tribute'&&extras.honoree_name)patch.memorial_recipient=null;
     var lockedStatuses=['generated','printed','mailed','email_sent'];
     if(editForm.acknowledgment_type&&lockedStatuses.indexOf(editForm.acknowledgment_status)===-1){
-      var missingField=ackRequiredFields(editForm.acknowledgment_type).some(function(f){return !editForm[f];});
+      var missingField=ackRequiredFields(patch.acknowledgment_type||editForm.acknowledgment_type).some(function(f){return !patch[f]&&!editForm[f];});
       patch.acknowledgment_status=missingField?'needs_review':'ready_to_generate';
     }
     fetch(SUPABASE_URL+'/rest/v1/donations?id=eq.'+editDon.id,{method:'PATCH',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(patch)})
@@ -6455,8 +6459,8 @@ function DonorsView({ navigate }) {
                                 <div><label style={lStyle}>Amount</label><input required value={editForm.amount||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{amount:e.target.value});});}} style={iStyle} /></div>
                                 <div><label style={lStyle}>Date</label><input type="date" value={editForm.date||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{date:e.target.value});});}} style={iStyle} /></div>
                               </div>
-                              <div style={{marginBottom:8}}><label style={lStyle}>Type</label>
-                                <select value={editForm.type||''} onChange={function(e){var newType=e.target.value;setEditForm(function(f){var mapped=DONATION_TYPE_TO_ACK_TYPES[newType];var nextAck=(!f.acknowledgment_type&&mapped&&newType!=='Restricted')?mapped[0]:f.acknowledgment_type;return Object.assign({},f,{type:newType,acknowledgment_type:nextAck});});}} style={iStyle}>
+                              <div style={{marginBottom:8}}><label style={lStyle}>Donation Type</label>
+                                <select value={editForm.type||''} onChange={function(e){var newType=e.target.value;setEditForm(function(f){var mapped=DONATION_TYPE_TO_ACK_TYPES[newType];var nextAck=f.acknowledgment_type;if(newType==='Restricted')nextAck='Restricted Donation';else if(newType==='Tribute'){if(nextAck!=='Memorial Donation'&&nextAck!=='Honorary Donation')nextAck=f.tribute_kind==='honor'?'Honorary Donation':'Memorial Donation';}else if(!nextAck&&mapped)nextAck=mapped[0];return Object.assign({},f,{type:newType,acknowledgment_type:nextAck});});}} style={iStyle}>
                                   {DONATION_TYPES.map(function(t){return <option key={t} value={t}>{donTypeLabel(t)}</option>;})}
                                 </select>
                               </div>
@@ -6465,7 +6469,8 @@ function DonorsView({ navigate }) {
                                   {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t}</option>;})}
                                 </select>
                               </div>
-                              <div style={{marginBottom:8}}><label style={lStyle}>Notes</label><textarea value={editForm.donation_notes||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{donation_notes:e.target.value});});}} rows={2} style={Object.assign({},iStyle,{resize:'vertical'})} /></div>
+                              {giftForFields(editForm,setEditForm)}
+                              <div style={{marginBottom:8}}><label style={lStyle}>Donation Notes</label><textarea value={editForm.donation_notes||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{donation_notes:e.target.value});});}} rows={2} style={Object.assign({},iStyle,{resize:'vertical'})} /></div>
                               <label style={{display:'flex',alignItems:'center',gap:6,fontSize:12,marginBottom:10,cursor:'pointer'}}><input type="checkbox" checked={!!editForm.acknowledged} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{acknowledged:e.target.checked});});}} /> Acknowledged</label>
 
                               <span style={sec}>Acknowledgment</span>
@@ -6486,7 +6491,7 @@ function DonorsView({ navigate }) {
                               {editForm.acknowledgment_type==='Event Donation' && (
                                 <div style={{marginBottom:8}}><label style={lStyle}>Event Name</label><input value={editForm.event_name||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{event_name:e.target.value});});}} style={iStyle} /></div>
                               )}
-                              {editForm.acknowledgment_type==='Restricted Donation' && (
+                              {editForm.acknowledgment_type==='Restricted Donation' && editForm.type!=='Restricted' && (
                                 <div style={{marginBottom:8}}><label style={lStyle}>Restricted for (what is it for?)</label><input value={editForm.event_name||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{event_name:e.target.value});});}} style={iStyle} /></div>
                               )}
                               {editForm.acknowledgment_type==='Sponsorship' && (
@@ -6495,10 +6500,10 @@ function DonorsView({ navigate }) {
                               {editForm.acknowledgment_type==='Brick Purchase' && (
                                 <div style={{marginBottom:8}}><label style={lStyle}>Brick Inscription</label><input value={editForm.brick_inscription||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{brick_inscription:e.target.value});});}} style={iStyle} /></div>
                               )}
-                              {editForm.acknowledgment_type==='Memorial Donation' && (
+                              {editForm.acknowledgment_type==='Memorial Donation' && editForm.type!=='Tribute' && (
                                 <div style={{marginBottom:8}}><label style={lStyle}>Memorial Recipient</label><input value={editForm.memorial_recipient||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{memorial_recipient:e.target.value});});}} style={iStyle} /></div>
                               )}
-                              {editForm.acknowledgment_type==='Honorary Donation' && (
+                              {editForm.acknowledgment_type==='Honorary Donation' && editForm.type!=='Tribute' && (
                                 <div style={{marginBottom:8}}><label style={lStyle}>Honoree Name</label><input value={editForm.honoree_name||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{honoree_name:e.target.value});});}} style={iStyle} /></div>
                               )}
                               {editForm.acknowledgment_type==='In-Kind Donation' && (
@@ -6542,7 +6547,8 @@ function DonorsView({ navigate }) {
                                   acknowledgment_type:initialAck,acknowledgment_status:don.acknowledgment_status||'',membership_level:don.membership_level||'',membership_start_date:don.membership_start_date||'',membership_expiration_date:don.membership_expiration_date||'',
                                   event_name:don.event_name||'',sponsorship_level:don.sponsorship_level||'',brick_inscription:don.brick_inscription||'',memorial_recipient:don.memorial_recipient||'',honoree_name:don.honoree_name||'',
                                   in_kind_description:don.in_kind_description||'',in_kind_value:don.in_kind_value!=null?String(don.in_kind_value):'',tax_deductible_amount:don.tax_deductible_amount!=null?String(don.tax_deductible_amount):'',goods_services_value:don.goods_services_value!=null?String(don.goods_services_value):'',
-                                  check_number:don.check_number||'',signer_name:don.signer_name||'',signer_title:don.signer_title||''});}}
+                                  check_number:don.check_number||'',signer_name:don.signer_name||'',signer_title:don.signer_title||'',
+                                  tribute_kind:(don.acknowledgment_type==='Honorary Donation'||(!don.memorial_recipient&&don.honoree_name))?'honor':'memory',tribute_for:don.memorial_recipient||don.honoree_name||'',restricted_for:don.event_name||''});}}
                                   style={{fontSize:11,color:'#888',background:'none',border:'0.5px solid #e0d8cc',borderRadius:6,padding:'3px 10px',cursor:'pointer',flexShrink:0,marginLeft:6}}>Edit</button>
                               </div>
                               {String(don.donation_notes||'').replace('From Salesforce export: ','').trim() && <div style={{fontSize:12,color:'#666',marginTop:6,lineHeight:1.45,whiteSpace:'pre-wrap',wordBreak:'break-word'}}><span style={{fontWeight:600,color:'#8a8478'}}>Notes: </span>{String(don.donation_notes).replace('From Salesforce export: ','').trim()}</div>}
