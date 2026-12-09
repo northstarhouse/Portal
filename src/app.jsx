@@ -3,6 +3,7 @@
 import { VenueClientDashboard, BookingsExport, buildVenueClient, venueDateKey, saveVenueInsuranceVerification, saveVenueManualPayments } from './venue-clients.jsx';
 import { createAgreementApi, AgreementSigningPage } from './venue-contracts.jsx';
 import { VenuePoliciesView } from './venue-policies.jsx';
+import { StarredEmailsView } from './starred-emails.jsx';
 import { EventListView } from './event-list.jsx';
 import { OrgGuideView } from './org-guide.jsx';
 import { BrickOrdersView } from './brick-orders.jsx';
@@ -876,6 +877,7 @@ var NAV_ICONS = {
   'known-facts': '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   'activity-log': '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
   'venue-policies': '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="14" y2="11"/>',
+  'starred-emails': '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
   'mail-checks': '<rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/><polyline points="15 17 17 19 21 15"/>',
   'org-guide': '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
   'human-resources': '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -10885,7 +10887,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                             <div key={t.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '11px 16px', borderBottom: '0.5px solid #f9f6f2' }}>
                               <input type="checkbox" checked={false} onChange={function() { toggleTodoItem(t.id, false); }} style={{ accentColor: gold, width: 15, height: 15, cursor: 'pointer', flexShrink: 0, marginTop: 2 }} />
                               <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ fontSize: 13, color: '#2a2a2a', lineHeight: 1.4 }}>{t.item}{t.gmail_link && <a href={t.gmail_link} target="_blank" rel="noreferrer" style={{ marginLeft: 8, fontSize: 11, color: gold, whiteSpace: 'nowrap' }}>Open in Gmail</a>}</div>
+                                <div style={{ fontSize: 13, color: '#2a2a2a', lineHeight: 1.4 }}>{t.item}{t.gmail_link && <a href={t.gmail_link} target="_blank" rel="noreferrer" style={{ marginLeft: 8, fontSize: 11, color: gold, whiteSpace: 'nowrap' }}>Open in Gmail</a>}{t.gmail_link && navigate && <a href="#" onClick={function(e) { e.preventDefault(); setShowTodo(false); navigate('starred-emails'); }} style={{ marginLeft: 8, fontSize: 11, color: gold, whiteSpace: 'nowrap' }}>Reply in Portal</a>}</div>
                                 <div style={{ display: 'flex', gap: 10, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
                                   {isEditingTime ? (
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -19264,6 +19266,7 @@ function AdminView({ navigate }) {
     { title: 'House Operations', items: [
       { label: 'Submit Maintenance Request', view: 'maintenance-request', icon: wrenchIcon },
       { label: 'Mail & Checks', view: 'mail-checks', icon: emailIcon },
+      { label: 'Starred Emails', view: 'starred-emails', icon: emailIcon },
       { label: 'Voicemail Log', view: 'voicemail-log', icon: ic('voicemail-log') },
       { label: 'Human Resources', view: 'human-resources', icon: guestIcon, financeOnly: true },
     ] },
@@ -28515,6 +28518,7 @@ const views = {
   'activity-log': ActivityLogView,
   'person-activity': PersonActivityView,
   'mail-checks': MailChecksView,
+  'starred-emails': StarredEmailsView,
   'add-to-calendar': AddToCalendarView,
   'venue-policies': VenuePoliciesView,
   'event-list': EventListView,
@@ -29357,7 +29361,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}

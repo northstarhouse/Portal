@@ -1,14 +1,15 @@
-// Puts emails starred in the staff Gmail onto the Portal's to-do list ("Marketing Todo"), one item per starred email.
+// Brings emails starred in the staff Gmail into the Portal: each one becomes a to-do item ("Marketing Todo") and a message
+// in media_messages, which the Portal's Starred Emails page shows so it can be read and answered there.
 // Reads the mailbox through the same Google service account the venue inbox sync uses (domain-wide delegation,
-// gmail.readonly), acting as the mailbox below. Each starred email is added once (Marketing Todo.gmail_id is unique), so
-// ticking an item off in the Portal is final: it is not added again while the email stays starred.
-// Called by the Portal when the to-do list opens, and every few minutes while it stays open.
+// gmail.readonly), acting as the mailbox below. Each starred email is added once (gmail_id is unique), so ticking an item
+// off in the Portal is final: it is not added again while the email stays starred.
+// Called by the Portal when the to-do list or the Starred Emails page opens, and every few minutes while it stays open.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const GOOGLE_SERVICE_ACCOUNT_KEY = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_KEY')
 const MAILBOX = Deno.env.get('STARRED_MAILBOX') || 'media@thenorthstarhouse.org'
-const RECENT = 'newer_than:30d' // the first run only brings in starred emails from the last 30 days, so an old pile does not flood the list
+const RECENT = 'newer_than:30d' // only starred emails from the last 30 days, so an old pile does not flood the list
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -43,12 +44,37 @@ async function gmailToken(): Promise<string> {
   if (!r.ok) throw new Error(`Google sign-in failed (${r.status}): ${d.error_description || d.error || ''}`)
   return d.access_token
 }
+
 // deno-lint-ignore no-explicit-any
-const header = (m: any, name: string) => (m.payload?.headers || []).find((h: { name: string }) => h.name.toLowerCase() === name.toLowerCase())?.value || ''
-function senderName(v: string) {
-  const m = v.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
-  return (m ? (m[1].trim() || m[2].trim()) : v.trim()).slice(0, 60)
+type Part = any
+const header = (m: Part, name: string) => (m.payload?.headers || []).find((h: { name: string }) => h.name.toLowerCase() === name.toLowerCase())?.value || ''
+function decode(data: string): string {
+  const bin = atob(data.replace(/-/g, '+').replace(/_/g, '/'))
+  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
 }
+function findBody(part: Part, mime: string): string {
+  if (!part) return ''
+  if (part.mimeType === mime && part.body?.data) return decode(part.body.data)
+  for (const p of part.parts || []) { const t = findBody(p, mime); if (t) return t }
+  return ''
+}
+function htmlToText(h: string) {
+  return h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
+}
+// Just what the person wrote: drop the quoted copy of the earlier email.
+function newTextOnly(t: string) {
+  const cut = t.search(/^\s*(On .{5,200}wrote:|-{2,}\s*Original Message\s*-{2,}|From:\s.+\nSent:\s)/m)
+  let out = cut > 0 ? t.slice(0, cut) : t
+  out = out.split('\n').filter((l) => !/^\s*>/.test(l)).join('\n')
+  return out.replace(/\n{3,}/g, '\n\n').trim().slice(0, 6000)
+}
+function fromParts(v: string) {
+  const m = v.match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/)
+  return m ? { name: m[1].trim(), email: m[2].trim().toLowerCase() } : { name: '', email: v.trim().toLowerCase() }
+}
+const inList = (ids: string[]) => ids.map((i) => `"${i}"`).join(',')
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -56,30 +82,50 @@ Deno.serve(async (req) => {
     if (!GOOGLE_SERVICE_ACCOUNT_KEY) return json({ error: 'Google service account is not configured' }, 503)
     const token = await gmailToken()
     const auth = { Authorization: `Bearer ${token}` }
-    const list = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=40&q=${encodeURIComponent(`is:starred -in:trash -in:spam ${RECENT}`)}`, { headers: auth }).then((r) => r.json())
+    const q = `is:starred -in:trash -in:spam ${RECENT}`
+    const list = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=40&q=${encodeURIComponent(q)}`, { headers: auth }).then((r) => r.json())
     if (list.error) throw new Error(`Gmail: ${list.error.message || JSON.stringify(list.error)}`)
     const ids: string[] = (list.messages || []).map((m: { id: string }) => m.id)
     if (!ids.length) return json({ added: 0 })
-    const seenRows = await sb(`/rest/v1/${encodeURIComponent('Marketing Todo')}?select=gmail_id&gmail_id=in.(${ids.map((i) => `"${i}"`).join(',')})`).then((r) => r.json())
-    const seen = new Set((Array.isArray(seenRows) ? seenRows : []).map((r: { gmail_id: string }) => r.gmail_id))
-    const fresh = ids.filter((i) => !seen.has(i)).slice(0, 25)
+    const todoTable = encodeURIComponent('Marketing Todo')
+    const [todoRows, msgRows] = await Promise.all([
+      sb(`/rest/v1/${todoTable}?select=gmail_id&gmail_id=in.(${inList(ids)})`).then((r) => r.json()),
+      sb(`/rest/v1/media_messages?select=gmail_id&gmail_id=in.(${inList(ids)})`).then((r) => r.json()).catch(() => []),
+    ])
+    const todoSeen = new Set((Array.isArray(todoRows) ? todoRows : []).map((r: { gmail_id: string }) => r.gmail_id))
+    const msgSeen = new Set((Array.isArray(msgRows) ? msgRows : []).map((r: { gmail_id: string }) => r.gmail_id))
+    const fresh = ids.filter((i) => !todoSeen.has(i) || !msgSeen.has(i)).slice(0, 25)
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
     const nowTime = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' })
     let added = 0
     for (const id of fresh) {
-      const m = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`, { headers: auth }).then((r) => r.json())
+      const m = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers: auth }).then((r) => r.json())
       if (m.error) continue
       const subject = header(m, 'Subject').trim() || '(no subject)'
-      const from = senderName(header(m, 'From'))
-      const res = await sb(`/rest/v1/${encodeURIComponent('Marketing Todo')}?on_conflict=gmail_id`, {
-        method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-        body: JSON.stringify({
-          item: `Email: ${subject}${from ? ' (from ' + from + ')' : ''}`.slice(0, 300),
-          date_submitted: `${today}T${nowTime}`, done: false, date_done: null, hours: null,
-          gmail_id: id, gmail_link: `https://mail.google.com/mail/u/0/#all/${m.threadId || id}`,
-        }),
-      })
-      if (res.ok) added++
+      const f = fromParts(header(m, 'From'))
+      const text = findBody(m.payload, 'text/plain') || htmlToText(findBody(m.payload, 'text/html'))
+      if (!msgSeen.has(id)) {
+        await sb('/rest/v1/media_messages?on_conflict=gmail_id', {
+          method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+          body: JSON.stringify({
+            gmail_id: id, thread_id: m.threadId || null, direction: 'incoming', subject,
+            from_name: f.name || null, from_email: f.email || null, to_email: header(m, 'To') || null,
+            body: newTextOnly(text), received_at: new Date(Number(m.internalDate) || Date.now()).toISOString(),
+          }),
+        })
+      }
+      if (!todoSeen.has(id)) {
+        const who = (f.name || f.email).slice(0, 60)
+        const res = await sb(`/rest/v1/${todoTable}?on_conflict=gmail_id`, {
+          method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+          body: JSON.stringify({
+            item: `Email: ${subject}${who ? ' (from ' + who + ')' : ''}`.slice(0, 300),
+            date_submitted: `${today}T${nowTime}`, done: false, date_done: null, hours: null,
+            gmail_id: id, gmail_link: `https://mail.google.com/mail/u/0/#all/${m.threadId || id}`,
+          }),
+        })
+        if (res.ok) added++
+      }
     }
     return json({ added })
   } catch (e) {

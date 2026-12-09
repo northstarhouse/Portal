@@ -13,8 +13,11 @@ const ADMIN_BCC = 'media@thenorthstarhouse.org'
 // VENUE_REPLY_TO. If Resend refuses the requested sender we resend from the default, so an
 // email is never lost over the sender address.
 const DEFAULT_FROM = 'info@northstarhouse.org'
-const ALLOWED_FROM = new Set(['venue@northstarhouse.org'])
+const ALLOWED_FROM = new Set(['venue@northstarhouse.org', 'media@northstarhouse.org'])
 const VENUE_REPLY_TO = 'venue@thenorthstarhouse.org'
+// Replies from the Portal's Starred Emails page go out from media@ and come back to the staff Gmail.
+const MEDIA_FROM = 'media@northstarhouse.org'
+const MEDIA_REPLY_TO = 'media@thenorthstarhouse.org'
 // Wedding/private-event emails are also copied (bcc) to the venue inbox.
 const VENUE_BCC = 'venue@thenorthstarhouse.org'
 
@@ -66,7 +69,7 @@ Deno.serve(async (req) => {
       : []
     // Nobody is blind-copied on a message they are already addressed on (e.g. venue@ mail sent to venue@).
     const addressed = new Set([...recipients, ...ccList].map((e) => String(e).toLowerCase()))
-    const bccList: string[] = Array.from(new Set([ADMIN_BCC, ...callerBcc, ...(wantedFrom ? [VENUE_BCC] : [])])).filter((b) => !addressed.has(b.toLowerCase()))
+    const bccList: string[] = Array.from(new Set([ADMIN_BCC, ...callerBcc, ...(wantedFrom && wantedFrom !== MEDIA_FROM ? [VENUE_BCC] : [])])).filter((b) => !addressed.has(b.toLowerCase()))
 
     const toVenue = [...recipients, ...ccList].some((e) => e.toLowerCase() === VENUE_BCC)
     const finalHtml = html || (toVenue ? brandPlain(String(subject || ''), String(body || '')) : '')
@@ -94,7 +97,7 @@ Deno.serve(async (req) => {
       }),
     })
 
-    const replyTo = callerReplyTo || (wantedFrom ? VENUE_REPLY_TO : null)
+    const replyTo = callerReplyTo || (wantedFrom === MEDIA_FROM ? MEDIA_REPLY_TO : wantedFrom ? VENUE_REPLY_TO : null)
     // Venue mail is always sent from venue@; if the sender is refused the send fails (and is logged) instead of coming from info@.
     const res = await send(wantedFrom || DEFAULT_FROM, replyTo)
     if (!res.ok && wantedFrom) console.error('send-email: venue@ sender was refused', wantedFrom, res.status)

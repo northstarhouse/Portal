@@ -1,0 +1,115 @@
+// Starred Emails: emails starred in the staff Gmail show up here (the sync-starred-emails function brings them in), and can
+// be answered right in the Portal. Like the venue inbox, but with no templates: just a plain reply, sent from media@ with
+// replies coming back to the staff Gmail. Marking one handled moves it out of the way; a reply also marks it handled.
+const SB_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', SB_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
+const HDR = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+const gold = '#886c44';
+const when = iso => iso ? new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+const who = m => m.from_name || m.from_email || 'Unknown sender';
+const reSubject = s => /^re:/i.test(String(s || '')) ? s : 'Re: ' + (s || '(no subject)');
+
+export function StarredEmailsView({ navigate }) {
+  const [rows, setRows] = React.useState(null);
+  const [openId, setOpenId] = React.useState(null);
+  const [showHandled, setShowHandled] = React.useState(false);
+  const [reply, setReply] = React.useState({ to: '', subject: '', body: '' });
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState(null);
+
+  const load = React.useCallback(() => {
+    return fetch(SB_URL + '/rest/v1/media_messages?select=*&order=received_at.desc&limit=300', { headers: HDR })
+      .then(r => r.json()).then(d => { setRows(Array.isArray(d) ? d : []); }).catch(() => setRows([]));
+  }, []);
+  const sync = React.useCallback(() => {
+    fetch(SB_URL + '/functions/v1/sync-starred-emails', { method: 'POST', headers: HDR, body: '{}' })
+      .then(r => r.json()).then(d => { if (d && d.added) load(); }).catch(() => {});
+  }, [load]);
+  React.useEffect(() => { load(); sync(); const iv = setInterval(sync, 300000); return () => clearInterval(iv); }, []);
+
+  const incoming = (rows || []).filter(m => m.direction === 'incoming');
+  const shown = incoming.filter(m => showHandled || !m.handled_at);
+  const open = incoming.find(m => m.id === openId) || null;
+  const thread = open ? (rows || []).filter(m => m.thread_id && m.thread_id === open.thread_id).sort((a, b) => String(a.received_at).localeCompare(String(b.received_at))) : [];
+
+  function pick(m) {
+    setOpenId(m.id); setMsg(null);
+    setReply({ to: m.from_email || '', subject: reSubject(m.subject), body: '' });
+  }
+  function setHandled(m, on) {
+    const patch = { handled_at: on ? new Date().toISOString() : null, handled_by: on ? 'Portal' : null };
+    setRows(p => p.map(x => x.id === m.id ? { ...x, ...patch } : x));
+    fetch(SB_URL + '/rest/v1/media_messages?id=eq.' + m.id, { method: 'PATCH', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+  }
+  async function send() {
+    if (!open || busy) return;
+    const to = reply.to.trim();
+    if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to)) { setMsg({ bad: true, text: 'Add a valid email address to send to.' }); return; }
+    if (!reply.body.trim()) { setMsg({ bad: true, text: 'Write your reply first.' }); return; }
+    setBusy(true); setMsg(null);
+    try {
+      const quoted = '\n\n---\nOn ' + when(open.received_at) + ', ' + who(open) + ' wrote:\n' + String(open.body || '').split('\n').map(l => '> ' + l).join('\n');
+      const r = await fetch(SB_URL + '/functions/v1/send-email', { method: 'POST', headers: HDR, body: JSON.stringify({ to, subject: reply.subject.trim() || reSubject(open.subject), body: reply.body.trim() + quoted, sender: 'North Star House', fromEmail: 'media@northstarhouse.org' }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || d.error) throw new Error(d.error || 'The email did not send.');
+      await fetch(SB_URL + '/rest/v1/media_messages', { method: 'POST', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify({ thread_id: open.thread_id, direction: 'outgoing', subject: reply.subject.trim(), from_name: 'North Star House', from_email: 'media@northstarhouse.org', to_email: to, body: reply.body.trim(), received_at: new Date().toISOString() }) });
+      setHandled(open, true);
+      setReply(p => ({ ...p, body: '' }));
+      setMsg({ text: 'Sent to ' + to + '.' });
+      load();
+    } catch (e) { setMsg({ bad: true, text: String(e.message || e) }); }
+    setBusy(false);
+  }
+
+  const card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12 };
+  const inp = { width: '100%', padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, boxSizing: 'border-box', fontFamily: 'inherit' };
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+        <button onClick={() => navigate('home')} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#aaa', padding: 0 }}>←</button>
+        <div style={{ fontSize: 12, color: '#999', flex: 1, minWidth: 200 }}>Emails you star in Gmail appear here. Answer them in the Portal, or open them in Gmail.</div>
+        <label style={{ fontSize: 12, color: '#666', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}><input type="checkbox" checked={showHandled} onChange={e => setShowHandled(e.target.checked)} />Show handled</label>
+        <button onClick={() => { sync(); load(); }} style={{ background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '6px 12px', fontSize: 12, color: gold, fontWeight: 600, cursor: 'pointer' }}>Check for new</button>
+      </div>
+      {rows === null && <div style={{ fontSize: 13, color: '#888' }}>Loading…</div>}
+      {rows !== null && shown.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>Nothing waiting. Star an email in Gmail and it will show up here within a few minutes.</div>}
+      <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div style={{ ...card, flex: '1 1 300px', maxWidth: 420, overflow: 'hidden' }}>
+          {shown.map(m => (
+            <div key={m.id} onClick={() => pick(m)} style={{ padding: '11px 14px', borderTop: '0.5px solid #f0ebe2', cursor: 'pointer', background: openId === m.id ? '#faf5ee' : '#fff', opacity: m.handled_at ? 0.55 : 1 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who(m)}</span><span style={{ fontSize: 11, color: '#aaa', whiteSpace: 'nowrap' }}>{when(m.received_at)}</span></div>
+              <div style={{ fontSize: 12, color: '#555', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.subject || '(no subject)'}</div>
+              {m.handled_at && <div style={{ fontSize: 10, color: '#2e7d32', marginTop: 2 }}>✓ Handled</div>}
+            </div>
+          ))}
+        </div>
+        {open && (
+          <div style={{ ...card, flex: '2 1 380px', padding: 18, minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start', marginBottom: 6 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>{open.subject || '(no subject)'}</div>
+              <button onClick={() => setHandled(open, !open.handled_at)} style={{ background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '5px 10px', fontSize: 11, color: open.handled_at ? '#888' : '#2e7d32', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{open.handled_at ? 'Mark not handled' : '✓ Mark handled'}</button>
+            </div>
+            <div style={{ fontSize: 12, color: '#888', marginBottom: 12 }}>From {who(open)}{open.from_email && open.from_name ? ' <' + open.from_email + '>' : ''} · {when(open.received_at)}</div>
+            {thread.map(t => (
+              <div key={t.id} style={{ padding: '10px 12px', borderRadius: 8, marginBottom: 8, background: t.direction === 'outgoing' ? '#f4efe6' : '#f6f9f6', borderLeft: '3px solid ' + (t.direction === 'outgoing' ? '#c8ad7f' : '#93b399') }}>
+                <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>{t.direction === 'outgoing' ? 'You replied to ' + (t.to_email || '') : who(t)} · {when(t.received_at)}</div>
+                <div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{t.body || '(no text)'}</div>
+              </div>
+            ))}
+            <div style={{ marginTop: 14, borderTop: '0.5px solid #eee', paddingTop: 14 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 8 }}>Reply</div>
+              <input value={reply.to} onChange={e => setReply({ ...reply, to: e.target.value })} placeholder="To" style={{ ...inp, marginBottom: 8 }} />
+              <input value={reply.subject} onChange={e => setReply({ ...reply, subject: e.target.value })} placeholder="Subject" style={{ ...inp, marginBottom: 8 }} />
+              <textarea value={reply.body} onChange={e => setReply({ ...reply, body: e.target.value })} rows={7} placeholder="Write your reply…" style={{ ...inp, resize: 'vertical' }} />
+              {msg && <div style={{ fontSize: 12, marginTop: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
+                <button onClick={send} disabled={busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Sending…' : 'Send reply'}</button>
+                {open.thread_id && <a href={'https://mail.google.com/mail/u/0/#all/' + open.thread_id} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: gold }}>Open in Gmail</a>}
+                <span style={{ fontSize: 11, color: '#aaa' }}>Sent from media@; answers come back to your Gmail.</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
