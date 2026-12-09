@@ -50,7 +50,9 @@ async function rentalPriceFor(client){
   return cents?{cents,depositCents,source:'pricing'}:{};
 }
 export async function contractExtras(client){
-  const price=await rentalPriceFor(client).catch(()=>({}));
+  let price=await rentalPriceFor(client).catch(()=>({}));
+  // A BYLT group's agreement is just the $300 rental fee, no security deposit and no payment schedule (unless a custom price was set).
+  if(client.arrangement==='bylt'&&!price.cents)price={cents:30000,source:'custom'};
   // A Friend of the North Star House rental ($300 sent from the Portal, no deposit) has no security deposit: the contract must not fall back to the standard $800.
   const out={rentalCents:price.cents||null,depositCents:price.depositCents||null,noDeposit:price.source==='custom'&&price.cents===30000&&!price.depositCents};
   const emails=(client.contacts||[]).map(c=>String(c.email||'').trim()).filter(Boolean);
@@ -203,7 +205,7 @@ export function ContractManager({client,api,onChange}){
  const dirty=!!selected&&JSON.stringify(form)!==JSON.stringify({title:selected.title,body:selected.body,signers:selected.signers,change_summary:selected.change_summary});
  const draft=selected?.status==='draft';
  return <section className="va-panel" aria-label="Manage client contracts"><style>{style}</style><h3 style={{margin:0}}>Agreement</h3>
-  {client.arrangement==='bylt'&&<p className="va-notice" style={{background:'#faf4e6',border:'1px solid #ecdcb8',padding:'8px 10px'}}><strong>BYLT arrangement.</strong> This group's agreement and payment plan are different from the standard ones and aren't set up yet. Don't send the standard agreement.</p>}
+  {client.arrangement==='bylt'&&<p className="va-notice" style={{background:'#faf4e6',border:'1px solid #ecdcb8',padding:'8px 10px'}}><strong>BYLT arrangement.</strong> The agreement is the $300 rental fee only: no security deposit and no payment schedule.</p>}
   {error&&<p role="alert" className="va-error">{error}</p>}
   {versions===null&&!error?<p className="va-notice">Loading agreements…</p>:<>
   {!versions?.length&&<><p className="va-notice">{client.hb?'The original HoneyBook agreement is retained in the imported history. A new draft does not change it.':'No agreement yet. Create the draft from the pre-booking form, review it, then issue it to the clients.'}</p><div className="va-actions"><button className="va-btn primary" disabled={busy} onClick={()=>run(async()=>{const existing=versions?.length;const v=await api('draft',{response_id:client.id,...(!existing?prepareAgreementDraft(client,await contractExtras(client)):{})});setLinks([]);await load(v.id);})}>Create agreement draft</button></div></>}
