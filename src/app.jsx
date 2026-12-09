@@ -10094,7 +10094,19 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <select autoFocus value={leadInput} onChange={function(e) { setLeadInput(e.target.value); }} style={{ fontSize: 13, padding: '5px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, background: '#fff', minWidth: 160 }}>
                       <option value="">— Select lead —</option>
-                      {vols.map(function(v) { var n = v['First Name'] + ' ' + v['Last Name']; return <option key={v.id} value={n}>{n}</option>; })}
+                      {(function() {
+                        // the team's own members first, then everyone else who is active, so a new lead does not have to be on the team already
+                        var nm = function(v) { return (String(v['First Name'] || '') + ' ' + String(v['Last Name'] || '')).trim(); };
+                        var onTeam = {}; (vols || []).forEach(function(v) { onTeam[v.id] = true; });
+                        var others = (allVolsForReimburse || []).filter(function(v) { return !onTeam[v.id] && String(v['Status'] || '').trim().toLowerCase() === 'active' && nm(v); }).sort(function(x, y) { return nm(x).localeCompare(nm(y)); });
+                        var listed = {}; (vols || []).concat(others).forEach(function(v) { listed[nm(v).toLowerCase()] = true; });
+                        var cur = String(leadInput || '').trim();
+                        return [
+                          (cur && !listed[cur.toLowerCase()]) ? <option key="__cur" value={cur}>{cur} (current)</option> : null,
+                          (vols || []).length ? <optgroup key="__team" label="On this team">{vols.map(function(v) { return <option key={v.id} value={nm(v)}>{nm(v)}</option>; })}</optgroup> : null,
+                          others.length ? <optgroup key="__others" label="Other active volunteers">{others.map(function(v) { return <option key={v.id} value={nm(v)}>{nm(v)}</option>; })}</optgroup> : null,
+                        ];
+                      })()}
                     </select>
                     <button onClick={saveLead} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '5px 12px', fontSize: 12, cursor: 'pointer' }}>Save</button>
                     <button onClick={function() { setEditLead(false); }} style={{ background: '#f0ece6', border: 'none', borderRadius: 6, padding: '5px 10px', fontSize: 12, cursor: 'pointer', color: '#666' }}>Cancel</button>
