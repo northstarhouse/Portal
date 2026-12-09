@@ -20211,7 +20211,23 @@ function SendEmailNoticeView({ navigate }) {
   var [saving, setSaving] = useState(false);
   var [msg, setMsg] = useState(null);
   var [groups, setGroups] = useState([]);
+  var [images, setImages] = useState([]);
+  var [uploading, setUploading] = useState(false);
   function set(k, v) { setF(function(p) { var n = Object.assign({}, p); n[k] = v; return n; }); setMsg(null); }
+  // Pictures: uploaded to the public board-attachments bucket so the email can link to them.
+  function addImages(e) {
+    var files = Array.from(e.target.files || []); e.target.value = '';
+    if (!files.length) return;
+    setUploading(true); setMsg(null);
+    Promise.all(files.map(function(file) {
+      if (!/^image//.test(file.type || '')) return Promise.reject(new Error(file.name + ' is not a picture.'));
+      var path = 'notice_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6) + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      return fetch(SUPABASE_URL + '/storage/v1/object/board-attachments/' + path, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': file.type, 'x-upsert': 'true' }, body: file })
+        .then(function(r) { if (!r.ok) throw new Error('Could not upload ' + file.name + '.'); return { url: SUPABASE_URL + '/storage/v1/object/public/board-attachments/' + path, alt: file.name.replace(/.[^.]+$/, ''), at: 'body' }; });
+    })).then(function(list) { setImages(function(p) { return p.concat(list); }); })
+      .catch(function(err) { setMsg({ bad: true, text: String(err.message || err) }); })
+      .finally(function() { setUploading(false); });
+  }
 
   // Recipient groups for the "Add a group" drop-down: volunteer teams and tags, the board, current sponsors, donor lists and event groups.
   useEffect(function() {
@@ -20263,7 +20279,7 @@ function SendEmailNoticeView({ navigate }) {
     return Array.from(new Set(String(f.to || '').split(/[\s,;]+/).map(function(e) { return e.trim(); }).filter(function(e) { return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e); })));
   }
   function buildHtml() {
-    return buildBoardNotificationEmailHtml({ headline: f.headline, subtext: f.subtext, buttonText: f.buttonText, buttonUrl: f.buttonUrl, note: f.note, footerLinks: TEMPLATE_EMAIL_FOOTER_LINKS });
+    return buildBoardNotificationEmailHtml({ headline: f.headline, subtext: f.subtext, buttonText: f.buttonText, buttonUrl: f.buttonUrl, note: f.note, images: images, footerLinks: TEMPLATE_EMAIL_FOOTER_LINKS });
   }
   function plainText() {
     return [f.headline, f.subtext, (f.buttonUrl ? (f.buttonText || 'Open') + ': ' + f.buttonUrl : ''), f.note].filter(function(x) { return String(x || '').trim(); }).join('\n\n');
@@ -20304,7 +20320,7 @@ function SendEmailNoticeView({ navigate }) {
       setLoadId(''); setMsg({ text: 'Template deleted.' });
     });
   }
-  function startBlank() { setF(blank); setLoadId(''); setMsg(null); }
+  function startBlank() { setF(blank); setImages([]); setLoadId(''); setMsg(null); }
 
   function send() {
     var to = recipients();
@@ -20364,6 +20380,24 @@ function SendEmailNoticeView({ navigate }) {
           <div style={{ marginBottom: 12 }}><label style={lab}>Subject</label><input value={f.subject} onChange={function(e) { set('subject', e.target.value); }} style={inp} /></div>
           <div style={{ marginBottom: 12 }}><label style={lab}>Headline</label><input value={f.headline} onChange={function(e) { set('headline', e.target.value); }} placeholder="The big title inside the email" style={inp} /></div>
           <div style={{ marginBottom: 12 }}><label style={lab}>Message</label><textarea value={f.subtext} onChange={function(e) { set('subtext', e.target.value); }} rows={7} placeholder="Your message. Blank lines make new paragraphs; **bold** makes bold text." style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
+          <div style={{ marginBottom: 12 }}>
+            <label style={lab}>Pictures <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>(optional)</span></label>
+            {images.map(function(im, i) {
+              return <div key={im.url} style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 6, padding: 6, border: '0.5px solid #e8e0d5', borderRadius: 8 }}>
+                <img src={im.url} alt="" style={{ width: 54, height: 54, objectFit: 'cover', borderRadius: 6 }} />
+                <select value={im.at} onChange={function(e) { var v = e.target.value; setImages(function(p) { return p.map(function(x, j) { return j === i ? Object.assign({}, x, { at: v }) : x; }); }); }} style={Object.assign({}, inp, { width: 'auto', flex: '1 1 auto' })}>
+                  <option value="top">Across the top</option>
+                  <option value="body">After the message</option>
+                  <option value="end">At the very end</option>
+                </select>
+                <button type="button" onClick={function() { setImages(function(p) { return p.filter(function(x, j) { return j !== i; }); }); }} style={{ background: 'none', border: 'none', color: '#b04a3a', fontSize: 12, cursor: 'pointer' }}>Remove</button>
+              </div>;
+            })}
+            <label style={{ display: 'inline-block', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, color: gold, cursor: uploading ? 'default' : 'pointer', opacity: uploading ? 0.6 : 1 }}>
+              {uploading ? 'Uploading…' : '+ Add pictures'}
+              <input type="file" accept="image/*" multiple disabled={uploading} onChange={addImages} style={{ display: 'none' }} />
+            </label>
+          </div>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
             <div style={{ flex: '1 1 140px' }}><label style={lab}>Button text <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>(optional)</span></label><input value={f.buttonText} onChange={function(e) { set('buttonText', e.target.value); }} style={inp} /></div>
             <div style={{ flex: '2 1 200px' }}><label style={lab}>Button link <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>(optional)</span></label><input value={f.buttonUrl} onChange={function(e) { set('buttonUrl', e.target.value); }} placeholder="https://" style={inp} /></div>
