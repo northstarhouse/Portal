@@ -6467,7 +6467,7 @@ function DonorsView({ navigate }) {
                               </div>
                               <div style={{marginBottom:8}}><label style={lStyle}>Payment Type</label>
                                 <select value={editForm.payment_type||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{payment_type:e.target.value});});}} style={iStyle}>
-                                  {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t}</option>;})}
+                                  {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t==='Website'?'PayPal (website)':t}</option>;})}
                                 </select>
                               </div>
                               {giftForFields(editForm,setEditForm)}
@@ -6680,7 +6680,7 @@ function DonorsView({ navigate }) {
                   </div>
                   <div><label style={lStyle}>Payment Type</label>
                     <select value={addGiftForm.payment_type} onChange={function(e){setAddGiftForm(function(f){return Object.assign({},f,{payment_type:e.target.value});});}} style={iStyle}>
-                      {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t}</option>;})}
+                      {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t==='Website'?'PayPal (website)':t}</option>;})}
                     </select>
                   </div>
                 </div>
@@ -6720,7 +6720,7 @@ function DonorsView({ navigate }) {
                 </div>
                 <div style={{marginBottom:14}}><label style={lStyle}>Payment Type</label>
                   <select value={addForm.payment_type} onChange={function(e){setAddForm(function(f){return Object.assign({},f,{payment_type:e.target.value});});}} style={iStyle}>
-                    {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t}</option>;})}
+                    {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t==='Website'?'PayPal (website)':t}</option>;})}
                   </select>
                 </div>
                 {giftForFields(addForm,setAddForm)}
@@ -6791,7 +6791,7 @@ function DonorsView({ navigate }) {
                           <div><label style={lStyle}>Payment Type</label>
                             <select value={row.payment_type} onChange={function(e){updateImportRow(row.key,{payment_type:e.target.value});}} style={iStyle}>
                               <option value="">—</option>
-                              {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t}</option>;})}
+                              {PAYMENT_TYPES.map(function(t){return <option key={t} value={t}>{t==='Website'?'PayPal (website)':t}</option>;})}
                             </select>
                           </div>
                         </div>
