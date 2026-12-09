@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
           method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
           body: JSON.stringify({
             item: `Email: ${subject}${who ? ' (from ' + who + ')' : ''}`.slice(0, 300),
-            date_submitted: `${today}T${nowTime}`, done: false, date_done: null, hours: null,
+            date_submitted: `${today}T${nowTime}`, done: false, date_done: null,
             gmail_id: id, gmail_link: `https://mail.google.com/mail/u/0/#all/${m.threadId || id}`,
           }),
         })
