@@ -579,8 +579,8 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
     <div>
       <div className="ec-hero" style={{ display: 'flex', gap: 24, marginBottom: 24, flexWrap: 'wrap' }}>
         <div className="ec-hero-main" style={{ flex: 1, minWidth: 280 }}>
-          <div className="m-wrap" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-            <div>
+          <div className="m-wrap" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 300px', minWidth: 0 }}>
               <div style={{ fontSize: 22, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif", marginBottom: 4 }}>{ev.name}</div>
               <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 16 }}>{fmtDate(ev.date)}</div>
             </div>
