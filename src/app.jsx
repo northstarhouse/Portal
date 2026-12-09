@@ -19588,16 +19588,16 @@ function AcknowledgmentsQueueView({ navigate }) {
   // How this donor wants their receipt, and where it goes: Email + the address, or Mail + the street address.
   function receiptCell(r){
     var a=(r._order&&r._order.answers)||{};
-    var m=String(a.receipt_method||'').toLowerCase();
+    var m=String(r.receipt_method||a.receipt_method||'').toLowerCase();
     if(!m)return <span style={{color:'#bbb',fontSize:11}} title="Not recorded: gifts made before the website saved this choice, or entered by hand">Not recorded</span>;
     var d=r.donor||{};
     if(m==='email'){
-      var em=(r._order&&r._order.buyer_email)||d.email||'';
+      var em=r.receipt_email||(r._order&&r._order.buyer_email)||d.email||'';
       return <div><b style={{fontSize:11}}>Email</b><div style={{fontSize:11,color:em?'#444':'#c0392b',wordBreak:'break-all'}}>{em||'No email on file'}</div></div>;
     }
     var line=[a.mail_line1,a.mail_line2].filter(Boolean).join(', ');
     var cityLine=[a.mail_city,[a.mail_state,a.mail_zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    var addr=[line,cityLine].filter(Boolean).join(', ')||[d.mailing_address_line1,d.mailing_address_line2,d.mailing_city,d.mailing_state,d.mailing_zip].filter(Boolean).join(', ')||d.address||'';
+    var addr=r.receipt_address||[line,cityLine].filter(Boolean).join(', ')||[d.mailing_address_line1,d.mailing_address_line2,d.mailing_city,d.mailing_state,d.mailing_zip].filter(Boolean).join(', ')||d.address||'';
     return <div><b style={{fontSize:11}}>Mail</b><div style={{fontSize:11,color:addr?'#444':'#c0392b'}}>{addr||'No address given'}</div></div>;
   }
 
