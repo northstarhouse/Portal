@@ -303,11 +303,27 @@ const num = (v: unknown) => parseFloat(String(v ?? '')) || 0
 const byDateDesc = (a: { date?: string }, b: { date?: string }) => String(b.date || '').localeCompare(String(a.date || ''))
 type Tab = { name: string; headers: string[]; rows: Record<string, unknown>[] }
 
+// Everything filled out on a gift, labelled: what a restricted gift is for, who it honors or remembers, and the notes. A detail already typed into the notes is not repeated.
+function donationNotes(d: Record<string, unknown>): string {
+  const notes = String(d.donation_notes || '').trim()
+  const parts: string[] = []
+  const add = (label: string, v: unknown) => { const t = String(v || '').trim(); if (t && !notes.toLowerCase().includes(t.toLowerCase())) parts.push(label + ': ' + t) }
+  add('Restricted for', d.event_name)
+  add('In memory of', d.memorial_recipient)
+  add('In honor of', d.honoree_name)
+  add('Brick inscription', d.brick_inscription)
+  add('In-kind', d.in_kind_description)
+  add('Sponsorship level', d.sponsorship_level)
+  add('Membership level', d.membership_level)
+  if (notes) parts.push(notes)
+  return parts.join(' · ')
+}
+
 async function buildYearlyTabs(year: number): Promise<Tab[]> {
   const inYear = (d: unknown) => !!d && String(d).slice(0, 4) === String(year)
   const enc = encodeURIComponent
   const [donations, donors, sponsors, budget, earnings, cashLog, rentals, inKind, ledger] = await Promise.all([
-    allRows('donations?select=amount,date,type,donor_id,payment_type,donation_notes'),
+    allRows('donations?select=amount,date,type,donor_id,payment_type,donation_notes,event_name,memorial_recipient,honoree_name,brick_inscription,in_kind_description,sponsorship_level,membership_level'),
     allRows('donors?select=id,formal_name'),
     allRows(`${enc('Sponsors')}?select=*`),
     allRows(`${enc('Op Budget')}?select=area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name`),
@@ -324,7 +340,7 @@ async function buildYearlyTabs(year: number): Promise<Tab[]> {
   // Donations
   tabs.push({
     name: `Donations ${year}`, headers: ['Date', 'Donor', 'Type', 'Payment Type', 'Notes', 'Amount'],
-    rows: donations.filter((d) => inYear(d.date)).map((d) => ({ Date: d.date || '', Donor: donorName[d.donor_id] || 'Unknown donor', Type: d.type || '', 'Payment Type': d.payment_type || '', Notes: d.donation_notes || '', Amount: num(d.amount) })),
+    rows: donations.filter((d) => inYear(d.date)).map((d) => ({ Date: d.date || '', Donor: donorName[d.donor_id] || 'Unknown donor', Type: d.type || '', 'Payment Type': d.payment_type || '', Notes: donationNotes(d), Amount: num(d.amount) })),
   })
 
   // Sponsorships (current sponsors only)
