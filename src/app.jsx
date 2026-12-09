@@ -872,6 +872,7 @@ var NAV_ICONS = {
   'form-builder': '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   'wix-forms': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/>',
   'brick-submission': '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4"/>',
+  'send-email-notice': '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
   'email-notices': '<rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/>',
   'dev-log': '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
   'known-facts': '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
@@ -19272,6 +19273,7 @@ function AdminView({ navigate }) {
     ] },
     { title: 'Communications', items: [
       { label: 'North Star House Updates', view: 'nsh-updates', icon: ic('nsh-updates') },
+      { label: 'Send Email Notice', view: 'send-email-notice', icon: sendIcon },
       { label: 'Announcements', view: 'announcements', icon: megaIcon },
       { label: 'Newsletter Signups', view: 'constant-contact', icon: emailIcon },
     ] },
@@ -20175,6 +20177,137 @@ function EmailNoticesView({ navigate }) {
               })}
             </div>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Communications > Send Email Notice: a blank email in the branded house template, sent to anyone you type in.
+// Templates (shared with the volunteer Template Email tool) are created and saved right here.
+function SendEmailNoticeView({ navigate }) {
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+  var blank = { to: '', subject: '', headline: '', subtext: '', buttonText: '', buttonUrl: '', note: '' };
+  var [f, setF] = useState(blank);
+  var [templates, setTemplates] = useState([]);
+  var [loadId, setLoadId] = useState('');
+  var [sending, setSending] = useState(false);
+  var [saving, setSaving] = useState(false);
+  var [msg, setMsg] = useState(null);
+  function set(k, v) { setF(function(p) { var n = Object.assign({}, p); n[k] = v; return n; }); setMsg(null); }
+
+  useEffect(function() {
+    fetch(SUPABASE_URL + '/rest/v1/email_templates?select=*&order=name.asc', { headers: H })
+      .then(function(r) { return r.json(); }).then(function(rows) { setTemplates(Array.isArray(rows) ? rows : []); }).catch(function() {});
+  }, []);
+
+  function recipients() {
+    return Array.from(new Set(String(f.to || '').split(/[\s,;]+/).map(function(e) { return e.trim(); }).filter(function(e) { return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e); })));
+  }
+  function buildHtml() {
+    return buildBoardNotificationEmailHtml({ headline: f.headline, subtext: f.subtext, buttonText: f.buttonText, buttonUrl: f.buttonUrl, note: f.note, footerLinks: TEMPLATE_EMAIL_FOOTER_LINKS });
+  }
+  function plainText() {
+    return [f.headline, f.subtext, (f.buttonUrl ? (f.buttonText || 'Open') + ': ' + f.buttonUrl : ''), f.note].filter(function(x) { return String(x || '').trim(); }).join('\n\n');
+  }
+
+  function loadTemplate(id) {
+    setLoadId(id); setMsg(null);
+    var t = templates.find(function(x) { return String(x.id) === String(id); });
+    if (!t) return;
+    setF(function(p) { return Object.assign({}, p, { subject: t.subject || '', headline: t.headline || '', subtext: t.subtext || '', buttonText: t.button_text || '', buttonUrl: t.button_url || '', note: t.note || '' }); });
+  }
+  function saveTemplate(asNew) {
+    var existing = !asNew && loadId ? templates.find(function(x) { return String(x.id) === String(loadId); }) : null;
+    var name = window.prompt(existing ? 'Save changes to the template named:' : 'Name this template:', existing ? existing.name : (f.subject || ''));
+    if (!name || !name.trim()) return;
+    var overwrite = existing && existing.name === name.trim();
+    var payload = { name: name.trim(), subject: f.subject || null, headline: f.headline || null, subtext: f.subtext || null, button_text: f.buttonText || null, button_url: f.buttonUrl || null, note: f.note || null };
+    setSaving(true);
+    var req = overwrite
+      ? fetch(SUPABASE_URL + '/rest/v1/email_templates?id=eq.' + existing.id, { method: 'PATCH', headers: Object.assign({}, H, { Prefer: 'return=representation' }), body: JSON.stringify(payload) })
+      : fetch(SUPABASE_URL + '/rest/v1/email_templates', { method: 'POST', headers: Object.assign({}, H, { Prefer: 'return=representation' }), body: JSON.stringify(payload) });
+    req.then(function(r) { return r.json(); }).then(function(rows) {
+      setSaving(false);
+      if (rows && rows.message) { setMsg({ bad: true, text: 'Could not save the template: ' + rows.message }); return; }
+      var saved = rows && rows[0];
+      if (saved) {
+        setTemplates(function(prev) { var next = overwrite ? prev.map(function(t) { return t.id === saved.id ? saved : t; }) : prev.concat([saved]); return next.slice().sort(function(a, b) { return String(a.name).localeCompare(String(b.name)); }); });
+        setLoadId(String(saved.id));
+        setMsg({ text: 'Template "' + saved.name + '" saved.' });
+      }
+    }).catch(function(e) { setSaving(false); setMsg({ bad: true, text: 'Could not save the template: ' + e.message }); });
+  }
+  function deleteTemplate() {
+    var t = templates.find(function(x) { return String(x.id) === String(loadId); });
+    if (!t || !window.confirm('Delete the template "' + t.name + '"? This cannot be undone.')) return;
+    fetch(SUPABASE_URL + '/rest/v1/email_templates?id=eq.' + t.id, { method: 'DELETE', headers: H }).then(function() {
+      setTemplates(function(prev) { return prev.filter(function(x) { return x.id !== t.id; }); });
+      setLoadId(''); setMsg({ text: 'Template deleted.' });
+    });
+  }
+  function startBlank() { setF(blank); setLoadId(''); setMsg(null); }
+
+  function send() {
+    var to = recipients();
+    if (!to.length) { setMsg({ bad: true, text: 'Add at least one valid email address to send to.' }); return; }
+    if (!f.subject.trim()) { setMsg({ bad: true, text: 'Add a subject.' }); return; }
+    if (!f.headline.trim() && !f.subtext.trim()) { setMsg({ bad: true, text: 'Write something in the headline or the message.' }); return; }
+    if (f.buttonUrl.trim() && !/^https?:\/\//i.test(f.buttonUrl.trim())) { setMsg({ bad: true, text: 'The button link must start with http:// or https://.' }); return; }
+    if (!window.confirm('Send this email to ' + to.length + ' recipient' + (to.length === 1 ? '' : 's') + '?\n\n' + to.slice(0, 8).join('\n') + (to.length > 8 ? '\n…and ' + (to.length - 8) + ' more' : ''))) return;
+    setSending(true); setMsg(null);
+    fetch(SUPABASE_URL + '/functions/v1/send-email', { method: 'POST', headers: H, body: JSON.stringify({ to: to, subject: f.subject.trim(), body: plainText(), html: buildHtml() }) })
+      .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, json: j }; }); })
+      .then(function(res) {
+        if (!res.ok || (res.json && res.json.error)) throw new Error((res.json && res.json.error) || 'Send failed');
+        setMsg({ text: 'Sent to ' + to.length + ' recipient' + (to.length === 1 ? '' : 's') + '.' });
+        logActivity('Email notice sent: ' + f.subject.trim() + ' (' + to.length + ' recipient' + (to.length === 1 ? '' : 's') + ')', 'email_notice_sent');
+      }).catch(function(e) { setMsg({ bad: true, text: String(e.message || e) }); })
+      .finally(function() { setSending(false); });
+  }
+
+  var inp = { width: '100%', padding: '9px 11px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', background: '#fff', outline: 'none' };
+  var lab = { fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4, display: 'block' };
+  var n = recipients().length;
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
+        <button onClick={function() { navigate('home'); }} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#aaa', padding: 0 }}>←</button>
+        <div style={{ fontSize: 12, color: '#999', flex: 1, minWidth: 200 }}>A blank email in the North Star House look. Type who it goes to, write it, and send. Save anything you reuse as a template.</div>
+      </div>
+      <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 380px', minWidth: 0, background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, padding: 18 }}>
+          <div style={{ background: '#faf8f4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: 12, marginBottom: 16 }}>
+            <span style={lab}>Templates</span>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select value={loadId} onChange={function(e) { loadTemplate(e.target.value); }} style={Object.assign({}, inp, { flex: '1 1 180px', width: 'auto' })}>
+                <option value="">{templates.length ? 'Start from a saved template…' : 'No saved templates yet'}</option>
+                {templates.map(function(t) { return <option key={t.id} value={t.id}>{t.name}</option>; })}
+              </select>
+              <button onClick={startBlank} style={{ background: '#fff', border: '0.5px solid #d9cfbe', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: '#555', cursor: 'pointer' }}>Blank</button>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              {loadId && <button onClick={function() { saveTemplate(false); }} disabled={saving} style={{ background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '6px 12px', fontSize: 12, color: gold, fontWeight: 600, cursor: 'pointer' }}>Save changes to template</button>}
+              <button onClick={function() { saveTemplate(true); }} disabled={saving} style={{ background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '6px 12px', fontSize: 12, color: gold, fontWeight: 600, cursor: 'pointer' }}>{saving ? 'Saving…' : 'Save as new template'}</button>
+              {loadId && <button onClick={deleteTemplate} style={{ background: 'none', border: 'none', fontSize: 12, color: '#b04a3a', cursor: 'pointer' }}>Delete template</button>}
+            </div>
+          </div>
+          <div style={{ marginBottom: 12 }}><label style={lab}>To <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>{n ? '(' + n + ' recipient' + (n === 1 ? '' : 's') + ')' : '(separate addresses with commas or new lines)'}</span></label>
+            <textarea value={f.to} onChange={function(e) { set('to', e.target.value); }} rows={2} placeholder="name@example.com, another@example.com" style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
+          <div style={{ marginBottom: 12 }}><label style={lab}>Subject</label><input value={f.subject} onChange={function(e) { set('subject', e.target.value); }} style={inp} /></div>
+          <div style={{ marginBottom: 12 }}><label style={lab}>Headline</label><input value={f.headline} onChange={function(e) { set('headline', e.target.value); }} placeholder="The big title inside the email" style={inp} /></div>
+          <div style={{ marginBottom: 12 }}><label style={lab}>Message</label><textarea value={f.subtext} onChange={function(e) { set('subtext', e.target.value); }} rows={7} placeholder="Your message. Blank lines make new paragraphs; **bold** makes bold text." style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+            <div style={{ flex: '1 1 140px' }}><label style={lab}>Button text <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>(optional)</span></label><input value={f.buttonText} onChange={function(e) { set('buttonText', e.target.value); }} style={inp} /></div>
+            <div style={{ flex: '2 1 200px' }}><label style={lab}>Button link <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>(optional)</span></label><input value={f.buttonUrl} onChange={function(e) { set('buttonUrl', e.target.value); }} placeholder="https://" style={inp} /></div>
+          </div>
+          <div style={{ marginBottom: 14 }}><label style={lab}>Closing note <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>(optional)</span></label><textarea value={f.note} onChange={function(e) { set('note', e.target.value); }} rows={2} style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
+          {msg && <div style={{ fontSize: 12, marginBottom: 10, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
+          <button onClick={send} disabled={sending} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 24px', fontSize: 14, fontWeight: 600, cursor: sending ? 'default' : 'pointer', opacity: sending ? 0.6 : 1 }}>{sending ? 'Sending…' : 'Send email'}</button>
+        </div>
+        <div style={{ flex: '1 1 380px', minWidth: 0, background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, overflow: 'hidden' }}>
+          <div style={{ padding: '10px 14px', borderBottom: '0.5px solid #eee', fontSize: 12, color: '#888' }}><b>Preview</b> (nothing is sent until you press Send)<br /><b>Subject:</b> {f.subject || '—'}</div>
+          <iframe title="Email preview" srcDoc={buildHtml()} style={{ border: 0, width: '100%', height: 680, background: '#fff', display: 'block' }} />
         </div>
       </div>
     </div>
@@ -28509,6 +28642,7 @@ const views = {
   'event-plan': EventPlanLinkView,
   'vol-email-lists': VolEmailListsView,
   'email-notices': EmailNoticesView,
+  'send-email-notice': SendEmailNoticeView,
   'wix-forms': WixFormsView,
   'brick-submission': BrickSubmissionView,
   'form-builder': FormBuilderView,
@@ -29361,7 +29495,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "brick-orders" ? "Brick Orders Wording" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
