@@ -172,7 +172,7 @@ Deno.serve(async req=>{
   if(action==='list'||action==='summary')await rpc('expire',{});
   if(action==='summary'){
    const versions=await rest('venue_agreement_versions?select=id,response_id,version,status,issued_at,expires_at,completed_at&order=version.desc');
-   const signers=await rest('venue_agreement_signers?select=id,version_id,name,role,status,signed_at');
+   const signers=await rest('venue_agreement_signers?select=id,version_id,name,email,role,status,signed_at');
    return json(versions.map((v:any)=>({...v,recipients:signers.filter((s:any)=>s.version_id===v.id)})));
   }
   if(action==='staff_pdf'){
