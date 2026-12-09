@@ -19303,7 +19303,7 @@ function AdminView({ navigate }) {
     SHOW_VENUE_RENTALS ? { label: 'Venue Rentals', view: 'venue', icon: calIcon } : null,
     { label: 'Event Overviews', view: 'event-overviews', icon: gridIcon },
     { label: 'Add Blog Post', view: 'blog-editor', icon: <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>, newPost: true },
-    { label: 'Create Event', view: 'new-site-event', icon: calPlusIcon },
+    { label: 'Add Event', view: 'add-to-calendar', icon: calPlusIcon },
   ].filter(Boolean);
   var cardBorder = '0.5px solid #e0dacd';
   return (
