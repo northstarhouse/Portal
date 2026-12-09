@@ -4997,7 +4997,7 @@ var ACK_STATUS_PILLS={
   error:{background:'#fee2e2',color:'#7f1d1d'},
 };
 function ackRequiredFields(type){
-  if(type==='Membership')return ['membership_level'];
+  // Membership and Sponsorship letters do not print a level, so nothing extra is asked for them.
   if(type==='Event Donation'||type==='Restricted Donation')return ['event_name'];
   // Sponsorship letters do not use a level, so nothing extra is needed.
   if(type==='Brick Purchase')return ['brick_inscription'];
