@@ -53,6 +53,8 @@ export async function contractExtras(client){
   let price=await rentalPriceFor(client).catch(()=>({}));
   // A BYLT group's agreement is just the $300 rental fee, no security deposit and no payment schedule (unless a custom price was set).
   if(client.arrangement==='bylt'&&price.source!=='custom')price={cents:30000,source:'custom'};
+  // A donated (no charge) event has no rental fee, no deposit and no schedule.
+  if(client.arrangement==='donated')return {rentalCents:0,depositCents:null,noDeposit:true,donated:true};
   // A Friend of the North Star House rental ($300 sent from the Portal, no deposit) has no security deposit: the contract must not fall back to the standard $800.
   const out={rentalCents:price.cents||null,depositCents:price.depositCents||null,noDeposit:client.arrangement==='bylt'||(price.source==='custom'&&price.cents===30000&&!price.depositCents)};
   const emails=(client.contacts||[]).map(c=>String(c.email||'').trim()).filter(Boolean);
@@ -66,7 +68,7 @@ export async function contractExtras(client){
   return out;
 }
 // The "Payment schedule:" block of the contract text, from the client's live schedule (Initial Payment first).
-export function scheduleLines(client){if(client.arrangement==='bylt')return [];
+export function scheduleLines(client){if(client.arrangement==='bylt'||client.arrangement==='donated')return [];
   const schedule=(client.schedule||[]);
   const monthsBefore=(due)=>{const e=String(client.eventDate||'').match(/^(\d{4})-(\d{2})-(\d{2})/),d=String(due||'').match(/^(\d{4})-(\d{2})-(\d{2})/);if(!e||!d)return 0;return (+e[1]-+d[1])*12+(+e[2]-+d[2])-(+e[3]<+d[3]?1:0);};
   // A contract never states a due date that has already gone by (a booking that comes in late): such a payment is due once both clients have signed, like the first one.
@@ -110,7 +112,7 @@ export function prepareAgreementDraft(client,extras={}){
   // The price always appears on the contract: from the payment schedule when there is one, otherwise the custom or listed price.
   const schedRental=schedule.filter(p=>!p.deposit&&!/security deposit/i.test(p.label||'')).reduce((s,p)=>s+(p.cents||0),0);
   const schedDeposit=schedule.filter(p=>p.deposit||/security deposit/i.test(p.label||'')).reduce((s,p)=>s+(p.cents||0),0);
-  const isBylt=client.arrangement==='bylt';const rentalCents=isBylt?(extras.rentalCents||30000):(schedRental||extras.rentalCents||0);
+  const isDonated=client.arrangement==='donated';const isBylt=client.arrangement==='bylt'||isDonated;const rentalCents=isDonated?0:isBylt?(extras.rentalCents||30000):(schedRental||extras.rentalCents||0);
   // No deposit on file: use the refundable amount the contract terms themselves state ("Security Deposit (refundable $800.00)").
   const termsDeposit=(()=>{const m=String(agreementTerms||'').match(/Security Deposit \(refundable \$([\d,]+(?:\.\d{2})?)\)/i);return m?Math.round(parseFloat(m[1].replace(/,/g,''))*100):0;})();
   const noDeposit=!!extras.noDeposit&&(!schedDeposit||isBylt);
@@ -123,7 +125,7 @@ export function prepareAgreementDraft(client,extras={}){
     'Event Date: '+(longDate(client.eventDate)||'[TO COMPLETE]'),
     ...(people.length?people.map(c=>c.name+' — '+(c.email||'[EMAIL TO COMPLETE]')):[client.name+' — [EMAIL TO COMPLETE]']),
     'Max Estimated Guest Count: '+guests,
-    'Rental Fee: '+(rentalCents?money(rentalCents,client.currency||'USD'):'[TO COMPLETE]'),
+    'Rental Fee: '+(rentalCents?money(rentalCents,client.currency||'USD'):isDonated?'$0.00 (donated use of the venue)':'[TO COMPLETE]'),
     ...(noDeposit?[]:['Refundable Security Deposit: '+(depositCents?money(depositCents,client.currency||'USD'):'[TO COMPLETE]')]),
     ...(client.total!==null&&client.total!==undefined?['Venue rental invoice total'+(noDeposit?'':', including any security deposit')+': '+money(client.total,client.currency)]:[]),
     ...scheduleLines(client),
@@ -206,6 +208,7 @@ export function ContractManager({client,api,onChange}){
  const draft=selected?.status==='draft';
  return <section className="va-panel" aria-label="Manage client contracts"><style>{style}</style><h3 style={{margin:0}}>Agreement</h3>
   {client.arrangement==='bylt'&&<p className="va-notice" style={{background:'#faf4e6',border:'1px solid #ecdcb8',padding:'8px 10px'}}><strong>BYLT arrangement.</strong> The agreement is the $300 rental fee only, with no payment schedule.</p>}
+  {client.arrangement==='donated'&&<p className="va-notice" style={{background:'#faf4e6',border:'1px solid #ecdcb8',padding:'8px 10px'}}><strong>Donated event.</strong> The agreement shows no rental fee and has no payment schedule.</p>}
   {error&&<p role="alert" className="va-error">{error}</p>}
   {versions===null&&!error?<p className="va-notice">Loading agreements…</p>:<>
   {!versions?.length&&<><p className="va-notice">{client.hb?'The original HoneyBook agreement is retained in the imported history. A new draft does not change it.':'No agreement yet. Create the draft from the pre-booking form, review it, then issue it to the clients.'}</p><div className="va-actions"><button className="va-btn primary" disabled={busy} onClick={()=>run(async()=>{const existing=versions?.length;const v=await api('draft',{response_id:client.id,...(!existing?prepareAgreementDraft(client,await contractExtras(client)):{})});setLinks([]);await load(v.id);})}>Create agreement draft</button></div></>}

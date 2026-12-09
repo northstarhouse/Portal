@@ -1448,10 +1448,11 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
   const today = venueDateKey();
   // Groups sent the pre-booking form by hand with a special arrangement (BYLT), found again by their email address.
   const [arrangements,setArrangements] = React.useState({});
-  React.useEffect(()=>{let off=false;fetch(PB_URL+'/rest/v1/prebooking_manual_sends?select=email,arrangement&order=sent_at.desc&limit=500',{headers:{apikey:PB_KEY,Authorization:'Bearer '+PB_KEY}}).then(r=>r.ok?r.json():[]).then(rows=>{if(off)return;const m={};(rows||[]).forEach(x=>{const k=String(x.email||'').toLowerCase();if(k&&(!m[k]||x.arrangement==='bylt'))m[k]=x.arrangement;});setArrangements(m);}).catch(()=>{});return()=>{off=true;};},[]);
+  React.useEffect(()=>{let off=false;fetch(PB_URL+'/rest/v1/prebooking_manual_sends?select=email,arrangement&order=sent_at.desc&limit=500',{headers:{apikey:PB_KEY,Authorization:'Bearer '+PB_KEY}}).then(r=>r.ok?r.json():[]).then(rows=>{if(off)return;const m={};(rows||[]).forEach(x=>{const k=String(x.email||'').toLowerCase();if(k&&(!m[k]||x.arrangement==='bylt'||x.arrangement==='donated'))m[k]=x.arrangement;});setArrangements(m);}).catch(()=>{});return()=>{off=true;};},[]);
   const withArrangement = c => {
     const emails = [c.email, ...(c.contacts||[]).map(x=>x.email)].filter(Boolean).map(e=>String(e).trim().toLowerCase());
     const arrangement = emails.map(e=>arrangements[e]).find(a=>a&&a!=='standard') || null;
+    if (arrangement === 'donated') return {...c, arrangement};
     if (arrangement !== 'bylt') return c;
     // A BYLT group has a different agreement and payment plan, so the usual "prepare the agreement" step is worded for that.
     const tasks = c.tasks.map(t => t.kind==='booking' ? {...t, title:'BYLT pre-booking submission', detail:(c.eventDate?'Event '+longDay(c.eventDate)+' · ':'')+'Review it. Their agreement and payments are arranged separately.'} : t);

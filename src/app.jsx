@@ -25316,6 +25316,9 @@ function ManualPreBookingModal({ onClose, onSaved }) {
   var [vals, setVals] = useState({});
   var [busy, setBusy] = useState(false);
   var [msg, setMsg] = useState(null);
+  // Event pricing arrangement (events only; weddings always use the standard plan).
+  var [arr, setArr] = useState({ arrangement: 'standard', price: '', deposit: '', eventType: '' });
+  function setA(k, v) { setArr(function(o) { var n = Object.assign({}, o); n[k] = v; return n; }); }
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
   var formId = kind === 'wedding' ? PRE_BOOKING_FORM_ID : PRE_BOOKING_FORM_ID_EVENT;
   useEffect(function() {
@@ -25336,17 +25339,30 @@ function ManualPreBookingModal({ onClose, onSaved }) {
     if (missing.length) { setMsg({ bad: true, text: 'Still needed: ' + missing.map(function(f) { return (f.section ? f.section + ' - ' : '') + f.label; }).join('; ') + '.' }); return; }
     var bad = fields.filter(function(f) { return /^email/i.test(f.label || '') && String(vals[f.id] || '').trim() && !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(vals[f.id]).trim()); });
     if (bad.length) { setMsg({ bad: true, text: 'That email address does not look right.' }); return; }
+    var special = kind === 'event' && arr.arrangement !== 'standard';
+    var evEmail = String(vals.evp_email || '').trim().toLowerCase();
+    if (special && !evEmail) { setMsg({ bad: true, text: 'Add their email address: the special pricing is matched to it.' }); return; }
     setBusy(true); setMsg(null);
     var answers = {};
     fields.forEach(function(f) { var v = String(vals[f.id] || '').trim(); if (v) answers[f.id] = v; });
+    if (kind === 'event' && arr.eventType) answers.__event_type = arr.eventType;
+    var who = null;
     whoIsSignedIn().then(function(name) {
-      answers.__entered_by_staff = { by: name || null, at: new Date().toISOString() };
+      who = name || null;
+      // The pricing arrangement is recorded first, so the booking made when the form is saved picks it up (payment schedule, agreement).
+      if (!special) return null;
+      var priceCents = arr.arrangement === 'friend' ? 30000 : arr.arrangement === 'custom' ? centsFromDollars(arr.price) : null;
+      var depositCents = arr.arrangement === 'custom' ? centsFromDollars(arr.deposit) : null;
+      return fetch(SUPABASE_URL + '/rest/v1/rpc/record_manual_prebooking_arrangement', { method: 'POST', headers: H, body: JSON.stringify({ p_email: evEmail, p_name: String(vals.evp_name || vals.evp_org || '').trim(), p_event_type: arr.eventType || 'Private Event', p_arrangement: arr.arrangement, p_price_cents: priceCents, p_deposit_cents: depositCents, p_by: who }) })
+        .then(function(r) { if (!r.ok) throw new Error('Could not save the pricing arrangement. Nothing was saved.'); });
+    }).then(function() {
+      answers.__entered_by_staff = { by: who, at: new Date().toISOString() };
       return fetch(SUPABASE_URL + '/rest/v1/nsh_form_responses', { method: 'POST', headers: Object.assign({}, H, { Prefer: 'return=representation' }), body: JSON.stringify({ form_id: formId, answers: answers }) });
     }).then(function(r) { return r.json().catch(function() { return null; }).then(function(j) { return { ok: r.ok, j: j }; }); })
       .then(function(res) {
         if (!res.ok || !Array.isArray(res.j) || !res.j[0]) throw new Error('Could not save the form. Please try again.');
         var primary = fields.find(function(f) { return f.label === 'Full Legal Name' || f.label === 'Primary Signer - Full Name'; });
-        logActivity('Pre-booking form filled out by staff for ' + ((primary && vals[primary.id]) || 'a client'), 'prebooking_manual_entry');
+        logActivity('Pre-booking form filled out by staff for ' + ((primary && vals[primary.id]) || vals.evp_org || vals.evp_name || 'a client') + (special ? ' (' + arr.arrangement + ' pricing)' : ''), 'prebooking_manual_entry');
         onSaved(res.j[0].id);
         onClose();
       })
@@ -25371,6 +25387,23 @@ function ManualPreBookingModal({ onClose, onSaved }) {
         <div style={{ fontSize: 13, color: '#888', marginBottom: 14 }}>For a client who skipped the form. It is saved as if they submitted it, so they appear under Clients. Nothing is emailed to them.</div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>{tabBtn('wedding', 'Wedding')}{tabBtn('event', 'Event, nonprofit or memorial')}</div>
         {fields === null && <div style={{ color: '#999', fontSize: 13, padding: '20px 0' }}>Loading the form…</div>}
+        {kind === 'event' && <div style={{ background: '#faf6ee', border: '0.5px solid #e8dcc3', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
+          <label style={{ fontSize: 12, color: '#666', display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}>Event type
+            <select value={arr.eventType} onChange={function(e) { setA('eventType', e.target.value); }} style={input}><option value="">Private Event (default)</option>{['Private Event', 'Public Event', 'Non-Profit Event', 'Memorial', 'Corporate Event', 'Other'].map(function(t) { return <option key={t} value={t}>{t}</option>; })}</select></label>
+          <label style={{ fontSize: 12, color: '#666', display: 'flex', flexDirection: 'column', gap: 4 }}>Pricing
+            <select value={arr.arrangement} onChange={function(e) { setA('arrangement', e.target.value); }} style={input}>
+              <option value="standard">Standard rates</option>
+              <option value="friend">Friend of the North Star House: $300, no deposit</option>
+              <option value="custom">Custom price (enter price and deposit)</option>
+              <option value="bylt">BYLT special: $300, no deposit</option>
+              <option value="donated">Non-profit / donated: no charge</option>
+            </select></label>
+          {arr.arrangement === 'custom' && <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
+            <label style={{ flex: 1, fontSize: 12, color: '#666', display: 'flex', flexDirection: 'column', gap: 4 }}>Event price ($)<input inputMode="decimal" value={arr.price} onChange={function(e) { setA('price', e.target.value); }} placeholder="e.g. 1200" style={input} /></label>
+            <label style={{ flex: 1, fontSize: 12, color: '#666', display: 'flex', flexDirection: 'column', gap: 4 }}>Security deposit ($, optional)<input inputMode="decimal" value={arr.deposit} onChange={function(e) { setA('deposit', e.target.value); }} placeholder="e.g. 800" style={input} /></label>
+          </div>}
+          {arr.arrangement !== 'standard' && <div style={{ fontSize: 11, color: '#999', marginTop: 8 }}>Matched to their email address, so the agreement and payment schedule use this pricing.</div>}
+        </div>}
         {sections.map(function(sec) {
           return (
             <div key={sec.name || 'main'} style={{ marginBottom: 6 }}>
