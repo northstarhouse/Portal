@@ -4999,7 +4999,7 @@ var ACK_STATUS_PILLS={
 function ackRequiredFields(type){
   if(type==='Membership')return ['membership_level'];
   if(type==='Event Donation'||type==='Restricted Donation')return ['event_name'];
-  if(type==='Sponsorship')return ['sponsorship_level'];
+  // Sponsorship letters do not use a level, so nothing extra is needed.
   if(type==='Brick Purchase')return ['brick_inscription'];
   if(type==='In-Kind Donation')return ['in_kind_description'];
   if(type==='Memorial Donation')return ['memorial_recipient'];
