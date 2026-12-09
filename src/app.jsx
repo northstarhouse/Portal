@@ -11762,7 +11762,7 @@ function SponsorsView() {
                   var ents = sponsorEntries(s.id);
                   var ly = (tab === 'sponsors' && yearFilter !== 'all' && yearFilter !== 'current') ? yearFilter : levelYearOf(ents);
                   var tier = getTier(yearTotal(ents, ly), ly);
-                  return tier ? <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 11, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 6, padding: '5px 10px', boxSizing: 'border-box', width: isMobile ? 120 : 240, textAlign: 'center', lineHeight: 1.25, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{ly + ' '}{tier.name}</span> : null;
+                  return tier ? <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 11, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 6, padding: '5px 10px', boxSizing: 'border-box', width: isMobile ? 120 : 240, textAlign: 'center', lineHeight: 1.25, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{tier.name + ' — ' + ly}</span> : null;
                 })()}
               </div>
             );
