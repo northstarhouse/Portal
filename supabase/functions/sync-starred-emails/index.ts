@@ -80,13 +80,19 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   try {
     if (!GOOGLE_SERVICE_ACCOUNT_KEY) return json({ error: 'Google service account is not configured' }, 503)
+    const body = await req.json().catch(() => ({}))
+    const days = Math.min(Math.max(parseInt(body.days, 10) || 30, 1), 365)
     const token = await gmailToken()
     const auth = { Authorization: `Bearer ${token}` }
-    const q = `is:starred -in:trash -in:spam ${RECENT}`
+    const q = `is:starred -in:trash -in:spam newer_than:${days}d`
     const list = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=40&q=${encodeURIComponent(q)}`, { headers: auth }).then((r) => r.json())
     if (list.error) throw new Error(`Gmail: ${list.error.message || JSON.stringify(list.error)}`)
     const ids: string[] = (list.messages || []).map((m: { id: string }) => m.id)
-    if (!ids.length) return json({ added: 0 })
+    if (!ids.length) {
+      // nothing in the window: say how many starred emails exist at all, so an empty result can be told apart from a wrong mailbox
+      const any = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1&q=' + encodeURIComponent('is:starred'), { headers: auth }).then((r) => r.json())
+      return json({ added: 0, found: 0, mailbox: MAILBOX, starredAnyAge: any.resultSizeEstimate ?? 0, days })
+    }
     const todoTable = encodeURIComponent('Marketing Todo')
     const [todoRows, msgRows] = await Promise.all([
       sb(`/rest/v1/${todoTable}?select=gmail_id&gmail_id=in.(${inList(ids)})`).then((r) => r.json()),
@@ -127,7 +133,7 @@ Deno.serve(async (req) => {
         if (res.ok) added++
       }
     }
-    return json({ added })
+    return json({ added, found: ids.length, mailbox: MAILBOX, days })
   } catch (e) {
     return json({ error: (e as Error).message || 'Sync failed' }, 500)
   }
