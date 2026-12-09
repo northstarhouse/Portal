@@ -1,4 +1,4 @@
-// Brings emails starred in the staff Gmail into the Portal: each one becomes a to-do item ("Marketing Todo") and a message
+// Brings emails starred in the staff Gmail into the Portal: each one becomes an item on Haley's Overview checklist (media_checklist) and a message
 // in media_messages, which the Portal's Starred Emails page shows so it can be read and answered there.
 // Reads the mailbox through the same Google service account the venue inbox sync uses (domain-wide delegation,
 // gmail.readonly), acting as the mailbox below. Each starred email is added once (gmail_id is unique), so ticking an item
@@ -76,6 +76,19 @@ function fromParts(v: string) {
 }
 const inList = (ids: string[]) => ids.map((i) => `"${i}"`).join(',')
 
+// An email answered or marked handled on the Starred Emails page ticks off its checklist item.
+async function syncHandled() {
+  try {
+    const handled = await sb('/rest/v1/media_messages?select=gmail_id&direction=eq.incoming&handled_at=not.is.null&gmail_id=not.is.null&limit=500').then((r) => r.json())
+    const ids = (Array.isArray(handled) ? handled : []).map((h: { gmail_id: string }) => h.gmail_id)
+    if (!ids.length) return { ticked: 0 }
+    const res = await sb(`/rest/v1/media_checklist?source=eq.email&done=eq.false&source_ref=in.(${inList(ids)})`, {
+      method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ done: true, done_at: new Date().toISOString() }),
+    }).then((r) => r.json())
+    return { ticked: Array.isArray(res) ? res.length : 0 }
+  } catch { return { ticked: 0 } }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   try {
@@ -89,20 +102,19 @@ Deno.serve(async (req) => {
     if (list.error) throw new Error(`Gmail: ${list.error.message || JSON.stringify(list.error)}`)
     const ids: string[] = (list.messages || []).map((m: { id: string }) => m.id)
     if (!ids.length) {
+      await syncHandled()
       // nothing in the window: say how many starred emails exist at all, so an empty result can be told apart from a wrong mailbox
       const any = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1&q=' + encodeURIComponent('is:starred'), { headers: auth }).then((r) => r.json())
       return json({ added: 0, found: 0, mailbox: MAILBOX, starredAnyAge: any.resultSizeEstimate ?? 0, days })
     }
-    const todoTable = encodeURIComponent('Marketing Todo')
     const [todoRows, msgRows] = await Promise.all([
-      sb(`/rest/v1/${todoTable}?select=gmail_id&gmail_id=in.(${inList(ids)})`).then((r) => r.json()),
+      sb(`/rest/v1/media_checklist?select=source_ref&source=eq.email&source_ref=in.(${inList(ids)})`).then((r) => r.json()).catch(() => []),
       sb(`/rest/v1/media_messages?select=gmail_id&gmail_id=in.(${inList(ids)})`).then((r) => r.json()).catch(() => []),
     ])
-    const todoSeen = new Set((Array.isArray(todoRows) ? todoRows : []).map((r: { gmail_id: string }) => r.gmail_id))
+    const todoSeen = new Set((Array.isArray(todoRows) ? todoRows : []).map((r: { source_ref: string }) => r.source_ref))
     const msgSeen = new Set((Array.isArray(msgRows) ? msgRows : []).map((r: { gmail_id: string }) => r.gmail_id))
     const fresh = ids.filter((i) => !todoSeen.has(i) || !msgSeen.has(i)).slice(0, 25)
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
-    const nowTime = new Date().toLocaleTimeString('en-GB', { timeZone: 'America/Los_Angeles', hour: '2-digit', minute: '2-digit' })
     let added = 0
     for (const id of fresh) {
       const m = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers: auth }).then((r) => r.json())
@@ -122,18 +134,18 @@ Deno.serve(async (req) => {
       }
       if (!todoSeen.has(id)) {
         const who = (f.name || f.email).slice(0, 60)
-        const res = await sb(`/rest/v1/${todoTable}?on_conflict=gmail_id`, {
-          method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+        const res = await sb('/rest/v1/media_checklist', {
+          method: 'POST', headers: { Prefer: 'return=minimal' },
           body: JSON.stringify({
-            item: `Email: ${subject}${who ? ' (from ' + who + ')' : ''}`.slice(0, 300),
-            date_submitted: `${today}T${nowTime}`, done: false, date_done: null,
-            gmail_id: id, gmail_link: `https://mail.google.com/mail/u/0/#all/${m.threadId || id}`,
+            text: `Reply: ${subject}${who ? ' (from ' + who + ')' : ''}`.slice(0, 300),
+            due_date: today, source: 'email', source_ref: id,
+            details: { gmail_link: `https://mail.google.com/mail/u/0/#all/${m.threadId || id}`, from: who, subject },
           }),
         })
         if (res.ok) added++
       }
     }
-    return json({ added, found: ids.length, mailbox: MAILBOX, days })
+    return json({ added, found: ids.length, mailbox: MAILBOX, days, ...(await syncHandled()) })
   } catch (e) {
     return json({ error: (e as Error).message || 'Sync failed' }, 500)
   }

@@ -38,7 +38,7 @@ export function StarredEmailsView({ navigate }) {
   function setHandled(m, on) {
     const patch = { handled_at: on ? new Date().toISOString() : null, handled_by: on ? 'Portal' : null };
     setRows(p => p.map(x => x.id === m.id ? { ...x, ...patch } : x));
-    fetch(SB_URL + '/rest/v1/media_messages?id=eq.' + m.id, { method: 'PATCH', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+    fetch(SB_URL + '/rest/v1/media_messages?id=eq.' + m.id, { method: 'PATCH', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(patch) }).then(() => { if (on) sync(); });
   }
   async function send() {
     if (!open || busy) return;

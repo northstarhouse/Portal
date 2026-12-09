@@ -10,7 +10,7 @@ const GOLD = '#886c44';
 const BORDER = '#e0d8cc', BORDER_LIGHT = '#ede8df', TEXT = '#2a2a2a', MUTED = '#888888', BG = '#f7f3ec', CREAM = '#faf8f4';
 const FONT = "'Calibri', 'Segoe UI', sans-serif";
 const OWNER = 'media@thenorthstarhouse.org';
-const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly' };
+const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email' };
 const STATUS_COLOR = { Complete: '#5a7a4a', 'On Track': GOLD, Behind: '#c0392b', 'At Risk': '#c0392b' };
 
 export function isChecklistOwner() {
@@ -58,6 +58,14 @@ export function MyChecklistCard() {
     return call(action, args).then(setItems).catch(() => { setErr('Could not update your checklist.'); call('list').then(setItems).catch(() => setItems(prev => prev || [])); });
   }, []);
   React.useEffect(() => { run('list'); }, [run]);
+  // Emails starred in the media Gmail land on this list: check when it opens and every few minutes after; reload the list if any were added or ticked off.
+  React.useEffect(() => {
+    const sync = () => fetch(MC_URL + '/functions/v1/sync-starred-emails', { method: 'POST', headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json' }, body: '{}' })
+      .then(r => r.json()).then(d => { if (d && (d.added || d.ticked)) call('list').then(setItems).catch(() => {}); }).catch(() => {});
+    sync();
+    const iv = setInterval(sync, 300000);
+    return () => clearInterval(iv);
+  }, []);
 
   const today = new Date().toLocaleDateString('en-CA');
   const weekEnd = plus(today, 7), laterStart = plus(today, 30);
@@ -129,6 +137,10 @@ export function MyChecklistCard() {
             {tf && <span style={{ color: GOLD, fontWeight: 600, marginRight: 8 }}>{tf}</span>}
             {it.due_date && <span style={{ color: overdue ? '#c0392b' : MUTED, fontWeight: overdue ? 600 : 400 }}>{overdue ? 'Overdue · ' : 'Due '}{fmt(it.due_date)}</span>}
           </div>
+          {it.source === 'email' && <div style={{ fontSize: 12, marginTop: 3, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: GOLD, fontWeight: 600 }}>Reply in Portal</a>
+            {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: GOLD }}>Open in Gmail</a>}
+          </div>}
           {expandable && openId === it.id && <Goals d={d} />}
         </div>
         <button onClick={() => remove(it)} title={it.source ? 'Dismiss' : 'Delete'} style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
@@ -150,7 +162,7 @@ export function MyChecklistCard() {
   }
 
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
-  const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['mine', 'Mine']];
+  const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['email', 'Emails'], ['mine', 'Mine']];
   return (
     <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 10, padding: '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded ? 400 : 0, boxSizing: 'border-box' }}>
       <div style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: expanded ? 10 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }} onClick={() => setExpanded(x => !x)}>
