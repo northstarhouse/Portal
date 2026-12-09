@@ -909,7 +909,7 @@ var NSH_HIDDEN = {};
 var NSH_ME_NAME = '';
 var NSH_FINANCE_ONLY = { 'website-payments': true, 'operational-budgets': true, 'human-resources': true };
 function nshFinanceOK() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright' || NSH_ME_NAME === 'wyn spiller'; }
-var NSH_HALEY_ONLY = { 'personal-views': true };
+var NSH_HALEY_ONLY = { 'personal-views': true, 'starred-emails': true };
 function nshIsHaley() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright'; }
 function nshHides(id) { return !!NSH_HIDDEN[id] || (!!NSH_FINANCE_ONLY[id] && !nshFinanceOK()) || (!!NSH_HALEY_ONLY[id] && !nshIsHaley()); }
 function nshSetHidden(sections) {
@@ -9907,12 +9907,14 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Marketing Todo') + '?select=*&order=date_submitted.asc', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(rows) {
-      if (Array.isArray(rows)) setTodoItems(rows);
+      // emails starred in the staff Gmail are private to Haley: nobody else sees them on the list
+      if (Array.isArray(rows)) setTodoItems(nshIsHaley() ? rows : rows.filter(function(r) { return !r.gmail_id; }));
       setTodoLoading(false);
     }).catch(function() { setTodoLoading(false); });
   }
   // Emails starred in the staff Gmail become to-do items; checked when the list opens and every few minutes while it is open.
   function syncStarredEmails() {
+    if (!nshIsHaley()) return;
     fetch(SUPABASE_URL + '/functions/v1/sync-starred-emails', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}' })
       .then(function(r) { return r.json(); }).then(function(d) { if (d && d.added) loadTodo(); }).catch(function() {});
   }
@@ -19267,7 +19269,7 @@ function AdminView({ navigate }) {
     { title: 'House Operations', items: [
       { label: 'Submit Maintenance Request', view: 'maintenance-request', icon: wrenchIcon },
       { label: 'Mail & Checks', view: 'mail-checks', icon: emailIcon },
-      { label: 'Starred Emails', view: 'starred-emails', icon: emailIcon },
+      { label: 'Starred Emails', view: 'starred-emails', icon: emailIcon, haleyOnly: true },
       { label: 'Voicemail Log', view: 'voicemail-log', icon: ic('voicemail-log') },
       { label: 'Human Resources', view: 'human-resources', icon: guestIcon, financeOnly: true },
     ] },
