@@ -125,7 +125,7 @@ export function prepareAgreementDraft(client,extras={}){
     'Max Estimated Guest Count: '+guests,
     'Rental Fee: '+(rentalCents?money(rentalCents,client.currency||'USD'):'[TO COMPLETE]'),
     ...(noDeposit?[]:['Refundable Security Deposit: '+(depositCents?money(depositCents,client.currency||'USD'):'[TO COMPLETE]')]),
-    ...(client.total!==null&&client.total!==undefined?['Venue rental invoice total, including any security deposit: '+money(client.total,client.currency)]:[]),
+    ...(client.total!==null&&client.total!==undefined?['Venue rental invoice total'+(noDeposit?'':', including any security deposit')+': '+money(client.total,client.currency)]:[]),
     ...scheduleLines(client),
     '',
     noDeposit?withoutDepositSection(agreementTerms):/wedding/i.test(String(client.type||''))?weddingAgreementTerms:agreementTerms,
@@ -205,7 +205,7 @@ export function ContractManager({client,api,onChange}){
  const dirty=!!selected&&JSON.stringify(form)!==JSON.stringify({title:selected.title,body:selected.body,signers:selected.signers,change_summary:selected.change_summary});
  const draft=selected?.status==='draft';
  return <section className="va-panel" aria-label="Manage client contracts"><style>{style}</style><h3 style={{margin:0}}>Agreement</h3>
-  {client.arrangement==='bylt'&&<p className="va-notice" style={{background:'#faf4e6',border:'1px solid #ecdcb8',padding:'8px 10px'}}><strong>BYLT arrangement.</strong> The agreement is the $300 rental fee only: no security deposit and no payment schedule.</p>}
+  {client.arrangement==='bylt'&&<p className="va-notice" style={{background:'#faf4e6',border:'1px solid #ecdcb8',padding:'8px 10px'}}><strong>BYLT arrangement.</strong> The agreement is the $300 rental fee only, with no payment schedule.</p>}
   {error&&<p role="alert" className="va-error">{error}</p>}
   {versions===null&&!error?<p className="va-notice">Loading agreements…</p>:<>
   {!versions?.length&&<><p className="va-notice">{client.hb?'The original HoneyBook agreement is retained in the imported history. A new draft does not change it.':'No agreement yet. Create the draft from the pre-booking form, review it, then issue it to the clients.'}</p><div className="va-actions"><button className="va-btn primary" disabled={busy} onClick={()=>run(async()=>{const existing=versions?.length;const v=await api('draft',{response_id:client.id,...(!existing?prepareAgreementDraft(client,await contractExtras(client)):{})});setLinks([]);await load(v.id);})}>Create agreement draft</button></div></>}
