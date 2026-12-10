@@ -171,7 +171,7 @@ export function GiftInquiriesView({ navigate }) {
     <div style={{ maxWidth: 860 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
         <button onClick={() => navigate('home')} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#aaa', padding: 0 }}>←</button>
-        <div style={{ fontSize: 12, color: '#999', flex: 1, minWidth: 220 }}>Every offer of a gift to North Star House. Website submissions of the Gift Acceptance Form appear here on their own; add paper or phone offers by hand.</div>
+        <div style={{ flex: 1 }} />
         <button onClick={() => { setAdding(a => !a); setMsg(null); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{adding ? 'Cancel' : '+ Add gift inquiry'}</button>
       </div>
       {missing && <div style={{ ...card, padding: 14, marginBottom: 14, fontSize: 13, color: '#a04545' }}>The gift inquiry list is not set up yet. Run supabase/migrations_manual/gift_inquiries.sql once, then reload.</div>}
