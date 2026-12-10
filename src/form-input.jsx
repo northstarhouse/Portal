@@ -164,6 +164,21 @@ export function FormInputView({ navigate }) {
         setDupe({ answers, cfg, cands, flat });
       }).catch(() => { setBusy(false); doSave(answers, null); });
   }
+  // Re-creates the filled-in form as a Google Doc in the Drive "Volunteer Intake Forms" folder.
+  function fileToDrive(answers) {
+    const esc = x => String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    let sec = '';
+    const rows = inputs(form).map(q => {
+      const a = answers[q.id], v = Array.isArray(a) ? a.join(', ') : (a == null ? '' : String(a));
+      if (/^data:image/.test(v)) return '';
+      const head = q.section && q.section !== sec ? (sec = q.section, '<h2>' + esc(q.section) + '</h2>') : '';
+      return head + '<p><b>' + esc(q.label) + '</b><br>' + (v ? esc(v).split('\n').join('<br>') : '<i>(blank)</i>') + '</p>';
+    }).join('');
+    const nm = String(answers.vi_name || 'Unnamed').replace(/[\/:*?"<>|]/g, '').trim();
+    const html = '<html><body><h1>' + esc(form.title) + '</h1><p>Entered ' + esc(new Date().toLocaleDateString('en-US')) + '</p>' + rows + '</body></html>';
+    return fetch(SB_URL + '/functions/v1/upload-mail', { method: 'POST', headers: HDR, body: JSON.stringify({ action: 'intake', filename: nm + ' - Volunteer Intake Form ' + new Date().toLocaleDateString('en-CA'), html }) })
+      .then(r => r.json()).then(j => !!j.success).catch(() => false);
+  }
   // Saves the entry; when a volunteer was chosen, first fills their record's blanks from the form.
   function doSave(answers, merge) {
     setBusy(true); setMsg(null); setDupe(null);
@@ -171,10 +186,11 @@ export function FormInputView({ navigate }) {
       ? fetch(SB_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?id=eq.' + merge.v.id, { method: 'PATCH', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(Object.fromEntries(merge.adds)) }).then(r => { if (!r.ok) throw new Error('Could not update the volunteer record.'); })
       : Promise.resolve();
     const cfg = VOL_FORMS.find(c => c.test(form.title));
-    let created = '';
+    let created = '', filed = null;
     mergeStep.then(() => fetch(SB_URL + '/rest/v1/nsh_form_responses', { method: 'POST', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify({ form_id: form.id, answers }) }))
       .then(async r => {
         if (!r.ok) return r;
+        if (cfg && cfg.createVolunteer) filed = await fileToDrive(answers);
         // A Volunteer Intake Form for someone who is not yet a volunteer starts their volunteer file.
         if (!merge && cfg && cfg.createVolunteer) {
           const person = personOf(cfg, answers);
@@ -187,7 +203,7 @@ export function FormInputView({ navigate }) {
         }
         return r;
       })
-      .then(async r => { setBusy(false); if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg({ bad: true, text: 'Could not save: ' + (d.message || r.status) }); return; } setAns({}); setAiMsg(null); setMsg({ bad: created === '!', text: 'Saved to ' + form.title + '.' + (created === '!' ? ' The form was saved, but the volunteer file could not be created.' : created ? ' Started a new volunteer file for ' + created + '.' : '') + (merge ? (merge.adds.length ? ' Added ' + merge.adds.map(x => x[0]).join(', ') + ' to ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + "'s volunteer record." : ' ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + ' already had all of this on file.') : '') }); })
+      .then(async r => { setBusy(false); if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg({ bad: true, text: 'Could not save: ' + (d.message || r.status) }); return; } setAns({}); setAiMsg(null); setMsg({ bad: created === '!', text: 'Saved to ' + form.title + '.' + (created === '!' ? ' The form was saved, but the volunteer file could not be created.' : created ? ' Started a new volunteer file for ' + created + '.' : '') + (filed === true ? ' A copy of the form was filed in Drive (Volunteer Intake Forms).' : filed === false ? ' The Drive copy could not be made.' : '') + (merge ? (merge.adds.length ? ' Added ' + merge.adds.map(x => x[0]).join(', ') + ' to ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + "'s volunteer record." : ' ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + ' already had all of this on file.') : '') }); })
       .catch(e => { setBusy(false); setMsg({ bad: true, text: String((e && e.message) || 'Could not save. Try again.') }); });
   }
 

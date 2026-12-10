@@ -100,6 +100,7 @@ async function getDriveAccessToken(): Promise<string> {
 let warmMailFolderId: string | null = null;
 let warmDepositFolderId: string | null = null;
 let warmBillsFolderId: string | null = null;
+let warmIntakeFolderId: string | null = null;
 let warmChecksFolderId: string | null = null;
 
 async function driveFindOrCreateFolder(name: string, parentId: string, token: string) {
@@ -140,14 +141,21 @@ async function resolveBillsFolder(token: string) {
   return warmBillsFolderId;
 }
 
+async function resolveIntakeFolder(token: string) {
+  if (warmIntakeFolderId) return warmIntakeFolderId;
+  warmIntakeFolderId = await driveFindOrCreateFolder("Volunteer Intake Forms", MAIL_PARENT_FOLDER_ID, token);
+  return warmIntakeFolderId;
+}
+
 async function resolveDepositFolder(token: string) {
   if (warmDepositFolderId) return warmDepositFolderId;
   warmDepositFolderId = await driveFindOrCreateFolder("Bank Deposits", MAIL_PARENT_FOLDER_ID, token);
   return warmDepositFolderId;
 }
 
-async function driveUploadFile(filename: string, bytes: Uint8Array, mimeType: string, folderId: string, token: string) {
-  const metadata = { name: filename, parents: [folderId] };
+async function driveUploadFile(filename: string, bytes: Uint8Array, mimeType: string, folderId: string, token: string, asGoogleDoc = false) {
+  const metadata: Record<string, unknown> = { name: filename, parents: [folderId] };
+  if (asGoogleDoc) metadata.mimeType = "application/vnd.google-apps.document"; // Drive converts the uploaded HTML into an editable Google Doc
   const boundary = `nsh-${crypto.randomUUID()}`;
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [
@@ -234,6 +242,15 @@ Deno.serve(async (req) => {
     filename = String(body.filename || "");
     const { mimeType, base64 } = body;
     // { action: "setup" } just makes sure the Checks and Bank Deposits folders exist and returns their links.
+    // { action: "intake", filename, html } re-creates a Volunteer Intake Form as a Google Doc in the Volunteer Intake Forms folder.
+    if (body.action === "intake") {
+      if (!filename || !body.html) return json({ error: "filename and html are required" }, 400);
+      const t = await getDriveAccessToken();
+      const fid = await resolveIntakeFolder(t);
+      const up = await driveUploadFile(filename, new TextEncoder().encode(String(body.html)), "text/html", fid, t, true);
+      await logRow({ action: "intake_form_filed", tag: "Volunteer", description: `Volunteer intake form filed in Drive: ${filename}`, volunteer_name: await signedInName(req.headers.get("x-app-token") || ""), detail: { url: up.webViewLink, file_id: up.id, folder_url: `https://drive.google.com/drive/folders/${fid}`, filename } });
+      return json({ success: true, url: up.webViewLink, folder: `https://drive.google.com/drive/folders/${fid}` });
+    }
     if (body.action === "setup") {
       const t = await getDriveAccessToken();
       const [checks, deposits, mail, bills] = [await resolveChecksFolder(t), await resolveDepositFolder(t), await resolveMailFolder(t), await resolveBillsFolder(t)];
