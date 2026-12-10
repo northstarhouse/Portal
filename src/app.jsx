@@ -13208,7 +13208,7 @@ function FinanceLedgerPanel() {
     if (f.area !== 'all' && r.area !== f.area) return false;
     if (f.type !== 'all' && r.type !== f.type) return false;
     if (f.paid !== 'all') {
-      if (f.paid.indexOf('budget:') === 0) { if (!(r.direction === 'out' && r.paid_from === 'nsh_direct' && r.area === f.paid.slice(7))) return false; }
+      if (f.paid.indexOf('budget:') === 0) { if (!(r.direction === 'out' && (r.paid_from === 'nsh_direct' || r.paid_from === 'reimbursement') && r.area === f.paid.slice(7))) return false; }
       else if (r.paid_from !== f.paid) return false;
     }
     if (f.recv !== 'all' && r.received_into !== f.recv) return false;
@@ -13224,8 +13224,8 @@ function FinanceLedgerPanel() {
   var quick = function(label, on, fn) { return <button type="button" onClick={fn} style={{ border: '1px solid ' + (on ? '#886c44' : '#e0d8cc'), background: on ? '#886c44' : '#fff', color: on ? '#fff' : '#886c44', borderRadius: 999, padding: '5px 13px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{label}</button>; };
   var pill = function(text, bg, color, onClick) { return <span onClick={onClick} title={onClick ? 'Filter by this' : undefined} style={{ fontSize: 10.5, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: bg, color: color, whiteSpace: 'nowrap', cursor: onClick ? 'pointer' : 'default' }}>{text}</span>; };
   function exportRows() {
-    var out = shown.map(function(r) { return { Date: r.date || '', Direction: r.direction === 'in' ? 'Money in' : 'Money out', Area: r.area || '', Type: LEDGER_TYPE_LABELS[r.type] || '', 'Paid from': LEDGER_PAID_FROM_LABELS[r.paid_from] || '', 'Received into': LEDGER_RECEIVED_LABELS[r.received_into] || '', Who: r.who || '', Description: r.description || '', Event: r.event || '', Amount: amt(r) }; });
-    downloadXlsxRows(['Date', 'Direction', 'Area', 'Type', 'Paid from', 'Received into', 'Who', 'Description', 'Event', 'Amount'], out, 'all-money-' + f.year + '.xlsx');
+    var out = shown.map(function(r) { return { Date: r.date || '', Direction: r.direction === 'in' ? 'Money in' : 'Money out', Area: r.area || '', Type: LEDGER_TYPE_LABELS[r.type] || '', 'Paid from': r.paid_from === 'reimbursement' && r.area ? r.area + ' Budget' : (LEDGER_PAID_FROM_LABELS[r.paid_from] || ''), Tag: r.paid_from === 'reimbursement' ? 'Reimbursement' : '', 'Received into': LEDGER_RECEIVED_LABELS[r.received_into] || '', Who: r.who || '', Description: r.description || '', Event: r.event || '', Amount: amt(r) }; });
+    downloadXlsxRows(['Date', 'Direction', 'Area', 'Type', 'Paid from', 'Tag', 'Received into', 'Who', 'Description', 'Event', 'Amount'], out, 'all-money-' + f.year + '.xlsx');
   }
   // One workbook for the chosen year (the direction/area/type filters are ignored so it is always complete):
   // Summary, Money In, Money Out, In-Kind, By Month, Spending by Area, Cash Box. File name: "<today's date> financial overview export".
@@ -13241,9 +13241,9 @@ function FinanceLedgerPanel() {
     var cashBox = inYearRows.filter(function(r) { return r.paid_from === 'cash_box' || r.received_into === 'cash_box'; }).sort(byDateAsc);
     var sum = function(list) { return list.reduce(function(t, r) { return t + amt(r); }, 0); };
     var r2 = function(n) { return Math.round(n * 100) / 100; };
-    var paidLabel = function(r) { return r.paid_from === 'nsh_direct' && r.area ? r.area + ' Budget' : (LEDGER_PAID_FROM_LABELS[r.paid_from] || r.paid_from || ''); };
-    var detail = function(r) { return { Date: r.date || '', Area: r.area || '', Type: LEDGER_TYPE_LABELS[r.type] || r.type || '', Who: r.who || '', Description: r.description || '', Event: r.event || '', 'Paid from': paidLabel(r), 'Received into': LEDGER_RECEIVED_LABELS[r.received_into] || r.received_into || '', Source: r.src || '', Amount: r2(amt(r)) }; };
-    var detailHeaders = ['Date', 'Area', 'Type', 'Who', 'Description', 'Event', 'Paid from', 'Received into', 'Source', 'Amount'];
+    var paidLabel = function(r) { return (r.paid_from === 'nsh_direct' || r.paid_from === 'reimbursement') && r.area ? r.area + ' Budget' : (LEDGER_PAID_FROM_LABELS[r.paid_from] || r.paid_from || ''); };
+    var detail = function(r) { return { Date: r.date || '', Area: r.area || '', Type: LEDGER_TYPE_LABELS[r.type] || r.type || '', Who: r.who || '', Description: r.description || '', Event: r.event || '', 'Paid from': paidLabel(r), Tag: r.paid_from === 'reimbursement' ? 'Reimbursement' : '', 'Received into': LEDGER_RECEIVED_LABELS[r.received_into] || r.received_into || '', Source: r.src || '', Amount: r2(amt(r)) }; };
+    var detailHeaders = ['Date', 'Area', 'Type', 'Who', 'Description', 'Event', 'Paid from', 'Tag', 'Received into', 'Source', 'Amount'];
     var totalIn = sum(ins), totalOut = sum(outs), totalKind = sum(kinds);
 
     // Summary: one table, grouped by section
@@ -13366,7 +13366,8 @@ function FinanceLedgerPanel() {
                   {out ? pill('Money out', '#fbeae1', '#a8532b') : pill('Money in', '#e4f2e4', '#2e6b3a')}
                   {r.area && out && pill(r.area, '#eef2f7', '#3a5068', function() { set('area', r.area); })}
                   {r.type && pill(LEDGER_TYPE_LABELS[r.type] || r.type, r.type === 'sponsorship' ? '#f6ecd4' : '#eef2f7', r.type === 'sponsorship' ? '#7a5a1e' : '#3a5068', function() { set('type', r.type); })}
-                  {r.paid_from && (r.paid_from === 'nsh_direct' && r.area ? pill('Paid from: ' + r.area + ' Budget', '#f3efe7', '#6b5a3a', function() { set('paid', 'budget:' + r.area); }) : pill('Paid from: ' + (LEDGER_PAID_FROM_LABELS[r.paid_from] || r.paid_from), '#f3efe7', '#6b5a3a', function() { set('paid', r.paid_from); }))}
+                  {r.paid_from && ((r.paid_from === 'nsh_direct' || r.paid_from === 'reimbursement') && r.area ? pill('Paid from: ' + r.area + ' Budget', '#f3efe7', '#6b5a3a', function() { set('paid', 'budget:' + r.area); }) : pill('Paid from: ' + (LEDGER_PAID_FROM_LABELS[r.paid_from] || r.paid_from), '#f3efe7', '#6b5a3a', function() { set('paid', r.paid_from); }))}
+                  {r.paid_from === 'reimbursement' && pill('Reimbursement', '#fef3c7', '#b45309', function() { set('paid', 'reimbursement'); })}
                   {r.linked_to && (function() {
                     // "Linked to: Cash log <-> Events budget": the two places this one piece of money lives.
                     var lt = String(r.linked_to), side = lt.split(': ')[0];
