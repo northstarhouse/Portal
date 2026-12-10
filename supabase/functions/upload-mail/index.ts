@@ -3,7 +3,7 @@
 // (acknowledgment_settings.output_folder_id), using the same service account
 // already configured for the Donor Acknowledgment system.
 //
-// POST body: { filename: string, mimeType: string, base64: string, kind?: "mail" | "check" | "deposit" }
+// POST body: { filename: string, mimeType: string, base64: string, kind?: "mail" | "check" | "deposit" | "bill", billDate?: "YYYY-MM-DD", billAmount?: number }
 // kind "check" files the scan in the shared Checks folder instead; kind "deposit" files a bank deposit slip/receipt in a
 // "Bank Deposits" folder (created on first use, next to the Mail folder). Either way Wyn is emailed a link (copy to media@),
 // and the upload is written to the Activity Log with its Drive link, who uploaded it and whether the email went out;
@@ -99,6 +99,7 @@ async function getDriveAccessToken(): Promise<string> {
 // batch of mail uploads back-to-back only resolves the "Mail" folder once.
 let warmMailFolderId: string | null = null;
 let warmDepositFolderId: string | null = null;
+let warmBillsFolderId: string | null = null;
 let warmChecksFolderId: string | null = null;
 
 async function driveFindOrCreateFolder(name: string, parentId: string, token: string) {
@@ -131,6 +132,12 @@ async function resolveChecksFolder(token: string) {
   if (warmChecksFolderId) return warmChecksFolderId;
   warmChecksFolderId = await driveFindOrCreateFolder("Checks", MAIL_PARENT_FOLDER_ID, token);
   return warmChecksFolderId;
+}
+
+async function resolveBillsFolder(token: string) {
+  if (warmBillsFolderId) return warmBillsFolderId;
+  warmBillsFolderId = await driveFindOrCreateFolder("Bills", MAIL_PARENT_FOLDER_ID, token);
+  return warmBillsFolderId;
 }
 
 async function resolveDepositFolder(token: string) {
@@ -179,7 +186,7 @@ const LOGO_URL = "https://northstarhouse.github.io/venue/assets/logo.png";
 
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 // Where the file lives in Drive, in words and with a link to the folder.
-const driveFolderName = (kind: string) => (kind === "check" ? "Checks/Website Payments" : kind === "deposit" ? "Bank Deposits" : "Mail");
+const driveFolderName = (kind: string) => (kind === "check" ? "Checks/Website Payments" : kind === "deposit" ? "Bank Deposits" : kind === "bill" ? "Bills" : "Mail");
 const drivePath = (kind: string) => `Administrative > Portal Backend - Checks, Receipts & Mail > ${driveFolderName(kind)}`;
 const whereText = (kind: string, filename: string) => `Saved as "${filename}" in Google Drive: ${drivePath(kind)}.`;
 const whereHtml = (kind: string, filename: string, folderUrl: string) =>
@@ -214,32 +221,37 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
   if (req.method !== "POST") return json({ error: "Unsupported method" }, 405);
 
-  let kind: "mail" | "check" | "deposit" = "mail";
+  let kind: "mail" | "check" | "deposit" | "bill" = "mail";
+  let billDate = "";
+  let billAmount: number | null = null;
   let filename = "";
   let by: string | null = null;
   try {
     const body = await req.json();
-    kind = body.kind === "check" ? "check" : body.kind === "deposit" ? "deposit" : "mail";
+    kind = body.kind === "check" ? "check" : body.kind === "deposit" ? "deposit" : body.kind === "bill" ? "bill" : "mail";
+    billDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.billDate || "")) ? String(body.billDate) : "";
+    billAmount = Number.isFinite(Number(body.billAmount)) && Number(body.billAmount) > 0 ? Math.round(Number(body.billAmount) * 100) / 100 : null;
     filename = String(body.filename || "");
     const { mimeType, base64 } = body;
     // { action: "setup" } just makes sure the Checks and Bank Deposits folders exist and returns their links.
     if (body.action === "setup") {
       const t = await getDriveAccessToken();
-      const [checks, deposits, mail] = [await resolveChecksFolder(t), await resolveDepositFolder(t), await resolveMailFolder(t)];
+      const [checks, deposits, mail, bills] = [await resolveChecksFolder(t), await resolveDepositFolder(t), await resolveMailFolder(t), await resolveBillsFolder(t)];
       const link = (id: string) => `https://drive.google.com/drive/folders/${id}`;
-      return json({ success: true, checks: link(checks), bankDeposits: link(deposits), mail: link(mail) });
+      return json({ success: true, checks: link(checks), bankDeposits: link(deposits), mail: link(mail), bills: link(bills) });
     }
     by = await signedInName(req.headers.get("x-app-token") || "");
     if (!filename || !mimeType || !base64) return json({ error: "filename, mimeType, and base64 are required" }, 400);
 
     const bytes = base64ToBytes(base64);
     const token = await getDriveAccessToken();
-    const folderId = kind === "check" ? await resolveChecksFolder(token) : kind === "deposit" ? await resolveDepositFolder(token) : await resolveMailFolder(token);
+    const folderId = kind === "check" ? await resolveChecksFolder(token) : kind === "deposit" ? await resolveDepositFolder(token) : kind === "bill" ? await resolveBillsFolder(token) : await resolveMailFolder(token);
     const uploaded = await driveUploadFile(filename, bytes, mimeType, folderId, token);
 
     // Tell Wyn (copy to media@ is added by send-email).
-    const label = kind === "check" ? "Check" : kind === "deposit" ? "Bank Deposit" : "Mail";
-    const what = kind === "check" ? "A new check" : kind === "deposit" ? "A new bank deposit" : "New mail";
+    const label = kind === "check" ? "Check" : kind === "deposit" ? "Bank Deposit" : kind === "bill" ? "Bill" : "Mail";
+    const billBits = [billAmount != null ? "$" + billAmount.toFixed(2) : "", billDate ? "dated " + billDate : ""].filter(Boolean).join(" ");
+    const what = kind === "check" ? "A new check" : kind === "deposit" ? "A new bank deposit" : kind === "bill" ? "A new bill" + (billBits ? " (" + billBits + ")" : "") : "New mail";
     let emailed = false, emailError: string | null = null;
     // The scan goes with the email. Mail images appear inline in the message; check scans (and PDFs) are attached as a file.
     // Anything large or of another type stays a Drive link only.
@@ -271,20 +283,20 @@ Deno.serve(async (req) => {
     } catch (e) { emailError = (e as Error).message; }
 
     await logRow({
-      action: kind === "check" ? "check_uploaded" : kind === "deposit" ? "deposit_uploaded" : "mail_uploaded",
-      tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : "Mail",
+      action: kind === "check" ? "check_uploaded" : kind === "deposit" ? "deposit_uploaded" : kind === "bill" ? "bill_uploaded" : "mail_uploaded",
+      tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : kind === "bill" ? "Bill" : "Mail",
       description: `${label} uploaded: ${filename}`,
       volunteer_name: by,
-      detail: { url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
+      detail: { ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
     });
 
     return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id, emailed });
   } catch (err: any) {
     const msg = err?.message || String(err);
     await logRow({
-      action: kind === "check" ? "check_upload_failed" : kind === "deposit" ? "deposit_upload_failed" : "mail_upload_failed",
-      tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : "Mail",
-      description: `${kind === "check" ? "Check" : kind === "deposit" ? "Bank Deposit" : "Mail"} upload FAILED: ${filename || "(no file)"}`,
+      action: kind === "check" ? "check_upload_failed" : kind === "deposit" ? "deposit_upload_failed" : kind === "bill" ? "bill_upload_failed" : "mail_upload_failed",
+      tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : kind === "bill" ? "Bill" : "Mail",
+      description: `${kind === "check" ? "Check" : kind === "deposit" ? "Bank Deposit" : kind === "bill" ? "Bill" : "Mail"} upload FAILED: ${filename || "(no file)"}`,
       volunteer_name: by,
       detail: { filename, by, error: msg.slice(0, 300) },
     });

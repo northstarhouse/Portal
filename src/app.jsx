@@ -19120,6 +19120,7 @@ var MAIL_KINDS = {
   mail: { label: 'Mail', ok: 'mail_uploaded', bad: 'mail_upload_failed', fileWord: 'Mail' },
   check: { label: 'Checks', ok: 'check_uploaded', bad: 'check_upload_failed', fileWord: 'Check' },
   deposit: { label: 'Bank deposits', ok: 'deposit_uploaded', bad: 'deposit_upload_failed', fileWord: 'Bank Deposit' },
+  bill: { label: 'Bills', ok: 'bill_uploaded', bad: 'bill_upload_failed', fileWord: 'Bill' },
 };
 function MailChecksView() {
   var [kind, setKind] = useState('mail');
@@ -19129,9 +19130,14 @@ function MailChecksView() {
   var inputRef = React.useRef(null);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
   var K = MAIL_KINDS[kind];
+  // Bills: each one is uploaded with its date and amount.
+  var [billDate, setBillDate] = useState(new Date().toLocaleDateString('en-CA'));
+  var [billAmount, setBillAmount] = useState('');
+  var [billFile, setBillFile] = useState(null);
+  var billFileRef = React.useRef(null);
 
   function load() {
-    var actions = [MAIL_KINDS.mail.ok, MAIL_KINDS.mail.bad, MAIL_KINDS.check.ok, MAIL_KINDS.check.bad, MAIL_KINDS.deposit.ok, MAIL_KINDS.deposit.bad].join(',');
+    var actions = [MAIL_KINDS.mail.ok, MAIL_KINDS.mail.bad, MAIL_KINDS.check.ok, MAIL_KINDS.check.bad, MAIL_KINDS.deposit.ok, MAIL_KINDS.deposit.bad, MAIL_KINDS.bill.ok, MAIL_KINDS.bill.bad].join(',');
     fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,action,description,created_at,detail,volunteer_name&action=in.(' + actions + ')&order=created_at.desc&limit=500', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setRows(Array.isArray(d) ? d : []); }).catch(function() { setRows([]); });
   }
@@ -19179,15 +19185,40 @@ function MailChecksView() {
     load();
   }
 
-  // one log for both mail and checks, newest first
+  async function uploadBill() {
+    var amt = parseFloat(billAmount);
+    if (!billFile) { setMsg({ bad: true, text: 'Choose the bill to upload.' }); return; }
+    if (!billDate) { setMsg({ bad: true, text: 'Enter the bill date.' }); return; }
+    if (!(amt > 0)) { setMsg({ bad: true, text: 'Enter the bill amount.' }); return; }
+    setBusy('Uploading bill…'); setMsg(null);
+    try {
+      var ext = (billFile.name.match(/\.[a-zA-Z0-9]+$/) || [''])[0];
+      var p = billDate.split('-');
+      var filename = (+p[1]) + '.' + (+p[2]) + '.' + p[0] + ' - Bill $' + amt.toFixed(2) + ext;
+      var base64 = await readFile(billFile);
+      var res = await fetch(SUPABASE_URL + '/functions/v1/upload-mail', {
+        method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H),
+        body: JSON.stringify({ kind: 'bill', filename: filename, mimeType: billFile.type || 'application/octet-stream', base64: base64, billDate: billDate, billAmount: amt })
+      }).then(function(r) { return r.json(); });
+      if (!res.success) throw new Error(res.error || 'Upload failed.');
+      setBillFile(null); setBillAmount(''); if (billFileRef.current) billFileRef.current.value = '';
+      setMsg({ bad: !res.emailed, text: 'Bill uploaded' + (res.emailed ? ' and Wyn was emailed.' : ', but the email to Wyn did not send. The file is saved in Drive.') });
+    } catch (e) { setMsg({ bad: true, text: String(e.message || 'Upload failed.') }); }
+    setBusy('');
+    load();
+  }
+
+  // one log for mail, checks, deposits and bills, newest first
   var shown = rows || [];
   // Drive folders. The Mail folder's exact link is recorded with each new upload; until then its parent shared folder is opened.
   var mailFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.mail.ok && r.detail && r.detail.folder_url; }) || {}).detail;
   var checksFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.check.ok && r.detail && r.detail.folder_url; }) || {}).detail;
+  var billsFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.bill.ok && r.detail && r.detail.folder_url; }) || {}).detail;
   var depositFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.deposit.ok && r.detail && r.detail.folder_url; }) || {}).detail;
   var folders = [
     ['Mail folder', mailFolder ? mailFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
     ['Checks folder', checksFolder ? checksFolder.folder_url : 'https://drive.google.com/drive/folders/1MUGY_2xulZz_o2b2NgGtjj7BRs2lEKxu'],
+    ['Bills folder', billsFolder ? billsFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
     ['Bank deposits folder', depositFolder ? depositFolder.folder_url : 'https://drive.google.com/drive/folders/1mUC8XYk0ysFre6MA037W6aI4idPa10Ug'],
   ];
   var when = function(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
@@ -19208,6 +19239,17 @@ function MailChecksView() {
           {msg && <span role="status" style={{ fontSize: 12, color: msg.bad ? '#a04545' : '#2e6b4f' }}>{msg.text}</span>}
         </div>
       </div>
+      <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 18px', marginBottom: 18 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Upload a bill</div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Bill date</div><input type="date" value={billDate} onChange={function(e) { setBillDate(e.target.value); }} style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13 }} /></div>
+          <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Amount ($)</div><input type="number" step="0.01" min="0" value={billAmount} onChange={function(e) { setBillAmount(e.target.value); }} placeholder="0.00" style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, width: 120 }} /></div>
+          <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Bill</div>
+            <button type="button" onClick={function() { if (billFileRef.current) billFileRef.current.click(); }} style={{ background: '#fff', border: '0.5px dashed #c9bda6', borderRadius: 8, padding: '8px 14px', fontSize: 13, color: billFile ? '#2a2a2a' : '#999', cursor: 'pointer', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{billFile ? billFile.name : 'Choose file…'}</button>
+            <input ref={billFileRef} type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={function(e) { setBillFile((e.target.files || [])[0] || null); }} /></div>
+          <button type="button" disabled={!!busy} onClick={uploadBill} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Upload bill</button>
+        </div>
+      </div>
       <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8 }}>Past uploads{rows ? ' (' + shown.length + ')' : ''}</div>
       {rows === null ? <div style={{ color: '#aaa', fontSize: 13 }}>Loading…</div> : shown.length === 0 ? <div style={{ color: '#aaa', fontSize: 13, padding: '16px 0' }}>Nothing uploaded yet.</div> :
         <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, overflow: 'hidden' }}>
@@ -19215,8 +19257,9 @@ function MailChecksView() {
             var d = r.detail || {};
             var isCheck = r.action === MAIL_KINDS.check.ok || r.action === MAIL_KINDS.check.bad;
             var isDeposit = r.action === MAIL_KINDS.deposit.ok || r.action === MAIL_KINDS.deposit.bad;
-            var failed = r.action === MAIL_KINDS.mail.bad || r.action === MAIL_KINDS.check.bad || r.action === MAIL_KINDS.deposit.bad;
-            var name = d.filename || String(r.description || '').replace(/^(New )?(Mail|Check|Bank deposit) (upload FAILED|uploaded): /i, '');
+            var isBill = r.action === MAIL_KINDS.bill.ok || r.action === MAIL_KINDS.bill.bad;
+            var failed = r.action === MAIL_KINDS.mail.bad || r.action === MAIL_KINDS.check.bad || r.action === MAIL_KINDS.deposit.bad || r.action === MAIL_KINDS.bill.bad;
+            var name = d.filename || String(r.description || '').replace(/^(New )?(Mail|Check|Bank deposit|Bill) (upload FAILED|uploaded): /i, '');
             var who = d.by || r.volunteer_name || '';
             var status = failed ? pill('Upload failed', '#fdecea', '#a04545')
               : d.emailed === true ? pill('Sent to Wyn', '#e8f5e9', '#2e7d32')
@@ -19224,8 +19267,9 @@ function MailChecksView() {
               : null; // older uploads did not record the email
             return <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '11px 16px', borderTop: i ? '1px solid #f2ece2' : 'none' }}>
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420', wordBreak: 'break-word' }}><span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: isCheck ? '#2e6f8e' : isDeposit ? '#5a7a4a' : gold, borderRadius: 4, padding: '1px 6px', marginRight: 8, verticalAlign: 1 }}>{isCheck ? 'Check' : isDeposit ? 'Deposit' : 'Mail'}</span>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2a2420' }}>{name} ↗</a> : name}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420', wordBreak: 'break-word' }}><span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: isCheck ? '#2e6f8e' : isDeposit ? '#5a7a4a' : isBill ? '#a15c00' : gold, borderRadius: 4, padding: '1px 6px', marginRight: 8, verticalAlign: 1 }}>{isCheck ? 'Check' : isDeposit ? 'Deposit' : isBill ? 'Bill' : 'Mail'}</span>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2a2420' }}>{name} ↗</a> : name}</div>
                 <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>{when(r.created_at)}{who ? ' · ' + who : ''}</div>
+                {isBill && !failed && d.amount != null && <div style={{ fontSize: 12, color: '#6b5232', marginTop: 2, fontWeight: 600 }}>${Number(d.amount).toFixed(2)}{d.bill_date ? ' · bill dated ' + new Date(d.bill_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div>}
                 {failed && d.error && <div style={{ fontSize: 11, color: '#a04545', marginTop: 2 }}>{d.error}</div>}
                 {!failed && d.email_error && <div style={{ fontSize: 11, color: '#a15c00', marginTop: 2 }}>{d.email_error}</div>}
               </div>
