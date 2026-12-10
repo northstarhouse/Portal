@@ -177,7 +177,33 @@ export function FormInputView({ navigate }) {
       return head + '<p><b>' + esc(q.label) + '</b><br>' + (v ? esc(v).split('\n').join('<br>') : '<i>(blank)</i>') + '</p>';
     }).join('');
     const nm = String(answers.vi_name || 'Unnamed').replace(/[\/:*?"<>|]/g, '').trim();
-    const html = '<html><body><h1>' + esc(form.title) + '</h1><p>Entered ' + esc(new Date().toLocaleDateString('en-US')) + '</p>' + rows + '</body></html>';
+    // Laid out like the paper Volunteer Intake Form: page 1 the three tables, page 2 the waiver with the signature.
+    const val = id => { const a = answers[id]; const v = Array.isArray(a) ? a.join(', ') : (a == null ? '' : String(a)); return v ? esc(v).split('\n').join('<br>') : '&nbsp;'; };
+    const dobTxt = (() => { const d = String(answers.vi_dob || ''); const m = d.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[2] + '/' + m[3] + '/' + m[1] : d; })();
+    const B = 'border:1px solid #000;padding:6px 8px;vertical-align:top;';
+    const tbl = rows => '<table style="width:100%;border-collapse:collapse;margin-bottom:14px;">' + rows.map(r => '<tr><td style="' + B + 'width:36%;color:#555;font-size:12pt;">' + r[0] + '</td><td style="' + B + 'font-size:12pt;' + (r[2] ? 'height:' + r[2] + 'px;' : '') + '">' + r[1] + '</td></tr>').join('') + '</table>';
+    const h3 = t => '<p style="text-align:center;font-size:13pt;font-weight:bold;margin:16px 0 6px;">' + t + '</p>';
+    const intake = '<html><body style="font-family:Georgia,serif;">'
+      + '<h1 style="text-align:center;color:#7a5c00;font-size:30pt;margin:10px 0 18px;">Volunteer Intake Form</h1>'
+      + h3('Personal Information')
+      + tbl([['Full Name:', val('vi_name')], ['Phone Number:', val('vi_phone')], ['Email:', val('vi_email')], ['Address:', val('vi_address')], ['Date of Birth:', dobTxt ? esc(dobTxt) : '&nbsp;']])
+      + h3('Emergency Contact Information')
+      + tbl([['Primary Contact Name:', val('vi_ec_name')], ['Relationship:', val('vi_ec_rel')], ['Phone Number:', val('vi_ec_phone')]])
+      + '<p style="text-align:center;font-size:13pt;margin:16px 0 6px;"><b>Medical Information</b> (Optional but Recommended)</p>'
+      + tbl([['Do you have any medical conditions we should be aware of? (e.g., asthma, diabetes, epilepsy)', val('vi_med'), 90], ['Are you allergic to any medications or substances?', val('vi_allergy'), 70], ['Do you require any special accommodations?', val('vi_access'), 70]])
+      + '<p style="text-align:center;font-size:10pt;"><b><i>For Office Use Only:</i></b> <i>Received by:</i> ____________________ <i>Processed Date:</i> ______________</p>'
+      + '<br style="page-break-before:always">'
+      + '<p style="text-align:center;"><img src="https://northstarhouse.github.io/venue/assets/logo.png" width="260"></p>'
+      + '<p style="text-align:center;font-size:10pt;color:#555;">P.O Box 1538, Grass Valley, CA 95945<br>www.NorthStarHouse.org &#10022; 530-477-7126</p>'
+      + '<p style="font-size:12pt;">Thank you for your generosity and willingness to volunteer at North Star Historic Conservancy! Your efforts help preserve history and create a welcoming space for the community. While we take every precaution to ensure a safe environment, we recognize that some volunteer activities may involve physical tasks, the use of tools or equipment, and outdoor conditions.</p>'
+      + '<p style="font-size:12pt;"><b>Waiver and Release of Liability:</b> By signing below, I acknowledge that I am voluntarily participating in these activities and accept responsibility for any risks, injuries, or damages that may arise. I understand that North Star Historic Conservancy, its directors, employees, and affiliates cannot be held liable for any accidents, injuries, illnesses, losses, or damages that may occur while volunteering. I release and discharge North Star Historic Conservancy from any and all claims, liabilities, or demands related to my volunteer work.</p>'
+      + '<p style="font-size:12pt;"><b>Medical Treatment Authorization:</b> In the unlikely event of an emergency, I authorize North Star Historic Conservancy representatives to provide or seek necessary medical care on my behalf if I am unable to do so myself. I understand that I am responsible for any associated medical costs.</p>'
+      + '<p style="font-size:12pt;"><b>Photo and Media Release:</b> I grant North Star Historic Conservancy permission to use photos or videos that include my image for promotional, educational, and historical documentation purposes.</p>'
+      + '<p style="font-size:12pt;"><b>Acknowledgment and Signature:</b> I have read and understand this waiver and release of liability and agree to its terms. I sign this document willingly and acknowledge its legal significance.</p>'
+      + '<p style="font-size:12pt;margin-top:36px;">Signature: <u>&nbsp;' + val('vi_sign') + '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u> &nbsp;Date: <u>&nbsp;' + val('vi_sign_date') + '&nbsp;&nbsp;&nbsp;</u></p>'
+      + '<p style="font-size:12pt;">Printed Name: <u>&nbsp;' + val('vi_print_name') + '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u></p>'
+      + '</body></html>';
+    const html = answers.vi_name !== undefined ? intake : '<html><body><h1>' + esc(form.title) + '</h1><p>Entered ' + esc(new Date().toLocaleDateString('en-US')) + '</p>' + rows + '</body></html>';
     return fetch(SB_URL + '/functions/v1/upload-mail', { method: 'POST', headers: HDR, body: JSON.stringify({ action: 'intake', filename: nm + ' - Volunteer Intake Form ' + new Date().toLocaleDateString('en-CA'), html }) })
       .then(r => r.json()).then(j => !!j.success).catch(() => false);
   }
