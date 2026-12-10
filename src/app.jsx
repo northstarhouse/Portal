@@ -19132,6 +19132,8 @@ function MailChecksView() {
   var K = MAIL_KINDS[kind];
   // Bills: each one is uploaded with its date and amount.
   var [showBill, setShowBill] = useState(false);
+  var [billFor, setBillFor] = useState('');
+  var [billArea, setBillArea] = useState('');
   var [billDate, setBillDate] = useState(new Date().toLocaleDateString('en-CA'));
   var [billAmount, setBillAmount] = useState('');
   var [billFile, setBillFile] = useState(null);
@@ -19191,18 +19193,19 @@ function MailChecksView() {
     if (!billFile) { setMsg({ bad: true, text: 'Choose the bill to upload.' }); return; }
     if (!billDate) { setMsg({ bad: true, text: 'Enter the bill date.' }); return; }
     if (!(amt > 0)) { setMsg({ bad: true, text: 'Enter the bill amount.' }); return; }
+    if (!billFor.trim()) { setMsg({ bad: true, text: 'Enter what the bill is for.' }); return; }
     setBusy('Uploading bill…'); setMsg(null);
     try {
       var ext = (billFile.name.match(/\.[a-zA-Z0-9]+$/) || [''])[0];
       var p = billDate.split('-');
-      var filename = (+p[1]) + '.' + (+p[2]) + '.' + p[0] + ' - Bill $' + amt.toFixed(2) + ext;
+      var filename = (+p[1]) + '.' + (+p[2]) + '.' + p[0] + ' - Bill $' + amt.toFixed(2) + ' - ' + billFor.trim().replace(/[\/:*?"<>|]/g, '').slice(0, 60) + ext;
       var base64 = await readFile(billFile);
       var res = await fetch(SUPABASE_URL + '/functions/v1/upload-mail', {
         method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H),
-        body: JSON.stringify({ kind: 'bill', filename: filename, mimeType: billFile.type || 'application/octet-stream', base64: base64, billDate: billDate, billAmount: amt })
+        body: JSON.stringify({ kind: 'bill', filename: filename, mimeType: billFile.type || 'application/octet-stream', base64: base64, billDate: billDate, billAmount: amt, billFor: billFor.trim(), billArea: billArea })
       }).then(function(r) { return r.json(); });
       if (!res.success) throw new Error(res.error || 'Upload failed.');
-      setBillFile(null); setBillAmount(''); if (billFileRef.current) billFileRef.current.value = '';
+      setBillFile(null); setBillAmount(''); setBillFor(''); setBillArea(''); if (billFileRef.current) billFileRef.current.value = '';
       setMsg({ bad: !res.emailed, text: 'Bill uploaded' + (res.emailed ? ' and Wyn was emailed.' : ', but the email to Wyn did not send. The file is saved in Drive.') });
     } catch (e) { setMsg({ bad: true, text: String(e.message || 'Upload failed.') }); }
     setBusy('');
@@ -19247,6 +19250,8 @@ function MailChecksView() {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Bill date</div><input type="date" value={billDate} onChange={function(e) { setBillDate(e.target.value); }} style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13 }} /></div>
           <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Amount ($)</div><input type="number" step="0.01" min="0" value={billAmount} onChange={function(e) { setBillAmount(e.target.value); }} placeholder="0.00" style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, width: 120 }} /></div>
+          <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>What it is for</div><input value={billFor} onChange={function(e) { setBillFor(e.target.value); }} placeholder="e.g. Roof repair, PG&E, porta-potty rental" style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, width: 260 }} /></div>
+          <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Area</div><select value={billArea} onChange={function(e) { setBillArea(e.target.value); }} style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13 }}><option value="">—</option>{['Restoration', 'Grounds', 'Accessible Pathway', 'Events', 'Interiors', 'Construction', 'Docents', 'Fundraising', 'Marketing', 'Venue', 'Administration', 'General'].map(function(a) { return <option key={a} value={a}>{a}</option>; })}</select></div>
           <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Bill</div>
             <button type="button" onClick={function() { if (billFileRef.current) billFileRef.current.click(); }} style={{ background: '#fff', border: '0.5px dashed #c9bda6', borderRadius: 8, padding: '8px 14px', fontSize: 13, color: billFile ? '#2a2a2a' : '#999', cursor: 'pointer', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{billFile ? billFile.name : 'Choose file…'}</button>
             <input ref={billFileRef} type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={function(e) { setBillFile((e.target.files || [])[0] || null); }} /></div>
@@ -19272,6 +19277,7 @@ function MailChecksView() {
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420', wordBreak: 'break-word' }}><span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: isCheck ? '#2e6f8e' : isDeposit ? '#5a7a4a' : isBill ? '#a15c00' : gold, borderRadius: 4, padding: '1px 6px', marginRight: 8, verticalAlign: 1 }}>{isCheck ? 'Check' : isDeposit ? 'Deposit' : isBill ? 'Bill' : 'Mail'}</span>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2a2420' }}>{name} ↗</a> : name}</div>
                 <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>{when(r.created_at)}{who ? ' · ' + who : ''}</div>
+                {isBill && !failed && (d.bill_for || d.area) && <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{[d.bill_for, d.area].filter(Boolean).join(' · ')}</div>}
                 {isBill && !failed && d.amount != null && <div style={{ fontSize: 12, color: '#6b5232', marginTop: 2, fontWeight: 600 }}>${Number(d.amount).toFixed(2)}{d.bill_date ? ' · bill dated ' + new Date(d.bill_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div>}
                 {failed && d.error && <div style={{ fontSize: 11, color: '#a04545', marginTop: 2 }}>{d.error}</div>}
                 {!failed && d.email_error && <div style={{ fontSize: 11, color: '#a15c00', marginTop: 2 }}>{d.email_error}</div>}

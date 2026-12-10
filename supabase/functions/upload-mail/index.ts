@@ -232,6 +232,8 @@ Deno.serve(async (req) => {
   let kind: "mail" | "check" | "deposit" | "bill" = "mail";
   let billDate = "";
   let billAmount: number | null = null;
+  let billFor = "";
+  let billArea = "";
   let filename = "";
   let by: string | null = null;
   try {
@@ -239,6 +241,8 @@ Deno.serve(async (req) => {
     kind = body.kind === "check" ? "check" : body.kind === "deposit" ? "deposit" : body.kind === "bill" ? "bill" : "mail";
     billDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.billDate || "")) ? String(body.billDate) : "";
     billAmount = Number.isFinite(Number(body.billAmount)) && Number(body.billAmount) > 0 ? Math.round(Number(body.billAmount) * 100) / 100 : null;
+    billFor = String(body.billFor || "").trim().slice(0, 200);
+    billArea = String(body.billArea || "").trim().slice(0, 60);
     filename = String(body.filename || "");
     const { mimeType, base64 } = body;
     // { action: "setup" } just makes sure the Checks and Bank Deposits folders exist and returns their links.
@@ -267,7 +271,7 @@ Deno.serve(async (req) => {
 
     // Tell Wyn (copy to media@ is added by send-email).
     const label = kind === "check" ? "Check" : kind === "deposit" ? "Bank Deposit" : kind === "bill" ? "Bill" : "Mail";
-    const billBits = [billAmount != null ? "$" + billAmount.toFixed(2) : "", billDate ? "dated " + billDate : ""].filter(Boolean).join(" ");
+    const billBits = [billAmount != null ? "$" + billAmount.toFixed(2) : "", billDate ? "dated " + billDate : "", billFor ? "for " + billFor : "", billArea ? "area: " + billArea : ""].filter(Boolean).join(" ");
     const what = kind === "check" ? "A new check" : kind === "deposit" ? "A new bank deposit" : kind === "bill" ? "A new bill" + (billBits ? " (" + billBits + ")" : "") : "New mail";
     let emailed = false, emailError: string | null = null;
     // The scan goes with the email. Mail images appear inline in the message; check scans (and PDFs) are attached as a file.
@@ -304,7 +308,7 @@ Deno.serve(async (req) => {
       tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : kind === "bill" ? "Bill" : "Mail",
       description: `${label} uploaded: ${filename}`,
       volunteer_name: by,
-      detail: { ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
+      detail: { ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount, bill_for: billFor || null, area: billArea || null } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
     });
 
     return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id, emailed });
