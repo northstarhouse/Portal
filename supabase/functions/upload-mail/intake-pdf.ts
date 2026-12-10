@@ -98,14 +98,6 @@ export async function intakePdf(a: Record<string, any>, logoUrl: string, fonts: 
     ["Are you allergic to any medications or substances?", val("vi_allergy"), 64],
     ["Do you require any special accommodations?", val("vi_access"), 64],
   ]);
-  const off = "For Office Use Only: ";
-  const ox = ML + 40;
-  p1.drawText(off, { x: ox, y: y - 24, size: 10, font: boldItal, color: INK });
-  const rx = ox + boldItal.widthOfTextAtSize(off, 10);
-  p1.drawText("Received by:", { x: rx, y: y - 24, size: 10, font: ital, color: INK });
-  p1.drawLine({ start: { x: rx + 62, y: y - 26 }, end: { x: rx + 150, y: y - 26 }, thickness: 0.6, color: INK });
-  p1.drawText("Processed Date:", { x: rx + 160, y: y - 24, size: 10, font: ital, color: INK });
-  p1.drawLine({ start: { x: rx + 232, y: y - 26 }, end: { x: rx + 300, y: y - 26 }, thickness: 0.6, color: INK });
   footer(p1);
 
   // ---------- page 2 ----------
