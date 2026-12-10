@@ -15068,7 +15068,21 @@ function FinancialsView({ navigate }) {
               <input type="date" value={addReimForm.date} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { date: e.target.value }); }); }} style={{ padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13 }} />
             </div>
             <input value={addReimForm.volunteer_name} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { volunteer_name: e.target.value }); }); }} placeholder="Volunteer / who to reimburse" style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, boxSizing: 'border-box' }} />
-            <input value={addReimForm.purchased_by} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { purchased_by: e.target.value }); }); }} placeholder="Purchased by" style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, boxSizing: 'border-box' }} />
+            {(function() {
+              var nm = function(v) { return ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).trim(); };
+              var names = (volList || []).filter(function(v) { return String(v['Status'] || '').trim().toLowerCase() === 'active' && nm(v); }).map(nm).sort(function(x, y) { return x.localeCompare(y); });
+              var cur = addReimForm.purchased_by || '';
+              var sel = addReimForm.purchased_other ? 'Other' : (names.indexOf(cur) !== -1 ? cur : '');
+              var box = { width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box' };
+              return <div>
+                <select value={sel} onChange={function(e) { var v = e.target.value; setAddReimForm(function(f) { return Object.assign({}, f, { purchased_by: v === 'Other' ? '' : v, purchased_other: v === 'Other', volunteer_name: v && v !== 'Other' && !f.volunteer_name ? v : f.volunteer_name }); }); }} style={box}>
+                  <option value="">Purchased by…</option>
+                  {names.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
+                  <option value="Other">Other</option>
+                </select>
+                {sel === 'Other' && <input value={cur} onChange={function(e) { var v = e.target.value; setAddReimForm(function(f) { return Object.assign({}, f, { purchased_by: v }); }); }} placeholder="Who made the purchase?" style={Object.assign({}, box, { marginTop: 6 })} />}
+              </div>;
+            })()}
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="submit" disabled={addReimSaving} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 13, fontWeight: 500, cursor: 'pointer', opacity: addReimSaving ? 0.7 : 1 }}>{addReimSaving ? 'Saving…' : 'Add'}</button>
             </div>
