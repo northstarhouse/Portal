@@ -126,6 +126,22 @@ async function driveUploadFile(filename: string, bytes: Uint8Array, mimeType: st
   return res.json() as Promise<{ id: string; webViewLink: string }>;
 }
 
+// Donation check scans go in the "Checks" folder inside the shared parent folder (created on first use), the same one Mail & Checks uses.
+const CHECKS_PARENT_FOLDER_ID = "1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx";
+let warmChecksFolderId: string | null = null;
+async function resolveChecksFolder(token: string) {
+  if (warmChecksFolderId) return warmChecksFolderId;
+  const q = `name='Checks' and mimeType='application/vnd.google-apps.folder' and '${CHECKS_PARENT_FOLDER_ID}' in parents and trashed=false`;
+  const list = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=files(id)`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!list.ok) throw new Error(`Drive folder lookup failed: ${list.status} ${await list.text()}`);
+  const found = await list.json();
+  if (found.files && found.files.length) { warmChecksFolderId = found.files[0].id; return warmChecksFolderId!; }
+  const made = await fetch("https://www.googleapis.com/drive/v3/files?supportsAllDrives=true", { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name: "Checks", mimeType: "application/vnd.google-apps.folder", parents: [CHECKS_PARENT_FOLDER_ID] }) });
+  if (!made.ok) throw new Error(`Drive folder create failed: ${made.status} ${await made.text()}`);
+  warmChecksFolderId = (await made.json()).id as string;
+  return warmChecksFolderId!;
+}
+
 function base64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
@@ -147,7 +163,7 @@ Deno.serve(async (req) => {
 
     const bytes = base64ToBytes(base64);
     const token = await getDriveAccessToken();
-    const uploaded = await driveUploadFile(filename, bytes, mimeType, CHECKS_FOLDER_ID, token);
+    const uploaded = await driveUploadFile(filename, bytes, mimeType, await resolveChecksFolder(token), token);
 
     await sbPatch(`donations?id=eq.${donationId}`, {
       check_drive_url: uploaded.webViewLink,

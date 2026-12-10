@@ -19181,10 +19181,11 @@ function MailChecksView() {
   var shown = rows || [];
   // Drive folders. The Mail folder's exact link is recorded with each new upload; until then its parent shared folder is opened.
   var mailFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.mail.ok && r.detail && r.detail.folder_url; }) || {}).detail;
+  var checksFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.check.ok && r.detail && r.detail.folder_url; }) || {}).detail;
   var depositFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.deposit.ok && r.detail && r.detail.folder_url; }) || {}).detail;
   var folders = [
     ['Mail folder', mailFolder ? mailFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
-    ['Checks folder', 'https://drive.google.com/drive/folders/1H_XL4zTyR8la-QB5pty8pRiGzXJ9lvNT'],
+    ['Checks folder', checksFolder ? checksFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
     ['Bank deposits folder', depositFolder ? depositFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
   ];
   var when = function(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };

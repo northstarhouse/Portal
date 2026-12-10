@@ -99,6 +99,7 @@ async function getDriveAccessToken(): Promise<string> {
 // batch of mail uploads back-to-back only resolves the "Mail" folder once.
 let warmMailFolderId: string | null = null;
 let warmDepositFolderId: string | null = null;
+let warmChecksFolderId: string | null = null;
 
 async function driveFindOrCreateFolder(name: string, parentId: string, token: string) {
   const escaped = name.replace(/'/g, "\\'");
@@ -123,6 +124,13 @@ async function resolveMailFolder(token: string) {
   if (warmMailFolderId) return warmMailFolderId;
   warmMailFolderId = await driveFindOrCreateFolder("Mail", MAIL_PARENT_FOLDER_ID, token);
   return warmMailFolderId;
+}
+
+// Checks and Bank Deposits both live directly inside the shared parent folder, next to Mail; each is created the first time it is needed.
+async function resolveChecksFolder(token: string) {
+  if (warmChecksFolderId) return warmChecksFolderId;
+  warmChecksFolderId = await driveFindOrCreateFolder("Checks", MAIL_PARENT_FOLDER_ID, token);
+  return warmChecksFolderId;
 }
 
 async function resolveDepositFolder(token: string) {
@@ -214,12 +222,19 @@ Deno.serve(async (req) => {
     kind = body.kind === "check" ? "check" : body.kind === "deposit" ? "deposit" : "mail";
     filename = String(body.filename || "");
     const { mimeType, base64 } = body;
+    // { action: "setup" } just makes sure the Checks and Bank Deposits folders exist and returns their links.
+    if (body.action === "setup") {
+      const t = await getDriveAccessToken();
+      const [checks, deposits, mail] = [await resolveChecksFolder(t), await resolveDepositFolder(t), await resolveMailFolder(t)];
+      const link = (id: string) => `https://drive.google.com/drive/folders/${id}`;
+      return json({ success: true, checks: link(checks), bankDeposits: link(deposits), mail: link(mail) });
+    }
     by = await signedInName(req.headers.get("x-app-token") || "");
     if (!filename || !mimeType || !base64) return json({ error: "filename, mimeType, and base64 are required" }, 400);
 
     const bytes = base64ToBytes(base64);
     const token = await getDriveAccessToken();
-    const folderId = kind === "check" ? CHECKS_FOLDER_ID : kind === "deposit" ? await resolveDepositFolder(token) : await resolveMailFolder(token);
+    const folderId = kind === "check" ? await resolveChecksFolder(token) : kind === "deposit" ? await resolveDepositFolder(token) : await resolveMailFolder(token);
     const uploaded = await driveUploadFile(filename, bytes, mimeType, folderId, token);
 
     // Tell Wyn (copy to media@ is added by send-email).
