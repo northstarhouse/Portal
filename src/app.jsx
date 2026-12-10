@@ -19263,7 +19263,7 @@ function MailChecksView() {
   return (
     <div style={{ maxWidth: 760 }}>
       <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '16px 18px', marginBottom: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10, maxWidth: 260 }}>
           {['mail', 'check', 'deposit'].map(function(k) {
             return <button key={k} type="button" disabled={!!busy} onClick={function() { if (k === 'mail') { pendingKind.current = k; if (inputRef.current) inputRef.current.click(); } else { setPanel(panel === k ? '' : k); setPanelFiles([]); if (panelRef.current) panelRef.current.value = ''; } }}
               style={{ background: panel === k ? '#6b5232' : gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{k === 'mail' ? 'Upload mail' : k === 'check' ? 'Upload checks' : 'Upload bank deposit'}</button>;
@@ -19271,7 +19271,7 @@ function MailChecksView() {
           <button type="button" disabled={!!busy} onClick={function() { setShowBill(!showBill); }}
             style={{ background: showBill ? '#6b5232' : gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Upload a bill</button>
           {folders.map(function(fl) {
-            return <a key={fl[0]} href={fl[1]} target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>{fl[0]} ↗</a>;
+            return <a key={fl[0]} href={fl[1]} target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, textDecoration: 'none', textAlign: 'center' }}>{fl[0]} ↗</a>;
           })}
           <button type="button" disabled={!!busy || unsentRows.length === 0} onClick={compileUnsent} style={{ background: unsentRows.length ? '#2e6b4f' : '#fff', color: unsentRows.length ? '#fff' : '#aaa', border: unsentRows.length ? 'none' : '1px solid #ddd', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy || !unsentRows.length ? 'default' : 'pointer' }}>Compile all unsent{unsentRows.length ? ' (' + unsentRows.length + ')' : ''}</button>
           {busy && <span style={{ fontSize: 12, color: '#777' }}>{busy}</span>}
