@@ -801,13 +801,14 @@ export async function deleteEventFeedback(id) {
 
 export async function fetchMyReimbursements(authUserId) {
   const rows = await get(`Op%20Budget?volunteer_auth_user_id=eq.${authUserId}&select=*&order=created_at.desc`);
-  return Array.isArray(rows) ? rows : [];
+  // Vendor fees that log themselves for an event are event expenses, not reimbursement requests.
+  return Array.isArray(rows) ? rows.filter(r => !String(r.notes || '').startsWith('auto-vendor:')) : [];
 }
 
 // Treasurer's view: every reimbursement request from every volunteer (drafts are the volunteer's own).
 export async function fetchAllReimbursements() {
   const rows = await get('Op%20Budget?or=(needs_reimbursement.eq.true,volunteer_auth_user_id.not.is.null)&select=*&order=date.desc,id.desc&limit=1000');
-  return (Array.isArray(rows) ? rows : []).filter(r => r.status !== 'Draft' && r.type !== 'In-Kind');
+  return (Array.isArray(rows) ? rows : []).filter(r => r.status !== 'Draft' && r.type !== 'In-Kind' && !String(r.notes || '').startsWith('auto-vendor:'));
 }
 
 export async function insertReimbursement(payload) {
@@ -1312,7 +1313,7 @@ async function doVendorSync(eventName, vendors, revenue, authUserId) {
     const w = wanted[id];
     const row = found.find(r => r.notes === 'auto-vendor:' + id);
     if (!row) {
-      const res = await post('Op%20Budget', { event_name: eventName, area: 'Events', type: 'Purchase', status: 'Submitted', date: today, description: w.description, amount: w.amount, notes: 'auto-vendor:' + id, volunteer_auth_user_id: authUserId || null });
+      const res = await post('Op%20Budget', { event_name: eventName, area: 'Events', type: 'Purchase', status: 'Submitted', date: today, description: w.description, amount: w.amount, notes: 'auto-vendor:' + id });
       if (!(res && res.code)) changed = true;
     } else if (Number(row.amount) !== w.amount || row.description !== w.description) {
       await patch(`Op%20Budget?id=eq.${row.id}`, { amount: w.amount, description: w.description });

@@ -9483,7 +9483,8 @@ function AllReimbursementsModal({ onClose }) {
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?or=(volunteer_name.not.is.null,needs_reimbursement.eq.true,volunteer_auth_user_id.not.is.null)&select=*&order=date.desc,id.desc', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(data) {
-      setRows(Array.isArray(data) ? data : []);
+      // Vendor fees that log themselves for an event are event expenses, not reimbursements.
+      setRows(Array.isArray(data) ? data.filter(function(r) { return String(r.notes || '').indexOf('auto-vendor:') !== 0; }) : []);
       setLoading(false);
     }).catch(function() { setLoading(false); });
     // Lets a row's name resolve either direction: a Portal-submitted reimbursement only has an
