@@ -204,7 +204,7 @@ export function FormInputView({ navigate }) {
       + '<p style="font-size:12pt;">Printed Name: <u>&nbsp;' + val('vi_print_name') + '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u></p>'
       + '</body></html>';
     const html = answers.vi_name !== undefined ? intake : '<html><body><h1>' + esc(form.title) + '</h1><p>Entered ' + esc(new Date().toLocaleDateString('en-US')) + '</p>' + rows + '</body></html>';
-    return fetch(SB_URL + '/functions/v1/upload-mail', { method: 'POST', headers: HDR, body: JSON.stringify({ action: 'intake', filename: nm + ' - Volunteer Intake Form ' + new Date().toLocaleDateString('en-CA'), html }) })
+    return fetch(SB_URL + '/functions/v1/upload-mail', { method: 'POST', headers: HDR, body: JSON.stringify({ action: 'intake', answers, filename: nm + ' - Volunteer Intake Form ' + new Date().toLocaleDateString('en-CA'), html }) })
       .then(r => r.json()).then(j => !!j.success).catch(() => false);
   }
   // Saves the entry; when a volunteer was chosen, first fills their record's blanks from the form.
