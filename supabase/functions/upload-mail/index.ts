@@ -235,6 +235,8 @@ Deno.serve(async (req) => {
   let billFor = "";
   let depositedBy = "";
   let donationId = 0;
+  let skipEmail = false;
+  let alsoAttach: { filename: string; mimeType: string; base64: string; url: string }[] = [];
   let billArea = "";
   let filename = "";
   let by: string | null = null;
@@ -246,6 +248,10 @@ Deno.serve(async (req) => {
     billFor = String(body.billFor || "").trim().slice(0, 200);
     depositedBy = String(body.depositedBy || "").trim().slice(0, 80);
     donationId = Number(body.donationId) > 0 ? Math.floor(Number(body.donationId)) : 0;
+    // A batch of files goes out as ONE email: the earlier files are uploaded with skipEmail, and the last one carries them all.
+    skipEmail = body.skipEmail === true;
+    alsoAttach = (Array.isArray(body.alsoAttach) ? body.alsoAttach : []).filter((a: any) => a && a.filename && a.base64).slice(0, 40)
+      .map((a: any) => ({ filename: String(a.filename), mimeType: String(a.mimeType || "application/octet-stream"), base64: String(a.base64), url: String(a.url || "") }));
     billArea = String(body.billArea || "").trim().slice(0, 60);
     filename = String(body.filename || "");
     const { mimeType, base64 } = body;
@@ -289,21 +295,22 @@ Deno.serve(async (req) => {
     const isPdf = /^application\/pdf$/i.test(String(mimeType));
     const withCopy = bytes.length <= 8 * 1024 * 1024 && (isImage || isPdf);
     const inline = kind === "mail" && isImage;
-    const attachments = withCopy
-      ? [{ filename: filename, content: base64, content_type: String(mimeType), ...(inline ? { content_id: "mailpreview" } : {}) }]
-      : [];
+    const own = withCopy ? [{ filename: filename, content: base64, content_type: String(mimeType), ...(inline ? { content_id: "mailpreview" } : {}) }] : [];
+    const earlier = alsoAttach.filter((a) => /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/i.test(a.mimeType)).map((a) => ({ filename: a.filename, content: a.base64, content_type: a.mimeType }));
+    const attachments = [...earlier, ...own].slice(0, 41);
+    const batchLinks = alsoAttach.filter((a) => a.url).map((a) => `${a.filename}: ${a.url}`).join("\n");
     const previewHtml = withCopy && inline
       ? `<div style="margin:0 0 24px;border:1px solid #e8e0d5;"><img src="cid:mailpreview" alt="Scan of the mail" style="display:block;width:100%;max-width:528px;height:auto;margin:0 auto;"></div>`
       : "";
-    const copyLine = withCopy && !inline ? " A copy is attached." : "";
-    try {
+    const copyLine = attachments.length > 1 ? ` The ${attachments.length} files are attached (${alsoAttach.length + 1} uploaded together).` : withCopy && !inline ? " A copy is attached." : "";
+    if (!skipEmail) try {
       const r = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
         method: "POST",
         headers: sbHeaders(),
         body: JSON.stringify({
           to: [WYN_EMAIL],
           subject: `New ${label} Uploaded`,
-          body: `New ${label} Uploaded\n\n${what} has been uploaded for your review.${copyLine}\n\nView in Google Drive: ${uploaded.webViewLink}\n\n${whereText(kind, filename)} Folder: https://drive.google.com/drive/folders/${folderId}`,
+          body: `New ${label} Uploaded\n\n${what} has been uploaded for your review.${copyLine}\n\nView in Google Drive: ${uploaded.webViewLink}${batchLinks ? "\n\nAlso uploaded:\n" + batchLinks : ""}\n\n${whereText(kind, filename)} Folder: https://drive.google.com/drive/folders/${folderId}`,
           html: noticeHtml(`New ${label} Uploaded`, `${what} has been uploaded for your review.${copyLine}`, uploaded.webViewLink, previewHtml, whereHtml(kind, filename, `https://drive.google.com/drive/folders/${folderId}`)),
           ...(attachments.length ? { attachments } : {}),
         }),
@@ -317,10 +324,10 @@ Deno.serve(async (req) => {
       tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : kind === "bill" ? "Bill" : "Mail",
       description: `${label} uploaded: ${filename}`,
       volunteer_name: by,
-      detail: { ...(kind === "check" && donationId ? { donation_id: donationId } : {}), ...(kind === "deposit" ? { deposited_by: depositedBy || null } : {}), ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount, bill_for: billFor || null, area: billArea || null } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
+      detail: { ...(skipEmail ? { batched: true } : {}), ...(kind === "check" && donationId ? { donation_id: donationId } : {}), ...(kind === "deposit" ? { deposited_by: depositedBy || null } : {}), ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount, bill_for: billFor || null, area: billArea || null } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed: skipEmail ? null : emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
     });
 
-    return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id, emailed });
+    return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id, emailed, skipped: skipEmail });
   } catch (err: any) {
     const msg = err?.message || String(err);
     await logRow({

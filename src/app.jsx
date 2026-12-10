@@ -19185,6 +19185,7 @@ function MailChecksView() {
     // number same-day uploads so each file has its own name
     var sameDay = (rows || []).filter(function(r) { return r.action === K.ok && String((r.detail && r.detail.filename) || r.description || '').indexOf(mdY + ' - ' + K.fileWord) !== -1; }).length;
     var done = 0, unsent = 0, errors = [];
+    var earlierFiles = []; // already uploaded in this batch; they ride along on the last file's email so Wyn gets ONE email with every attachment
     for (var i = 0; i < files.length; i++) {
       var file = files[i];
       setBusy('Uploading ' + (i + 1) + ' of ' + files.length + '…');
@@ -19195,10 +19196,11 @@ function MailChecksView() {
         var base64 = await readFile(file);
         var res = await fetch(SUPABASE_URL + '/functions/v1/upload-mail', {
           method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H),
-          body: JSON.stringify({ kind: upKind, donationId: donId ? Number(donId) : 0, depositedBy: upKind === 'deposit' ? depositBy : '', filename: filename, mimeType: file.type || 'application/octet-stream', base64: base64 })
+          body: JSON.stringify({ skipEmail: i < files.length - 1, alsoAttach: i === files.length - 1 ? earlierFiles : [], kind: upKind, donationId: donId ? Number(donId) : 0, depositedBy: upKind === 'deposit' ? depositBy : '', filename: filename, mimeType: file.type || 'application/octet-stream', base64: base64 })
         }).then(function(r) { return r.json(); });
         if (!res.success) throw new Error(res.error || 'Upload failed.');
-        done++; if (!res.emailed) unsent++;
+        earlierFiles.push({ filename: filename, mimeType: file.type || 'application/octet-stream', base64: base64, url: res.url });
+        done++; if (!res.emailed && !res.skipped) unsent++;
       } catch (e) { errors.push(file.name + ': ' + (e.message || 'Upload failed.')); }
     }
     setBusy(''); if (!errors.length) { setPanelFiles([]); setDonSel(''); if (upKind === 'check') setDonList(null); if (panelRef.current) panelRef.current.value = ''; }
