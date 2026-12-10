@@ -66,73 +66,30 @@ export async function reimbursementPdf(r: Record<string, any>, receipts: Receipt
   p1.drawRectangle({ x: 0, y: H - 78, width: W, height: 4, color: GOLD });
   if (logo) { const lh = 46, lw = (logo.width / logo.height) * lh; p1.drawImage(logo, { x: (W - lw) / 2, y: H - 60, width: lw, height: lh }); }
   else center(p1, "North Star House", bold, 20, H - 48, rgb(1, 1, 1));
-  center(p1, "North Star House Reimbursement Form", bold, 26, H - 124, TITLE);
-
-  const box = (page: any, x: number, y: number, w: number, h: number) => page.drawRectangle({ x, y, width: w, height: h, color: PEACH, borderColor: INK, borderWidth: 0.9 });
-  // Name / Date
-  p1.drawText("Name:", { x: ML, y: H - 172, size: 13, font: serif, color: INK });
-  box(p1, ML + 46, H - 178, 210, 22);
-  p1.drawText(who.slice(0, 36), { x: ML + 53, y: H - 171, size: 12, font: serif, color: INK });
-  p1.drawText("Date:", { x: ML + 290, y: H - 172, size: 13, font: serif, color: INK });
-  box(p1, ML + 328, H - 178, 140, 22);
-  p1.drawText(usDate(r.date), { x: ML + 335, y: H - 171, size: 12, font: serif, color: INK });
-  p1.drawLine({ start: { x: ML, y: H - 194 }, end: { x: ML + TW, y: H - 194 }, thickness: 0.7, color: rgb(0.55, 0.55, 0.55) });
-  center(p1, "Add together all costs associated with a specific activity or area.", bold, 11, H - 222);
-  center(p1, "Put total amount and attach the itemized receipts.", bold, 11, H - 237);
-
-  // Description / Amount lines
-  let y = H - 276;
-  p1.drawText("Description:", { x: ML, y, size: 10.5, font: serif, color: INK });
-  p1.drawText("Amount:", { x: ML + 372, y, size: 10.5, font: serif, color: INK });
-  y -= 14;
-  const descX = ML, descW = 360, amtX = ML + 372, amtW = 96;
-  const desc = clean(r.description || "");
-  for (let i = 0; i < 6; i++) {
-    const rowTop = y - i * 29;
-    box(p1, descX, rowTop - 24, descW, 22);
-    box(p1, amtX, rowTop - 24, amtW, 22);
-    p1.drawLine({ start: { x: descX, y: rowTop - 27 }, end: { x: descX + descW, y: rowTop - 27 }, thickness: 0.6, color: INK });
-    p1.drawLine({ start: { x: amtX, y: rowTop - 27 }, end: { x: amtX + amtW, y: rowTop - 27 }, thickness: 0.6, color: INK });
-    if (i === 0) {
-      let d = desc; while (d.length > 3 && serif.widthOfTextAtSize(d, 11.5) > descW - 14) d = d.slice(0, -2);
-      if (d !== desc) d = d.trimEnd() + "…";
-      p1.drawText(d, { x: descX + 6, y: rowTop - 18, size: 11.5, font: serif, color: INK });
-      const m = money(r.amount);
-      p1.drawText(m, { x: amtX + amtW - 6 - serif.widthOfTextAtSize(m, 11.5), y: rowTop - 18, size: 11.5, font: serif, color: INK });
-    }
-  }
-  y = y - 6 * 29 - 16;
-  p1.drawText("TOTAL:", { x: ML + 286, y: y - 8, size: 14, font: bold, color: INK });
-  box(p1, amtX, y - 14, amtW, 24);
-  const tot = money(r.amount);
-  p1.drawText(tot, { x: amtX + amtW - 6 - bold.widthOfTextAtSize(tot, 12), y: y - 7, size: 12, font: bold, color: INK });
-  p1.drawLine({ start: { x: amtX, y: y - 17 }, end: { x: amtX + amtW, y: y - 17 }, thickness: 0.6, color: INK });
-  y -= 40;
-  p1.drawText("Signature:", { x: ML, y, size: 12, font: serif, color: INK });
-  p1.drawLine({ start: { x: ML + 58, y: y - 2 }, end: { x: ML + 300, y: y - 2 }, thickness: 0.7, color: INK });
-
-  // Details on file
-  y -= 34;
-  center(p1, "Details on file", bold, 12.5, y, INK);
-  y -= 12;
+  // Details on file: just the reimbursement's facts (page 2 onward holds the receipts)
+  let y = H - 128;
+  center(p1, "Details on file", bold, 18, y, INK);
+  y -= 22;
   const rows: [string, string][] = [
+    ["Date", usDate(r.date)],
     ["Purchased by", who],
     ["Area", clean(r.area)],
     [aboutLabel, clean(r.event_name)],
     ["What was bought", clean(r.description)],
+    ["Amount", money(r.amount)],
     ["Type", clean(r.type)],
     ["Status", clean(r.status)],
     ["Notes", clean(r.notes)],
     ["Receipts", receipts.length ? `${receipts.length} attached (page${receipts.length === 1 ? "" : "s"} 2${receipts.length > 1 ? "+" : ""})` : "None attached yet"],
   ].filter((x) => x[1].trim() !== "") as [string, string][];
-  const lw = 120, size = 10.5, lead = 12.5;
+  const lw = 150, size = 13, lead = 16;
   for (const [label, value] of rows) {
-    const vl = wrap(value, serif, size, TW - lw - 14);
-    const h = Math.max(19, vl.length * lead + 8);
-    p1.drawRectangle({ x: ML, y: y - h, width: lw, height: h, borderColor: rgb(0.7, 0.66, 0.58), borderWidth: 0.6, color: rgb(0.98, 0.965, 0.94) });
-    p1.drawRectangle({ x: ML + lw, y: y - h, width: TW - lw, height: h, borderColor: rgb(0.7, 0.66, 0.58), borderWidth: 0.6 });
-    p1.drawText(label, { x: ML + 7, y: y - 13, size, font: serif, color: GRAY });
-    vl.forEach((t, i) => p1.drawText(t, { x: ML + lw + 7, y: y - 13 - i * lead, size, font: serif, color: INK }));
+    const vl = wrap(value, serif, size, TW - lw - 20);
+    const h = Math.max(34, vl.length * lead + 18);
+    p1.drawRectangle({ x: ML, y: y - h, width: lw, height: h, borderColor: rgb(0.7, 0.66, 0.58), borderWidth: 0.7, color: rgb(0.98, 0.965, 0.94) });
+    p1.drawRectangle({ x: ML + lw, y: y - h, width: TW - lw, height: h, borderColor: rgb(0.7, 0.66, 0.58), borderWidth: 0.7 });
+    p1.drawText(label, { x: ML + 10, y: y - 21, size, font: serif, color: GRAY });
+    vl.forEach((t, i) => p1.drawText(t, { x: ML + lw + 10, y: y - 21 - i * lead, size, font: label === "Amount" ? bold : serif, color: INK }));
     y -= h;
     if (y < 70) break;
   }
