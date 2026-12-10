@@ -1,14 +1,14 @@
-// Re-creates a reimbursement as the paper "North Star House Reimbursement Form" in Google Drive, filled in with the details on file
-// (who bought it, area, project / event, what was bought, amount), with copies of the receipts saved next to it.
+// Re-creates a reimbursement as the paper "North Star House Reimbursement Form" in Google Drive, as a PDF: page 1 is the form filled in
+// (who bought it, area, project / event, what was bought, amount), and each receipt follows on its own page.
 //
-// Where it lands:  Portal Backend > Reimbursements, as ONE combined Google Doc per reimbursement named
-// "#<id> - <date> - <name> - <what was bought>": the filled-in form first, then every receipt photo underneath it (PDF or other
-// non-photo receipts are linked instead). Running it again for the same reimbursement (for example when another receipt is
-// attached later) replaces that Doc.
+// Where it lands:  Portal Backend > Reimbursements, one PDF per reimbursement named "#<id> - <date> - <name> - <what was bought>".
+// Running it again for the same reimbursement (for example when another receipt is attached later) replaces that PDF.
 //
 // POST body: { id: number }   (an "Op Budget" row with needs_reimbursement = true)
 // Called by a database trigger (see migrations_manual/reimbursement_form_drive.sql) whenever a reimbursement is added or its
 // receipts / details change, and can be called by hand.
+
+import { reimbursementPdf, type Receipt, type Fonts } from "./reimbursement-pdf.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -77,22 +77,14 @@ async function findOrCreateFolder(name: string, parentId: string, token: string)
 async function trash(id: string, token: string) {
   await fetch(`${DRIVE}/${id}?supportsAllDrives=true`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
 }
-async function uploadHtmlAsDoc(name: string, html: string, folderId: string, token: string) {
-  const boundary = `nsh-${crypto.randomUUID()}`;
-  const enc = new TextEncoder();
-  const body = new Blob([
-    enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name, parents: [folderId], mimeType: "application/vnd.google-apps.document" })}\r\n`),
-    enc.encode(`--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n`),
-    enc.encode(html),
-    enc.encode(`\r\n--${boundary}--`),
-  ]);
-  const r = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
-    body,
-  });
-  if (!r.ok) throw new Error(`Drive upload failed: ${r.status} ${await r.text()}`);
-  return await r.json() as { id: string; webViewLink: string };
+// Cardo (the Portal's serif), served by the Portal site; the PDF falls back to Times if it cannot be fetched.
+let fontsCache: Fonts | null = null;
+async function loadFonts(): Promise<Fonts> {
+  if (fontsCache) return fontsCache;
+  const get = async (n: string) => { try { const r = await fetch("https://northstarhouse.github.io/Portal/assets/fonts/" + n); return r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined; } catch { return undefined; } };
+  const [regular, bold, italic] = await Promise.all([get("Cardo-Regular.ttf"), get("Cardo-Bold.ttf"), get("Cardo-Italic.ttf")]);
+  if (regular && bold && italic) fontsCache = { regular, bold, italic };
+  return { regular, bold, italic };
 }
 
 // ---------- form ----------
@@ -108,54 +100,6 @@ function receiptUrls(v: unknown): string[] {
   return [s];
 }
 const driveId = (u: string) => (u.match(/\/d\/([a-zA-Z0-9_-]+)/) || u.match(/[?&]id=([a-zA-Z0-9_-]+)/) || [])[1] || "";
-
-type Rcpt = { name: string; url: string; src?: string };
-function formHtml(r: Record<string, any>, receipts: Rcpt[]) {
-  const who = r.purchased_by || r.volunteer_name || "";
-  const SH = "background:#f7e9d9;";
-  const cell = "border:1px solid #333;padding:6px 8px;font-size:12pt;";
-  const aboutLabel = r.area === "Construction" ? "Project" : r.area === "Events" ? "Event" : "Event / project";
-  const blankRow = `<tr><td style="${cell}${SH}">&nbsp;</td><td style="${cell}${SH}">&nbsp;</td></tr>`;
-  const lines = [
-    `<tr><td style="${cell}${SH}">${esc(r.description)}</td><td style="${cell}${SH}text-align:right;">${money(r.amount)}</td></tr>`,
-    ...Array(5).fill(blankRow),
-  ].join("");
-  const detail = (k: string, v: unknown) => (v == null || String(v).trim() === "" ? "" : `<tr><td style="border:1px solid #bbb;padding:5px 8px;width:30%;color:#555;font-size:11pt;">${k}</td><td style="border:1px solid #bbb;padding:5px 8px;font-size:11pt;">${esc(v)}</td></tr>`);
-  const details = [
-    detail("Purchased by", who),
-    detail("Area", r.area),
-    detail(aboutLabel, r.event_name),
-    detail("What was bought", r.description),
-    detail("Type", r.type),
-    detail("Status", r.status),
-    detail("Volunteer email", r.volunteer_email),
-    detail("Volunteer address", r.volunteer_address),
-    detail("Notes", r.notes),
-    detail("Reviewer notes", r.reviewer_notes),
-    detail("Portal record", "#" + r.id),
-  ].join("");
-  const rec = receipts.length
-    ? receipts.map((x, i) => x.src
-        ? `<p style="font-size:11pt;margin:14px 0 4px;">Receipt ${i + 1} of ${receipts.length}</p><p><img src="${x.src}" width="560" alt="Receipt ${i + 1}"></p>`
-        : `<p style="font-size:11pt;margin:14px 0 4px;">Receipt ${i + 1} of ${receipts.length}: <a href="${esc(x.url)}">${esc(x.name)}</a> (open in Drive)</p>`).join("")
-    : `<p style="font-size:11pt;color:#a04545;margin:2px 0;">No receipt attached yet.</p>`;
-  return `<html><body style="font-family:Georgia,serif;">
-<h1 style="text-align:center;color:#8b6f47;font-size:26pt;margin:8px 0 18px;">North Star House Reimbursement Form</h1>
-<table style="width:100%;border-collapse:collapse;margin-bottom:6px;"><tr>
-<td style="font-size:13pt;width:50%;">Name: <span style="${SH}border:1px solid #333;padding:3px 10px;">&nbsp;${esc(who)}&nbsp;&nbsp;</span></td>
-<td style="font-size:13pt;text-align:right;">Date: <span style="${SH}border:1px solid #333;padding:3px 10px;">&nbsp;${esc(usDate(r.date))}&nbsp;&nbsp;</span></td></tr></table>
-<hr>
-<p style="text-align:center;font-size:11pt;"><b>Add together all costs associated with a specific activity or area.<br>Put total amount and attach the itemized receipts.</b></p>
-<table style="width:100%;border-collapse:collapse;margin:14px 0 8px;">
-<tr><td style="font-size:11pt;padding:4px 2px;">Description:</td><td style="font-size:11pt;padding:4px 2px;width:22%;">Amount:</td></tr>
-${lines}</table>
-<p style="text-align:right;font-size:14pt;margin:8px 0 18px;"><b>TOTAL:</b> <span style="${SH}border:1px solid #333;padding:3px 12px;">&nbsp;${money(r.amount)}&nbsp;</span></p>
-<p style="font-size:12pt;">Signature: ______________________________________________</p>
-<p style="text-align:center;font-size:12pt;margin:22px 0 6px;"><b>Details on file</b></p>
-<table style="width:100%;border-collapse:collapse;">${details}</table>
-<p style="font-size:12pt;margin:16px 0 4px;"><b>Receipts</b></p>${rec}
-</body></html>`;
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
@@ -173,72 +117,47 @@ Deno.serve(async (req) => {
     const token = await getDriveAccessToken();
     const reimbursements = await findOrCreateFolder("Reimbursements", PARENT_FOLDER_ID, token);
     const who = safe(String(row.purchased_by || row.volunteer_name || "Unknown"));
-    const docName = `#${itemId} - ${row.date || ""} - ${who} - ${safe(String(row.description || "")).slice(0, 50)}`;
+    const baseName = `#${itemId} - ${row.date || ""} - ${who} - ${safe(String(row.description || "")).slice(0, 50)}`;
 
-    // receipts: photos are embedded in the Doc; anything else is linked
-    const receipts: Rcpt[] = [];
-    const ids: string[] = [];
+    // the receipts, downloaded from Drive, go onto the pages after the form
+    const receipts: Receipt[] = [];
     for (const u of receiptUrls(row.receipt_url)) {
       const fid = driveId(u);
-      if (!fid) { receipts.push({ name: u, url: u }); continue; }
+      if (!fid) { receipts.push({ name: u, url: u, mime: "" }); continue; }
       const metaRes = await fetch(`${DRIVE}/${fid}?supportsAllDrives=true&fields=name,mimeType,size`, { headers: { Authorization: `Bearer ${token}` } });
       const meta = metaRes.ok ? await metaRes.json() : { name: fid, mimeType: "" };
-      const r: Rcpt = { name: meta.name || fid, url: u };
-      if (/^image\/(jpeg|png|gif)$/i.test(meta.mimeType || "") && Number(meta.size || 0) <= 6 * 1024 * 1024) {
+      const rc: Receipt = { name: meta.name || fid, url: u, mime: meta.mimeType || "" };
+      if (/^(image/(jpeg|png)|application/pdf)$/i.test(rc.mime) && Number(meta.size || 0) <= 15 * 1024 * 1024) {
         const dl = await fetch(`${DRIVE}/${fid}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
-        if (dl.ok) {
-          const bytes = new Uint8Array(await dl.arrayBuffer());
-          let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-          r.src = `data:${meta.mimeType};base64,${btoa(bin)}`;
-          ids.push(fid);
-        }
+        if (dl.ok) rc.bytes = new Uint8Array(await dl.arrayBuffer());
       }
-      receipts.push(r);
+      receipts.push(rc);
     }
 
-    // remove the earlier version of this reimbursement's Doc
+    const pdfBytes = await reimbursementPdf(row, receipts, "", await loadFonts());
+
+    // replace this reimbursement's earlier file, if any
     const old = await driveList(`name contains '#${itemId} - ' and mimeType!='application/vnd.google-apps.folder' and '${reimbursements}' in parents and trashed=false`, token);
     for (const f of old) if (f.name.startsWith(`#${itemId} - `)) await trash(f.id, token);
 
-    let doc = await uploadHtmlAsDoc(docName, formHtml(row, receipts), reimbursements, token);
-    // Make sure the photos really came through. If the converter ignored them, retry with temporary link access so Google can fetch them.
-    if (ids.length) {
-      const imgCount = async () => {
-        const ex = await fetch(`${DRIVE}/${doc.id}/export?mimeType=${encodeURIComponent("text/html")}`, { headers: { Authorization: `Bearer ${token}` } });
-        return ex.ok ? ((await ex.text()).match(/<img /g) || []).length : -1;
-      };
-      const got = await imgCount();
-      if (got >= 0 && got < ids.length) {
-        const perm: { id: string; pid: string }[] = [];
-        try {
-          for (const fid of ids) {
-            const pr = await fetch(`${DRIVE}/${fid}/permissions?supportsAllDrives=true`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ type: "anyone", role: "reader" }) });
-            if (pr.ok) perm.push({ id: fid, pid: (await pr.json()).id });
-          }
-          let k = 0;
-          const linked = receipts.map((x) => (x.src ? { ...x, src: `https://drive.google.com/uc?export=view&id=${ids[k++]}` } : x));
-          await trash(doc.id, token);
-          doc = await uploadHtmlAsDoc(docName, formHtml(row, linked), reimbursements, token);
-        } finally {
-          for (const x of perm) await fetch(`${DRIVE}/${x.id}/permissions/${x.pid}?supportsAllDrives=true`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-        }
-      }
-    }
+    const boundary = `nsh-${crypto.randomUUID()}`;
+    const enc = new TextEncoder();
+    const up = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+      body: new Blob([enc.encode(`--${boundary}
+Content-Type: application/json; charset=UTF-8
 
-    // Keep it as a PDF: export the finished Doc, save the PDF in the same folder, and remove the Doc.
-    const pdfRes = await fetch(`${DRIVE}/${doc.id}/export?mimeType=application/pdf`, { headers: { Authorization: `Bearer ${token}` } });
-    if (pdfRes.ok) {
-      const pdfBytes = new Uint8Array(await pdfRes.arrayBuffer());
-      const boundary = `nsh-${crypto.randomUUID()}`;
-      const enc = new TextEncoder();
-      const up = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
-        body: new Blob([enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: docName + ".pdf", parents: [reimbursements] })}\r\n`), enc.encode(`--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`), pdfBytes, enc.encode(`\r\n--${boundary}--`)]),
-      });
-      if (up.ok) { const f = await up.json(); await trash(doc.id, token); doc = { id: f.id, webViewLink: f.webViewLink }; }
-    }
-    return json({ success: true, url: doc.webViewLink, folder: `https://drive.google.com/drive/folders/${reimbursements}`, receipts: receipts.length, embedded: ids.length });
+${JSON.stringify({ name: baseName + ".pdf", parents: [reimbursements] })}
+`), enc.encode(`--${boundary}
+Content-Type: application/pdf
+
+`), pdfBytes, enc.encode(`
+--${boundary}--`)]),
+    });
+    if (!up.ok) throw new Error(`Drive upload failed: ${up.status} ${await up.text()}`);
+    const doc = await up.json();
+    return json({ success: true, url: doc.webViewLink, folder: `https://drive.google.com/drive/folders/${reimbursements}`, receipts: receipts.length, placed: receipts.filter((x) => x.bytes).length });
   } catch (err: any) {
     return json({ success: false, error: err.message || String(err) }, 500);
   }
