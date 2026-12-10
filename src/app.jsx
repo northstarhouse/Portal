@@ -14794,7 +14794,7 @@ function FinancialsView({ navigate }) {
       needs_reimbursement: true,
       volunteer_name: addReimForm.volunteer_name || null
     };
-    if (addReimForm.area === 'Events') payload.event_name = addReimForm.event_name || null;
+    if (addReimForm.area === 'Events' || addReimForm.area === 'Construction') payload.event_name = addReimForm.event_name || null;
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget'), {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -15039,7 +15039,7 @@ function FinancialsView({ navigate }) {
           <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 10 }}>Add New Reimbursement</div>
           <form onSubmit={addReimbursement} style={{ padding: '14px 18px', borderBottom: '0.5px solid #f0ece6', background: '#fdfcfb', display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <select required value={addReimForm.area} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { area: e.target.value }); }); }} style={{ padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff' }}>
+              <select required value={addReimForm.area} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { area: e.target.value, event_name: '', event_other: false }); }); }} style={{ padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff' }}>
                 {OPERATIONAL_AREAS.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
               </select>
               <select value={addReimForm.type} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { type: e.target.value }); }); }} style={{ padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff' }}>
@@ -15047,12 +15047,21 @@ function FinancialsView({ navigate }) {
                 <option>In-Kind</option>
               </select>
             </div>
-            {addReimForm.area === 'Events' && (
-              <div>
-                <input list="reim-event-name-options" value={addReimForm.event_name} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { event_name: e.target.value }); }); }} style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, boxSizing: 'border-box' }} placeholder="Which event was this for…" />
-                <datalist id="reim-event-name-options">{eventNameOptions.map(function(n) { return <option key={n} value={n} />; })}</datalist>
-              </div>
-            )}
+            {(addReimForm.area === 'Events' || addReimForm.area === 'Construction') && (function() {
+              var isEv = addReimForm.area === 'Events';
+              var opts = isEv ? eventNameOptions : CONSTRUCTION_PROJECTS;
+              var cur = addReimForm.event_name || '';
+              var sel = addReimForm.event_other ? 'Other' : (opts.indexOf(cur) !== -1 ? cur : '');
+              var box = { width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box' };
+              return <div>
+                <select required value={sel} onChange={function(e) { var v = e.target.value; setAddReimForm(function(f) { return Object.assign({}, f, { event_name: v === 'Other' ? '' : v, event_other: v === 'Other' }); }); }} style={box}>
+                  <option value="">{isEv ? 'Choose an event…' : 'Choose a project…'}</option>
+                  {opts.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
+                  <option value="Other">Other</option>
+                </select>
+                {sel === 'Other' && <input required value={cur} onChange={function(e) { var v = e.target.value; setAddReimForm(function(f) { return Object.assign({}, f, { event_name: v }); }); }} placeholder={isEv ? 'Which event?' : 'Which project?'} style={Object.assign({}, box, { marginTop: 6 })} />}
+              </div>;
+            })()}
             <input required value={addReimForm.description} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { description: e.target.value }); }); }} placeholder="Description" style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, boxSizing: 'border-box' }} />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <input required type="number" step="0.01" min="0" value={addReimForm.amount} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { amount: e.target.value }); }); }} placeholder="Amount" style={{ padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13 }} />
