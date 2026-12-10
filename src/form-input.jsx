@@ -4,6 +4,8 @@
 // exact answers allowed); the paste icon reads the AI's reply and fills the fields in one go.
 const SB_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', SB_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
 const HDR = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+// Only the forms that arrive on paper / in person are offered here.
+const IN_PERSON = ['Volunteer Intake Form', 'Gift Acceptance Form', 'Commemorative Brick Order'];
 const gold = '#886c44';
 const CHOICE = { single_choice: 1, multiple_choice: 1, yes_no: 1, rating: 1 };
 
@@ -117,7 +119,7 @@ export function FormInputView({ navigate }) {
 
   React.useEffect(() => {
     fetch(SB_URL + '/rest/v1/nsh_forms?select=id,title,category,fields&order=title.asc', { headers: HDR })
-      .then(r => r.json()).then(d => setForms(Array.isArray(d) ? d : [])).catch(() => setForms([]));
+      .then(r => r.json()).then(d => setForms(Array.isArray(d) ? d.filter(f => IN_PERSON.indexOf(f.title) !== -1) : [])).catch(() => setForms([]));
   }, []);
   const form = (forms || []).find(f => f.id === formId) || null;
   const qs = inputs(form);
