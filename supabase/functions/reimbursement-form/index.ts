@@ -197,7 +197,7 @@ Deno.serve(async (req) => {
     }
 
     // remove the earlier version of this reimbursement's Doc
-    const old = await driveList(`name contains '#${itemId} - ' and mimeType='application/vnd.google-apps.document' and '${reimbursements}' in parents and trashed=false`, token);
+    const old = await driveList(`name contains '#${itemId} - ' and mimeType!='application/vnd.google-apps.folder' and '${reimbursements}' in parents and trashed=false`, token);
     for (const f of old) if (f.name.startsWith(`#${itemId} - `)) await trash(f.id, token);
 
     let doc = await uploadHtmlAsDoc(docName, formHtml(row, receipts), reimbursements, token);
@@ -225,6 +225,19 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Keep it as a PDF: export the finished Doc, save the PDF in the same folder, and remove the Doc.
+    const pdfRes = await fetch(`${DRIVE}/${doc.id}/export?mimeType=application/pdf`, { headers: { Authorization: `Bearer ${token}` } });
+    if (pdfRes.ok) {
+      const pdfBytes = new Uint8Array(await pdfRes.arrayBuffer());
+      const boundary = `nsh-${crypto.randomUUID()}`;
+      const enc = new TextEncoder();
+      const up = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+        body: new Blob([enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: docName + ".pdf", parents: [reimbursements] })}\r\n`), enc.encode(`--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`), pdfBytes, enc.encode(`\r\n--${boundary}--`)]),
+      });
+      if (up.ok) { const f = await up.json(); await trash(doc.id, token); doc = { id: f.id, webViewLink: f.webViewLink }; }
+    }
     return json({ success: true, url: doc.webViewLink, folder: `https://drive.google.com/drive/folders/${reimbursements}`, receipts: receipts.length, embedded: ids.length });
   } catch (err: any) {
     return json({ success: false, error: err.message || String(err) }, 500);

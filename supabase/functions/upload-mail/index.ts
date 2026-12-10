@@ -262,8 +262,16 @@ Deno.serve(async (req) => {
       const t = await getDriveAccessToken();
       const fid = await resolveIntakeFolder(t);
       const up = await driveUploadFile(filename, new TextEncoder().encode(String(body.html)), "text/html", fid, t, true);
-      await logRow({ action: "intake_form_filed", tag: "Volunteer", description: `Volunteer intake form filed in Drive: ${filename}`, volunteer_name: await signedInName(req.headers.get("x-app-token") || ""), detail: { url: up.webViewLink, file_id: up.id, folder_url: `https://drive.google.com/drive/folders/${fid}`, filename } });
-      return json({ success: true, url: up.webViewLink, folder: `https://drive.google.com/drive/folders/${fid}` });
+      // Keep it as a PDF: export the Doc, file the PDF beside it, remove the Doc.
+      let finalUp = up;
+      const pdfRes = await fetch(`https://www.googleapis.com/drive/v3/files/${up.id}/export?mimeType=application/pdf`, { headers: { Authorization: `Bearer ${t}` } });
+      if (pdfRes.ok) {
+        const pdf = await driveUploadFile(filename + ".pdf", new Uint8Array(await pdfRes.arrayBuffer()), "application/pdf", fid, t);
+        await fetch(`https://www.googleapis.com/drive/v3/files/${up.id}?supportsAllDrives=true`, { method: "PATCH", headers: { Authorization: `Bearer ${t}`, "Content-Type": "application/json" }, body: JSON.stringify({ trashed: true }) });
+        finalUp = pdf;
+      }
+      await logRow({ action: "intake_form_filed", tag: "Volunteer", description: `Volunteer intake form filed in Drive: ${filename}`, volunteer_name: await signedInName(req.headers.get("x-app-token") || ""), detail: { url: finalUp.webViewLink, file_id: finalUp.id, folder_url: `https://drive.google.com/drive/folders/${fid}`, filename } });
+      return json({ success: true, url: finalUp.webViewLink, folder: `https://drive.google.com/drive/folders/${fid}` });
     }
     if (body.action === "setup") {
       const t = await getDriveAccessToken();
