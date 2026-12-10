@@ -266,9 +266,9 @@ export function FormInputView({ navigate }) {
             <button type="button" onClick={() => setDupe(null)} style={{ background: 'none', border: 'none', fontSize: 12, color: '#999', cursor: 'pointer' }}>Cancel</button>
           </div>
         </div>}
-        {form && <div style={{ marginTop: 6 }}>
+        {form && <div style={{ marginTop: 6, position: 'sticky', bottom: 0, background: '#fff', padding: '10px 0', borderTop: '0.5px solid #eee', zIndex: 5 }}>
           {msg &&<div style={{ fontSize: 12, marginBottom: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
-          <button onClick={save} disabled={busy || !!dupe} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Saving…' : 'Save form'}</button>
+          <button onClick={save} disabled={busy || !!dupe} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Saving…' : 'Submit form'}</button>
         </div>}
         {!form && forms !== null && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>Choose the form you are entering. Saved forms show up in Form Responses like any other submission.</div>}
       </div>
