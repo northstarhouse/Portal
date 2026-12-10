@@ -108,7 +108,11 @@ async function sendMail(to: string, subject: string, text: string, html: string)
   return res.ok
 }
 
-type Tour = { id: string; visitor_name: string; visitor_email: string; date: string; start_time: string; guide_name?: string | null; confirm_token?: string | null }
+type Tour = { id: string; visitor_name: string; visitor_email: string; date: string; start_time: string; guide_name?: string | null; confirm_token?: string | null; category?: string | null }
+
+// Women's History Month tours are named in full ("Women's History Month - Venue Tour"); every other tour keeps the usual wording.
+const isWhmTour = (category?: string | null) => /women'?s history month/i.test(String(category || ''))
+const tourNoun = (category?: string | null) => (isWhmTour(category) ? String(category) : 'estate tour')
 
 // Who leads a tour: a guide assigned to that slot in the Portal wins;
 // otherwise Jen leads every Monday, Tuesday and Thursday tour. "" = no one to
@@ -149,13 +153,13 @@ async function run24h(only?: string, testTo?: string): Promise<number> {
     const guide = tourGuideFor(t.date, t.guide_name)
     const ok = await sendMail(
       t.visitor_email,
-      `Reminder: your North Star House tour is tomorrow — ${when}`,
-      `Hi ${t.visitor_name},\n\nJust a reminder — your estate tour is tomorrow.\n\nTour Date & Time: ${when}\n${guide ? `Your tour guide: ${guide}\n` : ''}${guideTextLine(guide)}Address: ${TOUR_ADDRESS}\n\n${t.confirm_token ? `Please confirm your tour: ${WEBSITE_URL}/api/tours/confirm?t=${t.confirm_token}\n\n` : ''}${TOUR_DIRECTIONS_TEXT}\n\nSee you then!\nNorth Star House`,
+      `Reminder: your ${isWhmTour(t.category) ? t.category : 'North Star House tour'} is tomorrow — ${when}`,
+      `Hi ${t.visitor_name},\n\nJust a reminder — your ${tourNoun(t.category)} is tomorrow.\n\nTour Date & Time: ${when}\n${guide ? `Your tour guide: ${guide}\n` : ''}${guideTextLine(guide)}Address: ${TOUR_ADDRESS}\n\n${t.confirm_token ? `Please confirm your tour: ${WEBSITE_URL}/api/tours/confirm?t=${t.confirm_token}\n\n` : ''}${TOUR_DIRECTIONS_TEXT}\n\nSee you then!\nNorth Star House`,
       buildBrandedEmailHtml({
         headline: 'Your Tour is Tomorrow',
         ...(t.confirm_token ? { buttonText: 'Confirm My Tour', buttonUrl: `${WEBSITE_URL}/api/tours/confirm?t=${t.confirm_token}` } : {}),
         subtext:
-          `Hi ${esc(t.visitor_name)}, just a reminder — your estate tour is tomorrow:<br><br>` +
+          `Hi ${esc(t.visitor_name)}, just a reminder — your ${esc(tourNoun(t.category))} is tomorrow:<br><br>` +
           `Tour Date &amp; Time: <strong>${esc(when)}</strong><br>` +
           (guide ? `Your tour guide: <strong>${esc(guide)}</strong><br>` : '') +
           guideTextLineHtml(guide) +
@@ -184,12 +188,12 @@ async function run1h(only?: string): Promise<number> {
     const guide = tourGuideFor(t.date, t.guide_name)
     const ok = await sendMail(
       t.visitor_email,
-      `Your North Star House tour is in about an hour`,
-      `Hi ${t.visitor_name},\n\nYour estate tour is coming up shortly.\n\nTour Date & Time: ${when}\n${guide ? `Your tour guide: ${guide}\n` : ''}${guideTextLine(guide)}Address: ${TOUR_ADDRESS}\n\n${TOUR_DIRECTIONS_TEXT}\n\nSee you soon!\nNorth Star House`,
+      `Your ${isWhmTour(t.category) ? t.category : 'North Star House tour'} is in about an hour`,
+      `Hi ${t.visitor_name},\n\nYour ${tourNoun(t.category)} is coming up shortly.\n\nTour Date & Time: ${when}\n${guide ? `Your tour guide: ${guide}\n` : ''}${guideTextLine(guide)}Address: ${TOUR_ADDRESS}\n\n${TOUR_DIRECTIONS_TEXT}\n\nSee you soon!\nNorth Star House`,
       buildBrandedEmailHtml({
         headline: 'See You Soon!',
         subtext:
-          `Hi ${esc(t.visitor_name)}, your estate tour is coming up shortly:<br><br>` +
+          `Hi ${esc(t.visitor_name)}, your ${esc(tourNoun(t.category))} is coming up shortly:<br><br>` +
           `Tour Date &amp; Time: <strong>${esc(when)}</strong><br>` +
           (guide ? `Your tour guide: <strong>${esc(guide)}</strong><br>` : '') +
           guideTextLineHtml(guide) +

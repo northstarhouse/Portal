@@ -131,6 +131,13 @@ const WEDDING_FORM_ID = "1eea2137-f94d-414b-a977-4ed622214580";
 const EVENT_TYPE_FIELD_ID = "0uj9rtfk";
 
 // Guide colors on the calendar: Derek yellow ("Banana"), Jen blue ("Peacock"). Other guides keep the calendar default.
+// Calendar event title. Women's History Month tours carry their full name ("Women's History Month - Venue Tour").
+function tourCalendarTitle(category?: string | null): string {
+  if (category === "Wedding second walk-through") return "Wedding Walk Through";
+  if (/women'?s history month/i.test(String(category || ""))) return String(category);
+  return "Estate Tour";
+}
+
 function guideColor(guide: string | null): string | null {
   const g = String(guide || "").trim();
   if (/^derek\b/i.test(g)) return "5";
@@ -196,7 +203,7 @@ Deno.serve(async (req) => {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          summary: `${(tour as { category?: string | null }).category === "Wedding second walk-through" ? "Wedding Walk Through" : "Estate Tour"} with ${tour.visitor_name || "a Visitor"}`,
+          summary: `${tourCalendarTitle((tour as { category?: string | null }).category)} with ${tour.visitor_name || "a Visitor"}`,
           description: contactLines || undefined,
           start: { dateTime: startDateTime, timeZone: TIME_ZONE },
           end: { dateTime: endDateTime, timeZone: TIME_ZONE },
