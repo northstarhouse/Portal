@@ -19093,6 +19093,7 @@ function AddToCalendarView() {
 var MAIL_KINDS = {
   mail: { label: 'Mail', ok: 'mail_uploaded', bad: 'mail_upload_failed', fileWord: 'Mail' },
   check: { label: 'Checks', ok: 'check_uploaded', bad: 'check_upload_failed', fileWord: 'Check' },
+  deposit: { label: 'Bank deposits', ok: 'deposit_uploaded', bad: 'deposit_upload_failed', fileWord: 'Bank Deposit' },
 };
 function MailChecksView() {
   var [kind, setKind] = useState('mail');
@@ -19104,7 +19105,7 @@ function MailChecksView() {
   var K = MAIL_KINDS[kind];
 
   function load() {
-    var actions = [MAIL_KINDS.mail.ok, MAIL_KINDS.mail.bad, MAIL_KINDS.check.ok, MAIL_KINDS.check.bad].join(',');
+    var actions = [MAIL_KINDS.mail.ok, MAIL_KINDS.mail.bad, MAIL_KINDS.check.ok, MAIL_KINDS.check.bad, MAIL_KINDS.deposit.ok, MAIL_KINDS.deposit.bad].join(',');
     fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,action,description,created_at,detail,volunteer_name&action=in.(' + actions + ')&order=created_at.desc&limit=500', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setRows(Array.isArray(d) ? d : []); }).catch(function() { setRows([]); });
   }
@@ -19156,9 +19157,11 @@ function MailChecksView() {
   var shown = rows || [];
   // Drive folders. The Mail folder's exact link is recorded with each new upload; until then its parent shared folder is opened.
   var mailFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.mail.ok && r.detail && r.detail.folder_url; }) || {}).detail;
+  var depositFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.deposit.ok && r.detail && r.detail.folder_url; }) || {}).detail;
   var folders = [
     ['Mail folder', mailFolder ? mailFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
     ['Checks folder', 'https://drive.google.com/drive/folders/1H_XL4zTyR8la-QB5pty8pRiGzXJ9lvNT'],
+    ['Bank deposits folder', depositFolder ? depositFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
   ];
   var when = function(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
   var pill = function(text, bg, color) { return <span style={{ fontSize: 10, fontWeight: 700, background: bg, color: color, borderRadius: 10, padding: '2px 8px', whiteSpace: 'nowrap' }}>{text}</span>; };
@@ -19166,9 +19169,9 @@ function MailChecksView() {
     <div style={{ maxWidth: 760 }}>
       <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '16px 18px', marginBottom: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          {['mail', 'check'].map(function(k) {
+          {['mail', 'check', 'deposit'].map(function(k) {
             return <button key={k} type="button" disabled={!!busy} onClick={function() { pendingKind.current = k; if (inputRef.current) inputRef.current.click(); }}
-              style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{k === 'mail' ? 'Upload mail' : 'Upload checks'}</button>;
+              style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{k === 'mail' ? 'Upload mail' : k === 'check' ? 'Upload checks' : 'Upload bank deposit'}</button>;
           })}
           {folders.map(function(fl) {
             return <a key={fl[0]} href={fl[1]} target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>{fl[0]} ↗</a>;
@@ -19184,8 +19187,9 @@ function MailChecksView() {
           {shown.map(function(r, i) {
             var d = r.detail || {};
             var isCheck = r.action === MAIL_KINDS.check.ok || r.action === MAIL_KINDS.check.bad;
-            var failed = r.action === MAIL_KINDS.mail.bad || r.action === MAIL_KINDS.check.bad;
-            var name = d.filename || String(r.description || '').replace(/^(New )?(Mail|Check) (upload FAILED|uploaded): /i, '');
+            var isDeposit = r.action === MAIL_KINDS.deposit.ok || r.action === MAIL_KINDS.deposit.bad;
+            var failed = r.action === MAIL_KINDS.mail.bad || r.action === MAIL_KINDS.check.bad || r.action === MAIL_KINDS.deposit.bad;
+            var name = d.filename || String(r.description || '').replace(/^(New )?(Mail|Check|Bank deposit) (upload FAILED|uploaded): /i, '');
             var who = d.by || r.volunteer_name || '';
             var status = failed ? pill('Upload failed', '#fdecea', '#a04545')
               : d.emailed === true ? pill('Sent to Wyn', '#e8f5e9', '#2e7d32')
@@ -19193,7 +19197,7 @@ function MailChecksView() {
               : null; // older uploads did not record the email
             return <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '11px 16px', borderTop: i ? '1px solid #f2ece2' : 'none' }}>
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420', wordBreak: 'break-word' }}><span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: isCheck ? '#2e6f8e' : gold, borderRadius: 4, padding: '1px 6px', marginRight: 8, verticalAlign: 1 }}>{isCheck ? 'Check' : 'Mail'}</span>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2a2420' }}>{name} ↗</a> : name}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420', wordBreak: 'break-word' }}><span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: isCheck ? '#2e6f8e' : isDeposit ? '#5a7a4a' : gold, borderRadius: 4, padding: '1px 6px', marginRight: 8, verticalAlign: 1 }}>{isCheck ? 'Check' : isDeposit ? 'Deposit' : 'Mail'}</span>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2a2420' }}>{name} ↗</a> : name}</div>
                 <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>{when(r.created_at)}{who ? ' · ' + who : ''}</div>
                 {failed && d.error && <div style={{ fontSize: 11, color: '#a04545', marginTop: 2 }}>{d.error}</div>}
                 {!failed && d.email_error && <div style={{ fontSize: 11, color: '#a15c00', marginTop: 2 }}>{d.email_error}</div>}

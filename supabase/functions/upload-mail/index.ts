@@ -3,8 +3,9 @@
 // (acknowledgment_settings.output_folder_id), using the same service account
 // already configured for the Donor Acknowledgment system.
 //
-// POST body: { filename: string, mimeType: string, base64: string, kind?: "mail" | "check" }
-// kind "check" files the scan in the shared Checks folder instead. Either way Wyn is emailed a link (copy to media@),
+// POST body: { filename: string, mimeType: string, base64: string, kind?: "mail" | "check" | "deposit" }
+// kind "check" files the scan in the shared Checks folder instead; kind "deposit" files a bank deposit slip/receipt in a
+// "Bank Deposits" folder (created on first use, next to the Mail folder). Either way Wyn is emailed a link (copy to media@),
 // and the upload is written to the Activity Log with its Drive link, who uploaded it and whether the email went out;
 // failed uploads are logged too. Tools > Mail & Checks lists them.
 
@@ -97,6 +98,7 @@ async function getDriveAccessToken(): Promise<string> {
 // Warm cache: survives across invocations of the same function instance, so a
 // batch of mail uploads back-to-back only resolves the "Mail" folder once.
 let warmMailFolderId: string | null = null;
+let warmDepositFolderId: string | null = null;
 
 async function driveFindOrCreateFolder(name: string, parentId: string, token: string) {
   const escaped = name.replace(/'/g, "\\'");
@@ -121,6 +123,12 @@ async function resolveMailFolder(token: string) {
   if (warmMailFolderId) return warmMailFolderId;
   warmMailFolderId = await driveFindOrCreateFolder("Mail", MAIL_PARENT_FOLDER_ID, token);
   return warmMailFolderId;
+}
+
+async function resolveDepositFolder(token: string) {
+  if (warmDepositFolderId) return warmDepositFolderId;
+  warmDepositFolderId = await driveFindOrCreateFolder("Bank Deposits", MAIL_PARENT_FOLDER_ID, token);
+  return warmDepositFolderId;
 }
 
 async function driveUploadFile(filename: string, bytes: Uint8Array, mimeType: string, folderId: string, token: string) {
@@ -163,7 +171,7 @@ const LOGO_URL = "https://northstarhouse.github.io/venue/assets/logo.png";
 
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 // Where the file lives in Drive, in words and with a link to the folder.
-const driveFolderName = (kind: string) => (kind === "check" ? "Checks/Website Payments" : "Mail");
+const driveFolderName = (kind: string) => (kind === "check" ? "Checks/Website Payments" : kind === "deposit" ? "Bank Deposits" : "Mail");
 const drivePath = (kind: string) => `Administrative > Portal Backend - Checks, Receipts & Mail > ${driveFolderName(kind)}`;
 const whereText = (kind: string, filename: string) => `Saved as "${filename}" in Google Drive: ${drivePath(kind)}.`;
 const whereHtml = (kind: string, filename: string, folderUrl: string) =>
@@ -198,12 +206,12 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
   if (req.method !== "POST") return json({ error: "Unsupported method" }, 405);
 
-  let kind: "mail" | "check" = "mail";
+  let kind: "mail" | "check" | "deposit" = "mail";
   let filename = "";
   let by: string | null = null;
   try {
     const body = await req.json();
-    kind = body.kind === "check" ? "check" : "mail";
+    kind = body.kind === "check" ? "check" : body.kind === "deposit" ? "deposit" : "mail";
     filename = String(body.filename || "");
     const { mimeType, base64 } = body;
     by = await signedInName(req.headers.get("x-app-token") || "");
@@ -211,11 +219,12 @@ Deno.serve(async (req) => {
 
     const bytes = base64ToBytes(base64);
     const token = await getDriveAccessToken();
-    const folderId = kind === "check" ? CHECKS_FOLDER_ID : await resolveMailFolder(token);
+    const folderId = kind === "check" ? CHECKS_FOLDER_ID : kind === "deposit" ? await resolveDepositFolder(token) : await resolveMailFolder(token);
     const uploaded = await driveUploadFile(filename, bytes, mimeType, folderId, token);
 
     // Tell Wyn (copy to media@ is added by send-email).
-    const label = kind === "check" ? "Check" : "Mail";
+    const label = kind === "check" ? "Check" : kind === "deposit" ? "Bank Deposit" : "Mail";
+    const what = kind === "check" ? "A new check" : kind === "deposit" ? "A new bank deposit" : "New mail";
     let emailed = false, emailError: string | null = null;
     // The scan goes with the email. Mail images appear inline in the message; check scans (and PDFs) are attached as a file.
     // Anything large or of another type stays a Drive link only.
@@ -237,8 +246,8 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           to: [WYN_EMAIL],
           subject: `New ${label} Uploaded`,
-          body: `New ${label} Uploaded\n\n${kind === "check" ? "A new check" : "New mail"} has been uploaded for your review.${copyLine}\n\nView in Google Drive: ${uploaded.webViewLink}\n\n${whereText(kind, filename)} Folder: https://drive.google.com/drive/folders/${folderId}`,
-          html: noticeHtml(`New ${label} Uploaded`, `${kind === "check" ? "A new check has" : "New mail has"} been uploaded for your review.${copyLine}`, uploaded.webViewLink, previewHtml, whereHtml(kind, filename, `https://drive.google.com/drive/folders/${folderId}`)),
+          body: `New ${label} Uploaded\n\n${what} has been uploaded for your review.${copyLine}\n\nView in Google Drive: ${uploaded.webViewLink}\n\n${whereText(kind, filename)} Folder: https://drive.google.com/drive/folders/${folderId}`,
+          html: noticeHtml(`New ${label} Uploaded`, `${what} has been uploaded for your review.${copyLine}`, uploaded.webViewLink, previewHtml, whereHtml(kind, filename, `https://drive.google.com/drive/folders/${folderId}`)),
           ...(attachments.length ? { attachments } : {}),
         }),
       });
@@ -247,8 +256,8 @@ Deno.serve(async (req) => {
     } catch (e) { emailError = (e as Error).message; }
 
     await logRow({
-      action: kind === "check" ? "check_uploaded" : "mail_uploaded",
-      tag: kind === "check" ? "Check" : "Mail",
+      action: kind === "check" ? "check_uploaded" : kind === "deposit" ? "deposit_uploaded" : "mail_uploaded",
+      tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : "Mail",
       description: `${label} uploaded: ${filename}`,
       volunteer_name: by,
       detail: { url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
@@ -258,9 +267,9 @@ Deno.serve(async (req) => {
   } catch (err: any) {
     const msg = err?.message || String(err);
     await logRow({
-      action: kind === "check" ? "check_upload_failed" : "mail_upload_failed",
-      tag: kind === "check" ? "Check" : "Mail",
-      description: `${kind === "check" ? "Check" : "Mail"} upload FAILED: ${filename || "(no file)"}`,
+      action: kind === "check" ? "check_upload_failed" : kind === "deposit" ? "deposit_upload_failed" : "mail_upload_failed",
+      tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : "Mail",
+      description: `${kind === "check" ? "Check" : kind === "deposit" ? "Bank Deposit" : "Mail"} upload FAILED: ${filename || "(no file)"}`,
       volunteer_name: by,
       detail: { filename, by, error: msg.slice(0, 300) },
     });
