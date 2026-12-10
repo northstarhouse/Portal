@@ -1,0 +1,152 @@
+// Gift Inquiries (Admin): a record of every offer of furnishings, art or collected pieces. Forms filled in on the website
+// (the "Gift Acceptance Form") are added here automatically by a database trigger; a paper or phone offer is typed in by hand.
+// Each record carries a status through review (New, Acknowledged, Under review, Accepted, Declined, Received) and decision notes.
+const SB_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', SB_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
+const HDR = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+const gold = '#886c44';
+const STATUSES = ['New', 'Acknowledged', 'Under review', 'Accepted', 'Declined', 'Received'];
+const STATUS_COLOR = { New: ['#e8f0fb', '#1d4ed8'], Acknowledged: ['#f3efe6', '#886c44'], 'Under review': ['#fff3e0', '#a15c00'], Accepted: ['#e8f5e9', '#2e7d32'], Declined: ['#fdecea', '#a04545'], Received: ['#e3f6ec', '#15803d'] };
+const todayStr = () => new Date().toLocaleDateString('en-CA');
+const fmtDay = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const EMPTY = { donor_name: '', contact_info: '', date_of_offer: todayStr(), items_offered: '', provenance: '', preferred_timeline: '', special_considerations: '', public_ack: '', unused_pref: '', additional_notes: '' };
+const FIELDS = [
+  ['donor_name', 'Donor name', 'text', true],
+  ['contact_info', 'Contact info (phone / email / address)', 'text', true],
+  ['date_of_offer', 'Date of offer', 'date'],
+  ['items_offered', 'Item(s) being offered', 'area', true],
+  ['provenance', 'Known history or provenance (origin, prior owners, connection to North Star House)', 'area'],
+  ['preferred_timeline', 'Preferred timeline for response or transfer', 'text'],
+  ['special_considerations', 'Special considerations or wishes (display preferences, acknowledgments, etc.)', 'area'],
+  ['public_ack', 'Permission to acknowledge the gift publicly?', 'choice', false, ['Yes', 'No']],
+  ['unused_pref', 'If the item is later unused, donor would prefer it be', 'choice', false, ['Returned to you', 'Donated or sold at our discretion']],
+  ['additional_notes', 'Any additional notes', 'area'],
+];
+
+export function GiftInquiriesView({ navigate }) {
+  const [rows, setRows] = React.useState(null);
+  const [missing, setMissing] = React.useState(false);
+  const [filter, setFilter] = React.useState('All');
+  const [adding, setAdding] = React.useState(false);
+  const [form, setForm] = React.useState(EMPTY);
+  const [openId, setOpenId] = React.useState(null);
+  const [edit, setEdit] = React.useState(null); // { id, ...fields } while editing a record's details
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState(null);
+
+  const load = React.useCallback(() => {
+    fetch(SB_URL + '/rest/v1/gift_inquiries?select=*&order=created_at.desc&limit=1000', { headers: HDR })
+      .then(r => r.json()).then(d => { if (Array.isArray(d)) { setRows(d); setMissing(false); } else { setRows([]); setMissing(true); } })
+      .catch(() => { setRows([]); setMissing(true); });
+  }, []);
+  React.useEffect(() => { load(); const iv = setInterval(load, 120000); return () => clearInterval(iv); }, [load]);
+
+  const myName = () => { try { return localStorage.getItem('nsh-app-email') || ''; } catch (e) { return ''; } };
+  function save() {
+    if (!form.donor_name.trim() || !form.items_offered.trim()) { setMsg({ bad: true, text: 'Add the donor name and what is being offered.' }); return; }
+    setBusy(true); setMsg(null);
+    const body = {}; FIELDS.forEach(f => { const v = String(form[f[0]] || '').trim(); body[f[0]] = v || null; });
+    body.source = 'manual'; body.entered_by = myName() || null;
+    fetch(SB_URL + '/rest/v1/gift_inquiries', { method: 'POST', headers: { ...HDR, Prefer: 'return=representation' }, body: JSON.stringify(body) })
+      .then(r => r.json()).then(d => {
+        setBusy(false);
+        if (!Array.isArray(d)) { setMsg({ bad: true, text: 'Could not save: ' + ((d && d.message) || 'try again') }); return; }
+        setRows(p => d.concat(p || [])); setForm({ ...EMPTY, date_of_offer: todayStr() }); setAdding(false); setMsg({ text: 'Saved.' });
+      }).catch(() => { setBusy(false); setMsg({ bad: true, text: 'Could not save. Try again.' }); });
+  }
+  function patch(id, body) {
+    setRows(p => p.map(r => r.id === id ? { ...r, ...body } : r));
+    return fetch(SB_URL + '/rest/v1/gift_inquiries?id=eq.' + id, { method: 'PATCH', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(body) });
+  }
+  function setStatus(r, status) {
+    const body = { status };
+    if ((status === 'Accepted' || status === 'Declined') && !r.decision_date) body.decision_date = todayStr();
+    patch(r.id, body);
+  }
+  function saveEdit() {
+    const body = {}; FIELDS.forEach(f => { const v = String(edit[f[0]] || '').trim(); body[f[0]] = v || null; });
+    patch(edit.id, body); setEdit(null);
+  }
+  function remove(r) {
+    if (!window.confirm('Delete the gift inquiry from ' + (r.donor_name || 'this donor') + '? This cannot be undone.')) return;
+    setRows(p => p.filter(x => x.id !== r.id));
+    fetch(SB_URL + '/rest/v1/gift_inquiries?id=eq.' + r.id, { method: 'DELETE', headers: HDR });
+  }
+
+  const card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12 };
+  const inp = { width: '100%', padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, boxSizing: 'border-box', fontFamily: 'inherit', background: '#fff' };
+  const lab = { fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4, display: 'block' };
+  const pill = (t, c) => <span style={{ fontSize: 10, fontWeight: 700, background: c[0], color: c[1], borderRadius: 10, padding: '2px 9px', whiteSpace: 'nowrap' }}>{t}</span>;
+  const all = rows || [];
+  const shown = all.filter(r => filter === 'All' || r.status === filter);
+  const counts = {}; all.forEach(r => { counts[r.status] = (counts[r.status] || 0) + 1; });
+
+  function renderFields(v, set) {
+    return <div>{FIELDS.map(f => (
+      <div key={f[0]} style={{ marginBottom: 10 }}>
+        <label style={lab}>{f[1]}{f[3] ? ' *' : ''}</label>
+        {f[2] === 'area' ? <textarea rows={3} value={v[f[0]] || ''} onChange={e => set({ ...v, [f[0]]: e.target.value })} style={{ ...inp, resize: 'vertical' }} />
+          : f[2] === 'choice' ? <select value={v[f[0]] || ''} onChange={e => set({ ...v, [f[0]]: e.target.value })} style={inp}><option value="">—</option>{f[4].map(o => <option key={o} value={o}>{o}</option>)}</select>
+          : <input type={f[2] === 'date' ? 'date' : 'text'} value={v[f[0]] || ''} onChange={e => set({ ...v, [f[0]]: e.target.value })} style={inp} />}
+      </div>
+    ))}</div>;
+  }
+
+  return (
+    <div style={{ maxWidth: 860 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
+        <button onClick={() => navigate('home')} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#aaa', padding: 0 }}>←</button>
+        <div style={{ fontSize: 12, color: '#999', flex: 1, minWidth: 220 }}>Every offer of a gift to North Star House. Website submissions of the Gift Acceptance Form appear here on their own; add paper or phone offers by hand.</div>
+        <button onClick={() => { setAdding(a => !a); setMsg(null); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{adding ? 'Cancel' : '+ Add gift inquiry'}</button>
+      </div>
+      {missing && <div style={{ ...card, padding: 14, marginBottom: 14, fontSize: 13, color: '#a04545' }}>The gift inquiry list is not set up yet. Run supabase/migrations_manual/gift_inquiries.sql once, then reload.</div>}
+      {adding && <div style={{ ...card, padding: 18, marginBottom: 16 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420', marginBottom: 12 }}>New gift inquiry</div>
+        {renderFields(form, setForm)}
+        {msg && <div style={{ fontSize: 12, marginBottom: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
+        <button onClick={save} disabled={busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 22px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Saving…' : 'Save inquiry'}</button>
+      </div>}
+      {!adding && msg && !msg.bad && <div style={{ fontSize: 12, color: '#2e7d32', marginBottom: 10 }}>{msg.text}</div>}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+        {['All'].concat(STATUSES).map(s => (
+          <button key={s} onClick={() => setFilter(s)} style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, cursor: 'pointer', border: '0.5px solid ' + (filter === s ? gold : '#e0d8cc'), background: filter === s ? '#f0ebe2' : '#fff', color: gold, fontWeight: 500 }}>{s}{s === 'All' ? ' (' + all.length + ')' : counts[s] ? ' (' + counts[s] + ')' : ''}</button>
+        ))}
+      </div>
+      {rows === null && <div style={{ fontSize: 13, color: '#888' }}>Loading…</div>}
+      {rows !== null && !missing && shown.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>{all.length ? 'Nothing with that status.' : 'No gift inquiries yet. Online submissions will appear here automatically.'}</div>}
+      {shown.map(r => {
+        const open = openId === r.id, editing = edit && edit.id === r.id;
+        return <div key={r.id} style={{ ...card, marginBottom: 10, overflow: 'hidden' }}>
+          <div onClick={() => setOpenId(open ? null : r.id)} style={{ padding: '12px 16px', cursor: 'pointer', display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 300px', minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}>{r.donor_name || '(no name)'}</div>
+              <div style={{ fontSize: 13, color: '#555', marginTop: 2, overflow: open ? 'visible' : 'hidden', textOverflow: 'ellipsis', whiteSpace: open ? 'pre-wrap' : 'nowrap' }}>{r.items_offered}</div>
+              <div style={{ fontSize: 11, color: '#999', marginTop: 3 }}>Offered {fmtDay(r.date_of_offer || r.created_at)} · {r.source === 'online' ? 'Submitted on the website' : 'Entered by hand' + (r.entered_by ? ' (' + r.entered_by + ')' : '')}</div>
+            </div>
+            {pill(r.status, STATUS_COLOR[r.status] || STATUS_COLOR.New)}
+          </div>
+          {open && <div style={{ padding: '0 16px 16px', borderTop: '0.5px solid #f0ebe2' }}>
+            {editing ? <div style={{ paddingTop: 12 }}>
+              {renderFields(edit, setEdit)}
+              <button onClick={saveEdit} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer', marginRight: 8 }}>Save changes</button>
+              <button onClick={() => setEdit(null)} style={{ background: 'none', border: '0.5px solid #d9cfbe', borderRadius: 8, padding: '8px 14px', fontSize: 13, color: '#777', cursor: 'pointer' }}>Cancel</button>
+            </div> : <div style={{ paddingTop: 10 }}>
+              {FIELDS.filter(f => f[0] !== 'donor_name' && f[0] !== 'items_offered' && f[0] !== 'date_of_offer' && r[f[0]]).map(f => (
+                <div key={f[0]} style={{ marginBottom: 8 }}><div style={lab}>{f[1].replace(/ \(.*\)$/, '')}</div><div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{r[f[0]]}</div></div>
+              ))}
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12, paddingTop: 12, borderTop: '0.5px dashed #e8e0d5' }}>
+                <div><label style={lab}>Status</label><select value={r.status} onChange={e => setStatus(r, e.target.value)} style={{ ...inp, width: 'auto' }}>{STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select></div>
+                <div><label style={lab}>Decision date</label><input type="date" value={r.decision_date || ''} onChange={e => patch(r.id, { decision_date: e.target.value || null })} style={{ ...inp, width: 'auto' }} /></div>
+              </div>
+              <div style={{ marginTop: 10 }}><label style={lab}>Review / decision notes</label>
+                <textarea rows={3} defaultValue={r.decision_notes || ''} onBlur={e => { const v = e.target.value.trim(); if (v !== (r.decision_notes || '')) patch(r.id, { decision_notes: v || null }); }} placeholder="Committee comments, condition, where it will go, who is collecting it…" style={{ ...inp, resize: 'vertical' }} /></div>
+              <div style={{ display: 'flex', gap: 14, marginTop: 10 }}>
+                <button onClick={() => setEdit({ id: r.id, ...FIELDS.reduce((o, f) => { o[f[0]] = r[f[0]] || ''; return o; }, {}) })} style={{ background: 'none', border: 'none', color: gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>Edit details</button>
+                <button onClick={() => remove(r)} style={{ background: 'none', border: 'none', color: '#b04a3a', fontSize: 12, cursor: 'pointer', padding: 0 }}>Delete</button>
+              </div>
+            </div>}
+          </div>}
+        </div>;
+      })}
+    </div>
+  );
+}
