@@ -19131,6 +19131,7 @@ function MailChecksView() {
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
   var K = MAIL_KINDS[kind];
   // Bills: each one is uploaded with its date and amount.
+  var [showBill, setShowBill] = useState(false);
   var [billDate, setBillDate] = useState(new Date().toLocaleDateString('en-CA'));
   var [billAmount, setBillAmount] = useState('');
   var [billFile, setBillFile] = useState(null);
@@ -19231,6 +19232,8 @@ function MailChecksView() {
             return <button key={k} type="button" disabled={!!busy} onClick={function() { pendingKind.current = k; if (inputRef.current) inputRef.current.click(); }}
               style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{k === 'mail' ? 'Upload mail' : k === 'check' ? 'Upload checks' : 'Upload bank deposit'}</button>;
           })}
+          <button type="button" disabled={!!busy} onClick={function() { setShowBill(!showBill); }}
+            style={{ background: showBill ? '#6b5232' : gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Upload a bill</button>
           {folders.map(function(fl) {
             return <a key={fl[0]} href={fl[1]} target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>{fl[0]} ↗</a>;
           })}
@@ -19239,7 +19242,7 @@ function MailChecksView() {
           {msg && <span role="status" style={{ fontSize: 12, color: msg.bad ? '#a04545' : '#2e6b4f' }}>{msg.text}</span>}
         </div>
       </div>
-      <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 18px', marginBottom: 18 }}>
+      {showBill && <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 18px', marginBottom: 18 }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Upload a bill</div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Bill date</div><input type="date" value={billDate} onChange={function(e) { setBillDate(e.target.value); }} style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13 }} /></div>
@@ -19249,7 +19252,7 @@ function MailChecksView() {
             <input ref={billFileRef} type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={function(e) { setBillFile((e.target.files || [])[0] || null); }} /></div>
           <button type="button" disabled={!!busy} onClick={uploadBill} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Upload bill</button>
         </div>
-      </div>
+      </div>}
       <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 8 }}>Past uploads{rows ? ' (' + shown.length + ')' : ''}</div>
       {rows === null ? <div style={{ color: '#aaa', fontSize: 13 }}>Loading…</div> : shown.length === 0 ? <div style={{ color: '#aaa', fontSize: 13, padding: '16px 0' }}>Nothing uploaded yet.</div> :
         <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, overflow: 'hidden' }}>
