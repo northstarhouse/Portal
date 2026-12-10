@@ -190,6 +190,9 @@ function base64ToBytes(b64: string): Uint8Array {
 // The shared "Checks" folder (same one upload-check files donation checks into).
 const CHECKS_FOLDER_ID = "1H_XL4zTyR8la-QB5pty8pRiGzXJ9lvNT";
 const WYN_EMAIL = "wyn.spiller@gmail.com";
+// Uploads are no longer emailed one by one. Each is filed in Drive and queued; "Compile all unsent" in Mail & Checks sends Wyn
+// ONE email with everything queued, attached, and marks each upload as sent.
+const SEND_ON_UPLOAD = false;
 const LOGO_URL = "https://northstarhouse.github.io/venue/assets/logo.png";
 
 const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -279,6 +282,56 @@ Deno.serve(async (req) => {
       const link = (id: string) => `https://drive.google.com/drive/folders/${id}`;
       return json({ success: true, checks: link(checks), bankDeposits: link(deposits), mail: link(mail), bills: link(bills) });
     }
+    // { action: "compile" } emails Wyn everything uploaded but not yet sent, in one message with the files attached, then marks each as sent.
+    if (body.action === "compile") {
+      const t = await getDriveAccessToken();
+      const acts = "mail_uploaded,check_uploaded,deposit_uploaded,bill_uploaded";
+      const rr = await fetch(`${SUPABASE_URL}/rest/v1/activity_log?select=id,action,description,detail,created_at&action=in.(${acts})&order=created_at.asc&limit=400`, { headers: sbHeaders() });
+      const all = rr.ok ? await rr.json() : [];
+      const pending = (Array.isArray(all) ? all : []).filter((r: any) => r.detail && r.detail.file_id && (r.detail.queued === true || r.detail.emailed === false));
+      if (!pending.length) return json({ success: true, count: 0 });
+      const kindOf = (a: string) => a === "check_uploaded" ? "Check" : a === "deposit_uploaded" ? "Bank deposit" : a === "bill_uploaded" ? "Bill" : "Mail";
+      const attachments: { filename: string; content: string; content_type: string }[] = [];
+      let size = 0;
+      const lines: string[] = [];
+      for (const r of pending as any[]) {
+        const d = r.detail;
+        const extra = r.action === "deposit_uploaded" && d.deposited_by ? " (deposited by " + d.deposited_by + ")"
+          : r.action === "bill_uploaded" ? " (" + [d.amount != null ? "$" + Number(d.amount).toFixed(2) : "", d.bill_for || "", d.area ? "area: " + d.area : ""].filter(Boolean).join(", ") + ")" : "";
+        let note = "";
+        const meta = await (await fetch(`https://www.googleapis.com/drive/v3/files/${d.file_id}?supportsAllDrives=true&fields=mimeType,size`, { headers: { Authorization: `Bearer ${t}` } })).json().catch(() => ({}));
+        const okType = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/i.test(meta.mimeType || "");
+        if (okType && size + Number(meta.size || 0) * 1.34 <= 18 * 1024 * 1024) {
+          const dl = await fetch(`https://www.googleapis.com/drive/v3/files/${d.file_id}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${t}` } });
+          if (dl.ok) {
+            const bytes = new Uint8Array(await dl.arrayBuffer());
+            let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            attachments.push({ filename: d.filename || r.description, content: btoa(bin), content_type: meta.mimeType });
+            size += bin.length * 1.34; note = " [attached]";
+          }
+        }
+        if (!note) note = " [Drive link only]";
+        lines.push(`${kindOf(r.action)}: ${d.filename || r.description}${extra}${note} — ${d.url || ""}`);
+      }
+      const n = pending.length;
+      const listHtml = '<ul style="text-align:left;display:inline-block;margin:0 0 8px;padding-left:20px;font-size:14px;color:#555;line-height:1.6;">' + lines.map((l) => "<li>" + escHtml(l.replace(/ — https?:\/\/\S+$/, "")) + "</li>").join("") + "</ul>";
+      const send = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
+        method: "POST", headers: sbHeaders(),
+        body: JSON.stringify({
+          to: [WYN_EMAIL],
+          subject: `${n} New Upload${n === 1 ? "" : "s"} for Your Review`,
+          body: `${n} upload${n === 1 ? " has" : "s have"} been compiled for your review:\n\n${lines.join("\n")}\n\nView in Google Drive: https://drive.google.com/drive/folders/${MAIL_PARENT_FOLDER_ID}`,
+          html: noticeHtml(`${n} New Upload${n === 1 ? "" : "s"} for Your Review`, `${attachments.length} file${attachments.length === 1 ? " is" : "s are"} attached. Anything too large to attach is linked in Drive.`, `https://drive.google.com/drive/folders/${MAIL_PARENT_FOLDER_ID}`, listHtml, ""),
+          ...(attachments.length ? { attachments } : {}),
+        }),
+      });
+      if (!send.ok) return json({ success: false, error: `The email to Wyn did not send (${send.status}). Nothing was marked as sent.` }, 200);
+      const when = new Date().toISOString();
+      for (const r of pending as any[]) {
+        await fetch(`${SUPABASE_URL}/rest/v1/activity_log?id=eq.${r.id}`, { method: "PATCH", headers: { ...sbHeaders(), Prefer: "return=minimal" }, body: JSON.stringify({ detail: { ...r.detail, queued: false, emailed: true, emailed_to: [WYN_EMAIL], compiled_at: when } }) });
+      }
+      return json({ success: true, count: n, attached: attachments.length });
+    }
     by = await signedInName(req.headers.get("x-app-token") || "");
     if (!filename || !mimeType || !base64) return json({ error: "filename, mimeType, and base64 are required" }, 400);
 
@@ -311,7 +364,7 @@ Deno.serve(async (req) => {
       ? `<div style="margin:0 0 24px;border:1px solid #e8e0d5;"><img src="cid:mailpreview" alt="Scan of the mail" style="display:block;width:100%;max-width:528px;height:auto;margin:0 auto;"></div>`
       : "";
     const copyLine = attachments.length > 1 ? ` The ${attachments.length} files are attached (${alsoAttach.length + 1} uploaded together).` : withCopy && !inline ? " A copy is attached." : "";
-    if (!skipEmail) try {
+    if (!skipEmail && SEND_ON_UPLOAD) try {
       const r = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
         method: "POST",
         headers: sbHeaders(),
@@ -332,10 +385,10 @@ Deno.serve(async (req) => {
       tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : kind === "bill" ? "Bill" : "Mail",
       description: `${label} uploaded: ${filename}`,
       volunteer_name: by,
-      detail: { ...(skipEmail ? { batched: true } : {}), ...(kind === "check" && donationId ? { donation_id: donationId } : {}), ...(kind === "deposit" ? { deposited_by: depositedBy || null } : {}), ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount, bill_for: billFor || null, area: billArea || null } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed: skipEmail ? null : emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
+      detail: { ...(skipEmail ? { batched: true } : {}), ...(kind === "check" && donationId ? { donation_id: donationId } : {}), ...(kind === "deposit" ? { deposited_by: depositedBy || null } : {}), ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount, bill_for: billFor || null, area: billArea || null } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed: SEND_ON_UPLOAD && !skipEmail ? emailed : null, queued: !SEND_ON_UPLOAD, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
     });
 
-    return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id, emailed, skipped: skipEmail });
+    return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id, emailed, skipped: skipEmail || !SEND_ON_UPLOAD });
   } catch (err: any) {
     const msg = err?.message || String(err);
     await logRow({

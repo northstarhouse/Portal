@@ -19206,7 +19206,7 @@ function MailChecksView() {
     setBusy(''); if (!errors.length) { setPanelFiles([]); setDonSel(''); if (upKind === 'check') setDonList(null); if (panelRef.current) panelRef.current.value = ''; }
     setMsg(errors.length
       ? { bad: true, text: (done ? done + ' uploaded. ' : '') + 'Not uploaded: ' + errors.join('; ') }
-      : { bad: unsent > 0, text: (done === 1 ? 'Uploaded' : done + ' files uploaded') + (unsent ? ', but the email to Wyn did not send. The file is saved in Drive.' : ' and Wyn was emailed.') });
+      : { bad: unsent > 0, text: (done === 1 ? 'Uploaded' : done + ' files uploaded') + (unsent ? ', but the email to Wyn did not send. The file is saved in Drive.' : '. Saved in Drive; press Compile all unsent to email Wyn.') });
     load();
   }
 
@@ -19228,7 +19228,7 @@ function MailChecksView() {
       }).then(function(r) { return r.json(); });
       if (!res.success) throw new Error(res.error || 'Upload failed.');
       setBillFile(null); setBillAmount(''); setBillFor(''); setBillArea(''); if (billFileRef.current) billFileRef.current.value = '';
-      setMsg({ bad: !res.emailed, text: 'Bill uploaded' + (res.emailed ? ' and Wyn was emailed.' : ', but the email to Wyn did not send. The file is saved in Drive.') });
+      setMsg({ text: 'Bill uploaded. Saved in Drive; press Compile all unsent to email Wyn.' });
     } catch (e) { setMsg({ bad: true, text: String(e.message || 'Upload failed.') }); }
     setBusy('');
     load();
@@ -19236,6 +19236,17 @@ function MailChecksView() {
 
   // one log for mail, checks, deposits and bills, newest first
   var shown = rows || [];
+  var unsentRows = shown.filter(function(r) { var d = r.detail || {}; return /_uploaded$/.test(r.action) && d.file_id && (d.queued === true || d.emailed === false); });
+  async function compileUnsent() {
+    setBusy('Emailing Wyn…'); setMsg(null);
+    try {
+      var res = await fetch(SUPABASE_URL + '/functions/v1/upload-mail', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ action: 'compile' }) }).then(function(r) { return r.json(); });
+      if (!res.success) throw new Error(res.error || 'Could not send.');
+      setMsg({ text: res.count ? 'Sent ' + res.count + ' upload' + (res.count === 1 ? '' : 's') + ' to Wyn in one email (' + res.attached + ' attached) and marked them as sent.' : 'Nothing was waiting to be sent.' });
+    } catch (e) { setMsg({ bad: true, text: String(e.message || 'Could not send.') }); }
+    setBusy('');
+    load();
+  }
   // Drive folders. The Mail folder's exact link is recorded with each new upload; until then its parent shared folder is opened.
   var mailFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.mail.ok && r.detail && r.detail.folder_url; }) || {}).detail;
   var checksFolder = ((rows || []).find(function(r) { return r.action === MAIL_KINDS.check.ok && r.detail && r.detail.folder_url; }) || {}).detail;
@@ -19262,6 +19273,7 @@ function MailChecksView() {
           {folders.map(function(fl) {
             return <a key={fl[0]} href={fl[1]} target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>{fl[0]} ↗</a>;
           })}
+          <button type="button" disabled={!!busy || unsentRows.length === 0} onClick={compileUnsent} style={{ background: unsentRows.length ? '#2e6b4f' : '#fff', color: unsentRows.length ? '#fff' : '#aaa', border: unsentRows.length ? 'none' : '1px solid #ddd', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy || !unsentRows.length ? 'default' : 'pointer' }}>Compile all unsent{unsentRows.length ? ' (' + unsentRows.length + ')' : ''}</button>
           {busy && <span style={{ fontSize: 12, color: '#777' }}>{busy}</span>}
           <input ref={inputRef} type="file" multiple accept="image/*,.pdf" style={{ display: 'none' }} onChange={function(e) { var f = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; upload(f, pendingKind.current); }} />
           {msg && <span role="status" style={{ fontSize: 12, color: msg.bad ? '#a04545' : '#2e6b4f' }}>{msg.text}</span>}
@@ -19303,6 +19315,7 @@ function MailChecksView() {
             var name = d.filename || String(r.description || '').replace(/^(New )?(Mail|Check|Bank deposit|Bill) (upload FAILED|uploaded): /i, '');
             var who = d.by || r.volunteer_name || '';
             var status = failed ? pill('Upload failed', '#fdecea', '#a04545')
+              : d.queued === true ? pill('Not sent yet', '#fff3e0', '#a15c00')
               : d.emailed === true ? pill('Sent to Wyn', '#e8f5e9', '#2e7d32')
               : d.emailed === false ? pill('Email not sent', '#fff3e0', '#a15c00')
               : null; // older uploads did not record the email
