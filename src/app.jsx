@@ -9829,7 +9829,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
     setBudgetSaving(true);
     var files = budgetReceiptFiles;
     var payload = { area: area, type: budgetForm.type, description: budgetForm.description, amount: parseFloat(budgetForm.amount) || 0, date: budgetForm.date || null, purchased_by: budgetForm.purchased_by || null };
-    if (area === 'Events') payload.event_name = budgetForm.event_name || null;
+    if (area === 'Events' || area === 'Construction') payload.event_name = budgetForm.event_name || null;
     if (budgetForm.needs_reimbursement) { payload.needs_reimbursement = true; payload.volunteer_name = budgetForm.volunteer_name || null; payload.volunteer_auth_user_id = budgetForm.volunteer_auth_user_id || null; payload.volunteer_email = budgetForm.volunteer_email || null; }
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget'), {
       method: 'POST',
@@ -9887,7 +9887,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
     if (!editBudgetForm) return;
     setEditBudgetSaving(true);
     var patch = { type: editBudgetForm.type, description: editBudgetForm.description, amount: parseFloat(editBudgetForm.amount) || 0, date: editBudgetForm.date || null, purchased_by: editBudgetForm.purchased_by || null, needs_reimbursement: !!editBudgetForm.needs_reimbursement, volunteer_name: editBudgetForm.needs_reimbursement ? (editBudgetForm.volunteer_name || null) : null };
-    if (area === 'Events') patch.event_name = editBudgetForm.event_name || null;
+    if (area === 'Events' || area === 'Construction') patch.event_name = editBudgetForm.event_name || null;
     var id = editingBudgetId;
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?id=eq.' + id, {
       method: 'PATCH',
@@ -10495,6 +10495,19 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                     <input value={budgetForm.event_name} onChange={function(e) { setBudgetForm(function(f) { return Object.assign({}, f, { event_name: e.target.value }); }); }} list="event-name-options" style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13 }} placeholder="Which event was this for..." />
                   </div>
                 )}
+                {area === 'Construction' && (function() {
+                  var cur = budgetForm.event_name || '';
+                  var sel = !cur && !budgetForm.projectOther ? '' : (CONSTRUCTION_PROJECTS.indexOf(cur) !== -1 ? cur : 'Other');
+                  return <div style={{ marginBottom: 10 }}>
+                    <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Project</div>
+                    <select value={sel} onChange={function(e) { var v = e.target.value; setBudgetForm(function(f) { return Object.assign({}, f, { event_name: v === 'Other' ? '' : v, projectOther: v === 'Other' }); }); }} style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff' }}>
+                      <option value="">Choose a project…</option>
+                      {CONSTRUCTION_PROJECTS.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
+                      <option value="Other">Other</option>
+                    </select>
+                    {sel === 'Other' && <input value={cur} onChange={function(e) { var v = e.target.value; setBudgetForm(function(f) { return Object.assign({}, f, { event_name: v, projectOther: true }); }); }} placeholder="Which project?" style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, marginTop: 6, boxSizing: 'border-box' }} />}
+                  </div>;
+                })()}
                 <div style={{ marginBottom: 10 }}>
                   <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Purchased By</div>
                   <input value={budgetForm.purchased_by} onChange={function(e) { setBudgetForm(function(f) { return Object.assign({}, f, { purchased_by: e.target.value }); }); }} style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13 }} placeholder="Who made this purchase..." />
@@ -10585,6 +10598,18 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                     {area === 'Events' && (
                       <input value={editBudgetForm.event_name} onChange={function(e) { setEditBudgetForm(function(f) { return Object.assign({}, f, { event_name: e.target.value }); }); }} list="event-name-options" style={{ width: '100%', padding: '6px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12, marginBottom: 8, boxSizing: 'border-box' }} placeholder="Event name" />
                     )}
+                    {area === 'Construction' && (function() {
+                      var cur = editBudgetForm.event_name || '';
+                      var sel = !cur && !editBudgetForm.projectOther ? '' : (CONSTRUCTION_PROJECTS.indexOf(cur) !== -1 ? cur : 'Other');
+                      return <div style={{ marginBottom: 8 }}>
+                        <select value={sel} onChange={function(e) { var v = e.target.value; setEditBudgetForm(function(f) { return Object.assign({}, f, { event_name: v === 'Other' ? '' : v, projectOther: v === 'Other' }); }); }} style={{ width: '100%', padding: '6px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12, background: '#fff' }}>
+                          <option value="">Project…</option>
+                          {CONSTRUCTION_PROJECTS.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
+                          <option value="Other">Other</option>
+                        </select>
+                        {sel === 'Other' && <input value={cur} onChange={function(e) { var v = e.target.value; setEditBudgetForm(function(f) { return Object.assign({}, f, { event_name: v, projectOther: true }); }); }} placeholder="Which project?" style={{ width: '100%', padding: '6px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12, marginTop: 6, boxSizing: 'border-box' }} />}
+                      </div>;
+                    })()}
                     <input value={editBudgetForm.purchased_by} onChange={function(e) { setEditBudgetForm(function(f) { return Object.assign({}, f, { purchased_by: e.target.value }); }); }} style={{ width: '100%', padding: '6px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12, marginBottom: 8, boxSizing: 'border-box' }} placeholder="Purchased by" />
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
                       <input type="date" value={editBudgetForm.date} onChange={function(e) { setEditBudgetForm(function(f) { return Object.assign({}, f, { date: e.target.value }); }); }} style={{ padding: '6px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12 }} />
@@ -28771,6 +28796,7 @@ const views = {
   announcements: AnnouncementsView,
 };
 
+var CONSTRUCTION_PROJECTS = ['North Terrace', 'Mudroom', 'Main Stairway', 'Library'];
 var OPERATIONAL_AREAS = ['Construction','Grounds','Interiors','Docents','Fundraising','Events','Marketing','Venue'];
 // Areas a cash box entry can be assigned to: the operational areas plus Creative Rentals, Donations, Book Sales, Volunteer Lunches, House Maintenance and Other.
 var CASH_AREAS = OPERATIONAL_AREAS.concat(['Creative Rentals', 'Donations', 'Book Sales', 'Volunteer Lunches', 'House Maintenance', 'Other']);
