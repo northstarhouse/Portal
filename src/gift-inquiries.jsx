@@ -23,6 +23,42 @@ const FIELDS = [
   ['signature', 'Signature (name as signed on the form)', 'text'],
 ];
 
+// ---- Copy / paste with an AI: the prompt asks for exactly these keys back; the pasted answer (JSON, or "Label: value" lines) fills the form.
+const AI_KEYS = FIELDS.map(f => f[0]);
+const AI_HINT = { date_of_offer: '   // format YYYY-MM-DD', public_ack: '   // exactly "Yes" or "No" (whichever is checked)', unused_pref: '   // exactly "Returned to you" or "Donated or sold at our discretion" (whichever is checked)', signature: '   // the name as signed' };
+const AI_PROMPT = () => 'I am attaching a photo of a North Star House "Gift Inquiry Form" (handwritten or typed). Read it and reply with ONLY a JSON object, no other text, using exactly these keys. Use an empty string for anything left blank.\n\n{\n'
+  + FIELDS.map(f => '  "' + f[0] + '": ""' + (AI_HINT[f[0]] || '')).join(',\n')
+  + '\n}\n\nCopy handwriting exactly as written; do not correct spelling or add anything that is not on the form.';
+const normDate = v => {
+  const t = String(v || '').trim(); if (!t) return '';
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
+  const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-CA');
+};
+const plainLabel = f => f[1].toLowerCase().replace(/ \(.*\)$/, '').replace(/[^a-z ]/g, '').trim();
+function parseAiAnswer(text) {
+  let obj = null;
+  const t = String(text || '').replace(/```(?:json)?/gi, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a !== -1 && b > a) { try { obj = JSON.parse(t.slice(a, b + 1)); } catch (e) { obj = null; } }
+  if (!obj) { // "Label: value" lines, matched to a field by its key or the start of its label
+    obj = {};
+    t.split(/\r?\n/).forEach(line => {
+      const m = line.match(/^\s*[-*]?\s*\**([^:]{2,90}?)\**\s*:\s*(.*)$/); if (!m) return;
+      const lab = m[1].toLowerCase().replace(/[^a-z ]/g, '').trim();
+      const f = FIELDS.find(x => x[0].replace(/_/g, ' ') === lab || plainLabel(x).indexOf(lab) === 0 || lab.indexOf(plainLabel(x).slice(0, 14)) === 0);
+      if (f) obj[f[0]] = m[2].trim();
+    });
+  }
+  const out = {};
+  AI_KEYS.forEach(k => { if (obj && obj[k] != null && String(obj[k]).trim() !== '') out[k] = String(obj[k]).trim(); });
+  if (out.date_of_offer) out.date_of_offer = normDate(out.date_of_offer);
+  if (out.public_ack) out.public_ack = /^y/i.test(out.public_ack) ? 'Yes' : /^n/i.test(out.public_ack) ? 'No' : '';
+  if (out.unused_pref) out.unused_pref = /return/i.test(out.unused_pref) ? 'Returned to you' : /donat|sold|discretion/i.test(out.unused_pref) ? 'Donated or sold at our discretion' : '';
+  Object.keys(out).forEach(k => { if (out[k] === '') delete out[k]; });
+  return out;
+}
+
 export function GiftInquiriesView({ navigate }) {
   const [rows, setRows] = React.useState(null);
   const [missing, setMissing] = React.useState(false);
@@ -33,6 +69,8 @@ export function GiftInquiriesView({ navigate }) {
   const [edit, setEdit] = React.useState(null); // { id, ...fields } while editing a record's details
   const [busy, setBusy] = React.useState(false);
   const [up, setUp] = React.useState(false);
+  const [aiText, setAiText] = React.useState('');
+  const [aiMsg, setAiMsg] = React.useState(null);
   const [msg, setMsg] = React.useState(null);
 
   const load = React.useCallback(() => {
@@ -43,6 +81,20 @@ export function GiftInquiriesView({ navigate }) {
   React.useEffect(() => { load(); const iv = setInterval(load, 120000); return () => clearInterval(iv); }, [load]);
 
   const myName = () => { try { return localStorage.getItem('nsh-app-email') || ''; } catch (e) { return ''; } };
+  function copyPrompt() {
+    const t = AI_PROMPT();
+    const done = () => setAiMsg({ text: 'Copied. Paste it into your AI with a photo of the form, then paste its answer below.' });
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(() => setAiMsg({ bad: true, text: 'Could not copy. Select the text and copy it yourself.' }));
+    else setAiMsg({ bad: true, text: 'Copying is not available in this browser.' });
+  }
+  function fillFromAi() {
+    const got = parseAiAnswer(aiText);
+    const n = Object.keys(got).length;
+    if (!n) { setAiMsg({ bad: true, text: 'I could not find any form fields in that. Ask the AI to reply with the JSON from the copied instructions.' }); return; }
+    setForm(f => ({ ...f, ...got }));
+    setAiMsg({ text: 'Filled ' + n + ' field' + (n === 1 ? '' : 's') + '. Check them below, then save.' });
+    setAiText('');
+  }
   function save() {
     if (!form.donor_name.trim() || !form.items_offered.trim()) { setMsg({ bad: true, text: 'Add the donor name and what is being offered.' }); return; }
     setBusy(true); setMsg(null);
@@ -121,6 +173,14 @@ export function GiftInquiriesView({ navigate }) {
       {missing && <div style={{ ...card, padding: 14, marginBottom: 14, fontSize: 13, color: '#a04545' }}>The gift inquiry list is not set up yet. Run supabase/migrations_manual/gift_inquiries.sql once, then reload.</div>}
       {adding && <div style={{ ...card, padding: 18, marginBottom: 16 }}>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420', marginBottom: 12 }}>New gift inquiry</div>
+        <div style={{ background: '#faf8f4', border: '0.5px dashed #d9cfbe', borderRadius: 10, padding: 12, marginBottom: 14 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: gold, marginBottom: 6 }}>Fill it from a photo with your AI</div>
+          <div style={{ fontSize: 12, color: '#777', marginBottom: 8, lineHeight: 1.5 }}>1. Copy the instructions and paste them into your AI along with a photo of the form. 2. Paste its answer here and press Fill the form.</div>
+          <button type="button" onClick={copyPrompt} style={{ background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, color: gold, cursor: 'pointer', marginBottom: 8 }}>Copy instructions for my AI</button>
+          <textarea rows={3} value={aiText} onChange={e => setAiText(e.target.value)} placeholder="Paste the AI's answer here…" style={{ ...inp, resize: 'vertical' }} />
+          <button type="button" onClick={fillFromAi} disabled={!aiText.trim()} style={{ marginTop: 8, background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: aiText.trim() ? 1 : 0.5 }}>Fill the form</button>
+          {aiMsg && <div style={{ fontSize: 12, marginTop: 8, color: aiMsg.bad ? '#c0392b' : '#2e7d32' }}>{aiMsg.text}</div>}
+        </div>
         {renderFields(form, setForm)}
         {msg && <div style={{ fontSize: 12, marginBottom: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
         <button onClick={save} disabled={busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 22px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Saving…' : 'Save inquiry'}</button>
