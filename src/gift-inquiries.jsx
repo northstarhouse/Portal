@@ -205,7 +205,7 @@ export function GiftInquiriesView({ navigate }) {
             <div style={{ flex: '1 1 300px', minWidth: 0 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}>{r.donor_name || '(no name)'}</div>
               <div style={{ fontSize: 13, color: '#555', marginTop: 2, overflow: open ? 'visible' : 'hidden', textOverflow: 'ellipsis', whiteSpace: open ? 'pre-wrap' : 'nowrap' }}>{r.items_offered}</div>
-              <div style={{ fontSize: 11, color: '#999', marginTop: 3 }}>Offered {fmtDay(r.date_of_offer || r.created_at)} · {r.source === 'online' ? 'Submitted on the website' : 'Entered by hand' + (r.entered_by ? ' (' + r.entered_by + ')' : '')}</div>
+              <div style={{ fontSize: 11, color: '#999', marginTop: 3 }}>Offered {fmtDay(r.date_of_offer || r.created_at)} · {r.source === 'online' ? 'Submitted on the website' : 'Entered by hand'}</div>
             </div>
             {pill(r.status, STATUS_COLOR[r.status] || STATUS_COLOR.New)}
           </div>
