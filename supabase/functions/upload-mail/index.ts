@@ -17,6 +17,8 @@ const GOOGLE_SERVICE_ACCOUNT_KEY = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_KEY")!;
 
 // Same Shared Drive root the Acknowledgement Templates / Checks folders live in.
 const MAIL_PARENT_FOLDER_ID = "1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx";
+// The link behind the "View in Google Drive" button in the compiled email to Wyn.
+const COMPILE_LINK = "https://drive.google.com/drive/u/1/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx?dmr=1&ec=wgc-drive-%5Bmodule%5D-goto";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -343,8 +345,8 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           to: [WYN_EMAIL],
           subject: `${n} New Upload${n === 1 ? "" : "s"} for Your Review`,
-          body: `${n} upload${n === 1 ? " has" : "s have"} been compiled for your review:\n\n${lines.join("\n")}\n\nView in Google Drive: https://drive.google.com/drive/folders/${MAIL_PARENT_FOLDER_ID}`,
-          html: noticeHtml(`${n} New Upload${n === 1 ? "" : "s"} for Your Review`, `${attachments.length} file${attachments.length === 1 ? " is" : "s are"} attached. Anything too large to attach is linked in Drive.`, `https://drive.google.com/drive/folders/${MAIL_PARENT_FOLDER_ID}`, listHtml, ""),
+          body: `${n} upload${n === 1 ? " has" : "s have"} been compiled for your review:\n\n${lines.join("\n")}\n\nView in Google Drive: ${COMPILE_LINK}`,
+          html: noticeHtml(`${n} New Upload${n === 1 ? "" : "s"} for Your Review`, `${attachments.length} file${attachments.length === 1 ? " is" : "s are"} attached. Anything too large to attach is linked in Drive.`, COMPILE_LINK, listHtml, ""),
           ...(attachments.length ? { attachments } : {}),
         }),
       });
