@@ -117,7 +117,9 @@ Deno.serve(async (req) => {
     const token = await getDriveAccessToken();
     const reimbursements = await findOrCreateFolder("Reimbursements", PARENT_FOLDER_ID, token);
     const who = safe(String(row.purchased_by || row.volunteer_name || "Unknown"));
-    const baseName = `#${itemId} - ${row.date || ""} - ${who} - ${safe(String(row.description || "")).slice(0, 50)}`;
+    // "12.10.2026 - Mark Hermes - Reimbursement"; the reimbursement id is kept in the file's hidden properties so a rerun can find and replace it
+    const dm = String(row.date || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const baseName = `${dm ? `${+dm[2]}.${+dm[3]}.${dm[1]}` : String(row.date || "")} - ${who} - Reimbursement`;
 
     // the receipts, downloaded from Drive, go onto the pages after the form
     const receipts: Receipt[] = [];
@@ -137,8 +139,9 @@ Deno.serve(async (req) => {
     const pdfBytes = await reimbursementPdf(row, receipts, "https://northstarhouse.github.io/venue/assets/logo.png", await loadFonts());
 
     // replace this reimbursement's earlier file, if any
-    const old = await driveList(`name contains '#${itemId} - ' and mimeType!='application/vnd.google-apps.folder' and '${reimbursements}' in parents and trashed=false`, token);
-    for (const f of old) if (f.name.startsWith(`#${itemId} - `)) await trash(f.id, token);
+    const byId = await driveList(`appProperties has { key='reimbursementId' and value='${itemId}' } and '${reimbursements}' in parents and trashed=false`, token);
+    const legacy = (await driveList(`name contains '#${itemId} - ' and mimeType!='application/vnd.google-apps.folder' and '${reimbursements}' in parents and trashed=false`, token)).filter((f) => f.name.startsWith(`#${itemId} - `));
+    for (const f of [...byId, ...legacy]) await trash(f.id, token);
 
     const boundary = `nsh-${crypto.randomUUID()}`;
     const enc = new TextEncoder();
@@ -148,7 +151,7 @@ Deno.serve(async (req) => {
       body: new Blob([enc.encode(`--${boundary}
 Content-Type: application/json; charset=UTF-8
 
-${JSON.stringify({ name: baseName + ".pdf", parents: [reimbursements] })}
+${JSON.stringify({ name: baseName + ".pdf", parents: [reimbursements], appProperties: { reimbursementId: String(itemId) } })}
 `), enc.encode(`--${boundary}
 Content-Type: application/pdf
 
