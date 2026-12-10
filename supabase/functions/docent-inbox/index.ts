@@ -4,6 +4,8 @@
 //
 // POST body, one of:
 //   { action: "sync" }                                   pull new mail from the Docents Gmail inbox into docent_messages
+//   { action: "broadcast", subject, body, dates? }       email everyone who RSVP'd for an upcoming PUBLIC tour (optionally only certain tour dates, YYYY-MM-DD),
+//                                                        each person getting their own copy, from docents@
 //   { action: "requesters" }                             the people who requested a private tour (name, email, date, what they asked)
 //   { action: "list" }                                   every saved message (newest first); the Hub groups them by person
 //   { action: "send", to, subject, body, name? }         email a person from docents@ (a reply or a new message) and record it
@@ -19,6 +21,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GOOGLE_SERVICE_ACCOUNT_KEY = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_KEY");
 const MAILBOX = "docents@thenorthstarhouse.org";
 const DOCENT_TOUR_FORM_ID = "0635cd26-b0c7-4076-b9b1-bd25d1949467";
+const PUBLIC_TOUR_RSVP_FORM_ID = "74efea38-e863-4050-921e-234b563be78e";
 
 // People who asked for a private tour, by email (newest request wins for the name).
 async function tourRequesters() {
@@ -158,6 +161,35 @@ Deno.serve(async (req) => {
       const rows = await sb("/rest/v1/docent_messages?select=*&order=created_at.desc&limit=1500").then((r) => r.json());
       const ok = await tourRequesters();
       return json({ success: true, messages: (Array.isArray(rows) ? rows : []).filter((m: { person_email: string }) => ok.has(m.person_email)) });
+    }
+
+    if (action === "broadcast") {
+      const subject = String(body.subject || "").trim().slice(0, 300);
+      const text = String(body.body || "").trim();
+      if (!subject || !text) return json({ error: "A subject and a message are required." }, 400);
+      const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+      const rows = await sb(`/rest/v1/nsh_form_responses?select=answers&form_id=eq.${PUBLIC_TOUR_RSVP_FORM_ID}&answers->>pt_tour_date=gte.${today}&limit=2000`).then((r) => r.json());
+      const only = Array.isArray(body.dates) && body.dates.length ? new Set(body.dates.map(String)) : null;
+      const people = new Map<string, string>();
+      for (const r of Array.isArray(rows) ? rows : []) {
+        const a = r.answers || {};
+        const email = String(a.pt_email || "").trim().toLowerCase();
+        if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)) continue;
+        if (only && !only.has(String(a.pt_tour_date))) continue;
+        if (!people.has(email)) people.set(email, String(a.pt_name || "").trim());
+      }
+      if (!people.size) return json({ success: false, error: "No one with an email address has RSVP'd for those tours." }, 200);
+      let sent = 0; const failed: string[] = [];
+      for (const [email, name] of people) {
+        const first = name.split(/\s+/)[0] || "";
+        const personal = text.replace(/\{name\}/gi, first || "there");
+        const r = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
+          method: "POST", headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ to: [email], subject, body: personal, fromEmail: "docents@northstarhouse.org", replyTo: MAILBOX, sender: who }),
+        });
+        if (r.ok) sent++; else failed.push(email);
+      }
+      return json({ success: true, sent, failed: failed.length, total: people.size });
     }
 
     if (action === "requesters") {
