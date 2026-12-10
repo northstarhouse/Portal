@@ -26,6 +26,7 @@ export function StarredEmailsView({ navigate }) {
   }, [load]);
   React.useEffect(() => { load(); sync(); const iv = setInterval(sync, 300000); return () => clearInterval(iv); }, []);
 
+  React.useEffect(() => { const k = e => { if (e.key === 'Escape') setOpenId(null); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const incoming = (rows || []).filter(m => m.direction === 'incoming');
   const shown = incoming.filter(m => showHandled || !m.handled_at);
   const open = incoming.find(m => m.id === openId) || null;
@@ -73,7 +74,7 @@ export function StarredEmailsView({ navigate }) {
       {rows === null && <div style={{ fontSize: 13, color: '#888' }}>Loading…</div>}
       {rows !== null && shown.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>Nothing waiting. Star an email in Gmail and it will show up here within a few minutes.</div>}
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        <div style={{ ...card, flex: '1 1 300px', maxWidth: 420, overflow: 'hidden' }}>
+        <div style={{ ...card, flex: '1 1 100%', overflow: 'hidden' }}>
           {shown.map(m => (
             <div key={m.id} onClick={() => pick(m)} style={{ padding: '11px 14px', borderTop: '0.5px solid #f0ebe2', cursor: 'pointer', background: openId === m.id ? '#faf5ee' : '#fff', opacity: m.handled_at ? 0.55 : 1 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who(m)}</span><span style={{ fontSize: 11, color: '#aaa', whiteSpace: 'nowrap' }}>{when(m.received_at)}</span></div>
@@ -83,16 +84,18 @@ export function StarredEmailsView({ navigate }) {
           ))}
         </div>
         {open && (
-          <div style={{ ...card, flex: '2 1 380px', padding: 18, minWidth: 0 }}>
+          <div onClick={() => setOpenId(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(30,22,12,0.5)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ ...card, width: '100%', maxWidth: 820, maxHeight: '92vh', overflowY: 'auto', padding: '22px 26px', boxShadow: '0 12px 40px rgba(0,0,0,0.3)' }}>
+            <div style={{ textAlign: 'right', marginBottom: 4 }}><button onClick={() => setOpenId(null)} style={{ background: 'none', border: 'none', fontSize: 13, color: '#888', cursor: 'pointer' }}>Close ✕</button></div>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'flex-start', marginBottom: 6 }}>
-              <div style={{ fontSize: 16, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>{open.subject || '(no subject)'}</div>
+              <div style={{ fontSize: 20, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>{open.subject || '(no subject)'}</div>
               <button onClick={() => setHandled(open, !open.handled_at)} style={{ background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '5px 10px', fontSize: 11, color: open.handled_at ? '#888' : '#2e7d32', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{open.handled_at ? 'Mark not handled' : '✓ Mark handled'}</button>
             </div>
             <div style={{ fontSize: 12, color: '#888', marginBottom: 12 }}>From {who(open)}{open.from_email && open.from_name ? ' <' + open.from_email + '>' : ''} · {when(open.received_at)}</div>
             {thread.map(t => (
               <div key={t.id} style={{ padding: '10px 12px', borderRadius: 8, marginBottom: 8, background: t.direction === 'outgoing' ? '#f4efe6' : '#f6f9f6', borderLeft: '3px solid ' + (t.direction === 'outgoing' ? '#c8ad7f' : '#93b399') }}>
                 <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>{t.direction === 'outgoing' ? 'You replied to ' + (t.to_email || '') : who(t)} · {when(t.received_at)}</div>
-                <div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{t.body || '(no text)'}</div>
+                <div style={{ fontSize: 15, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{t.body || '(no text)'}</div>
               </div>
             ))}
             <div style={{ marginTop: 14, borderTop: '0.5px solid #eee', paddingTop: 14 }}>
@@ -107,6 +110,7 @@ export function StarredEmailsView({ navigate }) {
                 <span style={{ fontSize: 11, color: '#aaa' }}>Sent from media@; answers come back to your Gmail.</span>
               </div>
             </div>
+          </div>
           </div>
         )}
       </div>
