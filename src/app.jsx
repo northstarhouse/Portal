@@ -19255,15 +19255,15 @@ function MailChecksView() {
   var folders = [
     ['Mail folder', mailFolder ? mailFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
     ['Checks folder', checksFolder ? checksFolder.folder_url : 'https://drive.google.com/drive/folders/1MUGY_2xulZz_o2b2NgGtjj7BRs2lEKxu'],
-    ['Bills folder', billsFolder ? billsFolder.folder_url : 'https://drive.google.com/drive/folders/1Yv9oeAkvk7nPWOwpDwXOWxTF5Nwh86KC'],
     ['Bank deposits folder', depositFolder ? depositFolder.folder_url : 'https://drive.google.com/drive/folders/1mUC8XYk0ysFre6MA037W6aI4idPa10Ug'],
+    ['Bills folder', billsFolder ? billsFolder.folder_url : 'https://drive.google.com/drive/folders/1Yv9oeAkvk7nPWOwpDwXOWxTF5Nwh86KC'],
   ];
   var when = function(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
   var pill = function(text, bg, color) { return <span style={{ fontSize: 10, fontWeight: 700, background: bg, color: color, borderRadius: 10, padding: '2px 8px', whiteSpace: 'nowrap' }}>{text}</span>; };
   return (
     <div style={{ maxWidth: 760 }}>
       <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '16px 18px', marginBottom: 18 }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10, maxWidth: 260 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, auto)', justifyContent: 'start', gap: 10 }}>
           {['mail', 'check', 'deposit'].map(function(k) {
             return <button key={k} type="button" disabled={!!busy} onClick={function() { if (k === 'mail') { pendingKind.current = k; if (inputRef.current) inputRef.current.click(); } else { setPanel(panel === k ? '' : k); setPanelFiles([]); if (panelRef.current) panelRef.current.value = ''; } }}
               style={{ background: panel === k ? '#6b5232' : gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{k === 'mail' ? 'Upload mail' : k === 'check' ? 'Upload checks' : 'Upload bank deposit'}</button>;
@@ -19273,10 +19273,10 @@ function MailChecksView() {
           {folders.map(function(fl) {
             return <a key={fl[0]} href={fl[1]} target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, textDecoration: 'none', textAlign: 'center' }}>{fl[0]} ↗</a>;
           })}
-          <button type="button" disabled={!!busy || unsentRows.length === 0} onClick={compileUnsent} style={{ background: unsentRows.length ? '#2e6b4f' : '#fff', color: unsentRows.length ? '#fff' : '#aaa', border: unsentRows.length ? 'none' : '1px solid #ddd', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy || !unsentRows.length ? 'default' : 'pointer' }}>Compile all unsent{unsentRows.length ? ' (' + unsentRows.length + ')' : ''}</button>
-          {busy && <span style={{ fontSize: 12, color: '#777' }}>{busy}</span>}
+          <button type="button" disabled={!!busy || unsentRows.length === 0} onClick={compileUnsent} style={{ gridColumn: '1 / -1', justifySelf: 'start', background: unsentRows.length ? '#2e6b4f' : '#fff', color: unsentRows.length ? '#fff' : '#aaa', border: unsentRows.length ? 'none' : '1px solid #ddd', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy || !unsentRows.length ? 'default' : 'pointer' }}>Compile all unsent{unsentRows.length ? ' (' + unsentRows.length + ')' : ''}</button>
+          {busy && <span style={{ gridColumn: '1 / -1', fontSize: 12, color: '#777' }}>{busy}</span>}
           <input ref={inputRef} type="file" multiple accept="image/*,.pdf" style={{ display: 'none' }} onChange={function(e) { var f = Array.prototype.slice.call(e.target.files || []); e.target.value = ''; upload(f, pendingKind.current); }} />
-          {msg && <span role="status" style={{ fontSize: 12, color: msg.bad ? '#a04545' : '#2e6b4f' }}>{msg.text}</span>}
+          {msg && <span role="status" style={{ gridColumn: '1 / -1', fontSize: 12, color: msg.bad ? '#a04545' : '#2e6b4f' }}>{msg.text}</span>}
         </div>
       </div>
       {(panel === 'check' || panel === 'deposit') && <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 18px', marginBottom: 18 }}>
