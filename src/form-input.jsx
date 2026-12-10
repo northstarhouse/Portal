@@ -67,6 +67,45 @@ function parseAnswer(form, text) {
   return out;
 }
 
+// Forms about a person who may already be a volunteer. Before saving, the name / email / phone is checked against the volunteer
+// list; a match offers to merge (fill in what the volunteer record is missing) instead of creating a second person.
+const VOL_FORMS = [
+  { test: t => /volunteer intake/i.test(t), name: 'vi_name', email: 'vi_email', phone: 'vi_phone', address: 'vi_address', dob: 'vi_dob', ecName: 'vi_ec_name', ecRel: 'vi_ec_rel', ecPhone: 'vi_ec_phone', allergy: 'vi_allergy', access: 'vi_access', med: 'vi_med' },
+  { test: t => /^volunteer sign up$/i.test(t), first: 'v_first', last: 'v_last', email: 'v_email', phone: 'v_phone' },
+];
+const lettersOnly = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+const digits = x => String(x || '').replace(/\D/g, '').slice(-10);
+const blank = x => x == null || String(x).trim() === '' || /^(no|none|n\/a|na|nope|nothing|n)\.?$/i.test(String(x).trim());
+function splitName(full) { const t = String(full || '').trim().split(/\s+/).filter(Boolean); return t.length < 2 ? { first: t[0] || '', last: '' } : { first: t.slice(0, -1).join(' '), last: t[t.length - 1] }; }
+function personOf(cfg, a) {
+  const nm = cfg.name ? splitName(a[cfg.name]) : { first: String(a[cfg.first] || '').trim(), last: String(a[cfg.last] || '').trim() };
+  return { first: nm.first, last: nm.last, email: String(a[cfg.email] || '').trim().toLowerCase(), phone: digits(a[cfg.phone]) };
+}
+// What the form would add to a volunteer record: only fields the record has blank.
+function additions(cfg, a, v) {
+  const out = [];
+  const add = (col, val) => { if (!blank(val) && blank(v[col])) out.push([col, String(val).trim()]); };
+  add('Email', a[cfg.email]); add('Phone Number', a[cfg.phone]); add('Address', a[cfg.address]); add('Birthday', a[cfg.dob]);
+  if (cfg.ecName && !blank(a[cfg.ecName])) add('Emergency Contact', [a[cfg.ecName], a[cfg.ecRel] ? '(' + a[cfg.ecRel] + ')' : '', a[cfg.ecPhone] ? '- ' + a[cfg.ecPhone] : ''].filter(Boolean).join(' '));
+  if (cfg.allergy) add('Allergies', a[cfg.allergy]);
+  const sc = [cfg.access && !blank(a[cfg.access]) ? a[cfg.access] : '', cfg.med && !blank(a[cfg.med]) ? 'Medical: ' + a[cfg.med] : ''].filter(Boolean).join('; ');
+  if (sc) add('Special Considerations', sc);
+  return out;
+}
+function findMatches(p, vols) {
+  const out = [];
+  vols.forEach(v => {
+    const why = [];
+    const vf = lettersOnly(v['First Name']), vl = lettersOnly(v['Last Name']), pf = lettersOnly(p.first), pl = lettersOnly(p.last);
+    if (p.email && String(v['Email'] || '').trim().toLowerCase() === p.email) why.push('same email');
+    if (p.phone.length === 10 && digits(v['Phone Number']) === p.phone) why.push('same phone');
+    if (pf && pl && vf === pf && vl === pl) why.push('same name');
+    else if (pl && vl === pl && pf && vf && (vf.indexOf(pf) === 0 || pf.indexOf(vf) === 0)) why.push('similar name');
+    if (why.length) out.push({ v, why });
+  });
+  return out;
+}
+
 export function FormInputView({ navigate }) {
   const [forms, setForms] = React.useState(null);
   const [formId, setFormId] = React.useState('');
@@ -74,6 +113,7 @@ export function FormInputView({ navigate }) {
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState(null);
   const [aiMsg, setAiMsg] = React.useState(null);
+  const [dupe, setDupe] = React.useState(null); // { answers, cfg, cands } while a possible duplicate volunteer is being decided
 
   React.useEffect(() => {
     fetch(SB_URL + '/rest/v1/nsh_forms?select=id,title,category,fields&order=title.asc', { headers: HDR })
@@ -110,10 +150,29 @@ export function FormInputView({ navigate }) {
     if (!Object.keys(answers).length) { setMsg({ bad: true, text: 'Fill in at least one answer first.' }); return; }
     const missing = qs.filter(q => q.required && (ans[q.id] === undefined || ans[q.id] === '' || (Array.isArray(ans[q.id]) && !ans[q.id].length))).map(q => q.label);
     if (missing.length && !window.confirm('These required answers are blank:\n\n' + missing.slice(0, 8).join('\n') + (missing.length > 8 ? '\n…and ' + (missing.length - 8) + ' more' : '') + '\n\nSave anyway?')) return;
+    const cfg = VOL_FORMS.find(c => c.test(form.title));
+    if (!cfg) { doSave(answers, null); return; }
+    const flat = { ...answers }; // group answers are not used by these forms, so the flat answers are enough
+    const person = personOf(cfg, flat);
+    if (!person.first && !person.email && !person.phone) { doSave(answers, null); return; }
     setBusy(true); setMsg(null);
-    fetch(SB_URL + '/rest/v1/nsh_form_responses', { method: 'POST', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify({ form_id: form.id, answers }) })
-      .then(async r => { setBusy(false); if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg({ bad: true, text: 'Could not save: ' + (d.message || r.status) }); return; } setAns({}); setAiMsg(null); setMsg({ text: 'Saved to ' + form.title + '.' }); })
-      .catch(() => { setBusy(false); setMsg({ bad: true, text: 'Could not save. Try again.' }); });
+    fetch(SB_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=*&limit=2000', { headers: HDR })
+      .then(r => r.json()).then(vols => {
+        setBusy(false);
+        const cands = findMatches(person, Array.isArray(vols) ? vols : []);
+        if (!cands.length) { doSave(answers, null); return; }
+        setDupe({ answers, cfg, cands, flat });
+      }).catch(() => { setBusy(false); doSave(answers, null); });
+  }
+  // Saves the entry; when a volunteer was chosen, first fills their record's blanks from the form.
+  function doSave(answers, merge) {
+    setBusy(true); setMsg(null); setDupe(null);
+    const mergeStep = merge && merge.adds.length
+      ? fetch(SB_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?id=eq.' + merge.v.id, { method: 'PATCH', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(Object.fromEntries(merge.adds)) }).then(r => { if (!r.ok) throw new Error('Could not update the volunteer record.'); })
+      : Promise.resolve();
+    mergeStep.then(() => fetch(SB_URL + '/rest/v1/nsh_form_responses', { method: 'POST', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify({ form_id: form.id, answers }) }))
+      .then(async r => { setBusy(false); if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg({ bad: true, text: 'Could not save: ' + (d.message || r.status) }); return; } setAns({}); setAiMsg(null); setMsg({ text: 'Saved to ' + form.title + '.' + (merge ? (merge.adds.length ? ' Added ' + merge.adds.map(x => x[0]).join(', ') + ' to ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + "'s volunteer record." : ' ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + ' already had all of this on file.') : '') }); })
+      .catch(e => { setBusy(false); setMsg({ bad: true, text: String((e && e.message) || 'Could not save. Try again.') }); });
   }
 
   const card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12 };
@@ -158,9 +217,26 @@ export function FormInputView({ navigate }) {
             </div>
           </div>;
         })}
+        {form && dupe && <div style={{ background: '#fdf6e8', border: '0.5px solid #e8c98a', borderRadius: 10, padding: 14, marginTop: 8, marginBottom: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#6b4a10', marginBottom: 8 }}>This looks like someone who is already a volunteer</div>
+          {dupe.cands.map(c => {
+            const adds = additions(dupe.cfg, dupe.flat, c.v);
+            const nm = (String(c.v['First Name'] || '').trim() + ' ' + String(c.v['Last Name'] || '').trim()).trim();
+            return <div key={c.v.id} style={{ background: '#fff', border: '0.5px solid #eadfc8', borderRadius: 8, padding: '10px 12px', marginBottom: 8 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420' }}>{nm} <span style={{ fontSize: 11, fontWeight: 400, color: '#999' }}>· {c.v['Status'] || 'no status'} · {c.why.join(', ')}</span></div>
+              <div style={{ fontSize: 12, color: '#777', margin: '3px 0 6px' }}>{[c.v['Email'], c.v['Phone Number']].filter(Boolean).join(' · ') || 'No contact info on file'}</div>
+              <div style={{ fontSize: 12, color: adds.length ? '#2e6b4f' : '#999', marginBottom: 8 }}>{adds.length ? 'Merging adds: ' + adds.map(x => x[0]).join(', ') + ' (nothing already on file is overwritten)' : 'Their record already has everything on this form.'}</div>
+              <button type="button" onClick={() => doSave(dupe.answers, { v: c.v, adds })} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Merge with {nm}</button>
+            </div>;
+          })}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" onClick={() => doSave(dupe.answers, null)} style={{ background: '#fff', border: '0.5px solid #d9cfbe', borderRadius: 8, padding: '7px 14px', fontSize: 12, color: '#555', cursor: 'pointer' }}>Different person: save without merging</button>
+            <button type="button" onClick={() => setDupe(null)} style={{ background: 'none', border: 'none', fontSize: 12, color: '#999', cursor: 'pointer' }}>Cancel</button>
+          </div>
+        </div>}
         {form && <div style={{ marginTop: 6 }}>
-          {msg && <div style={{ fontSize: 12, marginBottom: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
-          <button onClick={save} disabled={busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Saving…' : 'Save form'}</button>
+          {msg &&<div style={{ fontSize: 12, marginBottom: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
+          <button onClick={save} disabled={busy || !!dupe} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Saving…' : 'Save form'}</button>
         </div>}
         {!form && forms !== null && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>Choose the form you are entering. Saved forms show up in Form Responses like any other submission.</div>}
       </div>
