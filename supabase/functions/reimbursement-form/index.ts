@@ -160,6 +160,19 @@ Content-Type: application/pdf
     });
     if (!up.ok) throw new Error(`Drive upload failed: ${up.status} ${await up.text()}`);
     const doc = await up.json();
+    // Show it in Mail & Checks as an unsent item, so "Compile all unsent" emails it to Wyn with the other uploads.
+    // A still-unsent entry for this reimbursement is updated in place (new file); otherwise a fresh unsent entry is added.
+    try {
+      const sb = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" };
+      const detail = { reimbursement_id: itemId, file_id: doc.id, url: doc.webViewLink, filename: baseName + ".pdf", folder_url: `https://drive.google.com/drive/folders/${reimbursements}`, amount: Number(row.amount || 0), what: String(row.description || "").slice(0, 80), queued: true, emailed: false };
+      const prevRes = await fetch(`${SUPABASE_URL}/rest/v1/activity_log?select=id,detail&action=eq.reimbursement_uploaded&detail->>reimbursement_id=eq.${itemId}&order=created_at.desc&limit=1`, { headers: sb });
+      const prev = prevRes.ok ? (await prevRes.json())?.[0] : null;
+      if (prev && prev.detail?.queued === true) {
+        await fetch(`${SUPABASE_URL}/rest/v1/activity_log?id=eq.${prev.id}`, { method: "PATCH", headers: { ...sb, Prefer: "return=minimal" }, body: JSON.stringify({ detail }) });
+      } else {
+        await fetch(`${SUPABASE_URL}/rest/v1/activity_log`, { method: "POST", headers: { ...sb, Prefer: "return=minimal" }, body: JSON.stringify({ action: "reimbursement_uploaded", tag: "Reimbursement", description: `Reimbursement filed in Drive: ${baseName}.pdf`, volunteer_name: who, detail }) });
+      }
+    } catch { /* the PDF is filed either way */ }
     return json({ success: true, url: doc.webViewLink, folder: `https://drive.google.com/drive/folders/${reimbursements}`, receipts: receipts.length, placed: receipts.filter((x) => x.bytes).length });
   } catch (err: any) {
     return json({ success: false, error: err.message || String(err) }, 500);

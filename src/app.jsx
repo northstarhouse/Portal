@@ -19148,7 +19148,7 @@ function MailChecksView() {
   var billFileRef = React.useRef(null);
 
   function load() {
-    var actions = [MAIL_KINDS.mail.ok, MAIL_KINDS.mail.bad, MAIL_KINDS.check.ok, MAIL_KINDS.check.bad, MAIL_KINDS.deposit.ok, MAIL_KINDS.deposit.bad, MAIL_KINDS.bill.ok, MAIL_KINDS.bill.bad].join(',');
+    var actions = [MAIL_KINDS.mail.ok, MAIL_KINDS.mail.bad, MAIL_KINDS.check.ok, MAIL_KINDS.check.bad, MAIL_KINDS.deposit.ok, MAIL_KINDS.deposit.bad, MAIL_KINDS.bill.ok, MAIL_KINDS.bill.bad, 'reimbursement_uploaded'].join(',');
     fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,action,description,created_at,detail,volunteer_name&action=in.(' + actions + ')&order=created_at.desc&limit=500', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setRows(Array.isArray(d) ? d : []); }).catch(function() { setRows([]); });
   }
@@ -19312,6 +19312,7 @@ function MailChecksView() {
             var isCheck = r.action === MAIL_KINDS.check.ok || r.action === MAIL_KINDS.check.bad;
             var isDeposit = r.action === MAIL_KINDS.deposit.ok || r.action === MAIL_KINDS.deposit.bad;
             var isBill = r.action === MAIL_KINDS.bill.ok || r.action === MAIL_KINDS.bill.bad;
+            var isReimb = r.action === 'reimbursement_uploaded';
             var failed = r.action === MAIL_KINDS.mail.bad || r.action === MAIL_KINDS.check.bad || r.action === MAIL_KINDS.deposit.bad || r.action === MAIL_KINDS.bill.bad;
             var name = d.filename || String(r.description || '').replace(/^(New )?(Mail|Check|Bank deposit|Bill) (upload FAILED|uploaded): /i, '');
             var who = d.by || r.volunteer_name || '';
@@ -19322,11 +19323,12 @@ function MailChecksView() {
               : null; // older uploads did not record the email
             return <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '11px 16px', borderTop: i ? '1px solid #f2ece2' : 'none' }}>
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420', wordBreak: 'break-word' }}><span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: isCheck ? '#2e6f8e' : isDeposit ? '#5a7a4a' : isBill ? '#a15c00' : gold, borderRadius: 4, padding: '1px 6px', marginRight: 8, verticalAlign: 1 }}>{isCheck ? 'Check' : isDeposit ? 'Deposit' : isBill ? 'Bill' : 'Mail'}</span>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2a2420' }}>{name} ↗</a> : name}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420', wordBreak: 'break-word' }}><span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: isCheck ? '#2e6f8e' : isDeposit ? '#5a7a4a' : isBill ? '#a15c00' : isReimb ? '#7a4a8a' : gold, borderRadius: 4, padding: '1px 6px', marginRight: 8, verticalAlign: 1 }}>{isCheck ? 'Check' : isDeposit ? 'Deposit' : isBill ? 'Bill' : isReimb ? 'Reimbursement' : 'Mail'}</span>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2a2420' }}>{name} ↗</a> : name}</div>
                 <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>{when(r.created_at)}{who ? ' · ' + who : ''}</div>
                 {isDeposit && !failed && d.deposited_by && <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>Deposited by {d.deposited_by}</div>}
                 {isBill && !failed && (d.bill_for || d.area) && <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{[d.bill_for, d.area].filter(Boolean).join(' · ')}</div>}
                 {isBill && !failed && d.amount != null && <div style={{ fontSize: 12, color: '#6b5232', marginTop: 2, fontWeight: 600 }}>${Number(d.amount).toFixed(2)}{d.bill_date ? ' · bill dated ' + new Date(d.bill_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div>}
+                {isReimb && d.amount != null && <div style={{ fontSize: 12, color: '#6b5232', marginTop: 2, fontWeight: 600 }}>${Number(d.amount).toFixed(2)}{d.what ? ' · ' + d.what : ''}</div>}
                 {failed && d.error && <div style={{ fontSize: 11, color: '#a04545', marginTop: 2 }}>{d.error}</div>}
                 {!failed && d.email_error && <div style={{ fontSize: 11, color: '#a15c00', marginTop: 2 }}>{d.email_error}</div>}
               </div>

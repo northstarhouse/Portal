@@ -307,12 +307,12 @@ Deno.serve(async (req) => {
     // { action: "compile" } emails Wyn everything uploaded but not yet sent, in one message with the files attached, then marks each as sent.
     if (body.action === "compile") {
       const t = await getDriveAccessToken();
-      const acts = "mail_uploaded,check_uploaded,deposit_uploaded,bill_uploaded";
+      const acts = "mail_uploaded,check_uploaded,deposit_uploaded,bill_uploaded,reimbursement_uploaded";
       const rr = await fetch(`${SUPABASE_URL}/rest/v1/activity_log?select=id,action,description,detail,created_at&action=in.(${acts})&order=created_at.asc&limit=400`, { headers: sbHeaders() });
       const all = rr.ok ? await rr.json() : [];
       const pending = (Array.isArray(all) ? all : []).filter((r: any) => r.detail && r.detail.file_id && (r.detail.queued === true || r.detail.emailed === false));
       if (!pending.length) return json({ success: true, count: 0 });
-      const kindOf = (a: string) => a === "check_uploaded" ? "Check" : a === "deposit_uploaded" ? "Bank deposit" : a === "bill_uploaded" ? "Bill" : "Mail";
+      const kindOf = (a: string) => a === "check_uploaded" ? "Check" : a === "deposit_uploaded" ? "Bank deposit" : a === "bill_uploaded" ? "Bill" : a === "reimbursement_uploaded" ? "Reimbursement" : "Mail";
       const attachments: { filename: string; content: string; content_type: string }[] = [];
       let size = 0;
       const lines: string[] = [];
@@ -320,6 +320,7 @@ Deno.serve(async (req) => {
         const d = r.detail;
         const extra = r.action === "deposit_uploaded" && d.deposited_by ? " (deposited by " + d.deposited_by + ")"
           : r.action === "bill_uploaded" ? " (" + [d.amount != null ? "$" + Number(d.amount).toFixed(2) : "", d.bill_for || "", d.area ? "area: " + d.area : ""].filter(Boolean).join(", ") + ")" : "";
+        const extraR = r.action === "reimbursement_uploaded" ? " (" + [d.amount != null ? "$" + Number(d.amount).toFixed(2) : "", d.what || ""].filter(Boolean).join(", ") + ")" : "";
         let note = "";
         const meta = await (await fetch(`https://www.googleapis.com/drive/v3/files/${d.file_id}?supportsAllDrives=true&fields=mimeType,size`, { headers: { Authorization: `Bearer ${t}` } })).json().catch(() => ({}));
         const okType = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/i.test(meta.mimeType || "");
@@ -333,7 +334,7 @@ Deno.serve(async (req) => {
           }
         }
         if (!note) note = " [Drive link only]";
-        lines.push(`${kindOf(r.action)}: ${d.filename || r.description}${extra}${note} — ${d.url || ""}`);
+        lines.push(`${kindOf(r.action)}: ${d.filename || r.description}${extra}${extraR}${note} — ${d.url || ""}`);
       }
       const n = pending.length;
       const listHtml = '<ul style="text-align:left;display:inline-block;margin:0 0 8px;padding-left:20px;font-size:14px;color:#555;line-height:1.6;">' + lines.map((l) => "<li>" + escHtml(l.replace(/ — https?:\/\/\S+$/, "")) + "</li>").join("") + "</ul>";
