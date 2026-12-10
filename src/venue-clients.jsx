@@ -564,6 +564,94 @@ function PostEventFeedback({ client, onFound }) {
     : <p className="vc-muted" style={{margin:0}}>{client.feedbackSentAt ? 'The feedback form was sent ' + dateLabel(String(client.feedbackSentAt).slice(0,10)) + '. No response yet.' : 'The feedback form is emailed to the couple after their event.'}</p>;
 }
 
+// Staff edit the pre-booking form answers (the couple's own submission). Saved onto the same record as the event name and
+// type (nsh_form_responses.answers); keys that start with __ (name, type, checklist, payments...) are never touched here
+// except the event name and type, which are included at the top.
+async function saveFormAnswers(id, changes) {
+  const H = { apikey: PB_KEY, Authorization: 'Bearer ' + PB_KEY, 'Content-Type': 'application/json' };
+  const cur = await fetch(PB_URL + '/rest/v1/nsh_form_responses?select=answers&id=eq.' + id, { headers: H }).then(r => r.ok ? r.json() : Promise.reject(new Error('Could not load the client.')));
+  if (!cur[0]) throw new Error('Client not found.');
+  const answers = { ...(cur[0].answers || {}) };
+  Object.keys(changes).forEach(k => {
+    const v = changes[k];
+    if (v === '' || v == null || (Array.isArray(v) && !v.length)) delete answers[k]; else answers[k] = v;
+  });
+  const r = await fetch(PB_URL + '/rest/v1/nsh_form_responses?id=eq.' + id, { method: 'PATCH', headers: { ...H, Prefer: 'return=representation' }, body: JSON.stringify({ answers }) });
+  if (!r.ok) throw new Error('Could not save the form info.');
+  const rows = await r.json();
+  if (!rows[0]) throw new Error('Could not save the form info. Try signing out and back in.');
+  return rows[0];
+}
+
+function PreBookingEditor({ client, onSave, onClose }) {
+  const [fields, setFields] = React.useState(null);
+  const [edits, setEdits] = React.useState({});
+  const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState('');
+  const a = client.sub?.answers || {};
+  React.useEffect(() => {
+    if (!client.sub?.form_id) { setFields([]); return; }
+    fetch(PB_URL + '/rest/v1/nsh_forms?select=fields&id=eq.' + encodeURIComponent(client.sub.form_id), { headers: { apikey: PB_KEY, Authorization: 'Bearer ' + PB_KEY } })
+      .then(r => r.ok ? r.json() : []).then(rows => setFields(Array.isArray(rows?.[0]?.fields) ? rows[0].fields : [])).catch(() => setFields([]));
+  }, []);
+  const asText = v => Array.isArray(v) ? v.map(x => typeof x === 'object' ? JSON.stringify(x) : String(x)).join(', ') : (v && typeof v === 'object') ? JSON.stringify(v) : v === true ? 'Yes' : v === false ? 'No' : v == null ? '' : String(v);
+  const get = k => (k in edits ? edits[k] : asText(a[k]));
+  const set = (k, v) => setEdits(prev => ({ ...prev, [k]: v }));
+  const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #d9cfbe', borderRadius: 6, fontSize: 14, fontFamily: 'inherit' };
+  const sections = [];
+  (fields || []).forEach(f => {
+    if (f.type === 'heading' || f.type === 'divider') return;
+    const name = f.section || 'Details';
+    let sec = sections.find(x => x.name === name);
+    if (!sec) { sec = { name, rows: [] }; sections.push(sec); }
+    sec.rows.push(f);
+  });
+  const control = f => {
+    const orig = a[f.id], v = get(f.id), plain = !(orig && typeof orig === 'object' && !Array.isArray(orig));
+    if (!plain) return <div className="vc-muted" style={{fontSize:13}}>{asText(orig)} (set up another way, so it can't be edited here)</div>;
+    if (f.type === 'long_text') return <textarea rows={3} value={v} onChange={e => set(f.id, e.target.value)} style={inputStyle}/>;
+    if (f.type === 'date') return <input type="date" value={v} onChange={e => set(f.id, e.target.value)} style={inputStyle}/>;
+    if (Array.isArray(f.options) && f.options.length && !Array.isArray(orig)) {
+      const opts = f.options.map(o => typeof o === 'object' ? (o.label || o.value) : o);
+      return <select value={v} onChange={e => set(f.id, e.target.value)} style={inputStyle}><option value=""></option>{v && opts.indexOf(v) === -1 && <option value={v}>{v}</option>}{opts.map(o => <option key={o} value={o}>{o}</option>)}</select>;
+    }
+    return <input type="text" value={v} onChange={e => set(f.id, e.target.value)} style={inputStyle}/>;
+  };
+  async function save() {
+    setBusy(true); setErr('');
+    try {
+      const changes = {};
+      Object.keys(edits).forEach(k => {
+        const orig = a[k], val = edits[k];
+        if (val === asText(orig)) return;
+        changes[k] = Array.isArray(orig) ? val.split(',').map(x => x.trim()).filter(Boolean) : (typeof orig === 'boolean' ? val : val.trim());
+      });
+      if (Object.keys(changes).length) await onSave(client.id, changes);
+      onClose();
+    } catch (e) { setErr(e.message || 'Could not save.'); setBusy(false); }
+  }
+  return <div role="dialog" aria-modal="true" aria-label="Edit pre-booking form info" onClick={e => { if (e.target === e.currentTarget) onClose(); }} style={{position:'fixed',inset:0,background:'rgba(0,0,0,0.45)',zIndex:3000,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+    <div style={{background:'#fff',borderRadius:12,maxWidth:640,width:'100%',maxHeight:'90vh',overflowY:'auto',padding:'20px 24px'}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:4}}><h3 style={{margin:0,fontFamily:'Cardo,Georgia,serif',fontSize:22,color:'#2a2420'}}>Edit form info</h3><button type="button" onClick={onClose} style={{border:'none',background:'none',color:'#886c44',fontWeight:600,fontSize:14,cursor:'pointer'}}>Close ×</button></div>
+      <p className="vc-muted" style={{marginTop:0}}>Changes are saved on {client.name}'s record. Changing an email or name here does not change who a contract or the portal email was already sent to.</p>
+      <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:1,color:'#886c44',margin:'14px 0 6px'}}>Event</div>
+      <label style={{display:'block',fontSize:12,color:'#888',marginBottom:3}}>Event name (empty goes back to the original name)</label>
+      <input type="text" value={get('__event_name')} onChange={e => set('__event_name', e.target.value)} style={inputStyle}/>
+      <label style={{display:'block',fontSize:12,color:'#888',margin:'10px 0 3px'}}>Event type</label>
+      <select value={get('__event_type')} onChange={e => set('__event_type', e.target.value)} style={inputStyle}><option value="">Automatic (from the form)</option>{EVENT_TYPE_OPTIONS.map(t => <option key={t} value={t}>{t}</option>)}</select>
+      {fields === null ? <p className="vc-muted">Loading the form…</p> : sections.map(sec => <div key={sec.name}>
+        <div style={{fontSize:11,fontWeight:700,textTransform:'uppercase',letterSpacing:1,color:'#886c44',margin:'18px 0 6px'}}>{sec.name}</div>
+        {sec.rows.map(f => <div key={f.id} style={{marginBottom:10}}><label style={{display:'block',fontSize:12,color:'#888',marginBottom:3}}>{f.label || f.id}</label>{control(f)}</div>)}
+      </div>)}
+      {err && <p role="alert" style={{color:'#a04545',fontSize:13}}>{err}</p>}
+      <div style={{display:'flex',gap:10,justifyContent:'flex-end',marginTop:18}}>
+        <button type="button" onClick={onClose} disabled={busy} style={{background:'#fff',color:'#886c44',border:'1px solid #886c44',borderRadius:8,padding:'9px 18px',fontWeight:600,cursor:'pointer'}}>Cancel</button>
+        <button type="button" onClick={save} disabled={busy || !Object.keys(edits).length} style={{background:'#886c44',color:'#fff',border:'none',borderRadius:8,padding:'9px 22px',fontWeight:600,cursor:'pointer',opacity:busy||!Object.keys(edits).length?0.6:1}}>{busy ? 'Saving…' : 'Save'}</button>
+      </div>
+    </div>
+  </div>;
+}
+
+
 export const EVENT_TYPE_OPTIONS =['Wedding', 'Private Event', 'Public Event', 'Non-Profit Event', 'Memorial', 'Corporate Event', 'Other'];
 // Staff can set the event type by hand (answers.__event_type); empty goes back to the type worked out from the form.
 async function saveEventType(id, type) {
@@ -635,10 +723,11 @@ function OutTimeSelect({ value, onChange, style, label }) {
   </span>;
 }
 
-function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onAssignSite, onSaveEventDay, onSavePortalEmail, onUploadPaperwork, onVerify, onSavePayments, onOrderSaved, agreementApi, onContractsChange, messages, onHandleMessage }) {
+function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onSaveAnswers, onAssignSite, onSaveEventDay, onSavePortalEmail, onUploadPaperwork, onVerify, onSavePayments, onOrderSaved, agreementApi, onContractsChange, messages, onHandleMessage }) {
   const ref = React.useRef(null);
   const [formOpen, setFormOpen] = React.useState(false);
   const [typeEdit, setTypeEdit] = React.useState(false);
+  const [formEdit, setFormEdit] = React.useState(false);
   const [agrOpen, setAgrOpen] = React.useState(false);
   const [smBusy, setSmBusy] = React.useState(false);
   const [smMsg, setSmMsg] = React.useState(null);
@@ -789,7 +878,7 @@ function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onAssignS
   step('Post-event feedback', !!tl.feedbackAt, tl.feedbackAt ? 'Received ' + dateLabel(String(tl.feedbackAt).slice(0, 10)) : client.feedbackSentAt ? 'Sent ' + dateLabel(String(client.feedbackSentAt).slice(0, 10)) + ', no response yet' : (client.eventEnd || client.eventDate) ? 'Sends about ' + dateLabel(shiftDate(String(client.eventEnd || client.eventDate).slice(0, 10), 8)) : 'After the event', null, false, <PostEventFeedback client={client}/>);
   React.useEffect(() => { const dialog = ref.current; dialog.showModal(); return () => { if (dialog.open) dialog.close(); }; }, []);
   return <dialog ref={ref} className="vc-dialog" aria-labelledby="vc-client-title" onCancel={onClose} onClick={e => { if(e.target === ref.current) onClose(); }}>
-    <div className="vc-modal-head"><div style={{flex:1}}><h2 id="vc-client-title" className="vc-name" style={{fontSize:25,margin:0}}>{client.name}</h2>{client.siteManager&&<div style={{marginTop:4,fontSize:13,color:'#6b5d4a'}}>Site manager: <strong style={{color:'#2a2420'}}>{client.siteManager}</strong></div>}<div style={{fontFamily:'Cardo,Georgia,serif',fontSize:22,fontWeight:700,color:'#886c44',marginTop:6}}>{client.type ? client.type + ' · ' : ''}{dateLabel(client.eventDate)}</div><button type="button" onClick={()=>openSitePacket(client)} style={{background:'#fff',color:'#886c44',border:'0.5px solid #886c44',borderRadius:8,padding:'7px 14px',fontWeight:600,whiteSpace:'nowrap',marginTop:12}}>Print Site Manager Packet</button></div><div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:10,flexShrink:0}}><div style={{display:'flex',alignItems:'center',justifyContent:'flex-end',gap:4,flexWrap:'wrap'}}>{onRename&&<a onClick={async()=>{const cur=client.name;const v=window.prompt('Event name (leave empty to go back to the original name):',cur);if(v===null)return;try{await onRename(client.id,v.trim());}catch(e){alert(e.message||'Could not save.');}}} style={{cursor:'pointer',color:'#886c44',fontSize:12,fontWeight:600,textDecoration:'underline'}}>Edit name</a>}{onRetype&&<span style={{marginRight:12,fontSize:12}}>{typeEdit?<select autoFocus value={client.sub?.answers?.__event_type||''} onBlur={()=>setTypeEdit(false)} onChange={async e=>{const v=e.target.value;try{await onRetype(client.id,v);setTypeEdit(false);}catch(err){alert(err.message||'Could not save.');}}} style={{fontSize:12,padding:'3px 6px',border:'1px solid #886c44',borderRadius:6,color:'#886c44',background:'#fff'}}><option value=''>Automatic (from the form)</option>{EVENT_TYPE_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}</select>:<a onClick={()=>setTypeEdit(true)} style={{cursor:'pointer',color:'#886c44',fontWeight:600,textDecoration:'underline'}}>Edit type</a>}</span>}{onDelete&&!client.nativeAgreement&&!client.hb&&client.sub?.answers&&<a onClick={async()=>{if(!confirm('Delete the pre-booking form submission from '+client.name+'? This removes the client from the Portal along with any unsent contract drafts. It cannot be undone.'))return;const pw=window.prompt('Enter the delete password:');if(pw===null)return;try{await onDelete(client.id,pw);}catch(e){alert(e.message||'Could not delete.');}}} style={{marginRight:12,cursor:'pointer',color:'#a64f3c',fontSize:12,fontWeight:600,textDecoration:'underline'}}>Delete submission</a>}<button className="vc-open" onClick={onClose} aria-label="Close client details">Close ×</button></div><div style={{display:'flex',gap:8,alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap'}}><button type="button" onClick={previewPortalEmail} title="Preview the portal email before it is sent" aria-label="Preview portal email" style={{background:'#fff',color:'#886c44',border:'0.5px solid #886c44',borderRadius:8,padding:'7px 14px',fontWeight:600,whiteSpace:'nowrap',display:'inline-flex',alignItems:'center'}}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button type="button" disabled={mailBusy} onClick={sendPortalEmail} title="Email the client portal link and their venue code (for clients booked in the old system)" style={{background:'#fff',color:'#886c44',border:'0.5px solid #886c44',borderRadius:8,padding:'7px 14px',fontWeight:600,whiteSpace:'nowrap',opacity:mailBusy?0.6:1}}>{mailBusy?'Sending…':'Email Portal Access'}</button></div>{client.portalEmail&&client.portalEmail.sent_at&&<div style={{fontSize:11,color:'#2e6b4f',marginTop:-6}}>✓ Portal email sent {dateLabel(client.portalEmail.sent_at)}</div>}</div></div>
+    <div className="vc-modal-head"><div style={{flex:1}}><h2 id="vc-client-title" className="vc-name" style={{fontSize:25,margin:0}}>{client.name}</h2>{client.siteManager&&<div style={{marginTop:4,fontSize:13,color:'#6b5d4a'}}>Site manager: <strong style={{color:'#2a2420'}}>{client.siteManager}</strong></div>}<div style={{fontFamily:'Cardo,Georgia,serif',fontSize:22,fontWeight:700,color:'#886c44',marginTop:6}}>{client.type ? client.type + ' · ' : ''}{dateLabel(client.eventDate)}</div><button type="button" onClick={()=>openSitePacket(client)} style={{background:'#fff',color:'#886c44',border:'0.5px solid #886c44',borderRadius:8,padding:'7px 14px',fontWeight:600,whiteSpace:'nowrap',marginTop:12}}>Print Site Manager Packet</button></div><div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:10,flexShrink:0}}><div style={{display:'flex',alignItems:'center',justifyContent:'flex-end',gap:4,flexWrap:'wrap'}}>{onRename&&<a onClick={async()=>{const cur=client.name;const v=window.prompt('Event name (leave empty to go back to the original name):',cur);if(v===null)return;try{await onRename(client.id,v.trim());}catch(e){alert(e.message||'Could not save.');}}} style={{cursor:'pointer',color:'#886c44',fontSize:12,fontWeight:600,textDecoration:'underline'}}>Edit name</a>}{onRetype&&<span style={{marginRight:12,fontSize:12}}>{typeEdit?<select autoFocus value={client.sub?.answers?.__event_type||''} onBlur={()=>setTypeEdit(false)} onChange={async e=>{const v=e.target.value;try{await onRetype(client.id,v);setTypeEdit(false);}catch(err){alert(err.message||'Could not save.');}}} style={{fontSize:12,padding:'3px 6px',border:'1px solid #886c44',borderRadius:6,color:'#886c44',background:'#fff'}}><option value=''>Automatic (from the form)</option>{EVENT_TYPE_OPTIONS.map(t=><option key={t} value={t}>{t}</option>)}</select>:<a onClick={()=>setTypeEdit(true)} style={{cursor:'pointer',color:'#886c44',fontWeight:600,textDecoration:'underline'}}>Edit type</a>}</span>}{onSaveAnswers&&client.sub?.answers&&<a onClick={()=>setFormEdit(true)} style={{marginRight:12,cursor:'pointer',color:'#886c44',fontSize:12,fontWeight:600,textDecoration:'underline'}}>Edit form info</a>}{onDelete&&!client.nativeAgreement&&!client.hb&&client.sub?.answers&&<a onClick={async()=>{if(!confirm('Delete the pre-booking form submission from '+client.name+'? This removes the client from the Portal along with any unsent contract drafts. It cannot be undone.'))return;const pw=window.prompt('Enter the delete password:');if(pw===null)return;try{await onDelete(client.id,pw);}catch(e){alert(e.message||'Could not delete.');}}} style={{marginRight:12,cursor:'pointer',color:'#a64f3c',fontSize:12,fontWeight:600,textDecoration:'underline'}}>Delete submission</a>}<button className="vc-open" onClick={onClose} aria-label="Close client details">Close ×</button></div><div style={{display:'flex',gap:8,alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap'}}><button type="button" onClick={previewPortalEmail} title="Preview the portal email before it is sent" aria-label="Preview portal email" style={{background:'#fff',color:'#886c44',border:'0.5px solid #886c44',borderRadius:8,padding:'7px 14px',fontWeight:600,whiteSpace:'nowrap',display:'inline-flex',alignItems:'center'}}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button><button type="button" disabled={mailBusy} onClick={sendPortalEmail} title="Email the client portal link and their venue code (for clients booked in the old system)" style={{background:'#fff',color:'#886c44',border:'0.5px solid #886c44',borderRadius:8,padding:'7px 14px',fontWeight:600,whiteSpace:'nowrap',opacity:mailBusy?0.6:1}}>{mailBusy?'Sending…':'Email Portal Access'}</button></div>{client.portalEmail&&client.portalEmail.sent_at&&<div style={{fontSize:11,color:'#2e6b4f',marginTop:-6}}>✓ Portal email sent {dateLabel(client.portalEmail.sent_at)}</div>}</div></div>
     {client.payments && <div className="vc-hstepper" aria-label="Payment timeline">
       {client.schedule.map((s,i) => {
         const pastDue = s.due && s.due < venueDateKey() && !s.paid && client.clientsSigned;
@@ -861,6 +950,7 @@ function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onAssignS
         {client.sourceUrl && <p style={{marginBottom:0}}><a href={client.sourceUrl} target="_blank" rel="noopener noreferrer">Open original HoneyBook project ↗</a></p>}
       </div>}
     </div>
+    {formEdit&&<PreBookingEditor client={client} onSave={onSaveAnswers} onClose={()=>setFormEdit(false)}/>}
   </dialog>;
 }
 
@@ -1492,6 +1582,10 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
     if (!r.ok) { let m=''; try { m=(await r.json()).message||''; } catch(e) {} throw new Error(m||'Could not delete the submission.'); }
     setDeletedIds(prev=>[...prev,id]); setSelected(null);
   }
+  async function editAnswers(id,changes) {
+    const record = await saveFormAnswers(id,changes);
+    setSavedResponses(prev=>({...prev,[id]:record}));
+  }
   async function renameClient(id,name) {
     const record = await saveEventName(id,name);
     setSavedResponses(prev=>({...prev,[id]:record}));
@@ -1540,6 +1634,6 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
     {statsOpen&&<ClientStats clients={upcomingClients} allClients={allClients} onClose={onCloseStats}/>}
     {bookingsOpen&&<BookingsExport clients={allClients} onClose={onCloseBookings} onOpen={c=>{onCloseBookings();setSelected(c.id);}}/>}
     {listOpen&&<UpcomingEventsList clients={upcomingClients} onClose={onCloseList} onOpen={c=>{onCloseList();setSelected(c.id);}}/>}
-    {selectedClient&&<ClientDetail key={selectedClient.id} client={selectedClient} messages={(messages||[]).filter(m=>m.event_uid==='client:'+selectedClient.id).slice().reverse()} onHandleMessage={onHandleMessage} onClose={()=>{setSelected(null);if(window.__nshReturnToMessages){window.__nshReturnToMessages=false;if(onOpenMessages)onOpenMessages();}}} onVerify={verifyInsurance} onSaveEventDay={recordEventDay} onSavePortalEmail={recordPortalEmail} onUploadPaperwork={uploadPaperwork} onAssignSite={assignSite} onSavePayments={recordPayments} onOrderSaved={(id,record)=>setSavedResponses(prev=>({...prev,[id]:record}))} onRename={renameClient} onRetype={retypeClient} onDelete={deleteSubmission} agreementApi={agreementApi} onContractsChange={rows=>setNativeVersions(prev=>[...prev.filter(v=>v.response_id!==selectedClient.id),...rows])}/>}
+    {selectedClient&&<ClientDetail key={selectedClient.id} client={selectedClient} messages={(messages||[]).filter(m=>m.event_uid==='client:'+selectedClient.id).slice().reverse()} onHandleMessage={onHandleMessage} onClose={()=>{setSelected(null);if(window.__nshReturnToMessages){window.__nshReturnToMessages=false;if(onOpenMessages)onOpenMessages();}}} onVerify={verifyInsurance} onSaveEventDay={recordEventDay} onSavePortalEmail={recordPortalEmail} onUploadPaperwork={uploadPaperwork} onAssignSite={assignSite} onSavePayments={recordPayments} onOrderSaved={(id,record)=>setSavedResponses(prev=>({...prev,[id]:record}))} onRename={renameClient} onRetype={retypeClient} onSaveAnswers={editAnswers} onDelete={deleteSubmission} agreementApi={agreementApi} onContractsChange={rows=>setNativeVersions(prev=>[...prev.filter(v=>v.response_id!==selectedClient.id),...rows])}/>}
   </div>;
 }
