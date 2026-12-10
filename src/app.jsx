@@ -29274,7 +29274,8 @@ function buildBoardEmailRequest(g, toOverride) {
     // Area leads just get an FYI, same as any other operational-area activity — no action implied.
     subject = 'New ' + g.items[0].area + ' Item' + (n > 1 ? 's' : '') + ' Submitted';
     subtext = 'The following item' + (n > 1 ? 's have' : ' has') + ' been submitted for reimbursement from the ' + g.items[0].area + ' budget:<br/><br/>' + itemListHtml;
-    buttonUrl = PORTAL_URL + '#operational/' + encodeURIComponent(g.items[0].area);
+    // A lead's email about a reimbursement opens the Reimbursements page; anything else opens the area.
+    buttonUrl = g.items.some(function(it) { return it.needsReimbursement; }) ? PORTAL_URL + '#financials' : PORTAL_URL + '#operational/' + encodeURIComponent(g.items[0].area);
     textBody = itemLines;
   }
   buttonText = 'Click Here to View in Portal';
