@@ -69,7 +69,6 @@ export function GiftInquiriesView({ navigate }) {
   const [edit, setEdit] = React.useState(null); // { id, ...fields } while editing a record's details
   const [busy, setBusy] = React.useState(false);
   const [up, setUp] = React.useState(false);
-  const [aiText, setAiText] = React.useState('');
   const [aiMsg, setAiMsg] = React.useState(null);
   const [msg, setMsg] = React.useState(null);
 
@@ -83,17 +82,21 @@ export function GiftInquiriesView({ navigate }) {
   const myName = () => { try { return localStorage.getItem('nsh-app-email') || ''; } catch (e) { return ''; } };
   function copyPrompt() {
     const t = AI_PROMPT();
-    const done = () => setAiMsg({ text: 'Copied. Paste it into your AI with a photo of the form, then paste its answer below.' });
+    const done = () => setAiMsg({ text: 'Instructions copied.' });
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(() => setAiMsg({ bad: true, text: 'Could not copy. Select the text and copy it yourself.' }));
     else setAiMsg({ bad: true, text: 'Copying is not available in this browser.' });
   }
-  function fillFromAi() {
-    const got = parseAiAnswer(aiText);
+  function pasteAnswer() {
+    const apply = text => fillFromAi(text);
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(apply).catch(() => { const t = window.prompt("Paste the AI's answer here:"); if (t) apply(t); });
+    else { const t = window.prompt("Paste the AI's answer here:"); if (t) apply(t); }
+  }
+  function fillFromAi(text) {
+    const got = parseAiAnswer(text);
     const n = Object.keys(got).length;
-    if (!n) { setAiMsg({ bad: true, text: 'I could not find any form fields in that. Ask the AI to reply with the JSON from the copied instructions.' }); return; }
+    if (!n) { setAiMsg({ bad: true, text: 'Nothing from the form was found in what was pasted.' }); return; }
     setForm(f => ({ ...f, ...got }));
-    setAiMsg({ text: 'Filled ' + n + ' field' + (n === 1 ? '' : 's') + '. Check them below, then save.' });
-    setAiText('');
+    setAiMsg({ text: 'Filled ' + n + ' field' + (n === 1 ? '' : 's') + '. Check them, then save.' });
   }
   function save() {
     if (!form.donor_name.trim() || !form.items_offered.trim()) { setMsg({ bad: true, text: 'Add the donor name and what is being offered.' }); return; }
@@ -130,6 +133,7 @@ export function GiftInquiriesView({ navigate }) {
 
   const card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12 };
   const inp = { width: '100%', padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, boxSizing: 'border-box', fontFamily: 'inherit', background: '#fff' };
+  const iconBtn = { background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 7, width: 28, height: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#a89a82', cursor: 'pointer', padding: 0 };
   const lab = { fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4, display: 'block' };
   const pill = (t, c) => <span style={{ fontSize: 10, fontWeight: 700, background: c[0], color: c[1], borderRadius: 10, padding: '2px 9px', whiteSpace: 'nowrap' }}>{t}</span>;
   const all = rows || [];
@@ -172,14 +176,15 @@ export function GiftInquiriesView({ navigate }) {
       </div>
       {missing && <div style={{ ...card, padding: 14, marginBottom: 14, fontSize: 13, color: '#a04545' }}>The gift inquiry list is not set up yet. Run supabase/migrations_manual/gift_inquiries.sql once, then reload.</div>}
       {adding && <div style={{ ...card, padding: 18, marginBottom: 16 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420', marginBottom: 12 }}>New gift inquiry</div>
-        <div style={{ background: '#faf8f4', border: '0.5px dashed #d9cfbe', borderRadius: 10, padding: 12, marginBottom: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: gold, marginBottom: 6 }}>Fill it from a photo with your AI</div>
-          <div style={{ fontSize: 12, color: '#777', marginBottom: 8, lineHeight: 1.5 }}>1. Copy the instructions and paste them into your AI along with a photo of the form. 2. Paste its answer here and press Fill the form.</div>
-          <button type="button" onClick={copyPrompt} style={{ background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, color: gold, cursor: 'pointer', marginBottom: 8 }}>Copy instructions for my AI</button>
-          <textarea rows={3} value={aiText} onChange={e => setAiText(e.target.value)} placeholder="Paste the AI's answer here…" style={{ ...inp, resize: 'vertical' }} />
-          <button type="button" onClick={fillFromAi} disabled={!aiText.trim()} style={{ marginTop: 8, background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: aiText.trim() ? 1 : 0.5 }}>Fill the form</button>
-          {aiMsg && <div style={{ fontSize: 12, marginTop: 8, color: aiMsg.bad ? '#c0392b' : '#2e7d32' }}>{aiMsg.text}</div>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+          <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420', flex: 1 }}>New gift inquiry</div>
+          {aiMsg && <span style={{ fontSize: 11, color: aiMsg.bad ? '#c0392b' : '#2e7d32' }}>{aiMsg.text}</span>}
+          <button type="button" onClick={copyPrompt} title="Copy instructions for your AI (paste them in with a photo of the form)" aria-label="Copy instructions for AI" style={iconBtn}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button type="button" onClick={pasteAnswer} title="Paste the AI's answer to fill the form" aria-label="Paste AI answer" style={iconBtn}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+          </button>
         </div>
         {renderFields(form, setForm)}
         {msg && <div style={{ fontSize: 12, marginBottom: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
