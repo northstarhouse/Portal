@@ -9,6 +9,8 @@
 // and the upload is written to the Activity Log with its Drive link, who uploaded it and whether the email went out;
 // failed uploads are logged too. Tools > Mail & Checks lists them.
 
+import { intakePdf, type IntakeFonts } from "./intake-pdf.ts";
+
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GOOGLE_SERVICE_ACCOUNT_KEY = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_KEY")!;
@@ -214,43 +216,15 @@ function noticeHtml(headline: string, line: string, url: string, previewHtml = "
 }
 
 
-// ---------- Volunteer Intake Form: branded layout (same fields and order as the paper form) ----------
-function intakeHtml(a: Record<string, any>) {
-  const v = (id: string) => { const x = a[id]; const t = Array.isArray(x) ? x.join(", ") : (x == null ? "" : String(x)); return t.trim() ? escHtml(t).split("\n").join("<br>") : "&nbsp;"; };
-  const dob = (() => { const m = String(a.vi_dob || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[2]}/${m[3]}/${m[1]}` : escHtml(String(a.vi_dob || "")) || "&nbsp;"; })();
-  const dateTxt = (d: unknown) => { const m = String(d || "").match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[2]}/${m[3]}/${m[1]}` : escHtml(String(d || "")) || "&nbsp;"; };
-  const BR = "#6b5232", GOLD = "#886c44", CREAM = "#f7f3ec", LINE = "#cdbf9f";
-  const cellL = `border:1px solid ${LINE};background:${CREAM};padding:7px 10px;color:#5a4a33;font-size:11pt;width:36%;vertical-align:top;`;
-  const cellR = `border:1px solid ${LINE};padding:7px 10px;color:#1f1a14;font-size:12pt;vertical-align:top;`;
-  const tbl = (rows: [string, string, number?][]) => `<table width="100%" style="width:100%;border-collapse:collapse;margin:0 0 12px;">` + rows.map((r) => `<tr><td style="${cellL}">${r[0]}</td><td style="${cellR}${r[2] ? "height:" + r[2] + "px;" : ""}">${r[1]}</td></tr>`).join("") + "</table>";
-  const h = (t: string) => `<p style="font-family:Georgia,serif;font-size:13pt;font-weight:bold;color:${BR};margin:18px 0 6px;padding-bottom:3px;border-bottom:2px solid ${GOLD};">${t}</p>`;
-  const header = `<table width="100%" style="width:100%;border-collapse:collapse;"><tr><td bgcolor="${BR}" style="background:${BR};padding:16px;text-align:center;"><img src="${LOGO_URL}" width="190" alt="North Star House"></td></tr><tr><td bgcolor="${GOLD}" style="background:${GOLD};height:5px;font-size:2pt;line-height:5px;">&nbsp;</td></tr></table>`;
-  const footer = `<p style="text-align:center;font-size:9pt;color:#8a7a5f;margin:26px 0 0;border-top:1px solid ${LINE};padding-top:6px;">North Star Historic Conservancy · P.O. Box 1538, Grass Valley, CA 95945 · www.NorthStarHouse.org · 530-477-7126</p>`;
-  const agreed = (id: string, label: string) => (Array.isArray(a[id]) ? a[id].length > 0 : !!a[id]) ? `<p style="font-size:10.5pt;margin:2px 0;">&#9745; ${label}</p>` : `<p style="font-size:10.5pt;margin:2px 0;color:#999;">&#9744; ${label}</p>`;
-  const P = (t: string) => `<p style="font-size:11.5pt;line-height:1.5;color:#2a2420;margin:0 0 10px;">${t}</p>`;
-  return `<html><body style="font-family:Georgia,serif;">${header}
-<h1 style="text-align:center;font-family:Georgia,serif;color:${BR};font-size:26pt;font-weight:normal;margin:18px 0 4px;">Volunteer Intake Form</h1>
-<p style="text-align:center;font-size:10pt;color:#8a7a5f;margin:0 0 6px;">Received ${new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", month: "long", day: "numeric", year: "numeric" })}</p>
-${h("Personal Information")}${tbl([["Full Name:", v("vi_name")], ["Phone Number:", v("vi_phone")], ["Email:", v("vi_email")], ["Address:", v("vi_address")], ["Date of Birth:", dob]])}
-${h("Emergency Contact Information")}${tbl([["Primary Contact Name:", v("vi_ec_name")], ["Relationship:", v("vi_ec_rel")], ["Phone Number:", v("vi_ec_phone")]])}
-${h("Medical Information <span style='font-weight:normal;font-size:10.5pt;color:#8a7a5f;'>(Optional but Recommended)</span>")}${tbl([["Do you have any medical conditions we should be aware of? (e.g., asthma, diabetes, epilepsy)", v("vi_med"), 60], ["Are you allergic to any medications or substances?", v("vi_allergy"), 50], ["Do you require any special accommodations?", v("vi_access"), 50]])}
-<p style="text-align:center;font-size:10pt;color:#5a4a33;margin:12px 0 0;"><b><i>For Office Use Only:</i></b> <i>Received by:</i> ____________________ &nbsp; <i>Processed Date:</i> ______________</p>
-${footer}
-<br style="page-break-before:always">
-${header}
-<h2 style="font-family:Georgia,serif;color:${BR};font-size:18pt;font-weight:normal;margin:18px 0 8px;">Volunteer Waiver &amp; Release</h2>
-${P("Thank you for your generosity and willingness to volunteer at North Star Historic Conservancy! Your efforts help preserve history and create a welcoming space for the community. While we take every precaution to ensure a safe environment, we recognize that some volunteer activities may involve physical tasks, the use of tools or equipment, and outdoor conditions.")}
-${P("<b>Waiver and Release of Liability:</b> By signing below, I acknowledge that I am voluntarily participating in these activities and accept responsibility for any risks, injuries, or damages that may arise. I understand that North Star Historic Conservancy, its directors, employees, and affiliates cannot be held liable for any accidents, injuries, illnesses, losses, or damages that may occur while volunteering. I release and discharge North Star Historic Conservancy from any and all claims, liabilities, or demands related to my volunteer work.")}
-${P("<b>Medical Treatment Authorization:</b> In the unlikely event of an emergency, I authorize North Star Historic Conservancy representatives to provide or seek necessary medical care on my behalf if I am unable to do so myself. I understand that I am responsible for any associated medical costs.")}
-${P("<b>Photo and Media Release:</b> I grant North Star Historic Conservancy permission to use photos or videos that include my image for promotional, educational, and historical documentation purposes.")}
-${P("<b>Acknowledgment and Signature:</b> I have read and understand this waiver and release of liability and agree to its terms. I sign this document willingly and acknowledge its legal significance.")}
-<p style="margin:10px 0 2px;">${agreed("vi_agree1", "Waiver and Release of Liability")}${agreed("vi_agree2", "Medical Treatment Authorization")}${agreed("vi_agree3", "Photo and Media Release")}${agreed("vi_agree4", "Acknowledgment and Signature")}</p>
-<table width="100%" style="width:100%;border-collapse:collapse;margin-top:22px;"><tr>
-<td style="font-size:12pt;padding:6px 0;width:60%;">Signature: <u>&nbsp;${v("vi_sign")}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u></td>
-<td style="font-size:12pt;padding:6px 0;">Date: <u>&nbsp;${dateTxt(a.vi_sign_date)}&nbsp;&nbsp;&nbsp;&nbsp;</u></td></tr>
-<tr><td colspan="2" style="font-size:12pt;padding:6px 0;">Printed Name: <u>&nbsp;${v("vi_print_name")}&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</u></td></tr></table>
-${footer}
-</body></html>`;
+// Fonts for the Volunteer Intake Form PDF (Cardo, the Portal's serif, and a script face for the signature), served by the Portal site.
+const PORTAL_FONTS = "https://northstarhouse.github.io/Portal/assets/fonts/";
+let intakeFonts: IntakeFonts | null = null;
+async function loadIntakeFonts(): Promise<IntakeFonts> {
+  if (intakeFonts) return intakeFonts;
+  const get = async (n: string) => { try { const r = await fetch(PORTAL_FONTS + n); return r.ok ? new Uint8Array(await r.arrayBuffer()) : undefined; } catch { return undefined; } };
+  const [regular, bold, italic, script] = await Promise.all([get("Cardo-Regular.ttf"), get("Cardo-Bold.ttf"), get("Cardo-Italic.ttf"), get("GreatVibes-Regular.ttf")]);
+  if (regular && bold && italic) intakeFonts = { regular, bold, italic, script };
+  return { regular, bold, italic, script };
 }
 
 async function signedInName(token: string) {
@@ -305,7 +279,14 @@ Deno.serve(async (req) => {
       if (!filename || (!body.html && !intakeAnswers)) return json({ error: "filename and the form answers are required" }, 400);
       const t = await getDriveAccessToken();
       const fid = await resolveIntakeFolder(t);
-      const up = await driveUploadFile(filename, new TextEncoder().encode(intakeAnswers ? intakeHtml(intakeAnswers) : String(body.html)), "text/html", fid, t, true);
+      // The Volunteer Intake Form is drawn straight to a PDF (no Google Docs conversion), so it looks the same everywhere.
+      if (intakeAnswers) {
+        const pdfBytes = await intakePdf(intakeAnswers, LOGO_URL, await loadIntakeFonts());
+        const pdfUp = await driveUploadFile(filename.replace(/\.pdf$/i, "") + ".pdf", pdfBytes, "application/pdf", fid, t);
+        await logRow({ action: "intake_form_filed", tag: "Volunteer", description: `Volunteer intake form filed in Drive: ${filename}`, volunteer_name: await signedInName(req.headers.get("x-app-token") || ""), detail: { url: pdfUp.webViewLink, file_id: pdfUp.id, folder_url: `https://drive.google.com/drive/folders/${fid}`, filename } });
+        return json({ success: true, url: pdfUp.webViewLink, folder: `https://drive.google.com/drive/folders/${fid}` });
+      }
+      const up = await driveUploadFile(filename, new TextEncoder().encode(String(body.html)), "text/html", fid, t, true);
       // Keep it as a PDF: export the Doc, file the PDF beside it, remove the Doc.
       let finalUp = up;
       const pdfRes = await fetch(`https://www.googleapis.com/drive/v3/files/${up.id}/export?mimeType=application/pdf`, { headers: { Authorization: `Bearer ${t}` } });
