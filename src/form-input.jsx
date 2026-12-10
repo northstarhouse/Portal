@@ -70,7 +70,7 @@ function parseAnswer(form, text) {
 // Forms about a person who may already be a volunteer. Before saving, the name / email / phone is checked against the volunteer
 // list; a match offers to merge (fill in what the volunteer record is missing) instead of creating a second person.
 const VOL_FORMS = [
-  { test: t => /volunteer intake/i.test(t), name: 'vi_name', email: 'vi_email', phone: 'vi_phone', address: 'vi_address', dob: 'vi_dob', ecName: 'vi_ec_name', ecRel: 'vi_ec_rel', ecPhone: 'vi_ec_phone', allergy: 'vi_allergy', access: 'vi_access', med: 'vi_med' },
+  { test: t => /volunteer intake/i.test(t), createVolunteer: true, name: 'vi_name', email: 'vi_email', phone: 'vi_phone', address: 'vi_address', dob: 'vi_dob', ecName: 'vi_ec_name', ecRel: 'vi_ec_rel', ecPhone: 'vi_ec_phone', allergy: 'vi_allergy', access: 'vi_access', med: 'vi_med' },
   { test: t => /^volunteer sign up$/i.test(t), first: 'v_first', last: 'v_last', email: 'v_email', phone: 'v_phone' },
 ];
 const lettersOnly = x => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -170,8 +170,24 @@ export function FormInputView({ navigate }) {
     const mergeStep = merge && merge.adds.length
       ? fetch(SB_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?id=eq.' + merge.v.id, { method: 'PATCH', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(Object.fromEntries(merge.adds)) }).then(r => { if (!r.ok) throw new Error('Could not update the volunteer record.'); })
       : Promise.resolve();
+    const cfg = VOL_FORMS.find(c => c.test(form.title));
+    let created = '';
     mergeStep.then(() => fetch(SB_URL + '/rest/v1/nsh_form_responses', { method: 'POST', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify({ form_id: form.id, answers }) }))
-      .then(async r => { setBusy(false); if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg({ bad: true, text: 'Could not save: ' + (d.message || r.status) }); return; } setAns({}); setAiMsg(null); setMsg({ text: 'Saved to ' + form.title + '.' + (merge ? (merge.adds.length ? ' Added ' + merge.adds.map(x => x[0]).join(', ') + ' to ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + "'s volunteer record." : ' ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + ' already had all of this on file.') : '') }); })
+      .then(async r => {
+        if (!r.ok) return r;
+        // A Volunteer Intake Form for someone who is not yet a volunteer starts their volunteer file.
+        if (!merge && cfg && cfg.createVolunteer) {
+          const person = personOf(cfg, answers);
+          if (person.first) {
+            const row = { 'First Name': person.first, 'Last Name': person.last || null, Status: 'Active', CC: 'FALSE', Nametag: 'FALSE' };
+            additions(cfg, answers, {}).forEach(x => { row[x[0]] = x[1]; });
+            const vr = await fetch(SB_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers'), { method: 'POST', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
+            created = vr.ok ? (person.first + ' ' + person.last).trim() : '!';
+          }
+        }
+        return r;
+      })
+      .then(async r => { setBusy(false); if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg({ bad: true, text: 'Could not save: ' + (d.message || r.status) }); return; } setAns({}); setAiMsg(null); setMsg({ bad: created === '!', text: 'Saved to ' + form.title + '.' + (created === '!' ? ' The form was saved, but the volunteer file could not be created.' : created ? ' Started a new volunteer file for ' + created + '.' : '') + (merge ? (merge.adds.length ? ' Added ' + merge.adds.map(x => x[0]).join(', ') + ' to ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + "'s volunteer record." : ' ' + merge.v['First Name'].trim() + ' ' + (merge.v['Last Name'] || '').trim() + ' already had all of this on file.') : '') }); })
       .catch(e => { setBusy(false); setMsg({ bad: true, text: String((e && e.message) || 'Could not save. Try again.') }); });
   }
 

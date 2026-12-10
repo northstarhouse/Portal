@@ -19218,7 +19218,7 @@ function MailChecksView() {
   var folders = [
     ['Mail folder', mailFolder ? mailFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
     ['Checks folder', checksFolder ? checksFolder.folder_url : 'https://drive.google.com/drive/folders/1MUGY_2xulZz_o2b2NgGtjj7BRs2lEKxu'],
-    ['Bills folder', billsFolder ? billsFolder.folder_url : 'https://drive.google.com/drive/folders/1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx'],
+    ['Bills folder', billsFolder ? billsFolder.folder_url : 'https://drive.google.com/drive/folders/1Yv9oeAkvk7nPWOwpDwXOWxTF5Nwh86KC'],
     ['Bank deposits folder', depositFolder ? depositFolder.folder_url : 'https://drive.google.com/drive/folders/1mUC8XYk0ysFre6MA037W6aI4idPa10Ug'],
   ];
   var when = function(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
