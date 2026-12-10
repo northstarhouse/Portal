@@ -125,6 +125,27 @@ export function GiftInquiriesView({ navigate }) {
     body.form_image_url = edit.form_image_url || null;
     patch(edit.id, body); setEdit(null);
   }
+  // Sends one inquiry to Bec Freeman (Interiors lead) again, e.g. after editing it or for one entered before the automatic email existed.
+  const [sentId, setSentId] = React.useState(null);
+  function emailBec(r) {
+    setMsg(null);
+    fetch(SB_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=Email&First%20Name=ilike.bec*&Last%20Name=ilike.freeman*&limit=1', { headers: HDR })
+      .then(x => x.json()).then(d => {
+        const to = Array.isArray(d) && d[0] && String(d[0].Email || '').trim();
+        if (!to) throw new Error('No email address on file for Bec Freeman.');
+        const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        const rowsData = FIELDS.map(f => [f[1].replace(/ \(.*\)$/, ''), r[f[0]]]).filter(x => x[1]);
+        const text = 'A gift has been offered to North Star House.\n\n' + rowsData.map(x => x[0] + ': ' + x[1]).join('\n\n') + (r.form_image_url ? '\n\nSigned form: ' + r.form_image_url : '') + '\n\nOpen the record in the Portal: https://northstarhouse.github.io/Portal/#gift-inquiries';
+        const html = '<div style="font-family:Georgia,serif;background:#f6f1e7;padding:24px"><div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e6dfd3;border-top:4px solid #886c44;border-radius:10px;padding:28px"><div style="font-size:12px;letter-spacing:.12em;color:#886c44;font-weight:700">NORTH STAR HOUSE</div><h2 style="margin:8px 0 14px;font-size:22px;color:#2c2418">Gift inquiry</h2><table style="font-family:system-ui,sans-serif;font-size:14px;color:#3a3226;border-collapse:collapse;width:100%">'
+          + rowsData.map(x => '<tr><td style="padding:7px 12px 7px 0;color:#8a7e6b;vertical-align:top;width:150px">' + esc(x[0]) + '</td><td style="padding:7px 0;white-space:pre-wrap">' + esc(x[1]) + '</td></tr>').join('')
+          + (r.form_image_url ? '<tr><td style="padding:7px 12px 7px 0;color:#8a7e6b">Signed form</td><td style="padding:7px 0"><a href="' + esc(r.form_image_url) + '" style="color:#886c44">Open the photo / scan</a></td></tr>' : '')
+          + '</table><p style="margin:22px 0 0"><a href="https://northstarhouse.github.io/Portal/#gift-inquiries" style="display:inline-block;background:#886c44;color:#fff;text-decoration:none;font-family:system-ui,sans-serif;font-weight:600;padding:11px 22px;border-radius:6px">Open in the Portal</a></p></div></div>';
+        return fetch(SB_URL + '/functions/v1/send-email', { method: 'POST', headers: HDR, body: JSON.stringify({ to: [to], subject: 'Gift inquiry: ' + (r.donor_name || 'a donor') + ' (' + String(r.items_offered || '').slice(0, 60) + ')', body: text, html }) })
+          .then(x => x.json()).then(j => { if (j.error) throw new Error(String(j.error)); });
+      })
+      .then(() => { setSentId(r.id); setTimeout(() => setSentId(null), 4000); })
+      .catch(e => setMsg({ bad: true, text: String(e.message || e) }));
+  }
   function remove(r) {
     if (!window.confirm('Delete the gift inquiry from ' + (r.donor_name || 'this donor') + '? This cannot be undone.')) return;
     setRows(p => p.filter(x => x.id !== r.id));
@@ -227,6 +248,7 @@ export function GiftInquiriesView({ navigate }) {
                 <textarea rows={3} defaultValue={r.decision_notes || ''} onBlur={e => { const v = e.target.value.trim(); if (v !== (r.decision_notes || '')) patch(r.id, { decision_notes: v || null }); }} placeholder="Committee comments, condition, where it will go, who is collecting it…" style={{ ...inp, resize: 'vertical' }} /></div>
               <div style={{ display: 'flex', gap: 14, marginTop: 10 }}>
                 <button onClick={() => setEdit({ id: r.id, form_image_url: r.form_image_url || '', ...FIELDS.reduce((o, f) => { o[f[0]] = r[f[0]] || ''; return o; }, {}) })} style={{ background: 'none', border: 'none', color: gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>Edit details</button>
+                <button onClick={() => emailBec(r)} style={{ background: 'none', border: 'none', color: gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>{sentId === r.id ? 'Sent to Bec ✓' : 'Email to Bec'}</button>
                 <button onClick={() => remove(r)} style={{ background: 'none', border: 'none', color: '#b04a3a', fontSize: 12, cursor: 'pointer', padding: 0 }}>Delete</button>
               </div>
             </div>}
