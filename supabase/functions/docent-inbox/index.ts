@@ -1,7 +1,10 @@
 // The Docents mailbox (docents@thenorthstarhouse.org) inside the Volunteer Hub: read the correspondence and reply from the Hub.
+// Only private tour requests are handled here: mail is imported, listed and sent only for people who submitted the Docent Tour
+// request form (matched by the email on their request); everything else in the mailbox is ignored.
 //
 // POST body, one of:
 //   { action: "sync" }                                   pull new mail from the Docents Gmail inbox into docent_messages
+//   { action: "requesters" }                             the people who requested a private tour (name, email, date, what they asked)
 //   { action: "list" }                                   every saved message (newest first); the Hub groups them by person
 //   { action: "send", to, subject, body, name? }         email a person from docents@ (a reply or a new message) and record it
 //
@@ -15,6 +18,20 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GOOGLE_SERVICE_ACCOUNT_KEY = Deno.env.get("GOOGLE_SERVICE_ACCOUNT_KEY");
 const MAILBOX = "docents@thenorthstarhouse.org";
+const DOCENT_TOUR_FORM_ID = "0635cd26-b0c7-4076-b9b1-bd25d1949467";
+
+// People who asked for a private tour, by email (newest request wins for the name).
+async function tourRequesters() {
+  const rows = await sb(`/rest/v1/nsh_form_responses?select=id,answers,created_at&form_id=eq.${DOCENT_TOUR_FORM_ID}&order=created_at.desc&limit=1000`).then((r) => r.json());
+  const by = new Map<string, { email: string; name: string; requested: string; notes: string }>();
+  for (const r of Array.isArray(rows) ? rows : []) {
+    const a = r.answers || {};
+    const email = String(a.dt_email || "").trim().toLowerCase();
+    if (!email || by.has(email)) continue;
+    by.set(email, { email, name: `${a.dt_first || ""} ${a.dt_last || ""}`.trim() || email, requested: r.created_at, notes: String(a.dt_notes || "") });
+  }
+  return by;
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -99,6 +116,7 @@ async function syncInbox() {
   if (list.error) throw new Error(`Gmail: ${list.error.message || JSON.stringify(list.error)}`);
   const ids: string[] = (list.messages || []).map((m: { id: string }) => m.id);
   if (!ids.length) return 0;
+  const requesters = await tourRequesters();
   const seenRows = await sb(`/rest/v1/docent_messages?select=gmail_id&gmail_id=in.(${ids.map((i) => `"${i}"`).join(",")})`).then((r) => r.json());
   const seen = new Set((Array.isArray(seenRows) ? seenRows : []).map((r: { gmail_id: string }) => r.gmail_id));
   let imported = 0;
@@ -107,6 +125,7 @@ async function syncInbox() {
     if (m.error) continue;
     const from = parseAddr(header(m, "From"));
     if (!from.email || from.email === MAILBOX) continue;
+    if (!requesters.has(from.email)) continue; // only people who requested a private tour
     const text = findBody(m.payload, "text/plain") || htmlToText(findBody(m.payload, "text/html"));
     const body = newTextOnly(text);
     if (!body) continue;
@@ -137,7 +156,12 @@ Deno.serve(async (req) => {
 
     if (action === "list") {
       const rows = await sb("/rest/v1/docent_messages?select=*&order=created_at.desc&limit=1500").then((r) => r.json());
-      return json({ success: true, messages: Array.isArray(rows) ? rows : [] });
+      const ok = await tourRequesters();
+      return json({ success: true, messages: (Array.isArray(rows) ? rows : []).filter((m: { person_email: string }) => ok.has(m.person_email)) });
+    }
+
+    if (action === "requesters") {
+      return json({ success: true, requesters: Array.from((await tourRequesters()).values()) });
     }
 
     if (action === "send") {
@@ -146,6 +170,7 @@ Deno.serve(async (req) => {
       const text = String(body.body || "").trim();
       if (!/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(to)) return json({ error: "Enter a valid email address." }, 400);
       if (!subject || !text) return json({ error: "A subject and a message are required." }, 400);
+      if (!(await tourRequesters()).has(to)) return json({ error: "This inbox is for private tour requests only. That address has not requested a tour." }, 400);
       const sent = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
         method: "POST",
         headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
