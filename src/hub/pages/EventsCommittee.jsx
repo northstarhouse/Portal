@@ -4,6 +4,7 @@ import { MediaPicker } from '../../media-library.jsx';
 import { useVol } from '../App.jsx';
 import {
   insertReimbursement, fetchRsvpResponses, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventGuests, fetchEventWaitlist, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
+  fetchCommitteeNotes, addCommitteeNotes, updateCommitteeNote, deleteCommitteeNote,
   fetchAllActiveVolunteers, syncInHouseEvent, logActivity, fetchEventMarketingNA, setEventMarketingNA, fetchHiddenCommitteeEvents, syncOverviewCardsFromCommittee,
   fetchEventFeedback, insertEventFeedback, updateEventFeedback, deleteEventFeedback, SOLD_OUT_RIBBON_WRAP, SOLD_OUT_RIBBON_BAND,
 } from '../lib/db.js';
@@ -3277,6 +3278,123 @@ async function autoLinkToWebsite(list) {
   return out;
 }
 
+// ---- Note taking area (main Events Committee page): jot notes during a meeting without opening an event, then assign each
+// one to an event and area. Assigning files it where it belongs (the event's checklist, day-of timeline, vendors and needs,
+// follow-ups, or its quick notes) and clears it from here. A note can also be tagged with an event / area as it is typed.
+const ASSIGN_AS = [
+  ['task', 'To-do (checklist)'],
+  ['note', 'Quick note on the event'],
+  ['dayof', 'Day-of timeline'],
+  ['vendor', 'Volunteer / vendor / need'],
+  ['after', 'After-event follow-up'],
+];
+function parseClockText(text) {
+  const m = String(text).match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)/i) || String(text).match(/\b(\d{1,2}):(\d{2})\b/);
+  if (!m) return null;
+  let h = parseInt(m[1], 10); const min = m[2] ? parseInt(m[2], 10) : 0; const ap = (m[3] || '').toLowerCase();
+  if (h > 23 || min > 59) return null;
+  if (ap.startsWith('p') && h < 12) h += 12;
+  else if (ap.startsWith('a') && h === 12) h = 0;
+  else if (!ap && h >= 1 && h <= 7) h += 12;
+  return String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0');
+}
+
+function NotesInbox({ events, volunteers, onAssign, authorName }) {
+  const [notes, setNotes] = useState(null); // null = loading, 'missing' = table not created yet
+  const [text, setText] = useState('');
+  const [capEvent, setCapEvent] = useState('');
+  const [capArea, setCapArea] = useState('');
+  const [open, setOpen] = useState(true);
+  const [msg, setMsg] = useState('');
+  const [choice, setChoice] = useState({}); // per note: { event, area, as }
+  const sorted = [...events].sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
+
+  useEffect(() => { fetchCommitteeNotes().then(r => setNotes(r === null ? 'missing' : r)).catch(() => setNotes('missing')); }, []);
+
+  async function add() {
+    const lines = text.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+    if (!lines.length) return;
+    const res = await addCommitteeNotes(lines.map(l => ({ text: l, event_name: capEvent || null, area: capArea || null, created_by: authorName || null })));
+    if (res.error) { setMsg('Could not save the note: ' + res.error); return; }
+    setNotes(prev => [...(Array.isArray(prev) ? prev : []), ...res.rows]);
+    setText(''); setMsg('');
+  }
+  const pick = (n, k) => (choice[n.id] && choice[n.id][k] !== undefined ? choice[n.id][k] : k === 'event' ? (n.event_name || '') : k === 'area' ? (n.area || '') : 'task');
+  const setPick = (n, k, v) => setChoice(c => ({ ...c, [n.id]: { ...(c[n.id] || {}), [k]: v } }));
+
+  function remove(n) {
+    setNotes(prev => prev.filter(x => x.id !== n.id));
+    deleteCommitteeNote(n.id);
+  }
+  function assign(n) {
+    const evName = pick(n, 'event'), area = pick(n, 'area'), as = pick(n, 'as');
+    const target = events.find(e => e.name === evName);
+    if (!target) { setMsg('Choose which event this note belongs to first.'); return; }
+    const mk = (area === 'Marketing' ? (() => { const h = (volunteers || []).find(v => ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).trim().toLowerCase() === 'haley wright'); return { assignee: 'Haley Wright', assigneeId: h ? h.id : null, assignedIds: h ? [h.id] : [], people: h ? [] : [{ id: 'haley', name: 'Haley Wright', phone: '' }] }; })() : {});
+    let where = '';
+    let updater;
+    if (as === 'task') {
+      updater = e => ({ ...e, checklist: [...e.checklist, { id: cryptoId(), text: n.text, category: area || '', done: false, due: '', assignee: '', assigneeId: null, priority: '', estimated: 0, actual: 0, notes: '', subtasks: [], ...mk }] });
+      where = 'the checklist';
+    } else if (as === 'note') {
+      updater = e => ({ ...e, notes: [...(e.notes || []), { id: cryptoId(), text: n.text, category: area || '' }] });
+      where = 'its quick notes';
+    } else if (as === 'dayof') {
+      let time = parseClockText(n.text);
+      if (!time) { time = parseClockText(window.prompt('What time is this? (for example 4:30 PM)') || ''); if (!time) return; }
+      updater = e => ({ ...e, timeline: [...e.timeline, { id: cryptoId(), time, activity: n.text }] });
+      where = 'the Day-Of Timeline';
+    } else if (as === 'vendor') {
+      updater = e => ({ ...e, vendors: [...e.vendors, { id: cryptoId(), name: n.text, role: '', contact: '', notes: '', confirmed: false }] });
+      where = 'Volunteers, Staffing & Vendors';
+    } else {
+      updater = e => ({ ...e, afterNotes: { ...e.afterNotes, followUps: e.afterNotes.followUps ? e.afterNotes.followUps + '\n' + n.text : n.text } });
+      where = 'After Notes';
+    }
+    onAssign(target.id, updater);
+    remove(n);
+    setMsg('Added to ' + where + ' for ' + target.name + '.');
+  }
+
+  const sel = { padding: '6px 8px', border: '1px solid var(--border)', borderRadius: 7, fontSize: 12, background: '#fff', fontFamily: 'inherit', minWidth: 0 };
+  const list = Array.isArray(notes) ? notes : [];
+  return (
+    <div style={{ background: '#fff', border: '0.5px solid var(--border)', borderRadius: 12, marginBottom: 14, overflow: 'hidden' }}>
+      <div onClick={() => setOpen(o => !o)} style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', userSelect: 'none' }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--gold)' }}>Meeting Notes</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{list.length ? list.length + ' to assign · ' : ''}{open ? 'Hide' : 'Show'}</div>
+      </div>
+      {open && <div style={{ padding: '0 16px 16px' }}>
+        {notes === 'missing' && <div style={{ fontSize: 12, color: '#b04a3a', marginBottom: 8 }}>The notes list is not set up yet. Run supabase/migrations_manual/committee_notes_inbox.sql once, then reload.</div>}
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Type as you go: Enter saves a note, Shift+Enter makes a new line, and pasting several lines makes one note per line. Choose where each one belongs below, whenever you are ready.</div>
+        <textarea className="input" rows={2} value={text} placeholder="Type a note…" onChange={e => setText(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); add(); } }} style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical' }} />
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+          <select value={capEvent} onChange={e => setCapEvent(e.target.value)} style={sel}><option value="">Event (optional)</option>{sorted.map(e => <option key={e.id} value={e.name}>{e.name}</option>)}</select>
+          <select value={capArea} onChange={e => setCapArea(e.target.value)} style={sel}><option value="">Area (optional)</option>{CHECKLIST_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select>
+          <button className="btn-gold" onClick={add} disabled={!text.trim() || notes === 'missing'}>Add note</button>
+        </div>
+        {msg && <div style={{ fontSize: 12, color: msg.startsWith('Could') || msg.startsWith('Choose') ? '#b04a3a' : '#2e7d32', marginTop: 8 }}>{msg}</div>}
+        {notes === null && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>Loading…</div>}
+        {list.length > 0 && <div style={{ marginTop: 12, borderTop: '0.5px solid var(--border-light)' }}>
+          {list.map(n => (
+            <div key={n.id} style={{ padding: '10px 0', borderBottom: '0.5px solid var(--border-light)' }}>
+              <div style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{n.text}</div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
+                <select value={pick(n, 'event')} onChange={e => setPick(n, 'event', e.target.value)} style={{ ...sel, maxWidth: 220 }}><option value="">Which event?</option>{sorted.map(e => <option key={e.id} value={e.name}>{e.name}</option>)}</select>
+                <select value={pick(n, 'area')} onChange={e => setPick(n, 'area', e.target.value)} style={sel}><option value="">Area…</option>{CHECKLIST_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select>
+                <select value={pick(n, 'as')} onChange={e => setPick(n, 'as', e.target.value)} style={sel}>{ASSIGN_AS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                <button className="btn-gold" style={{ padding: '6px 14px', fontSize: 12 }} onClick={() => assign(n)}>Assign</button>
+                <button className="btn-ghost" style={{ padding: '6px 10px', fontSize: 12, color: '#b04a3a' }} onClick={() => { if (window.confirm('Delete this note?')) remove(n); }}>Delete</button>
+              </div>
+            </div>
+          ))}
+        </div>}
+      </div>}
+    </div>
+  );
+}
+
 export default function EventsCommittee() {
   const { session, volunteer, currentCommitteeEvent, setCurrentCommitteeEvent } = useVol();
   const [events, setEvents] = useState([]);
@@ -3396,6 +3514,16 @@ export default function EventsCommittee() {
           description: `${fullName || 'A volunteer'} marked "${e.name}" as ${(STATUS_STYLE[next.status] || {}).label || next.status}`,
         });
       }
+      return next;
+    }));
+  }
+
+  // Same as updateSelected, but for any event by id (used when a meeting note is assigned from the list page).
+  function updateEventById(id, updater) {
+    setEvents(prev => prev.map(e => {
+      if (e.id !== id) return e;
+      const next = updater(e);
+      updateCommitteeEvent(e.id, toDb(next));
       return next;
     }));
   }
@@ -3531,6 +3659,7 @@ export default function EventsCommittee() {
                 ))}
               </div>
             )}
+            <NotesInbox events={events} volunteers={volunteers} onAssign={updateEventById} authorName={`${volunteer?.['First Name'] || ''} ${volunteer?.['Last Name'] || ''}`.trim()} />
             <SponsorItemsCard />
             <EventCardsGrid onOpen={openEventByName} />
           </>

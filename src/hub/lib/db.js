@@ -1056,6 +1056,18 @@ export async function updateEventPlanRow(id, body) {
   return Array.isArray(rows) && rows[0] ? rows[0] : null;
 }
 
+// Events Committee note-taking area: loose notes (optionally tagged with an event and area) waiting to be assigned.
+export async function fetchCommitteeNotes() {
+  const rows = await get('events_committee_notes?select=*&order=created_at.asc');
+  return Array.isArray(rows) ? rows : null; // null when the table is missing, so the page can say so
+}
+export async function addCommitteeNotes(notes) {
+  const rows = await post('events_committee_notes', notes);
+  return rows && rows.code ? { error: rows.message || rows.code } : { rows: Array.isArray(rows) ? rows : [] };
+}
+export async function updateCommitteeNote(id, body) { return patch('events_committee_notes?id=eq.' + id, body); }
+export async function deleteCommitteeNote(id) { return del('events_committee_notes?id=eq.' + id); }
+
 export async function fetchCommitteeEvents() {
   const rows = await get('events_committee?select=*&order=date.asc.nullslast');
   return Array.isArray(rows) ? rows : [];
