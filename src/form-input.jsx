@@ -1,0 +1,169 @@
+// Enter a Form (Admin): type in a paper or phone submission of any website form, so it lands in the same place as an online one
+// (nsh_form_responses; the form's usual follow-ups, such as the gift inquiry record, run just as they do for a web submission).
+// Works for every form in nsh_forms. The copy icon puts instructions for an AI on the clipboard (the form's questions and the
+// exact answers allowed); the paste icon reads the AI's reply and fills the fields in one go.
+const SB_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', SB_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
+const HDR = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' };
+const gold = '#886c44';
+const CHOICE = { single_choice: 1, multiple_choice: 1, yes_no: 1, rating: 1 };
+
+// The questions that take an answer, with group parts flattened and section titles remembered.
+function inputs(form) {
+  const out = [];
+  (form && Array.isArray(form.fields) ? form.fields : []).forEach(q => {
+    if (!q) return;
+    if (q.type === 'group') (q.parts || []).forEach(p => { if (p && p.id && p.label) out.push({ ...p, section: q.section, groupLabel: q.label }); });
+    else if (q.id && q.label && q.type) out.push(q);
+  });
+  return out;
+}
+const optionsOf = q => q.type === 'yes_no' ? ['Yes', 'No'] : q.type === 'rating' ? ['1', '2', '3', '4', '5'] : (Array.isArray(q.options) ? q.options : []);
+const normDate = v => {
+  const t = String(v || '').trim(); if (!t) return '';
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if (m) return (m[3].length === 2 ? (Number(m[3]) > new Date().getFullYear() % 100 + 1 ? '19' : '20') + m[3] : m[3]) + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
+  const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-CA');
+};
+const matchOpt = (v, opts) => { const t = String(v == null ? '' : v).trim().toLowerCase(); return opts.find(o => String(o).toLowerCase() === t) || opts.find(o => t && (String(o).toLowerCase().indexOf(t) === 0 || t.indexOf(String(o).toLowerCase()) === 0)) || ''; };
+
+function buildPrompt(form) {
+  const qs = inputs(form);
+  const hint = q => {
+    if (q.type === 'date') return '   // date, format YYYY-MM-DD';
+    if (q.type === 'checkboxes') return '   // an array containing any of: ' + optionsOf(q).map(o => '"' + o + '"').join(', ');
+    if (CHOICE[q.type]) return '   // exactly one of: ' + optionsOf(q).map(o => '"' + o + '"').join(', ');
+    return '   // ' + q.label;
+  };
+  return 'I am attaching a photo of a filled-in North Star House form: "' + form.title + '" (handwritten or typed). Read it and reply with ONLY a JSON object, no other text, using exactly these keys. Use an empty string (or an empty array) for anything left blank or unchecked.\n\n{\n'
+    + qs.map((q, i) => '  "' + q.id + '": ' + (q.type === 'checkboxes' ? '[]' : '""') + (i < qs.length - 1 ? ',' : '') + hint(q) + (q.section ? ' [' + q.section + ']' : '')).join('\n')
+    + '\n}\n\nCopy handwriting exactly as written; do not correct spelling or add anything that is not on the form.';
+}
+function parseAnswer(form, text) {
+  const qs = inputs(form);
+  let obj = null;
+  const t = String(text || '').replace(/```(?:json)?/gi, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a !== -1 && b > a) { try { obj = JSON.parse(t.slice(a, b + 1)); } catch (e) { obj = null; } }
+  if (!obj) { // "Label: value" lines, matched by the question text
+    obj = {};
+    const plain = s => String(s).toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+    t.split(/\r?\n/).forEach(line => {
+      const m = line.match(/^\s*[-*]?\s*\**([^:]{2,120}?)\**\s*:\s*(.*)$/); if (!m) return;
+      const lab = plain(m[1]);
+      const q = qs.find(x => plain(x.label) === lab) || qs.find(x => lab.length > 3 && (plain(x.label).indexOf(lab) === 0 || lab.indexOf(plain(x.label)) === 0));
+      if (q) obj[q.id] = q.type === 'checkboxes' ? m[2].split(/[,;]/).map(x => x.trim()).filter(Boolean) : m[2].trim();
+    });
+  }
+  const out = {};
+  qs.forEach(q => {
+    let v = obj[q.id]; if (v == null) return;
+    if (q.type === 'checkboxes') {
+      const arr = (Array.isArray(v) ? v : String(v).split(/[,;]/)).map(x => matchOpt(x, optionsOf(q)) || String(x).trim()).filter(Boolean);
+      if (arr.length) out[q.id] = arr;
+    } else if (CHOICE[q.type]) { const o = matchOpt(v, optionsOf(q)); if (o) out[q.id] = o; }
+    else if (q.type === 'date') { const d = normDate(v); if (d) out[q.id] = d; }
+    else if (String(v).trim()) out[q.id] = String(v).trim();
+  });
+  return out;
+}
+
+export function FormInputView({ navigate }) {
+  const [forms, setForms] = React.useState(null);
+  const [formId, setFormId] = React.useState('');
+  const [ans, setAns] = React.useState({});
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState(null);
+  const [aiMsg, setAiMsg] = React.useState(null);
+
+  React.useEffect(() => {
+    fetch(SB_URL + '/rest/v1/nsh_forms?select=id,title,category,fields&order=title.asc', { headers: HDR })
+      .then(r => r.json()).then(d => setForms(Array.isArray(d) ? d : [])).catch(() => setForms([]));
+  }, []);
+  const form = (forms || []).find(f => f.id === formId) || null;
+  const qs = inputs(form);
+  const set = (id, v) => { setAns(p => ({ ...p, [id]: v })); setMsg(null); };
+
+  function copyPrompt() {
+    if (!form) return;
+    const t = buildPrompt(form);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => setAiMsg({ text: 'Instructions copied.' })).catch(() => setAiMsg({ bad: true, text: 'Could not copy.' }));
+    else setAiMsg({ bad: true, text: 'Copying is not available in this browser.' });
+  }
+  function fill(text) {
+    const got = parseAnswer(form, text);
+    const n = Object.keys(got).length;
+    if (!n) { setAiMsg({ bad: true, text: 'Nothing from the form was found in what was pasted.' }); return; }
+    setAns(p => ({ ...p, ...got })); setMsg(null);
+    setAiMsg({ text: 'Filled ' + n + ' field' + (n === 1 ? '' : 's') + '. Check them, then save.' });
+  }
+  function pasteAnswer() {
+    if (!form) return;
+    const ask = () => { const t = window.prompt("Paste the AI's answer here:"); if (t) fill(t); };
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(fill).catch(ask); else ask();
+  }
+  function save() {
+    if (!form) return;
+    const answers = {};
+    qs.forEach(q => { const v = ans[q.id]; if (v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)) answers[q.id] = v; });
+    // answers of a group question are kept per part id, the way the website stores them
+    form.fields.forEach(q => { if (q && q.type === 'group') { const g = {}; (q.parts || []).forEach(p => { if (answers[p.id] !== undefined) { g[p.id] = answers[p.id]; delete answers[p.id]; } }); if (Object.keys(g).length) answers[q.id] = g; } });
+    if (!Object.keys(answers).length) { setMsg({ bad: true, text: 'Fill in at least one answer first.' }); return; }
+    const missing = qs.filter(q => q.required && (ans[q.id] === undefined || ans[q.id] === '' || (Array.isArray(ans[q.id]) && !ans[q.id].length))).map(q => q.label);
+    if (missing.length && !window.confirm('These required answers are blank:\n\n' + missing.slice(0, 8).join('\n') + (missing.length > 8 ? '\n…and ' + (missing.length - 8) + ' more' : '') + '\n\nSave anyway?')) return;
+    setBusy(true); setMsg(null);
+    fetch(SB_URL + '/rest/v1/nsh_form_responses', { method: 'POST', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify({ form_id: form.id, answers }) })
+      .then(async r => { setBusy(false); if (!r.ok) { const d = await r.json().catch(() => ({})); setMsg({ bad: true, text: 'Could not save: ' + (d.message || r.status) }); return; } setAns({}); setAiMsg(null); setMsg({ text: 'Saved to ' + form.title + '.' }); })
+      .catch(() => { setBusy(false); setMsg({ bad: true, text: 'Could not save. Try again.' }); });
+  }
+
+  const card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12 };
+  const inp = { width: '100%', padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, boxSizing: 'border-box', fontFamily: 'inherit', background: '#fff' };
+  const lab = { fontSize: 12, fontWeight: 600, color: '#555', marginBottom: 4, display: 'block' };
+  const iconBtn = { background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 7, width: 28, height: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#a89a82', cursor: 'pointer', padding: 0 };
+
+  let lastSection = null;
+  return (
+    <div style={{ maxWidth: 760 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+        <button onClick={() => navigate('home')} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#aaa', padding: 0 }}>←</button>
+      </div>
+      <div style={{ ...card, padding: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
+          <select value={formId} onChange={e => { setFormId(e.target.value); setAns({}); setMsg(null); setAiMsg(null); }} style={{ ...inp, flex: 1 }}>
+            <option value="">{forms === null ? 'Loading forms…' : 'Choose a form…'}</option>
+            {(forms || []).map(f => <option key={f.id} value={f.id}>{f.title}{f.category ? ' · ' + f.category : ''}</option>)}
+          </select>
+          {aiMsg && <span style={{ fontSize: 11, color: aiMsg.bad ? '#c0392b' : '#2e7d32', whiteSpace: 'nowrap' }}>{aiMsg.text}</span>}
+          <button type="button" onClick={copyPrompt} disabled={!form} aria-label="Copy instructions for AI" style={{ ...iconBtn, opacity: form ? 1 : 0.4 }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+          <button type="button" onClick={pasteAnswer} disabled={!form} aria-label="Paste AI answer" style={{ ...iconBtn, opacity: form ? 1 : 0.4 }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+          </button>
+        </div>
+        {form && qs.map(q => {
+          const head = q.section && q.section !== lastSection ? <div style={{ fontSize: 11, fontWeight: 700, color: gold, textTransform: 'uppercase', letterSpacing: 0.8, margin: '16px 0 8px', paddingBottom: 4, borderBottom: '0.5px solid #f0ebe2' }}>{q.section}</div> : null;
+          if (q.section) lastSection = q.section;
+          const v = ans[q.id];
+          const opts = optionsOf(q);
+          return <div key={q.id}>{head}
+            <div style={{ marginBottom: 12 }}>
+              <label style={lab}>{q.label}{q.required ? ' *' : ''}</label>
+              {q.hint || q.note ? <div style={{ fontSize: 11, color: '#999', marginBottom: 4 }}>{q.hint || q.note}</div> : null}
+              {q.type === 'long_text' ? <textarea rows={3} value={v || ''} onChange={e => set(q.id, e.target.value)} style={{ ...inp, resize: 'vertical' }} />
+                : q.type === 'date' ? <input type="date" value={v || ''} onChange={e => set(q.id, e.target.value)} style={{ ...inp, width: 'auto' }} />
+                : q.type === 'checkboxes' ? <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{opts.map(o => { const on = Array.isArray(v) && v.indexOf(o) !== -1; return <label key={o} style={{ fontSize: 13, color: '#333', display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}><input type="checkbox" checked={on} onChange={() => set(q.id, on ? v.filter(x => x !== o) : (Array.isArray(v) ? v : []).concat([o]))} style={{ accentColor: gold }} />{o}</label>; })}</div>
+                : CHOICE[q.type] ? <select value={v || ''} onChange={e => set(q.id, e.target.value)} style={inp}><option value="">—</option>{opts.map(o => <option key={o} value={o}>{o}</option>)}</select>
+                : <input value={v || ''} onChange={e => set(q.id, e.target.value)} style={inp} />}
+            </div>
+          </div>;
+        })}
+        {form && <div style={{ marginTop: 6 }}>
+          {msg && <div style={{ fontSize: 12, marginBottom: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
+          <button onClick={save} disabled={busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Saving…' : 'Save form'}</button>
+        </div>}
+        {!form && forms !== null && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>Choose the form you are entering. Saved forms show up in Form Responses like any other submission.</div>}
+      </div>
+    </div>
+  );
+}

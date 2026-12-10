@@ -14,6 +14,7 @@ import { PersonalViewsView } from './personal-views.jsx';
 import { HumanResourcesView } from './human-resources.jsx';
 import { MyChecklistCard, isChecklistOwner } from './my-checklist.jsx';
 import { GiftInquiriesView } from './gift-inquiries.jsx';
+import { FormInputView } from './form-input.jsx';
 function MyChecklistPage() { return isChecklistOwner() ? <MyChecklistCard full /> : <div style={{ fontSize: 13, color: '#888' }}>This page is only for the media account.</div>; }
 import { printForm } from './print-form.js';
 import { VenueFollowingView } from './venue-following.jsx';
@@ -874,6 +875,7 @@ var NAV_ICONS = {
   'form-builder': '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   'wix-forms': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/>',
   'brick-submission': '<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 15h18M9 5v5M15 10v5M9 15v4"/>',
+  'form-input': '<path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>',
   'gift-inquiries': '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>',
   'send-email-notice': '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
   'email-notices': '<rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/>',
@@ -923,7 +925,7 @@ function nshSetHidden(sections) {
     var extra = {
       donors: ['acknowledgments-queue', 'acknowledgment-templates'],
       volunteers: ['volunteer-hours', 'vol-email-lists', 'birthdays'],
-      admin: ['reviews', 'financial-overview', 'treasurer', 'website-payments', 'financials', 'office-cash-flow', 'operational-budgets', 'volunteer-hours', 'vol-email-lists', 'constant-contact', 'known-facts', 'brick-orders', 'brick-submission', 'gift-inquiries', 'form-builder', 'personal-views', 'activity-log'],
+      admin: ['reviews', 'financial-overview', 'treasurer', 'website-payments', 'financials', 'office-cash-flow', 'operational-budgets', 'volunteer-hours', 'vol-email-lists', 'constant-contact', 'known-facts', 'brick-orders', 'brick-submission', 'gift-inquiries', 'form-input', 'form-builder', 'personal-views', 'activity-log'],
     }[sec] || [];
     extra.forEach(function(x) { m[x] = true; });
     if (sec === 'venue') Object.keys(views).forEach(function(k) { if (k.indexOf('venue') === 0) m[k] = true; });
@@ -19321,6 +19323,7 @@ function AdminView({ navigate }) {
   var trendIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>;
   var dollarIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>;
   var giftIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>;
+  var formInputIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>;
   var brickIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4" width="9" height="6" rx="1"/><rect x="13" y="4" width="9" height="6" rx="1"/><rect x="7" y="14" width="9" height="6" rx="1"/><rect x="2" y="14" width="3" height="6" rx="1"/></svg>;
   var formItem = function(label) { return ADMIN_FORMS.filter(function(t) { return t.label === label; })[0] || {}; };
   var SECTIONS = [
@@ -19362,6 +19365,7 @@ function AdminView({ navigate }) {
       { label: 'Website Photos', view: 'site-photos', icon: suClipboardIcon },
       { label: 'Media Library', view: 'site-media', icon: suClipboardIcon },
       { label: 'Website Forms', view: 'form-builder', icon: suCalendarIcon, badge: formsUnread > 0 ? '+' + formsUnread : '' },
+      { label: 'Enter a Form', view: 'form-input', icon: formInputIcon },
       { label: 'Create Website Event', view: 'new-site-event', icon: suClipboardIcon },
     ] },
     { title: 'Finance', items: [
@@ -28804,6 +28808,7 @@ const views = {
   'email-notices': EmailNoticesView,
   'send-email-notice': SendEmailNoticeView,
   'gift-inquiries': GiftInquiriesView,
+  'form-input': FormInputView,
   'wix-forms': WixFormsView,
   'brick-submission': BrickSubmissionView,
   'form-builder': FormBuilderView,
@@ -29664,7 +29669,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "gift-inquiries" ? "Gift Inquiries" : active === "my-checklist" ? "My Checklist" : active === "brick-orders" ? "Brick Orders" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "form-input" ? "Enter a Form" : active === "gift-inquiries" ? "Gift Inquiries" : active === "my-checklist" ? "My Checklist" : active === "brick-orders" ? "Brick Orders" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}

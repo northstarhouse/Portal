@@ -32,7 +32,7 @@ const AI_PROMPT = () => 'I am attaching a photo of a North Star House "Gift Inqu
 const normDate = v => {
   const t = String(v || '').trim(); if (!t) return '';
   let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
-  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if (m) return (m[3].length === 2 ? '20' + m[3] : m[3]) + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
+  m = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/); if (m) return (m[3].length === 2 ? (Number(m[3]) > new Date().getFullYear() % 100 + 1 ? '19' : '20') + m[3] : m[3]) + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
   const d = new Date(t); return isNaN(d) ? '' : d.toLocaleDateString('en-CA');
 };
 const plainLabel = f => f[1].toLowerCase().replace(/ \(.*\)$/, '').replace(/[^a-z ]/g, '').trim();
