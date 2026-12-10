@@ -179,10 +179,10 @@ export function GiftInquiriesView({ navigate }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 12 }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420', flex: 1 }}>New gift inquiry</div>
           {aiMsg && <span style={{ fontSize: 11, color: aiMsg.bad ? '#c0392b' : '#2e7d32' }}>{aiMsg.text}</span>}
-          <button type="button" onClick={copyPrompt} title="Copy instructions for your AI (paste them in with a photo of the form)" aria-label="Copy instructions for AI" style={iconBtn}>
+          <button type="button" onClick={copyPrompt} aria-label="Copy instructions for AI" style={iconBtn}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           </button>
-          <button type="button" onClick={pasteAnswer} title="Paste the AI's answer to fill the form" aria-label="Paste AI answer" style={iconBtn}>
+          <button type="button" onClick={pasteAnswer} aria-label="Paste AI answer" style={iconBtn}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
           </button>
         </div>
