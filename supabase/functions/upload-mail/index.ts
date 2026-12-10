@@ -234,6 +234,7 @@ Deno.serve(async (req) => {
   let billAmount: number | null = null;
   let billFor = "";
   let depositedBy = "";
+  let donationId = 0;
   let billArea = "";
   let filename = "";
   let by: string | null = null;
@@ -244,6 +245,7 @@ Deno.serve(async (req) => {
     billAmount = Number.isFinite(Number(body.billAmount)) && Number(body.billAmount) > 0 ? Math.round(Number(body.billAmount) * 100) / 100 : null;
     billFor = String(body.billFor || "").trim().slice(0, 200);
     depositedBy = String(body.depositedBy || "").trim().slice(0, 80);
+    donationId = Number(body.donationId) > 0 ? Math.floor(Number(body.donationId)) : 0;
     billArea = String(body.billArea || "").trim().slice(0, 60);
     filename = String(body.filename || "");
     const { mimeType, base64 } = body;
@@ -270,6 +272,11 @@ Deno.serve(async (req) => {
     const token = await getDriveAccessToken();
     const folderId = kind === "check" ? await resolveChecksFolder(token) : kind === "deposit" ? await resolveDepositFolder(token) : kind === "bill" ? await resolveBillsFolder(token) : await resolveMailFolder(token);
     const uploaded = await driveUploadFile(filename, bytes, mimeType, folderId, token);
+
+    // A check chosen from the donation drop-down is attached to that donation record, the same as the donor page does.
+    if (kind === "check" && donationId) {
+      await fetch(`${SUPABASE_URL}/rest/v1/donations?id=eq.${donationId}`, { method: "PATCH", headers: { ...sbHeaders(), Prefer: "return=minimal" }, body: JSON.stringify({ check_drive_url: uploaded.webViewLink, check_drive_file_id: uploaded.id, check_uploaded_at: new Date().toISOString() }) });
+    }
 
     // Tell Wyn (copy to media@ is added by send-email).
     const label = kind === "check" ? "Check" : kind === "deposit" ? "Bank Deposit" : kind === "bill" ? "Bill" : "Mail";
@@ -310,7 +317,7 @@ Deno.serve(async (req) => {
       tag: kind === "check" ? "Check" : kind === "deposit" ? "Deposit" : kind === "bill" ? "Bill" : "Mail",
       description: `${label} uploaded: ${filename}`,
       volunteer_name: by,
-      detail: { ...(kind === "deposit" ? { deposited_by: depositedBy || null } : {}), ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount, bill_for: billFor || null, area: billArea || null } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
+      detail: { ...(kind === "check" && donationId ? { donation_id: donationId } : {}), ...(kind === "deposit" ? { deposited_by: depositedBy || null } : {}), ...(kind === "bill" ? { bill_date: billDate || null, amount: billAmount, bill_for: billFor || null, area: billArea || null } : {}), url: uploaded.webViewLink, file_id: uploaded.id, folder_url: `https://drive.google.com/drive/folders/${folderId}`, filename, by, emailed, emailed_to: emailed ? [WYN_EMAIL] : [], email_error: emailError },
     });
 
     return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id, emailed });

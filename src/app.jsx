@@ -19131,7 +19131,13 @@ function MailChecksView() {
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
   var K = MAIL_KINDS[kind];
   // Bills: each one is uploaded with its date and amount.
-  var [showBill, setShowBill] = useState(false);
+  var [panel, setPanel] = useState('');
+  var showBill = panel === 'bill';
+  var setShowBill = function(on) { setPanel(on ? 'bill' : ''); };
+  var [panelFiles, setPanelFiles] = useState([]);
+  var panelRef = React.useRef(null);
+  var [donSel, setDonSel] = useState('');
+  var [donList, setDonList] = useState(null);
   var [depositBy, setDepositBy] = useState('');
   var [billFor, setBillFor] = useState('');
   var [billArea, setBillArea] = useState('');
@@ -19146,6 +19152,17 @@ function MailChecksView() {
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setRows(Array.isArray(d) ? d : []); }).catch(function() { setRows([]); });
   }
   useEffect(load, []);
+  // Donation records a check can be attached to (newest first, ones that already have a check left out).
+  useEffect(function() {
+    if (panel !== 'check' || donList) return;
+    Promise.all([
+      fetch(SUPABASE_URL + '/rest/v1/donors?select=id,formal_name&limit=5000', { headers: H }).then(function(r) { return r.json(); }),
+      fetch(SUPABASE_URL + '/rest/v1/donations?select=id,donor_id,date,amount,check_drive_url&order=date.desc&limit=600', { headers: H }).then(function(r) { return r.json(); })
+    ]).then(function(res) {
+      var names = {}; (Array.isArray(res[0]) ? res[0] : []).forEach(function(d) { names[d.id] = d.formal_name || ''; });
+      setDonList((Array.isArray(res[1]) ? res[1] : []).filter(function(d) { return !d.check_drive_url; }).map(function(d) { return { id: d.id, date: d.date, amount: d.amount, name: names[d.donor_id] || 'Unknown donor' }; }));
+    }).catch(function() { setDonList([]); });
+  }, [panel]);
 
   function readFile(file) {
     return new Promise(function(resolve, reject) {
@@ -19156,7 +19173,8 @@ function MailChecksView() {
     });
   }
   var pendingKind = React.useRef('mail');
-  async function upload(files, upKind) {
+  async function upload(files, upKind, donId) {
+    var don = donId ? (donList || []).filter(function(d) { return String(d.id) === String(donId); })[0] : null;
     if (upKind === 'deposit' && !depositBy) { setMsg({ bad: true, text: 'Choose who deposited it first (Deposited by).' }); return; }
     if (!files.length) return;
     var K = MAIL_KINDS[upKind];
@@ -19172,18 +19190,18 @@ function MailChecksView() {
       setBusy('Uploading ' + (i + 1) + ' of ' + files.length + '…');
       var n = sameDay + i;
       var ext = (file.name.match(/\.[a-zA-Z0-9]+$/) || [''])[0];
-      var filename = mdY + ' - ' + K.fileWord + (n ? ' ' + (n + 1) : '') + (upKind === 'deposit' && depositBy ? ' (' + depositBy.split(' ')[0] + ')' : '') + ext;
+      var filename = don ? (function() { var dp = String(don.date || '').split('-'); var nm = String(don.name).trim().split(/\s+/); return (dp.length === 3 ? (+dp[1]) + '.' + (+dp[2]) + '.' + dp[0] : mdY) + '.' + nm[nm.length - 1] + ' check' + (i ? ' ' + (i + 1) : '') + ext; })() : mdY + ' - ' + K.fileWord + (n ? ' ' + (n + 1) : '') + (upKind === 'deposit' && depositBy ? ' (' + depositBy.split(' ')[0] + ')' : '') + (don ? '' : ext);
       try {
         var base64 = await readFile(file);
         var res = await fetch(SUPABASE_URL + '/functions/v1/upload-mail', {
           method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H),
-          body: JSON.stringify({ kind: upKind, depositedBy: upKind === 'deposit' ? depositBy : '', filename: filename, mimeType: file.type || 'application/octet-stream', base64: base64 })
+          body: JSON.stringify({ kind: upKind, donationId: donId ? Number(donId) : 0, depositedBy: upKind === 'deposit' ? depositBy : '', filename: filename, mimeType: file.type || 'application/octet-stream', base64: base64 })
         }).then(function(r) { return r.json(); });
         if (!res.success) throw new Error(res.error || 'Upload failed.');
         done++; if (!res.emailed) unsent++;
       } catch (e) { errors.push(file.name + ': ' + (e.message || 'Upload failed.')); }
     }
-    setBusy('');
+    setBusy(''); if (!errors.length) { setPanelFiles([]); setDonSel(''); if (upKind === 'check') setDonList(null); if (panelRef.current) panelRef.current.value = ''; }
     setMsg(errors.length
       ? { bad: true, text: (done ? done + ' uploaded. ' : '') + 'Not uploaded: ' + errors.join('; ') }
       : { bad: unsent > 0, text: (done === 1 ? 'Uploaded' : done + ' files uploaded') + (unsent ? ', but the email to Wyn did not send. The file is saved in Drive.' : ' and Wyn was emailed.') });
@@ -19234,10 +19252,9 @@ function MailChecksView() {
       <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '16px 18px', marginBottom: 18 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           {['mail', 'check', 'deposit'].map(function(k) {
-            return <button key={k} type="button" disabled={!!busy} onClick={function() { pendingKind.current = k; if (inputRef.current) inputRef.current.click(); }}
-              style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{k === 'mail' ? 'Upload mail' : k === 'check' ? 'Upload checks' : 'Upload bank deposit'}</button>;
+            return <button key={k} type="button" disabled={!!busy} onClick={function() { if (k === 'mail') { pendingKind.current = k; if (inputRef.current) inputRef.current.click(); } else { setPanel(panel === k ? '' : k); setPanelFiles([]); if (panelRef.current) panelRef.current.value = ''; } }}
+              style={{ background: panel === k ? '#6b5232' : gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{k === 'mail' ? 'Upload mail' : k === 'check' ? 'Upload checks' : 'Upload bank deposit'}</button>;
           })}
-          <select value={depositBy} onChange={function(e) { setDepositBy(e.target.value); }} title="Deposited by (for bank deposits)" style={{ padding: '9px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, color: depositBy ? '#222' : '#888' }}><option value="">Deposited by…</option><option>Haley Wright</option><option>Jen McGuire</option></select>
           <button type="button" disabled={!!busy} onClick={function() { setShowBill(!showBill); }}
             style={{ background: showBill ? '#6b5232' : gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Upload a bill</button>
           {folders.map(function(fl) {
@@ -19248,6 +19265,17 @@ function MailChecksView() {
           {msg && <span role="status" style={{ fontSize: 12, color: msg.bad ? '#a04545' : '#2e6b4f' }}>{msg.text}</span>}
         </div>
       </div>
+      {(panel === 'check' || panel === 'deposit') && <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 18px', marginBottom: 18 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>{panel === 'check' ? 'Upload checks' : 'Upload a bank deposit'}</div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          {panel === 'deposit' && <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Deposited by</div><select value={depositBy} onChange={function(e) { setDepositBy(e.target.value); }} style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, minWidth: 170 }}><option value="">Choose…</option><option>Haley Wright</option><option>Jen McGuire</option></select></div>}
+          {panel === 'check' && <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>Attach to donation record</div><select value={donSel} onChange={function(e) { setDonSel(e.target.value); }} style={{ padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, maxWidth: 380 }}><option value="">{donList === null ? 'Loading donations…' : 'Not attached to a donation'}</option>{(donList || []).map(function(d) { return <option key={d.id} value={d.id}>{(d.date || '') + ' · ' + d.name + ' · $' + Number(d.amount || 0).toFixed(2)}</option>; })}</select></div>}
+          <div><div style={{ fontSize: 11, color: '#888', marginBottom: 3 }}>{panel === 'check' ? 'Check scan' : 'Deposit slip / receipt'}</div>
+            <button type="button" onClick={function() { if (panelRef.current) panelRef.current.click(); }} style={{ background: '#fff', border: '0.5px dashed #c9bda6', borderRadius: 8, padding: '8px 14px', fontSize: 13, color: '#6b5232', cursor: 'pointer' }}>{panelFiles.length ? panelFiles.length + ' file' + (panelFiles.length === 1 ? '' : 's') + ' chosen' : 'Choose file' + (panel === 'check' && donSel ? '' : 's')}</button>
+            <input ref={panelRef} type="file" multiple={!(panel === 'check' && donSel)} accept="image/*,.pdf" style={{ display: 'none' }} onChange={function(e) { setPanelFiles(Array.prototype.slice.call(e.target.files || [])); }} /></div>
+          <button type="button" disabled={!!busy} onClick={function() { if (!panelFiles.length) { setMsg({ bad: true, text: 'Choose the file first.' }); return; } upload(panelFiles, panel, panel === 'check' ? donSel : ''); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Upload</button>
+        </div>
+      </div>}
       {showBill && <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 18px', marginBottom: 18 }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Upload a bill</div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
