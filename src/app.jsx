@@ -29302,10 +29302,15 @@ function buildBoardEmailRequest(g, toOverride) {
     subject = 'New ' + g.items[0].area + ' Item' + (n > 1 ? 's' : '') + ' Submitted';
     subtext = 'The following item' + (n > 1 ? 's have' : ' has') + ' been submitted for reimbursement from the ' + g.items[0].area + ' budget:<br/><br/>' + itemListHtml;
     // A lead's email about a reimbursement opens the Reimbursements page; anything else opens the area.
-    buttonUrl = g.items.some(function(it) { return it.needsReimbursement; }) ? PORTAL_URL + '#financials' : PORTAL_URL + '#operational/' + encodeURIComponent(g.items[0].area);
+    var needsApproval = g.items.some(function(it) { return it.needsReimbursement; });
+    buttonUrl = needsApproval ? PORTAL_URL + '#financials' : PORTAL_URL + '#operational/' + encodeURIComponent(g.items[0].area);
+    if (needsApproval) {
+      subject = 'Reimbursement' + (n > 1 ? 's' : '') + ' to Review: ' + g.items[0].area;
+      subtext = 'The following reimbursement' + (n > 1 ? 's are' : ' is') + ' waiting for approval from the ' + g.items[0].area + ' budget. Open the Reimbursements page to approve, ask for more information, or deny.<br/><br/>' + itemListHtml;
+    }
     textBody = itemLines;
   }
-  buttonText = 'Click Here to View in Portal';
+  buttonText = (g.isWyn || !g.items.some(function(it) { return it.needsReimbursement; })) ? 'Click Here to View in Portal' : 'Review & Approve in Portal';
 
   var html = buildBoardNotificationEmailHtml({ headline: subject, subtext: subtext, buttonText: buttonText, buttonUrl: buttonUrl });
   var text = subject + '\n\n' + textBody + '\n\n' + buttonText + ': ' + buttonUrl;
