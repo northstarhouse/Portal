@@ -13,13 +13,15 @@ const ADMIN_BCC = 'media@thenorthstarhouse.org'
 // VENUE_REPLY_TO. If Resend refuses the requested sender we resend from the default, so an
 // email is never lost over the sender address.
 const DEFAULT_FROM = 'info@northstarhouse.org'
-const ALLOWED_FROM = new Set(['venue@northstarhouse.org', 'media@northstarhouse.org'])
+const ALLOWED_FROM = new Set(['venue@northstarhouse.org', 'media@northstarhouse.org', 'docents@northstarhouse.org'])
 const VENUE_REPLY_TO = 'venue@thenorthstarhouse.org'
 // Replies from the Portal's Starred Emails page go out from media@ and come back to the staff Gmail.
 const MEDIA_FROM = 'media@northstarhouse.org'
 const MEDIA_REPLY_TO = 'media@thenorthstarhouse.org'
 // Wedding/private-event emails are also copied (bcc) to the venue inbox.
 const VENUE_BCC = 'venue@thenorthstarhouse.org'
+// Docents mail sent from the Volunteer Hub: replies come back to the Docents mailbox, and it is not copied to the venue inbox.
+const DOCENTS_FROM = 'docents@northstarhouse.org'
 
 // Plain-text emails addressed to the venue inbox (client messages, booking notices, codes) get
 // the same branded look as client emails. Callers that pass their own html are left alone.
@@ -69,7 +71,7 @@ Deno.serve(async (req) => {
       : []
     // Nobody is blind-copied on a message they are already addressed on (e.g. venue@ mail sent to venue@).
     const addressed = new Set([...recipients, ...ccList].map((e) => String(e).toLowerCase()))
-    const bccList: string[] = Array.from(new Set([ADMIN_BCC, ...callerBcc, ...(wantedFrom && wantedFrom !== MEDIA_FROM ? [VENUE_BCC] : [])])).filter((b) => !addressed.has(b.toLowerCase()))
+    const bccList: string[] = Array.from(new Set([ADMIN_BCC, ...callerBcc, ...(wantedFrom && wantedFrom !== MEDIA_FROM && wantedFrom !== DOCENTS_FROM ? [VENUE_BCC] : [])])).filter((b) => !addressed.has(b.toLowerCase()))
 
     const toVenue = [...recipients, ...ccList].some((e) => e.toLowerCase() === VENUE_BCC)
     const finalHtml = html || (toVenue ? brandPlain(String(subject || ''), String(body || '')) : '')
