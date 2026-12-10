@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
       const metaRes = await fetch(`${DRIVE}/${fid}?supportsAllDrives=true&fields=name,mimeType,size`, { headers: { Authorization: `Bearer ${token}` } });
       const meta = metaRes.ok ? await metaRes.json() : { name: fid, mimeType: "" };
       const rc: Receipt = { name: meta.name || fid, url: u, mime: meta.mimeType || "" };
-      if (/^(image/(jpeg|png)|application/pdf)$/i.test(rc.mime) && Number(meta.size || 0) <= 15 * 1024 * 1024) {
+      if (/^(image\/(jpeg|png)|application\/pdf)$/i.test(rc.mime) && Number(meta.size || 0) <= 15 * 1024 * 1024) {
         const dl = await fetch(`${DRIVE}/${fid}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
         if (dl.ok) rc.bytes = new Uint8Array(await dl.arrayBuffer());
       }
