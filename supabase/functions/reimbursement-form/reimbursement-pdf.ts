@@ -67,9 +67,9 @@ export async function reimbursementPdf(r: Record<string, any>, receipts: Receipt
   if (logo) { const lh = 46, lw = (logo.width / logo.height) * lh; p1.drawImage(logo, { x: (W - lw) / 2, y: H - 60, width: lw, height: lh }); }
   else center(p1, "North Star House", bold, 20, H - 48, rgb(1, 1, 1));
   // Details on file: just the reimbursement's facts (page 2 onward holds the receipts)
-  let y = H - 128;
-  center(p1, "Details on file", bold, 18, y, INK);
-  y -= 22;
+  let y = H - 132;
+  center(p1, "Reimbursement Form", bold, 28, y, TITLE);
+  y -= 26;
   const rows: [string, string][] = [
     ["Date", usDate(r.date)],
     ["Purchased by", who],

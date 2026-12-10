@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
       receipts.push(rc);
     }
 
-    const pdfBytes = await reimbursementPdf(row, receipts, "", await loadFonts());
+    const pdfBytes = await reimbursementPdf(row, receipts, "https://northstarhouse.github.io/venue/assets/logo.png", await loadFonts());
 
     // replace this reimbursement's earlier file, if any
     const old = await driveList(`name contains '#${itemId} - ' and mimeType!='application/vnd.google-apps.folder' and '${reimbursements}' in parents and trashed=false`, token);
