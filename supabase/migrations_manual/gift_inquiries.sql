@@ -23,6 +23,10 @@ create table if not exists gift_inquiries (
   created_at           timestamptz default now()
 );
 
+-- The paper form also carries a signature, and a photo or scan of the signed page can be attached.
+alter table gift_inquiries add column if not exists signature text;
+alter table gift_inquiries add column if not exists form_image_url text;
+
 alter table gift_inquiries enable row level security;
 drop policy if exists "public read" on gift_inquiries;
 drop policy if exists "public insert" on gift_inquiries;

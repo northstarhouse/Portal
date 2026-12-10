@@ -8,7 +8,7 @@ const STATUSES = ['New', 'Acknowledged', 'Under review', 'Accepted', 'Declined',
 const STATUS_COLOR = { New: ['#e8f0fb', '#1d4ed8'], Acknowledged: ['#f3efe6', '#886c44'], 'Under review': ['#fff3e0', '#a15c00'], Accepted: ['#e8f5e9', '#2e7d32'], Declined: ['#fdecea', '#a04545'], Received: ['#e3f6ec', '#15803d'] };
 const todayStr = () => new Date().toLocaleDateString('en-CA');
 const fmtDay = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-const EMPTY = { donor_name: '', contact_info: '', date_of_offer: todayStr(), items_offered: '', provenance: '', preferred_timeline: '', special_considerations: '', public_ack: '', unused_pref: '', additional_notes: '' };
+const EMPTY = { signature: '', form_image_url: '', donor_name: '', contact_info: '', date_of_offer: todayStr(), items_offered: '', provenance: '', preferred_timeline: '', special_considerations: '', public_ack: '', unused_pref: '', additional_notes: '' };
 const FIELDS = [
   ['donor_name', 'Donor name', 'text', true],
   ['contact_info', 'Contact info (phone / email / address)', 'text', true],
@@ -20,6 +20,7 @@ const FIELDS = [
   ['public_ack', 'Permission to acknowledge the gift publicly?', 'choice', false, ['Yes', 'No']],
   ['unused_pref', 'If the item is later unused, donor would prefer it be', 'choice', false, ['Returned to you', 'Donated or sold at our discretion']],
   ['additional_notes', 'Any additional notes', 'area'],
+  ['signature', 'Signature (name as signed on the form)', 'text'],
 ];
 
 export function GiftInquiriesView({ navigate }) {
@@ -31,6 +32,7 @@ export function GiftInquiriesView({ navigate }) {
   const [openId, setOpenId] = React.useState(null);
   const [edit, setEdit] = React.useState(null); // { id, ...fields } while editing a record's details
   const [busy, setBusy] = React.useState(false);
+  const [up, setUp] = React.useState(false);
   const [msg, setMsg] = React.useState(null);
 
   const load = React.useCallback(() => {
@@ -45,6 +47,7 @@ export function GiftInquiriesView({ navigate }) {
     if (!form.donor_name.trim() || !form.items_offered.trim()) { setMsg({ bad: true, text: 'Add the donor name and what is being offered.' }); return; }
     setBusy(true); setMsg(null);
     const body = {}; FIELDS.forEach(f => { const v = String(form[f[0]] || '').trim(); body[f[0]] = v || null; });
+    body.form_image_url = form.form_image_url || null;
     body.source = 'manual'; body.entered_by = myName() || null;
     fetch(SB_URL + '/rest/v1/gift_inquiries', { method: 'POST', headers: { ...HDR, Prefer: 'return=representation' }, body: JSON.stringify(body) })
       .then(r => r.json()).then(d => {
@@ -64,6 +67,7 @@ export function GiftInquiriesView({ navigate }) {
   }
   function saveEdit() {
     const body = {}; FIELDS.forEach(f => { const v = String(edit[f[0]] || '').trim(); body[f[0]] = v || null; });
+    body.form_image_url = edit.form_image_url || null;
     patch(edit.id, body); setEdit(null);
   }
   function remove(r) {
@@ -80,6 +84,16 @@ export function GiftInquiriesView({ navigate }) {
   const shown = all.filter(r => filter === 'All' || r.status === filter);
   const counts = {}; all.forEach(r => { counts[r.status] = (counts[r.status] || 0) + 1; });
 
+  function uploadScan(e, v, set) {
+    const file = (e.target.files || [])[0]; e.target.value = '';
+    if (!file) return;
+    if (String(file.type || '').indexOf('image/') !== 0 && file.type !== 'application/pdf') { setMsg({ bad: true, text: 'Attach a photo or a PDF of the form.' }); return; }
+    setUp(true); setMsg(null);
+    const path = 'gift_' + Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    fetch(SB_URL + '/storage/v1/object/event-flyers/' + path, { method: 'POST', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': file.type, 'x-upsert': 'true' }, body: file })
+      .then(r => { if (!r.ok) throw new Error('Upload failed'); set({ ...v, form_image_url: SB_URL + '/storage/v1/object/public/event-flyers/' + path }); })
+      .catch(() => setMsg({ bad: true, text: 'Could not upload the picture.' })).finally(() => setUp(false));
+  }
   function renderFields(v, set) {
     return <div>{FIELDS.map(f => (
       <div key={f[0]} style={{ marginBottom: 10 }}>
@@ -88,7 +102,13 @@ export function GiftInquiriesView({ navigate }) {
           : f[2] === 'choice' ? <select value={v[f[0]] || ''} onChange={e => set({ ...v, [f[0]]: e.target.value })} style={inp}><option value="">—</option>{f[4].map(o => <option key={o} value={o}>{o}</option>)}</select>
           : <input type={f[2] === 'date' ? 'date' : 'text'} value={v[f[0]] || ''} onChange={e => set({ ...v, [f[0]]: e.target.value })} style={inp} />}
       </div>
-    ))}</div>;
+    ))}
+      <div style={{ marginBottom: 10 }}>
+        <label style={lab}>Photo or scan of the signed form</label>
+        {v.form_image_url && <div style={{ marginBottom: 6 }}><a href={v.form_image_url} target="_blank" rel="noreferrer"><img src={v.form_image_url} alt="Signed form" style={{ maxWidth: 160, maxHeight: 200, borderRadius: 6, border: '0.5px solid #e0d8cc' }} onError={e => { e.target.style.display = 'none'; }} /></a> <button type="button" onClick={() => set({ ...v, form_image_url: '' })} style={{ background: 'none', border: 'none', color: '#b04a3a', fontSize: 12, cursor: 'pointer' }}>Remove</button></div>}
+        <label style={{ display: 'inline-block', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, color: gold, cursor: 'pointer' }}>{up ? 'Uploading…' : v.form_image_url ? 'Replace photo' : '+ Attach photo / PDF'}<input type="file" accept="image/*,.pdf" disabled={up} onChange={e => uploadScan(e, v, set)} style={{ display: 'none' }} /></label>
+      </div>
+    </div>;
   }
 
   return (
@@ -133,6 +153,7 @@ export function GiftInquiriesView({ navigate }) {
               {FIELDS.filter(f => f[0] !== 'donor_name' && f[0] !== 'items_offered' && f[0] !== 'date_of_offer' && r[f[0]]).map(f => (
                 <div key={f[0]} style={{ marginBottom: 8 }}><div style={lab}>{f[1].replace(/ \(.*\)$/, '')}</div><div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{r[f[0]]}</div></div>
               ))}
+              {r.form_image_url && <div style={{ marginBottom: 8 }}><div style={lab}>Signed form</div><a href={r.form_image_url} target="_blank" rel="noreferrer" style={{ color: gold, fontSize: 13, fontWeight: 600 }}>Open the photo / scan</a></div>}
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12, paddingTop: 12, borderTop: '0.5px dashed #e8e0d5' }}>
                 <div><label style={lab}>Status</label><select value={r.status} onChange={e => setStatus(r, e.target.value)} style={{ ...inp, width: 'auto' }}>{STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select></div>
                 <div><label style={lab}>Decision date</label><input type="date" value={r.decision_date || ''} onChange={e => patch(r.id, { decision_date: e.target.value || null })} style={{ ...inp, width: 'auto' }} /></div>
@@ -140,7 +161,7 @@ export function GiftInquiriesView({ navigate }) {
               <div style={{ marginTop: 10 }}><label style={lab}>Review / decision notes</label>
                 <textarea rows={3} defaultValue={r.decision_notes || ''} onBlur={e => { const v = e.target.value.trim(); if (v !== (r.decision_notes || '')) patch(r.id, { decision_notes: v || null }); }} placeholder="Committee comments, condition, where it will go, who is collecting it…" style={{ ...inp, resize: 'vertical' }} /></div>
               <div style={{ display: 'flex', gap: 14, marginTop: 10 }}>
-                <button onClick={() => setEdit({ id: r.id, ...FIELDS.reduce((o, f) => { o[f[0]] = r[f[0]] || ''; return o; }, {}) })} style={{ background: 'none', border: 'none', color: gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>Edit details</button>
+                <button onClick={() => setEdit({ id: r.id, form_image_url: r.form_image_url || '', ...FIELDS.reduce((o, f) => { o[f[0]] = r[f[0]] || ''; return o; }, {}) })} style={{ background: 'none', border: 'none', color: gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>Edit details</button>
                 <button onClick={() => remove(r)} style={{ background: 'none', border: 'none', color: '#b04a3a', fontSize: 12, cursor: 'pointer', padding: 0 }}>Delete</button>
               </div>
             </div>}
