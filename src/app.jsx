@@ -19132,6 +19132,7 @@ function MailChecksView() {
   var K = MAIL_KINDS[kind];
   // Bills: each one is uploaded with its date and amount.
   var [showBill, setShowBill] = useState(false);
+  var [depositBy, setDepositBy] = useState('');
   var [billFor, setBillFor] = useState('');
   var [billArea, setBillArea] = useState('');
   var [billDate, setBillDate] = useState(new Date().toLocaleDateString('en-CA'));
@@ -19156,6 +19157,7 @@ function MailChecksView() {
   }
   var pendingKind = React.useRef('mail');
   async function upload(files, upKind) {
+    if (upKind === 'deposit' && !depositBy) { setMsg({ bad: true, text: 'Choose who deposited it first (Deposited by).' }); return; }
     if (!files.length) return;
     var K = MAIL_KINDS[upKind];
     if (upKind !== kind) setKind(upKind);
@@ -19170,12 +19172,12 @@ function MailChecksView() {
       setBusy('Uploading ' + (i + 1) + ' of ' + files.length + '…');
       var n = sameDay + i;
       var ext = (file.name.match(/\.[a-zA-Z0-9]+$/) || [''])[0];
-      var filename = mdY + ' - ' + K.fileWord + (n ? ' ' + (n + 1) : '') + ext;
+      var filename = mdY + ' - ' + K.fileWord + (n ? ' ' + (n + 1) : '') + (upKind === 'deposit' && depositBy ? ' (' + depositBy.split(' ')[0] + ')' : '') + ext;
       try {
         var base64 = await readFile(file);
         var res = await fetch(SUPABASE_URL + '/functions/v1/upload-mail', {
           method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H),
-          body: JSON.stringify({ kind: upKind, filename: filename, mimeType: file.type || 'application/octet-stream', base64: base64 })
+          body: JSON.stringify({ kind: upKind, depositedBy: upKind === 'deposit' ? depositBy : '', filename: filename, mimeType: file.type || 'application/octet-stream', base64: base64 })
         }).then(function(r) { return r.json(); });
         if (!res.success) throw new Error(res.error || 'Upload failed.');
         done++; if (!res.emailed) unsent++;
@@ -19235,6 +19237,7 @@ function MailChecksView() {
             return <button key={k} type="button" disabled={!!busy} onClick={function() { pendingKind.current = k; if (inputRef.current) inputRef.current.click(); }}
               style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{k === 'mail' ? 'Upload mail' : k === 'check' ? 'Upload checks' : 'Upload bank deposit'}</button>;
           })}
+          <select value={depositBy} onChange={function(e) { setDepositBy(e.target.value); }} title="Deposited by (for bank deposits)" style={{ padding: '9px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, color: depositBy ? '#222' : '#888' }}><option value="">Deposited by…</option><option>Haley Wright</option><option>Jen McGuire</option></select>
           <button type="button" disabled={!!busy} onClick={function() { setShowBill(!showBill); }}
             style={{ background: showBill ? '#6b5232' : gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>Upload a bill</button>
           {folders.map(function(fl) {
@@ -19277,6 +19280,7 @@ function MailChecksView() {
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2420', wordBreak: 'break-word' }}><span style={{ fontSize: 10, fontWeight: 700, color: '#fff', background: isCheck ? '#2e6f8e' : isDeposit ? '#5a7a4a' : isBill ? '#a15c00' : gold, borderRadius: 4, padding: '1px 6px', marginRight: 8, verticalAlign: 1 }}>{isCheck ? 'Check' : isDeposit ? 'Deposit' : isBill ? 'Bill' : 'Mail'}</span>{d.url ? <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ color: '#2a2420' }}>{name} ↗</a> : name}</div>
                 <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>{when(r.created_at)}{who ? ' · ' + who : ''}</div>
+                {isDeposit && !failed && d.deposited_by && <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>Deposited by {d.deposited_by}</div>}
                 {isBill && !failed && (d.bill_for || d.area) && <div style={{ fontSize: 12, color: '#555', marginTop: 2 }}>{[d.bill_for, d.area].filter(Boolean).join(' · ')}</div>}
                 {isBill && !failed && d.amount != null && <div style={{ fontSize: 12, color: '#6b5232', marginTop: 2, fontWeight: 600 }}>${Number(d.amount).toFixed(2)}{d.bill_date ? ' · bill dated ' + new Date(d.bill_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</div>}
                 {failed && d.error && <div style={{ fontSize: 11, color: '#a04545', marginTop: 2 }}>{d.error}</div>}
