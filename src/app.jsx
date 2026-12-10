@@ -14792,7 +14792,7 @@ function FinancialsView({ navigate }) {
       date: addReimForm.date || null,
       purchased_by: addReimForm.purchased_by || null,
       needs_reimbursement: true,
-      volunteer_name: addReimForm.volunteer_name || null
+      volunteer_name: addReimForm.purchased_by || null // the person who bought it is the person to reimburse
     };
     if (addReimForm.area === 'Events' || addReimForm.area === 'Construction') payload.event_name = addReimForm.event_name || null;
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget'), {
@@ -15067,7 +15067,6 @@ function FinancialsView({ navigate }) {
               <input required type="number" step="0.01" min="0" value={addReimForm.amount} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { amount: e.target.value }); }); }} placeholder="Amount" style={{ padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13 }} />
               <input type="date" value={addReimForm.date} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { date: e.target.value }); }); }} style={{ padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13 }} />
             </div>
-            <input value={addReimForm.volunteer_name} onChange={function(e) { setAddReimForm(function(f) { return Object.assign({}, f, { volunteer_name: e.target.value }); }); }} placeholder="Volunteer / who to reimburse" style={{ width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, boxSizing: 'border-box' }} />
             {(function() {
               var nm = function(v) { return ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).trim(); };
               var names = (volList || []).filter(function(v) { return String(v['Status'] || '').trim().toLowerCase() === 'active' && nm(v); }).map(nm).sort(function(x, y) { return x.localeCompare(y); });
@@ -15075,7 +15074,7 @@ function FinancialsView({ navigate }) {
               var sel = addReimForm.purchased_other ? 'Other' : (names.indexOf(cur) !== -1 ? cur : '');
               var box = { width: '100%', padding: '7px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box' };
               return <div>
-                <select value={sel} onChange={function(e) { var v = e.target.value; setAddReimForm(function(f) { return Object.assign({}, f, { purchased_by: v === 'Other' ? '' : v, purchased_other: v === 'Other', volunteer_name: v && v !== 'Other' && !f.volunteer_name ? v : f.volunteer_name }); }); }} style={box}>
+                <select value={sel} onChange={function(e) { var v = e.target.value; setAddReimForm(function(f) { return Object.assign({}, f, { purchased_by: v === 'Other' ? '' : v, purchased_other: v === 'Other' }); }); }} style={box}>
                   <option value="">Purchased by…</option>
                   {names.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
                   <option value="Other">Other</option>
