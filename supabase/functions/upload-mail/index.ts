@@ -318,6 +318,7 @@ Deno.serve(async (req) => {
       const attachments: { filename: string; content: string; content_type: string }[] = [];
       let size = 0;
       const lines: string[] = [];
+      const htmlLines: string[] = [];
       for (const r of pending as any[]) {
         const d = r.detail;
         const extra = r.action === "deposit_uploaded" && d.deposited_by ? " (deposited by " + d.deposited_by + ")"
@@ -337,20 +338,25 @@ Deno.serve(async (req) => {
         }
         if (!note) note = " [Drive link only]";
         lines.push(`${kindOf(r.action)}: ${d.filename || r.description}${extra}${extraR}${note} — ${d.url || ""}`);
+        const details = (extra + extraR).trim();
+        htmlLines.push("<strong>" + escHtml(kindOf(r.action)) + ":</strong> " + escHtml(String(d.filename || r.description)) + (details ? "<br>" + escHtml(details) : "") + (note ? (details ? " " : "<br>") + "<em>" + escHtml(note.trim()) + "</em>" : ""));
       }
       const n = pending.length;
-      const listHtml = '<ul style="text-align:left;display:inline-block;margin:0 0 8px;padding-left:20px;font-size:14px;color:#555;line-height:1.6;">' + lines.map((l) => "<li>" + escHtml(l.replace(/ — https?:\/\/\S+$/, "")) + "</li>").join("") + "</ul>";
+      // Test mode: send the compiled email only to this address, and leave every item queued.
+      const testTo = typeof body.test_to === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.test_to.trim()) ? body.test_to.trim() : "";
+      const listHtml = '<ul style="text-align:left;display:inline-block;margin:0 0 8px;padding-left:20px;font-size:14px;color:#555;line-height:1.6;">' + htmlLines.map((h) => "<li>" + h + "</li>").join("") + "</ul>";
       const send = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
         method: "POST", headers: sbHeaders(),
         body: JSON.stringify({
-          to: [WYN_EMAIL],
-          subject: `${n} New Upload${n === 1 ? "" : "s"} for Your Review`,
+          to: [testTo || WYN_EMAIL],
+          subject: `${testTo ? "TEST: " : ""}${n} New Upload${n === 1 ? "" : "s"} for Your Review`,
           body: `${n} upload${n === 1 ? " has" : "s have"} been compiled for your review:\n\n${lines.join("\n")}\n\nView in Google Drive: ${COMPILE_LINK}`,
-          html: noticeHtml(`${n} New Upload${n === 1 ? "" : "s"} for Your Review`, `${attachments.length} file${attachments.length === 1 ? " is" : "s are"} attached. Anything too large to attach is linked in Drive.`, COMPILE_LINK, listHtml, ""),
+          html: noticeHtml(`New Upload${n === 1 ? "" : "s"} for Your Review`, `${attachments.length} file${attachments.length === 1 ? " is" : "s are"} attached. Anything too large to attach is linked in Drive.`, COMPILE_LINK, listHtml, `<p style="margin:22px 0 0;font-size:13px;line-height:1.6;color:#777;">In Google Drive:<br><a href="${COMPILE_LINK}" style="color:#886c44;">Administrative &gt; Portal Backend - Checks, Receipts &amp; Mail</a></p>`),
           ...(attachments.length ? { attachments } : {}),
         }),
       });
-      if (!send.ok) return json({ success: false, error: `The email to Wyn did not send (${send.status}). Nothing was marked as sent.` }, 200);
+      if (!send.ok) return json({ success: false, error: `The email to ${testTo ? "the test address" : "Wyn"} did not send (${send.status}). Nothing was marked as sent.` }, 200);
+      if (testTo) return json({ success: true, count: n, attached: attachments.length, test: true, sent_to: testTo });
       const when = new Date().toISOString();
       for (const r of pending as any[]) {
         await fetch(`${SUPABASE_URL}/rest/v1/activity_log?id=eq.${r.id}`, { method: "PATCH", headers: { ...sbHeaders(), Prefer: "return=minimal" }, body: JSON.stringify({ detail: { ...r.detail, queued: false, emailed: true, emailed_to: [WYN_EMAIL], compiled_at: when } }) });
