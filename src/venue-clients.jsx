@@ -1546,7 +1546,10 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
     if (arrangement !== 'bylt') return c;
     // A BYLT group has a different agreement and payment plan, so the usual "prepare the agreement" step is worded for that.
     const tasks = c.tasks.map(t => t.kind==='booking' ? {...t, title:'BYLT pre-booking submission', detail:(c.eventDate?'Event '+longDay(c.eventDate)+' · ':'')+'Review it. Their agreement and payments are arranged separately.'} : t);
-    return {...c, arrangement, tasks, urgent: tasks.filter(t=>t.urgent), isNewSubmission: tasks.some(t=>/-booking$/.test(t.key)), needsCountersign: tasks.some(t=>/-countersign-/.test(t.key))};
+    // A BYLT group owes the $300 rental fee (no deposit, no installments). Without a recorded schedule, show that $300 as due.
+    let money300 = {};
+    if (!c.payments) { const got=(c.manualPayments||[]).reduce((t,x)=>t+(x.cents||0),0), row={cents:30000,currency:c.currency||'USD',deposit:false,label:'BYLT rental fee',due:null,paid:got>=30000}; money300={payments:{synthetic:true},schedule:[row],duePayments:row.paid?[]:[row],total:30000,paid:got,balance:Math.max(0,30000-got)}; }
+    return {...c, ...money300, arrangement, tasks, urgent: tasks.filter(t=>t.urgent), isNewSubmission: tasks.some(t=>/-booking$/.test(t.key)), needsCountersign: tasks.some(t=>/-countersign-/.test(t.key))};
   };
   const [deletedIds,setDeletedIds] = React.useState([]);
   const clients = (submissions || []).filter(sub => !deletedIds.includes(sub.id)).map(sub => withArrangement(buildVenueClient(savedResponses[sub.id] ? {...sub,...savedResponses[sub.id]} : sub,events.find(e=>e.prebooking_form_response_id===sub.id),today,nativeVersions))).sort((a,b)=>(b.isNewSubmission?1:0)-(a.isNewSubmission?1:0) || (a.isNewSubmission&&b.isNewSubmission ? String(b.sub&&b.sub.created_at||'').localeCompare(String(a.sub&&a.sub.created_at||'')) : (a.eventDate || '9999').localeCompare(b.eventDate || '9999')));
