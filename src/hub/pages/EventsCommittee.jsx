@@ -3283,6 +3283,8 @@ async function autoLinkToWebsite(list) {
 // follow-ups, or its quick notes) and clears it from here. A note can also be tagged with an event / area as it is typed.
 const ASSIGN_AS = [
   ['task', 'To-do (checklist)'],
+  ['question', 'Question to resolve'],
+  ['decision', 'Decision made'],
   ['note', 'Quick note on the event'],
   ['dayof', 'Day-of timeline'],
   ['vendor', 'Volunteer / vendor / need'],
@@ -3306,9 +3308,11 @@ function NotesInbox({ events, volunteers, onAssign, authorName }) {
   const [capArea, setCapArea] = useState('');
   const [open, setOpen] = useState(true);
   const [msg, setMsg] = useState('');
-  const [choice, setChoice] = useState({}); // per note: { event, area, as }
+  const [choice, setChoice] = useState({}); // per note: edits made on the card (also saved to the note when the table allows it)
+  const [metaWarn, setMetaWarn] = useState(false);
   // only today's and upcoming events (undated ones too); past events never show in these drop-downs
   const sorted = [...events].filter(e => !e.date || String(e.date).slice(0, 10) >= todayStr()).sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
+  const roster = [...(volunteers || [])].sort((a, b) => volFullName(a).localeCompare(volFullName(b)));
 
   useEffect(() => { fetchCommitteeNotes().then(r => setNotes(r === null ? 'missing' : r)).catch(() => setNotes('missing')); }, []);
 
@@ -3320,8 +3324,26 @@ function NotesInbox({ events, volunteers, onAssign, authorName }) {
     setNotes(prev => [...(Array.isArray(prev) ? prev : []), ...res.rows]);
     setText(''); setMsg('');
   }
-  const pick = (n, k) => (choice[n.id] && choice[n.id][k] !== undefined ? choice[n.id][k] : k === 'event' ? (n.event_name || '') : k === 'area' ? (n.area || '') : 'task');
-  const setPick = (n, k, v) => setChoice(c => ({ ...c, [n.id]: { ...(c[n.id] || {}), [k]: v } }));
+  const DEFAULTS = { as: 'task', owners: [], due: '', priority: '', need: '', est: '', status: 'open' };
+  const pick = (n, k) => {
+    const c = choice[n.id];
+    if (c && c[k] !== undefined) return c[k];
+    if (k === 'event') return n.event_name || '';
+    if (k === 'area') return n.area || '';
+    const m = n.meta && typeof n.meta === 'object' ? n.meta : {};
+    return m[k] !== undefined ? m[k] : DEFAULTS[k];
+  };
+  const META_KEYS = ['as', 'owners', 'due', 'priority', 'need', 'est', 'status'];
+  const setPick = (n, k, v) => {
+    setChoice(c => ({ ...c, [n.id]: { ...(c[n.id] || {}), [k]: v } }));
+    if (k === 'event') { updateCommitteeNote(n.id, { event_name: v || null }); setNotes(p => p.map(x => x.id === n.id ? { ...x, event_name: v || null } : x)); return; }
+    if (k === 'area') { updateCommitteeNote(n.id, { area: v || null }); setNotes(p => p.map(x => x.id === n.id ? { ...x, area: v || null } : x)); return; }
+    if (META_KEYS.includes(k)) {
+      const meta = { ...(n.meta && typeof n.meta === 'object' ? n.meta : {}), ...Object.fromEntries(META_KEYS.filter(key => choice[n.id] && choice[n.id][key] !== undefined).map(key => [key, choice[n.id][key]])), [k]: v };
+      setNotes(p => p.map(x => x.id === n.id ? { ...x, meta } : x));
+      Promise.resolve(updateCommitteeNote(n.id, { meta })).then(r => { if (r && r.code) setMetaWarn(true); }).catch(() => setMetaWarn(true));
+    }
+  };
 
   function remove(n) {
     setNotes(prev => prev.filter(x => x.id !== n.id));
@@ -3329,16 +3351,23 @@ function NotesInbox({ events, volunteers, onAssign, authorName }) {
   }
   function assign(n) {
     const evName = pick(n, 'event'), area = pick(n, 'area'), as = pick(n, 'as');
+    const owners = pick(n, 'owners') || [], due = pick(n, 'due') || '', priority = pick(n, 'priority') || '';
+    const need = Number(pick(n, 'need')) || 0, est = Number(pick(n, 'est')) || 0, status = pick(n, 'status') || 'open';
     const target = events.find(e => e.name === evName);
     if (!target) { setMsg('Choose which event this note belongs to first.'); return; }
-    const mk = (area === 'Marketing' ? (() => { const h = (volunteers || []).find(v => ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).trim().toLowerCase() === 'haley wright'); return { assignee: 'Haley Wright', assigneeId: h ? h.id : null, assignedIds: h ? [h.id] : [], people: h ? [] : [{ id: 'haley', name: 'Haley Wright', phone: '' }] }; })() : {});
+    const ownerVols = owners.map(id => roster.find(v => String(v.id) === String(id))).filter(Boolean);
+    const ownerNames = ownerVols.map(volFullName).join(', ');
+    const mk = ownerVols.length ? { assignee: ownerNames, assigneeId: ownerVols[0].id, assignedIds: ownerVols.map(v => v.id), people: [] }
+      : (area === 'Marketing' ? (() => { const h = roster.find(v => volFullName(v).trim().toLowerCase() === 'haley wright'); return { assignee: 'Haley Wright', assigneeId: h ? h.id : null, assignedIds: h ? [h.id] : [], people: h ? [] : [{ id: 'haley', name: 'Haley Wright', phone: '' }] }; })() : {});
     let where = '';
     let updater;
-    if (as === 'task') {
-      updater = e => ({ ...e, checklist: [...e.checklist, { id: cryptoId(), text: n.text, category: area || '', done: false, due: '', assignee: '', assigneeId: null, priority: '', estimated: 0, actual: 0, notes: '', subtasks: [], ...mk }] });
+    if (as === 'task' || as === 'question') {
+      const label = as === 'question' ? 'Question: ' + n.text : n.text;
+      updater = e => ({ ...e, checklist: [...e.checklist, { id: cryptoId(), text: label, category: area || '', done: status === 'done', due, assignee: '', assigneeId: null, priority: as === 'question' && !priority ? 'medium' : priority, estimated: est, actual: 0, notes: status === 'progress' ? 'In progress' : '', subtasks: [], ...(need ? { target: need } : {}), ...mk }] });
       where = 'the checklist';
-    } else if (as === 'note') {
-      updater = e => ({ ...e, notes: [...(e.notes || []), { id: cryptoId(), text: n.text, category: area || '' }] });
+    } else if (as === 'note' || as === 'decision') {
+      const label = as === 'decision' ? 'Decision: ' + n.text : n.text;
+      updater = e => ({ ...e, notes: [...(e.notes || []), { id: cryptoId(), text: label, category: area || '' }] });
       where = 'its quick notes';
     } else if (as === 'dayof') {
       let time = parseClockText(n.text);
@@ -3346,7 +3375,7 @@ function NotesInbox({ events, volunteers, onAssign, authorName }) {
       updater = e => ({ ...e, timeline: [...e.timeline, { id: cryptoId(), time, activity: n.text }] });
       where = 'the Day-Of Timeline';
     } else if (as === 'vendor') {
-      updater = e => ({ ...e, vendors: [...e.vendors, { id: cryptoId(), name: n.text, role: '', contact: '', notes: '', confirmed: false }] });
+      updater = e => ({ ...e, vendors: [...e.vendors, { id: cryptoId(), name: n.text, role: '', contact: '', notes: est ? 'Estimated cost $' + est : '', confirmed: false, ...(need ? { kind: 'volunteer', target: need } : {}), ...(ownerVols.length ? { assignedIds: ownerVols.map(v => v.id) } : {}) }] });
       where = 'Volunteers, Staffing & Vendors';
     } else {
       updater = e => ({ ...e, afterNotes: { ...e.afterNotes, followUps: e.afterNotes.followUps ? e.afterNotes.followUps + '\n' + n.text : n.text } });
@@ -3356,8 +3385,15 @@ function NotesInbox({ events, volunteers, onAssign, authorName }) {
     remove(n);
     setMsg('Added to ' + where + ' for ' + target.name + '.');
   }
+  function editText(n, v) {
+    const t = v.trim();
+    if (!t || t === n.text) return;
+    setNotes(p => p.map(x => x.id === n.id ? { ...x, text: t } : x));
+    updateCommitteeNote(n.id, { text: t });
+  }
 
   const sel = { padding: '6px 8px', border: '1px solid var(--border)', borderRadius: 7, fontSize: 12, background: '#fff', fontFamily: 'inherit', minWidth: 0 };
+  const lab = { fontSize: 10, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase', color: 'var(--gold)', marginBottom: 3 };
   const list = Array.isArray(notes) ? notes : [];
   return (
     <div style={{ background: '#fff', border: '0.5px solid var(--border)', borderRadius: 12, marginBottom: 14, overflow: 'hidden' }}>
@@ -3367,7 +3403,8 @@ function NotesInbox({ events, volunteers, onAssign, authorName }) {
       </div>
       {open && <div style={{ padding: '0 16px 16px' }}>
         {notes === 'missing' && <div style={{ fontSize: 12, color: '#b04a3a', marginBottom: 8 }}>The notes list is not set up yet. Run supabase/migrations_manual/committee_notes_inbox.sql once, then reload.</div>}
-        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Type as you go: Enter saves a note, Shift+Enter makes a new line, and pasting several lines makes one note per line. Choose where each one belongs below, whenever you are ready.</div>
+        {metaWarn && <div style={{ fontSize: 12, color: '#b04a3a', marginBottom: 8 }}>Owners, dates and numbers work, but are only kept until you reload. Run supabase/migrations_manual/committee_notes_workspace.sql once to save them.</div>}
+        <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>Type as you go: Enter saves a note, Shift+Enter makes a new line, and pasting several lines makes one note per line. Then open each note below to say what it is, who owns it, when it is due and the numbers, and send it to the event.</div>
         <textarea className="input" rows={2} value={text} placeholder="Type a note…" onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); add(); } }} style={{ width: '100%', boxSizing: 'border-box', resize: 'vertical' }} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
@@ -3377,19 +3414,47 @@ function NotesInbox({ events, volunteers, onAssign, authorName }) {
         </div>
         {msg && <div style={{ fontSize: 12, color: msg.startsWith('Could') || msg.startsWith('Choose') ? '#b04a3a' : '#2e7d32', marginTop: 8 }}>{msg}</div>}
         {notes === null && <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 10 }}>Loading…</div>}
-        {list.length > 0 && <div style={{ marginTop: 12, borderTop: '0.5px solid var(--border-light)' }}>
-          {list.map(n => (
-            <div key={n.id} style={{ padding: '10px 0', borderBottom: '0.5px solid var(--border-light)' }}>
-              <div style={{ fontSize: 14, color: 'var(--text)', lineHeight: 1.45, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{n.text}</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 6 }}>
-                <select value={pick(n, 'event')} onChange={e => setPick(n, 'event', e.target.value)} style={{ ...sel, maxWidth: 220 }}><option value="">Which event?</option>{sorted.map(e => <option key={e.id} value={e.name}>{e.name}</option>)}</select>
-                <select value={pick(n, 'area')} onChange={e => setPick(n, 'area', e.target.value)} style={sel}><option value="">Area…</option>{CHECKLIST_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select>
-                <select value={pick(n, 'as')} onChange={e => setPick(n, 'as', e.target.value)} style={sel}>{ASSIGN_AS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-                <button className="btn-gold" style={{ padding: '6px 14px', fontSize: 12 }} onClick={() => assign(n)}>Assign</button>
-                <button className="btn-ghost" style={{ padding: '6px 10px', fontSize: 12, color: '#b04a3a' }} onClick={() => { if (window.confirm('Delete this note?')) remove(n); }}>Delete</button>
+        {list.length > 0 && <div style={{ marginTop: 14 }}>
+          {list.map(n => {
+            const as = pick(n, 'as'), owners = pick(n, 'owners') || [];
+            const hasWho = ['task', 'question', 'vendor'].includes(as);
+            const free = roster.filter(v => !owners.some(id => String(id) === String(v.id)));
+            return (
+              <div key={n.id} style={{ border: '1px solid var(--border-light, #eee6d8)', borderLeft: '4px solid var(--gold)', borderRadius: 10, padding: '12px 14px', marginBottom: 10, background: '#fffdfa' }}>
+                <textarea defaultValue={n.text} key={n.id + n.text} rows={Math.min(5, Math.max(1, Math.ceil(n.text.length / 70)))} onBlur={e => editText(n, e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', border: '1px solid transparent', background: 'transparent', fontSize: 14, color: 'var(--text)', lineHeight: 1.45, resize: 'vertical', fontFamily: 'inherit', padding: '2px 4px', borderRadius: 6 }}
+                  onFocus={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.background = '#fff'; }} />
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+                  <div><div style={lab}>Event</div><select value={pick(n, 'event')} onChange={e => setPick(n, 'event', e.target.value)} style={{ ...sel, maxWidth: 230 }}><option value="">Which event?</option>{sorted.map(e => <option key={e.id} value={e.name}>{e.name}</option>)}</select></div>
+                  <div><div style={lab}>Area</div><select value={pick(n, 'area')} onChange={e => setPick(n, 'area', e.target.value)} style={sel}><option value="">Area…</option>{CHECKLIST_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}</select></div>
+                  <div><div style={lab}>Type</div><select value={as} onChange={e => setPick(n, 'as', e.target.value)} style={sel}>{ASSIGN_AS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+                </div>
+                {hasWho && <>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10, alignItems: 'flex-end' }}>
+                    <div><div style={lab}>Due</div><input type="date" value={pick(n, 'due')} onChange={e => setPick(n, 'due', e.target.value)} style={sel} /></div>
+                    <div><div style={lab}>Priority</div><select value={pick(n, 'priority')} onChange={e => setPick(n, 'priority', e.target.value)} style={sel}><option value="">Normal</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+                    <div><div style={lab}>Status</div><select value={pick(n, 'status')} onChange={e => setPick(n, 'status', e.target.value)} style={sel}><option value="open">Open</option><option value="progress">In progress</option><option value="done">Done</option></select></div>
+                    <div><div style={lab}>Volunteers needed</div><input type="number" min="0" value={pick(n, 'need')} placeholder="0" onChange={e => setPick(n, 'need', e.target.value)} style={{ ...sel, width: 84 }} /></div>
+                    <div><div style={lab}>Est. cost ($)</div><input type="number" min="0" step="0.01" value={pick(n, 'est')} placeholder="0.00" onChange={e => setPick(n, 'est', e.target.value)} style={{ ...sel, width: 100 }} /></div>
+                  </div>
+                  <div style={{ marginTop: 10 }}>
+                    <div style={lab}>Assigned to</div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {owners.map(id => { const v = roster.find(x => String(x.id) === String(id)); return v ? (
+                        <span key={id} style={{ background: '#f3ead9', color: '#6b5232', border: '1px solid #e4d5b6', borderRadius: 14, padding: '3px 6px 3px 10px', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>{volFullName(v)}
+                          <button type="button" onClick={() => setPick(n, 'owners', owners.filter(x => String(x) !== String(id)))} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#886c44', fontSize: 13, lineHeight: 1, padding: '0 2px' }}>×</button></span>) : null; })}
+                      <select value="" onChange={e => { if (e.target.value) setPick(n, 'owners', [...owners, e.target.value]); }} style={{ ...sel, maxWidth: 200 }}><option value="">+ Add a person…</option>{free.map(v => <option key={v.id} value={v.id}>{volFullName(v)}</option>)}</select>
+                    </div>
+                  </div>
+                </>}
+                <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
+                  <button className="btn-gold" style={{ padding: '7px 16px', fontSize: 12 }} onClick={() => assign(n)}>Send to event</button>
+                  <button className="btn-ghost" style={{ padding: '6px 10px', fontSize: 12, color: '#b04a3a' }} onClick={() => { if (window.confirm('Delete this note?')) remove(n); }}>Delete</button>
+                  {n.created_by && <span style={{ fontSize: 11, color: 'var(--muted)', marginLeft: 'auto' }}>Added by {n.created_by}</span>}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>}
       </div>}
     </div>
