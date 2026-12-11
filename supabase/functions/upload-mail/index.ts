@@ -339,7 +339,7 @@ Deno.serve(async (req) => {
         if (!note) note = " [Drive link only]";
         lines.push(`${kindOf(r.action)}: ${d.filename || r.description}${extra}${extraR}${note} — ${d.url || ""}`);
         const details = (extra + extraR).trim();
-        htmlLines.push("<strong>" + escHtml(kindOf(r.action)) + ":</strong> " + escHtml(String(d.filename || r.description)) + (details ? "<br>" + escHtml(details) : "") + (note ? (details ? " " : "<br>") + "<em>" + escHtml(note.trim()) + "</em>" : ""));
+        htmlLines.push("<strong>" + escHtml(kindOf(r.action)) + ":</strong> " + escHtml(String(d.filename || r.description)) + (details ? "<br>" + escHtml(details) : "") + (note && note.trim() !== "[attached]" ? (details ? " " : "<br>") + "<em>" + escHtml(note.trim()) + "</em>" : ""));
       }
       const n = pending.length;
       // Test mode: send the compiled email only to this address, and leave every item queued.
