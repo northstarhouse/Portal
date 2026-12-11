@@ -323,7 +323,8 @@ Deno.serve(async (req) => {
         const d = r.detail;
         const extra = r.action === "deposit_uploaded" && d.deposited_by ? " (deposited by " + d.deposited_by + ")"
           : r.action === "bill_uploaded" ? " (" + [d.amount != null ? "$" + Number(d.amount).toFixed(2) : "", d.bill_for || "", d.area ? "area: " + d.area : ""].filter(Boolean).join(", ") + ")" : "";
-        const extraR = r.action === "reimbursement_uploaded" ? " (" + [d.amount != null ? "$" + Number(d.amount).toFixed(2) : "", d.what || ""].filter(Boolean).join(", ") + ")" : "";
+        const aboutLabel = d.area === "Construction" ? "project" : d.area === "Events" ? "event" : "event/project";
+        const extraR = r.action === "reimbursement_uploaded" ? " (" + [d.amount != null ? "$" + Number(d.amount).toFixed(2) : "", d.area ? "area: " + d.area : "", d.about ? aboutLabel + ": " + d.about : "", d.what || ""].filter(Boolean).join(", ") + ")" : "";
         let note = "";
         const meta = await (await fetch(`https://www.googleapis.com/drive/v3/files/${d.file_id}?supportsAllDrives=true&fields=mimeType,size`, { headers: { Authorization: `Bearer ${t}` } })).json().catch(() => ({}));
         const okType = /^(image\/(jpeg|png|gif|webp)|application\/pdf)$/i.test(meta.mimeType || "");
@@ -344,7 +345,7 @@ Deno.serve(async (req) => {
       const n = pending.length;
       // Test mode: send the compiled email only to this address, and leave every item queued.
       const testTo = typeof body.test_to === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.test_to.trim()) ? body.test_to.trim() : "";
-      const listHtml = '<ul style="text-align:left;display:block;list-style:none;margin:0 0 30px;padding:0;font-size:14px;color:#555;line-height:1.6;">' + htmlLines.map((h, i) => `<li style="padding:10px 0;${i ? "border-top:1px solid #e9dcc3;" : ""}">` + h + "</li>").join("") + "</ul>";
+      const listHtml = '<ul style="text-align:left;display:block;list-style:none;margin:0 0 30px;padding:2px 18px;border:1px solid #e9dcc3;border-radius:8px;font-size:14px;color:#555;line-height:1.6;">' + htmlLines.map((h, i) => `<li style="padding:10px 0;${i ? "border-top:1px solid #e9dcc3;" : ""}">` + h + "</li>").join("") + "</ul>";
       const send = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
         method: "POST", headers: sbHeaders(),
         body: JSON.stringify({

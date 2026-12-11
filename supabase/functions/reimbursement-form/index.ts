@@ -164,7 +164,7 @@ Content-Type: application/pdf
     // A still-unsent entry for this reimbursement is updated in place (new file); otherwise a fresh unsent entry is added.
     try {
       const sb = { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" };
-      const detail = { reimbursement_id: itemId, file_id: doc.id, url: doc.webViewLink, filename: baseName + ".pdf", folder_url: `https://drive.google.com/drive/folders/${reimbursements}`, amount: Number(row.amount || 0), what: String(row.description || "").slice(0, 80), queued: true, emailed: false };
+      const detail = { reimbursement_id: itemId, file_id: doc.id, url: doc.webViewLink, filename: baseName + ".pdf", folder_url: `https://drive.google.com/drive/folders/${reimbursements}`, amount: Number(row.amount || 0), what: String(row.description || "").slice(0, 80), area: String(row.area || "").slice(0, 60), about: String(row.event_name || "").slice(0, 80), queued: true, emailed: false };
       const prevRes = await fetch(`${SUPABASE_URL}/rest/v1/activity_log?select=id,detail&action=eq.reimbursement_uploaded&detail->>reimbursement_id=eq.${itemId}&order=created_at.desc&limit=1`, { headers: sb });
       const prev = prevRes.ok ? (await prevRes.json())?.[0] : null;
       if (prev && prev.detail?.queued === true) {
