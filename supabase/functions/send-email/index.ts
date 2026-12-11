@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
         subject,
         text: body || '',
         ...(finalHtml ? { html: finalHtml } : {}),
-        ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(replyTo ? { reply_to: fromAddr === DOCENTS_FROM ? `${fromName} <${replyTo}>` : replyTo } : {}),
         ...(ccList.length ? { cc: ccList } : {}),
         ...(bccList.length ? { bcc: bccList } : {}),
         ...(attachments.length && attachmentsOk ? { attachments } : {}),

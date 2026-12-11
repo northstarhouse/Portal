@@ -58,6 +58,9 @@ async function signedInVolunteer(req: Request): Promise<string | null> {
   return row ? `${row["First Name"] || ""} ${row["Last Name"] || ""}`.trim() || email : null;
 }
 
+// The name on outgoing mail: first name only, e.g. "Rich · North Star House Docents" (the full name stays in the message log).
+const docentSender = (full: string) => `${String(full || "").trim().split(/\s+/)[0] || "North Star House"} · North Star House Docents`;
+
 // ---------- Gmail ----------
 function b64url(bytes: ArrayBuffer | Uint8Array) {
   const a = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -185,7 +188,7 @@ Deno.serve(async (req) => {
         const personal = text.replace(/\{name\}/gi, first || "there");
         const r = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
           method: "POST", headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ to: [email], subject, body: personal, fromEmail: "docents@northstarhouse.org", replyTo: MAILBOX, sender: who }),
+          body: JSON.stringify({ to: [email], subject, body: personal, fromEmail: "docents@northstarhouse.org", replyTo: MAILBOX, sender: docentSender(who) }),
         });
         if (r.ok) sent++; else failed.push(email);
       }
@@ -206,7 +209,7 @@ Deno.serve(async (req) => {
       const sent = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
         method: "POST",
         headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ to: [to], subject, body: text, fromEmail: "docents@northstarhouse.org", replyTo: MAILBOX, sender: who }),
+        body: JSON.stringify({ to: [to], subject, body: text, fromEmail: "docents@northstarhouse.org", replyTo: MAILBOX, sender: docentSender(who) }),
       });
       if (!sent.ok) return json({ success: false, error: `The email could not be sent (${sent.status}): ${(await sent.text()).slice(0, 200)}` }, 200);
       const saved = await sb("/rest/v1/docent_messages", {
