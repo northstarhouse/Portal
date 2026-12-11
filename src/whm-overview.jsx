@@ -28,7 +28,7 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
   const [open, setOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState(null);
-  const [f, setF] = React.useState({ name: 'WHM: ' + (org ? org + ' - ' : '') + what.slice(0, 60), date: String(a.whm_date1 || ''), start: clock(a.whm_start) || '', end: '' });
+  const [f, setF] = React.useState({ name: 'WHM: ' + (String(a.whm_title || '').trim() || ((org ? org + ' - ' : '') + what.slice(0, 60))), date: String(a.whm_date1 || ''), start: clock(a.whm_start) || '', end: '' });
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
   const notes = r.internal_notes || '';
   const done = /Pushed to Event Overviews/i.test(notes);

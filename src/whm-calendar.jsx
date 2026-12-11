@@ -32,7 +32,7 @@ export function WhmAddToCalendar({ r, supabaseUrl, supabaseKey, logActivity, onA
     ? 'Tickets: ' + charge + (price ? ' ($' + price.replace(/^\$/, '') + ')' : '') + (where ? '. ' + where : '') + '.'
     : charge ? charge.replace(/^no,?\s*/i, '').replace(/^./, (c) => c.toUpperCase()) + '.' : '';
   const descDefault = [what, org ? 'Presented by ' + org + '.' : '', who ? 'Who can come: ' + who + '.' : '', tickets, "Part of Women's History Month at North Star House."].filter(Boolean).join('\n\n');
-  const [f, setF] = React.useState({ title: what.slice(0, 70), date: String(a.whm_date1 || ''), start: clock(a.whm_start) || '18:00', end: '', desc: descDefault });
+  const [f, setF] = React.useState({ title: String(a.whm_title || '').trim() || what.slice(0, 70), date: String(a.whm_date1 || ''), start: clock(a.whm_start) || '18:00', end: '', desc: descDefault });
   const set = (k, v) => setF((o) => ({ ...o, [k]: v }));
   const notes = r.internal_notes || '';
   const already = /Event page drafted/i.test(notes);
