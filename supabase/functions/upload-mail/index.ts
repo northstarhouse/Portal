@@ -344,7 +344,7 @@ Deno.serve(async (req) => {
       const n = pending.length;
       // Test mode: send the compiled email only to this address, and leave every item queued.
       const testTo = typeof body.test_to === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.test_to.trim()) ? body.test_to.trim() : "";
-      const listHtml = '<ul style="text-align:left;display:inline-block;margin:0 0 8px;padding-left:20px;font-size:14px;color:#555;line-height:1.6;">' + htmlLines.map((h) => "<li>" + h + "</li>").join("") + "</ul>";
+      const listHtml = '<ul style="text-align:left;display:inline-block;margin:0 0 30px;padding-left:20px;font-size:14px;color:#555;line-height:1.6;">' + htmlLines.map((h) => "<li>" + h + "</li>").join("") + "</ul>";
       const send = await fetch(`${SUPABASE_URL}/functions/v1/send-email`, {
         method: "POST", headers: sbHeaders(),
         body: JSON.stringify({
