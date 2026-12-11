@@ -3307,7 +3307,8 @@ function NotesInbox({ events, volunteers, onAssign, authorName }) {
   const [open, setOpen] = useState(true);
   const [msg, setMsg] = useState('');
   const [choice, setChoice] = useState({}); // per note: { event, area, as }
-  const sorted = [...events].sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
+  // only today's and upcoming events (undated ones too); past events never show in these drop-downs
+  const sorted = [...events].filter(e => !e.date || String(e.date).slice(0, 10) >= todayStr()).sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
 
   useEffect(() => { fetchCommitteeNotes().then(r => setNotes(r === null ? 'missing' : r)).catch(() => setNotes('missing')); }, []);
 
