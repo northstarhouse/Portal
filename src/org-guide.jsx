@@ -393,17 +393,17 @@ export function OrgGuideView() {
   const titleOf = (sec) => SHORT[sec.id] || sec.title;
   const inputWrap = <div style={{ position: 'relative' }}>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a7e6b" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: 14, top: 14 }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-    <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find in document" style={{ width: '100%', boxSizing: 'border-box', padding: '12px 32px 12px 38px', border: '1px solid #e0d8cc', borderRadius: 12, fontSize: 15, background: '#fff', fontFamily: SANS, color: '#3a332a', outline: 'none' }} />
+    <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find in document" style={{ width: '100%', boxSizing: 'border-box', padding: '12px 32px 12px 38px', border: '1px solid #e0d8cc', borderRadius: 12, fontSize: 15, background: '#fff', fontFamily: SERIF, color: '#3a332a', outline: 'none' }} />
     {query && <button type="button" onClick={() => setQuery('')} title="Clear search" style={{ position: 'absolute', right: 6, top: 8, background: 'none', border: 'none', fontSize: 18, color: '#999', cursor: 'pointer', padding: '2px 8px' }}>×</button>}
   </div>;
   const toc = <>
-    <div style={{ fontSize: 19, fontWeight: 700, color: '#7d6039', letterSpacing: 0.3, margin: '22px 4px 8px', fontFamily: SANS }}>CONTENTS</div>
+    <div style={{ fontSize: 19, fontWeight: 700, color: '#7d6039', letterSpacing: 1.5, margin: '22px 4px 8px', fontFamily: SERIF }}>CONTENTS</div>
     {shownChapters.length === 0 && <div style={{ fontSize: 13.5, color: '#8a7e6b', padding: '8px 6px' }}>No sections match “{q}”.</div>}
     {shownChapters.map(c => <div key={c.n} style={{ marginBottom: 6 }}>
-      <div style={{ fontSize: 16, fontWeight: 700, color: '#8a6d3b', padding: '9px 6px 5px', fontFamily: SANS }}>{c.n} {c.title}</div>
+      <div style={{ fontSize: 16, fontWeight: 700, color: '#8a6d3b', padding: '9px 6px 5px', fontFamily: SERIF }}>{c.n} {c.title}</div>
       {c.secs.map(sec => {
         const on = active === sec.id;
-        return <button key={sec.id} type="button" onClick={() => jump(sec.id)} style={{ display: 'flex', width: '100%', alignItems: 'baseline', textAlign: 'left', background: on ? '#efe3d0' : 'none', border: 'none', borderRadius: 10, padding: '9px 12px', margin: '1px 0', fontSize: 15.5, fontWeight: on ? 700 : 400, color: on ? '#7d6039' : '#4a443b', cursor: 'pointer', fontFamily: SANS }}
+        return <button key={sec.id} type="button" onClick={() => jump(sec.id)} style={{ display: 'flex', width: '100%', alignItems: 'baseline', textAlign: 'left', background: on ? '#efe3d0' : 'none', border: 'none', borderRadius: 10, padding: '9px 12px', margin: '1px 0', fontSize: 16.5, fontWeight: on ? 700 : 400, color: on ? '#7d6039' : '#4a443b', cursor: 'pointer', fontFamily: SERIF }}
           onMouseEnter={e => { if (!on) e.currentTarget.style.background = '#f3ece0'; }} onMouseLeave={e => { if (!on) e.currentTarget.style.background = 'none'; }}>
           <span style={{ flex: 1 }}>{titleOf(sec)}</span>{q && <span style={{ fontSize: 11.5, color: '#8a6d3b', fontWeight: 700 }}>{hits(sec)}</span>}
         </button>;
@@ -411,27 +411,27 @@ export function OrgGuideView() {
     </div>)}
   </>;
   const body = <div ref={scrollRef} onScroll={onScroll} style={{ position: 'relative', flex: 1, minWidth: 0, height: wide ? 'calc(100vh - 140px)' : 'auto', minHeight: 420, overflowY: wide ? 'auto' : 'visible', background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, boxShadow: '0 1px 6px rgba(60,45,20,0.06)' }}>
-    <div style={{ maxWidth: 820, margin: '0 auto', padding: wide ? '44px 40px 70px' : '28px 18px 50px', fontFamily: SANS }}>
+    <div style={{ maxWidth: 1080, margin: '0 auto', padding: wide ? '48px 56px 80px' : '28px 18px 50px', fontFamily: SANS }}>
       <header style={{ textAlign: 'center', paddingBottom: 30, borderBottom: '1px solid #bdb4a6', marginBottom: 30 }}>
         <div style={{ display: 'flex', justifyContent: 'center' }}><HouseMark /></div>
-        <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: 6, color: '#9a7b3e', margin: '16px 0 14px' }}>NORTHSTARHOUSE</div>
-        <h1 style={{ margin: 0, fontSize: 36, fontWeight: 700, color: '#2d2a24', fontFamily: SANS }}>Organization Guide</h1>
-        <div style={{ fontSize: 20, color: '#9a7b3e', margin: '12px 0 10px' }}>North Star Historic Conservancy</div>
+        <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: 8, color: '#9a7b3e', margin: '16px 0 14px', fontFamily: SERIF }}>NORTHSTARHOUSE</div>
+        <h1 style={{ margin: 0, fontSize: 46, fontWeight: 700, color: '#2d2a24', fontFamily: SERIF }}>Organization Guide</h1>
+        <div style={{ fontSize: 23, color: '#9a7b3e', margin: '12px 0 10px', fontFamily: SERIF, fontStyle: 'italic' }}>North Star Historic Conservancy</div>
         <div style={{ width: 70, height: 3, background: '#bf9f5a', margin: '0 auto 14px', borderRadius: 2 }} />
-        <div style={{ fontSize: 18.5, color: '#5a5246' }}>Internal Organizational Handbook</div>
+        <div style={{ fontSize: 19, color: '#5a5246', fontFamily: SERIF }}>Internal Organizational Handbook</div>
       </header>
       {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
         shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={{ marginBottom: 34 }}>
-          {k === 0 && <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: 0.4, color: '#a8884f', textTransform: 'uppercase', margin: '8px 0 14px' }}>Chapter {c.n} — {c.title}</div>}
-          <h2 style={{ margin: '0 0 14px', fontFamily: SANS, fontSize: 30, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
+          {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '8px 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
+          <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
           {sec.blocks.map((b, i) => <Block key={i} b={b} q={q} />)}
         </section>))}
     </div>
   </div>;
   return (
-    <div style={{ maxWidth: 1240, background: '#f3f0ea', border: '1px solid #e8e1d4', borderRadius: 16, padding: wide ? 16 : 10 }}>
+    <div style={{ width: '100%', boxSizing: 'border-box', background: '#f3f0ea', border: '1px solid #e8e1d4', borderRadius: 16, padding: wide ? 16 : 10 }}>
       {wide ? <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
-        <nav aria-label="Guide contents" style={{ width: 300, flexShrink: 0, height: 'calc(100vh - 140px)', overflowY: 'auto', background: 'linear-gradient(180deg, #fbf9f5 0%, #f7f3ec 100%)', border: '1px solid #ebe4d6', borderRadius: 14, padding: '16px 14px 24px' }}>
+        <nav aria-label="Guide contents" style={{ width: 330, flexShrink: 0, height: 'calc(100vh - 140px)', overflowY: 'auto', background: 'linear-gradient(180deg, #fbf9f5 0%, #f7f3ec 100%)', border: '1px solid #ebe4d6', borderRadius: 14, padding: '16px 14px 24px' }}>
           {inputWrap}{toc}
         </nav>
         {body}
