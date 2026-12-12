@@ -51,6 +51,23 @@ export function MyChecklistCard({ full }) {
   const [showLater, setShowLater] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const [viewing, setViewing] = React.useState(null); // the form item whose response is open in the side panel
+  const [rec, setRec] = React.useState(null);        // { form, resp } for that item
+  React.useEffect(() => {
+    setRec(null);
+    if (!viewing) return;
+    const d = viewing.details || {};
+    const h = { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY };
+    Promise.all([
+      fetch(MC_URL + '/rest/v1/nsh_forms?id=eq.' + d.form_id + '&select=title,fields', { headers: h }).then(r => r.json()),
+      fetch(MC_URL + '/rest/v1/nsh_form_responses?id=eq.' + d.response_id + '&select=*', { headers: h }).then(r => r.json()),
+    ]).then(([f, r]) => setRec({ form: (Array.isArray(f) && f[0]) || null, resp: (Array.isArray(r) && r[0]) || null })).catch(() => setRec({ form: null, resp: null }));
+  }, [viewing]);
+  function markHandled() {
+    const d = viewing.details || {};
+    fetch(MC_URL + '/rest/v1/nsh_form_responses?id=eq.' + d.response_id, { method: 'PATCH', headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'handled' }) })
+      .then(() => { setViewing(null); call('list').then(setItems).catch(() => {}); });
+  }
   const [expanded, setExpanded] = React.useState(!!full); // starts closed; click the header to pop it open
 
   const run = React.useCallback((action, args, optimistic) => {
@@ -156,7 +173,7 @@ export function MyChecklistCard({ full }) {
             {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Open in Gmail</a>}
           </div>}
           {it.source === 'form' && <div style={{ fontSize: 13.5, marginTop: 10 }}>
-            <a href="#form-builder" onClick={e => { e.preventDefault(); window.location.hash = 'form-builder'; }} style={{ color: '#fff', background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '5px 14px' }}>Open Forms</a>
+            <button onClick={() => setViewing(it)} style={{ color: '#fff', background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', fontWeight: 600, border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, borderRadius: 999, padding: '5px 18px' }}>View</button>
           </div>}
           {expandable && openId === it.id && <Goals d={d} />}
         </div>
@@ -223,6 +240,38 @@ export function MyChecklistCard({ full }) {
         {showDone && done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}
       </div>}
       </>}
+      {viewing && (() => {
+        const fields = (rec && rec.form && Array.isArray(rec.form.fields)) ? rec.form.fields : [];
+        const ans = (rec && rec.resp && rec.resp.answers) || {};
+        const show = v => Array.isArray(v) ? v.join(', ') : (v && typeof v === 'object') ? Object.values(v).filter(Boolean).join(' · ') : String(v == null ? '' : v);
+        const rows = fields.filter(f => f && f.type !== 'group' && f.type !== 'section' && ans[f.id] != null && show(ans[f.id]).trim() !== '');
+        const vd = viewing.details || {};
+        return (
+          <div onClick={() => setViewing(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1000 }}>
+            <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(560px, 100vw)', background: '#faf8f4', boxShadow: '-8px 0 30px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 18px', borderBottom: '0.5px solid #e6dfd3', background: '#fff' }}>
+                <div style={{ flex: 1, fontSize: 16, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vd.form_title || 'Form response'}</div>
+                <button onClick={markHandled} style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 999, padding: '7px 16px', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Mark handled</button>
+                <button onClick={() => setViewing(null)} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 26, cursor: 'pointer', color: '#999', lineHeight: 1, padding: '0 4px' }}>×</button>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', padding: 18 }}>
+                {rec === null && <div style={{ color: MUTED, fontSize: 14 }}>Loading…</div>}
+                {rec && !rec.resp && <div style={{ color: MUTED, fontSize: 14 }}>Could not load this response.</div>}
+                {rec && rec.resp && <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, padding: '6px 18px' }}>
+                  <div style={{ fontSize: 12.5, color: '#a09580', padding: '10px 0 4px' }}>Received {fmt(rec.resp.created_at)}</div>
+                  {rows.map(f => (
+                    <div key={f.id} style={{ padding: '11px 0', borderTop: '0.5px solid #f0ebe2' }}>
+                      <div style={{ fontSize: 13, color: '#8a7e6b', marginBottom: 3 }}>{f.label}</div>
+                      <div style={{ fontSize: 15.5, color: '#1f1b16', whiteSpace: 'pre-wrap', lineHeight: 1.45 }}>{show(ans[f.id])}</div>
+                    </div>
+                  ))}
+                  {rows.length === 0 && <div style={{ padding: '12px 0', color: MUTED, fontSize: 14 }}>No answers were filled in.</div>}
+                </div>}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
