@@ -563,17 +563,21 @@ export function OrgGuideView() {
     </div>)}
   </>;
   const body = <div ref={scrollRef} onScroll={onScroll} style={{ position: 'relative', flex: 1, minWidth: 0, height: wide ? 'calc(100vh - 140px)' : 'auto', minHeight: 420, overflowY: wide ? 'auto' : 'visible', background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, boxShadow: '0 1px 6px rgba(60,45,20,0.06)' }}>
-    <div style={{ maxWidth: 1320, margin: '0 auto', padding: wide ? '48px 48px 80px' : '28px 18px 50px', fontFamily: SANS }}>
-      <header style={{ textAlign: 'center', paddingBottom: 30, borderBottom: '1px solid #bdb4a6', marginBottom: 30 }}>
-        <h1 style={{ margin: '4px 0 0', fontSize: 46, fontWeight: 700, color: '#2d2a24', fontFamily: SERIF }}>Organizational Guide</h1>
-        <div style={{ fontSize: 23, color: '#9a7b3e', margin: '12px 0 14px', fontFamily: SERIF, fontStyle: 'italic' }}>North Star Historic Conservancy</div>
-        <div style={{ fontSize: 19, color: '#5a5246', fontFamily: SERIF }}>Internal Handbook</div>
+    <div style={{ fontFamily: SANS, paddingBottom: 80 }}>
+      <header style={{ borderBottom: '1px solid #bdb4a6' }}>
+        <div style={{ maxWidth: 1320, margin: '0 auto', textAlign: 'center', padding: wide ? '48px 48px 30px' : '28px 18px 24px' }}>
+          <h1 style={{ margin: '4px 0 0', fontSize: 46, fontWeight: 700, color: '#2d2a24', fontFamily: SERIF }}>Organizational Guide</h1>
+          <div style={{ fontSize: 23, color: '#9a7b3e', margin: '12px 0 14px', fontFamily: SERIF, fontStyle: 'italic' }}>North Star Historic Conservancy</div>
+          <div style={{ fontSize: 19, color: '#5a5246', fontFamily: SERIF }}>Internal Handbook</div>
+        </div>
       </header>
       {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
-        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={flat[0] && flat[0].id === sec.id ? { marginBottom: 40 } : { marginBottom: 40, paddingTop: 36, borderTop: '2px solid #bf9f5a' }}>
-          {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '8px 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
-          <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
-          {CARD_SECTIONS.has(sec.id) ? <AreaCards blocks={sec.blocks} q={q} /> : sec.blocks.map((b, i) => { const lab = (x) => x && x.t === 'p' && /^\*\*[^*]+\*\*/.test(x.text); return <Block key={i} b={b} q={q} sep={lab(b) && lab(sec.blocks[i + 1])} />; })}
+        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={flat[0] && flat[0].id === sec.id ? null : { borderTop: '2px solid #bf9f5a' }}>
+          <div style={{ maxWidth: 1320, margin: '0 auto', padding: wide ? '36px 48px 40px' : '26px 18px 30px' }}>
+            {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '0 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
+            <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
+            {CARD_SECTIONS.has(sec.id) ? <AreaCards blocks={sec.blocks} q={q} /> : sec.blocks.map((b, i) => { const lab = (x) => x && x.t === 'p' && /^\*\*[^*]+\*\*/.test(x.text); return <Block key={i} b={b} q={q} sep={lab(b) && lab(sec.blocks[i + 1])} />; })}
+          </div>
         </section>))}
     </div>
   </div>;
