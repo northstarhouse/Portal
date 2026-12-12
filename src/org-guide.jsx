@@ -516,7 +516,7 @@ function Block({ b, q, sep }) {
       </div>
       <div style={{ flex: '1 1 320px', minWidth: 0 }}>
         {b.intro.map((t, i) => <p key={i} style={{ ...para, fontSize: 16.5, color: '#3a362f' }}><Rich text={t} q={q} /></p>)}
-        {b.sections.map((sec, i) => <div key={i} style={{ margin: '0 0 14px', paddingTop: 14, borderTop: '1px solid #f0ebe0' }}>
+        {b.sections.map((sec, i) => <div key={i} style={{ margin: '0 0 14px', paddingTop: 14, borderTop: '1px solid #e6dcc6' }}>
           <div style={{ ...FIELD_LABEL, marginBottom: 8, color: '#8a7e6b' }}>{sec.label}</div>
           {sec.body.map((x, k) => Array.isArray(x) ? <Items key={k} items={x} q={q} /> : <p key={k} style={{ ...para, fontSize: 16 }}><Rich text={x} q={q} /></p>)}
         </div>)}
@@ -633,8 +633,8 @@ function AreaCards({ blocks, q }) {
       const others = g.fields.filter(f => f !== lead);
       const isCommittee = /committee/i.test(g.title);
       const leadText = lead && lead.value ? lead.value.replace(/\s+[-–]\s+/, ' · ') + (/·/.test(lead.value.replace(/\s+[-–]\s+/, ' · ')) ? '' : ' · ' + (isCommittee ? 'Chair' : 'Area Lead')) : '';
-      return <div key={gi} style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 40px', borderTop: '1px solid #d9cfb9', padding: '26px 4px', margin: 0 }}>
-        <div style={{ flex: '0 0 auto', minWidth: 300, maxWidth: '100%' }}>
+      return <div key={gi} style={{ borderTop: '1px solid #d9cfb9', padding: '26px 4px', margin: 0 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 36px', paddingBottom: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ width: 54, height: 54, borderRadius: 14, background: '#f1e9dc', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={iconKind(g.title)} size={26} color="#8a6d3b" /></div>
             <div style={{ minWidth: 0 }}>
@@ -642,15 +642,15 @@ function AreaCards({ blocks, q }) {
               {lead && (lead.tbd || !lead.value ? <div style={{ fontSize: 15.5, color: GREY, marginTop: 3 }}>Lead to be assigned</div> : <div style={{ fontSize: 15.5, color: GREY, marginTop: 3 }}><Hl text={leadText} q={q} /></div>)}
             </div>
           </div>
-          {when && <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, fontSize: 15.5, color: GREY }}><Icon kind="calendar" size={18} color="#8a7e6b" /><span><Hl text={when} q={q} /></span></div>}
+          {when && <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15.5, color: GREY }}><Icon kind="calendar" size={18} color="#8a7e6b" /><span><Hl text={when} q={q} /></span></div>}
         </div>
-        <div style={{ flex: '1 1 380px', minWidth: 0 }}>
+        <div style={{ minWidth: 0, borderTop: '1px solid #e6dcc6', paddingTop: 18 }}>
           {g.desc && <p style={{ ...para, fontSize: 16.5, color: '#3a362f', marginBottom: others.length || g.roles.length ? 16 : 0 }}><Rich text={g.desc} q={q} /></p>}
-          {others.map((f, fi) => <div key={fi} style={{ margin: '0 0 14px', paddingTop: 14, borderTop: '1px solid #f0ebe0' }}>
+          {others.map((f, fi) => <div key={fi} style={{ margin: '0 0 14px', paddingTop: 14, borderTop: '1px solid #e6dcc6' }}>
             <div style={lbl}>{f.label}</div>
             {f.tbd || !f.value ? <span style={tbdStyle}>To be completed</span> : <div style={{ fontSize: 16, lineHeight: 1.65, color: '#4a443b' }}><Rich text={f.value} q={q} /></div>}
           </div>)}
-          {g.roles.length > 0 && <div style={{ paddingTop: 14, borderTop: '1px solid #f0ebe0' }}>
+          {g.roles.length > 0 && <div style={{ paddingTop: 14, borderTop: '1px solid #e6dcc6' }}>
             <div style={lbl}>Roles</div>
             <div>
               {g.roles.map((r, ri) => <div key={ri} style={{ padding: '11px 0', borderTop: ri ? '1px solid #f0ebe0' : 'none' }}>
