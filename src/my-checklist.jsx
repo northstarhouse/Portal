@@ -191,7 +191,7 @@ export function MyChecklistCard({ full }) {
           </div>}
           {it.source === 'event' && d.event_title && <div style={{ fontSize: 13.5, color: '#6b6152', marginTop: 3 }}>{d.event_title} · {fmtShort(d.event_date)}</div>}
           <div style={{ fontSize: 12.5, marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 6 }}>
-            {it.source && tag(SOURCES[it.source] || it.source, k[1], k[0])}
+            {it.source && it.source !== 'form' && tag(SOURCES[it.source] || it.source, k[1], k[0])}
             {it.catch_up && tag('Catch up', '#a06a2c', '#f9ecd8')}
             {expandable && d.stale && tag('Goals ' + (d.goals_quarter || 'missing'), '#c0392b', '#fbe9e6')}
             {tf && <span style={{ color: GOLD, fontWeight: 600, marginRight: 8 }}>{tf}</span>}
@@ -203,11 +203,9 @@ export function MyChecklistCard({ full }) {
             <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Reply in Portal</a>
             {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Open in Gmail</a>}
           </div>}
-          {it.source === 'form' && <div style={{ fontSize: 13.5, marginTop: 10 }}>
-            <button onClick={() => setViewing(it)} style={{ color: '#7a5f38', background: '#fff', fontWeight: 600, border: '1px solid #c9b48c', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, borderRadius: 999, padding: '4px 18px' }}>View</button>
-          </div>}
           {expandable && openId === it.id && <Goals d={d} />}
         </div>
+        {it.source === 'form' && <button onClick={() => setViewing(it)} style={{ color: '#7a5f38', background: '#fff', fontWeight: 600, border: '1px solid #c9b48c', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, borderRadius: 999, padding: '5px 22px', alignSelf: 'center', flexShrink: 0 }}>View</button>}
         {xBtn(it)}
       </div>
     );
