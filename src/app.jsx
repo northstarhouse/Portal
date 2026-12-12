@@ -17129,7 +17129,7 @@ function FormBuilderView({ navigate }) {
       <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '18px 20px 8px', boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
           <div style={{ flex: '1 1 240px', display: 'flex', alignItems: 'center', gap: 8, border: '1px solid #e3dccd', borderRadius: 10, padding: '9px 12px', background: '#fffefc' }}>
-            <span style={{ color: '#a09580', fontSize: 14 }}>🔍</span>
+            <span style={{ color: '#a09580', display: 'flex' }}><svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
             <input value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder={'Search ' + TAB_LABELS[tab].toLowerCase() + '…'} style={{ border: 'none', outline: 'none', background: 'transparent', flex: 1, fontSize: 13.5, fontFamily: 'inherit', minWidth: 0 }} />
           </div>
           {tab === 'forms' && (
