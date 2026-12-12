@@ -17389,7 +17389,7 @@ var VOLUNTEER_INTEREST_FORM_ID = '11342c74-d0f0-4cb3-9b9e-57f30b4ae3a7';
 // WEDDING_INQUIRY_FORM_ID now declared up near RENTAL_INQUIRY_FORM_IDS (see
 // comment there).
 
-function SuFormResponses({ form }) {
+function SuFormResponses({ form, onlyId, panel }) {
   var [responses, setResponses] = useState([]);
   var [loading, setLoading] = useState(true);
   var [notifying, setNotifying] = useState({});
@@ -17973,15 +17973,35 @@ function SuFormResponses({ form }) {
 
   var groups = suGroupFieldsBySection(form.fields || []);
 
+  var shownResponses = onlyId ? responses.filter(function(x) { return x.id === onlyId; }) : responses;
+  // One answer line: plain on the Forms page; a bold label-over-value block in the side panel.
+  var entryLine = function(en, key) {
+    if (panel) {
+      return (
+        <div key={key} style={{ padding: '10px 0', borderTop: '0.5px solid #f0ebe2' }}>
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: '#8a7e6b', letterSpacing: 0.2, marginBottom: 3 }}>{en.label}</div>
+          <div style={{ fontSize: 16.5, fontWeight: 600, color: '#1f1b16', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{Array.isArray(en.value) ? en.value.join(', ') : String(en.value)}</div>
+          {en.note && <div style={{ color: '#8a7e6b', fontStyle: 'italic', marginTop: 3, fontSize: 13.5 }}>Note: {en.note}</div>}
+        </div>
+      );
+    }
+    return (
+      <div key={key} style={{ fontSize: 13, marginBottom: 3 }}>
+        <span style={{ color: '#999' }}>{en.label}: </span><span style={{ color: '#2a2a2a', fontWeight: 500 }}>{Array.isArray(en.value) ? en.value.join(', ') : String(en.value)}</span>
+        {en.note && <div style={{ color: '#999', fontStyle: 'italic', marginTop: 2 }}>Note: {en.note}</div>}
+      </div>
+    );
+  };
+
   return (
-    <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '20px 24px', boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
-      <div style={{ fontSize: 20, fontWeight: 700, color: gold, fontFamily: "'Cardo', Georgia, serif", marginBottom: 2 }}>{form.title}</div>
-      <div style={{ fontSize: 13, color: '#7a7060', marginBottom: 20 }}>{responses.length} response{responses.length !== 1 ? 's' : ''}</div>
-      {!responses.length && <div style={{ color: '#ccc', fontSize: 13 }}>No responses yet.</div>}
+    <div style={panel ? null : { background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '20px 24px', boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
+      {!onlyId && <div style={{ fontSize: 20, fontWeight: 700, color: gold, fontFamily: "'Cardo', Georgia, serif", marginBottom: 2 }}>{form.title}</div>}
+      {!onlyId && <div style={{ fontSize: 13, color: '#7a7060', marginBottom: 20 }}>{responses.length} response{responses.length !== 1 ? 's' : ''}</div>}
+      {!shownResponses.length && <div style={{ color: '#ccc', fontSize: 13 }}>{onlyId ? 'Could not find this response.' : 'No responses yet.'}</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        {responses.map(function(r) {
+        {shownResponses.map(function(r) {
           return (
-            <div key={r.id} style={{ paddingBottom: 20, borderBottom: '0.5px solid #f5f0e8', opacity: deletingId === r.id ? 0.4 : (r.status === 'handled' ? 0.5 : 1) }}>
+            <div key={r.id} style={{ paddingBottom: panel ? 0 : 20, borderBottom: panel ? 'none' : '0.5px solid #f5f0e8', opacity: deletingId === r.id ? 0.4 : ((r.status === 'handled' && !panel) ? 0.5 : 1) }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: handlingId === r.id ? 'default' : 'pointer' }}>
@@ -18178,14 +18198,7 @@ function SuFormResponses({ form }) {
                   if (!entries.length) return null;
                   return (
                     <div key={q.id} style={{ marginBottom: 8 }}>
-                      {entries.map(function(en, ei) {
-                        return (
-                          <div key={ei} style={{ fontSize: 13, marginBottom: 3 }}>
-                            <span style={{ color: '#999' }}>{en.label}: </span><span style={{ color: '#2a2a2a', fontWeight: 500 }}>{Array.isArray(en.value) ? en.value.join(', ') : String(en.value)}</span>
-                            {en.note && <div style={{ color: '#999', fontStyle: 'italic', marginTop: 2 }}>Note: {en.note}</div>}
-                          </div>
-                        );
-                      })}
+                      {entries.map(function(en, ei) { return entryLine(en, ei); })}
                     </div>
                   );
                 }
@@ -18195,14 +18208,7 @@ function SuFormResponses({ form }) {
                   <div key={gi} style={{ marginBottom: 10, background: '#faf8f4', borderRadius: 8, padding: 10 }}>
                     <div style={{ fontSize: 12, fontWeight: 700, color: gold, marginBottom: 6 }}>{g.section}</div>
                     {blocks.map(function(b) {
-                      return b.entries.map(function(en, ei) {
-                        return (
-                          <div key={b.q.id + ei} style={{ fontSize: 13, marginBottom: 3 }}>
-                            <span style={{ color: '#999' }}>{en.label}: </span><span style={{ color: '#2a2a2a', fontWeight: 500 }}>{Array.isArray(en.value) ? en.value.join(', ') : String(en.value)}</span>
-                            {en.note && <div style={{ color: '#999', fontStyle: 'italic', marginTop: 2 }}>Note: {en.note}</div>}
-                          </div>
-                        );
-                      });
+                      return b.entries.map(function(en, ei) { return entryLine(en, b.q.id + ei); });
                     })}
                   </div>
                 );
@@ -18225,6 +18231,9 @@ function SuFormResponses({ form }) {
     </div>
   );
 }
+
+// The My Checklist side panel shows one response with the same buttons as the Forms page.
+window.__nshFormResponse = function(form, responseId) { return <SuFormResponses form={form} onlyId={responseId} panel />; };
 
 // Tools > "Activity log": everything one person has done in the Portal. Two kinds of records:
 //  - portal_activity: every change made while signed in to the Portal, logged by a database trigger
