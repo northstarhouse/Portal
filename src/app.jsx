@@ -16885,23 +16885,55 @@ var SU_BUILDER_TABS = [
 
 var SU_FORM_CATEGORY_TABS = ['All'].concat(FORM_CATEGORIES);
 
-// Icon tile for a form row: soft tint by category or name, matching the Forms list design.
-function suFormTone(cat) {
-  var c = String(cat || '').toLowerCase();
-  if (/communic|news|email|letter/.test(c)) return { bg: '#efe6ef', fg: '#6b5670', icon: 'mail' };
-  if (/tour|visitor|rsvp/.test(c)) return { bg: '#e6edf4', fg: '#566a7c', icon: 'people' };
-  if (/volunt/.test(c)) return { bg: '#e8efe2', fg: '#5b6e4f', icon: 'heart' };
-  if (/donat|gift|brick|fund/.test(c)) return { bg: '#f5ebd9', fg: '#8a6d3b', icon: 'gift' };
-  if (/rent|venue|wedding|event/.test(c)) return { bg: '#f4e4de', fg: '#8a5a4a', icon: 'cal' };
-  return { bg: '#f1ebdf', fg: '#7a6a50', icon: 'doc' };
+// Icon tile for a form row: a symbol and soft tint chosen from the form's name (category only as a fallback).
+var SU_TINTS = { purple: ['#efe6ef', '#6b5670'], blue: ['#e6edf4', '#566a7c'], green: ['#e8efe2', '#5b6e4f'], gold: ['#f5ebd9', '#8a6d3b'], rose: ['#f4e4de', '#8a5a4a'], grey: ['#eceae4', '#6f6a5e'], teal: ['#e0eeec', '#4d716c'] };
+var SU_FORM_RULES = [
+  [/brick/, 'bricks', 'rose'], [/proposal/, 'bulb', 'gold'], [/docent/, 'compass', 'blue'], [/rsvp/, 'ticket', 'blue'], [/tour/, 'compass', 'blue'],
+  [/recap|survey/, 'chart', 'teal'], [/gift/, 'gift', 'gold'], [/incident/, 'alert', 'rose'], [/contact/, 'chat', 'purple'], [/memorial/, 'leaf', 'green'],
+  [/check.?in/, 'clipcheck', 'green'], [/intake/, 'userplus', 'green'], [/observation/, 'eye', 'green'], [/volunteer/, 'heart', 'green'],
+  [/newsletter/, 'mail', 'purple'], [/questionnaire/, 'clipboard', 'teal'], [/pre.?booking/, 'key', 'gold'], [/feedback/, 'smile', 'purple'],
+  [/feature submission|photo/, 'camera', 'rose'], [/wedding/, 'rings', 'rose'], [/women/, 'star', 'gold'], [/non.?profit/, 'people', 'blue'],
+  [/private/, 'house', 'gold'], [/public/, 'globe', 'teal'], [/event/, 'cal', 'rose'], [/inquiry/, 'chat', 'purple']
+];
+function suFormTone(name, cat) {
+  var n = String(name || '').toLowerCase();
+  var hit = null;
+  for (var i = 0; i < SU_FORM_RULES.length; i++) { if (SU_FORM_RULES[i][0].test(n)) { hit = SU_FORM_RULES[i]; break; } }
+  if (!hit) {
+    var c = String(cat || '').toLowerCase();
+    hit = /poll/.test(c) ? [0, 'chart', 'teal'] : /volunt/.test(c) ? [0, 'heart', 'green'] : /tour|visitor/.test(c) ? [0, 'compass', 'blue'] : /communic|news/.test(c) ? [0, 'mail', 'purple'] : /wedding/.test(c) ? [0, 'rings', 'rose'] : [0, 'doc', 'grey'];
+  }
+  var t = SU_TINTS[hit[2]];
+  return { bg: t[0], fg: t[1], icon: hit[1] };
 }
 function suFormIcon(kind) {
-  var d = { mail: <g><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></g>,
+  var d = {
+    mail: <g><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></g>,
     people: <g><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6"/><path d="M18 14.8c1.8.6 3 2.2 3 4.7"/></g>,
     heart: <g><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></g>,
     gift: <g><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><line x1="12" y1="8" x2="12" y2="20"/><path d="M12 8c-2-3-5-3-5-1s3 1 5 1zM12 8c2-3 5-3 5-1s-3 1-5 1z"/></g>,
     cal: <g><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></g>,
-    doc: <g><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></g> };
+    bricks: <g><rect x="3" y="4" width="18" height="16" rx="1"/><line x1="3" y1="9.3" x2="21" y2="9.3"/><line x1="3" y1="14.7" x2="21" y2="14.7"/><line x1="9" y1="4" x2="9" y2="9.3"/><line x1="15" y1="9.3" x2="15" y2="14.7"/><line x1="9" y1="14.7" x2="9" y2="20"/></g>,
+    bulb: <g><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></g>,
+    compass: <g><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></g>,
+    ticket: <g><path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3z"/><line x1="14" y1="6" x2="14" y2="18" strokeDasharray="2 2"/></g>,
+    chart: <g><line x1="4" y1="20" x2="20" y2="20"/><rect x="6" y="11" width="3" height="9"/><rect x="11" y="6" width="3" height="14"/><rect x="16" y="14" width="3" height="6"/></g>,
+    alert: <g><path d="M10.3 4 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17.01"/></g>,
+    chat: <g><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></g>,
+    leaf: <g><path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19l8-8"/></g>,
+    clipcheck: <g><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><polyline points="9 14 11 16 15 12"/></g>,
+    clipboard: <g><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="15" y2="16"/></g>,
+    userplus: <g><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></g>,
+    eye: <g><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></g>,
+    key: <g><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/></g>,
+    star: <g><polygon points="12 3 14.6 8.6 20.7 9.3 16.2 13.5 17.4 19.5 12 16.5 6.6 19.5 7.8 13.5 3.3 9.3 9.4 8.6"/></g>,
+    camera: <g><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></g>,
+    rings: <g><circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M7.5 6.5 9 4l1.5 2.5"/></g>,
+    smile: <g><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9.5" x2="9" y2="9.51"/><line x1="15" y1="9.5" x2="15" y2="9.51"/></g>,
+    house: <g><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></g>,
+    globe: <g><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/></g>,
+    doc: <g><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></g>
+  };
   return <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{d[kind] || d.doc}</svg>;
 }
 
@@ -17013,19 +17045,21 @@ function FormBuilderView({ navigate }) {
       : viewing.type === 'events' ? events.find(function(e) { return e.id === viewing.id; })
       : polls.find(function(p) { return p.id === viewing.id; });
     var noun = viewing.type === 'forms' ? 'form' : viewing.type === 'events' ? 'event' : 'poll';
+    var dBtnP = { background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 20px', fontSize: 13, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(125,96,57,0.25)' };
+    var dBtnG = { background: '#fff', border: '1px solid #c9b48c', color: '#7a5f38', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer', textDecoration: 'none', display: 'inline-block' };
     return (
-      <div style={{ maxWidth: 720 }}>
+      <div style={{ maxWidth: 1000 }}>
         <SuBuilderBack onBack={function() { setPreviewOpen(false); setViewing(null); fetchAll(); }} />
         {!item ? <div style={{ color: '#ccc', fontSize: 13, textAlign: 'center', padding: '30px 0' }}>{loading ? 'Loading…' : 'Not found.'}</div> : (
           <div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
-              <button onClick={function() { setEditing({ type: viewing.type, id: viewing.id }); }} style={SU_BTN_PRIMARY}>{'Edit ' + noun}</button>
-              {viewing.type === 'forms' && <button onClick={function() { setPreviewOpen(true); }} style={SU_BTN_GHOST}>View form</button>}
-              {viewing.type === 'forms' && <button onClick={function() { handleCopyLink('form', item.id, item.title); }} style={SU_BTN_GHOST}>{copiedId === 'form' + item.id ? 'Link copied' : 'Copy link'}</button>}
-              {viewing.type === 'forms' && <a href={suPublicLink('form', item.id, item.title)} target="_blank" rel="noreferrer" style={Object.assign({}, SU_BTN_GHOST, { textDecoration: 'none', display: 'inline-block' })}>Open live form ↗</a>}
-              {viewing.type === 'events' && <button onClick={function() { handleCopyLink('event', item.id, item.title, item.slug); }} style={SU_BTN_GHOST}>{copiedId === 'event' + item.id ? 'Link copied' : 'Copy link'}</button>}
-              {viewing.type === 'events' && item.slug && <button onClick={function() { setEmailEvent(item); }} style={SU_BTN_GHOST}>Send email</button>}
-              {viewing.type === 'polls' && <button onClick={function() { handleCopyLink('poll', item.id, item.question); }} style={SU_BTN_GHOST}>{copiedId === 'poll' + item.id ? 'Link copied' : 'Copy link'}</button>}
+              <button onClick={function() { setEditing({ type: viewing.type, id: viewing.id }); }} style={dBtnP}>{'Edit ' + noun}</button>
+              {viewing.type === 'forms' && <button onClick={function() { setPreviewOpen(true); }} style={dBtnG}>View form</button>}
+              {viewing.type === 'forms' && <button onClick={function() { handleCopyLink('form', item.id, item.title); }} style={dBtnG}>{copiedId === 'form' + item.id ? 'Link copied' : 'Copy link'}</button>}
+              {viewing.type === 'forms' && <a href={suPublicLink('form', item.id, item.title)} target="_blank" rel="noreferrer" style={dBtnG}>Open live form ↗</a>}
+              {viewing.type === 'events' && <button onClick={function() { handleCopyLink('event', item.id, item.title, item.slug); }} style={dBtnG}>{copiedId === 'event' + item.id ? 'Link copied' : 'Copy link'}</button>}
+              {viewing.type === 'events' && item.slug && <button onClick={function() { setEmailEvent(item); }} style={dBtnG}>Send email</button>}
+              {viewing.type === 'polls' && <button onClick={function() { handleCopyLink('poll', item.id, item.question); }} style={dBtnG}>{copiedId === 'poll' + item.id ? 'Link copied' : 'Copy link'}</button>}
             </div>
             {emailEvent && <EventEmailModal ev={emailEvent} onClose={function() { setEmailEvent(null); }} />}
             {viewing.type === 'forms' && previewOpen && (
@@ -17043,7 +17077,6 @@ function FormBuilderView({ navigate }) {
                 </div>
               </div>
             )}
-            {viewing.type === 'forms' && <div style={{ fontSize: 11, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Responses</div>}
             {viewing.type === 'forms' && <SuFormResponses form={item} />}
             {viewing.type === 'events' && <SuEventResponses event={item} />}
             {viewing.type === 'polls' && <SuPollResponses poll={item} />}
@@ -17116,15 +17149,12 @@ function FormBuilderView({ navigate }) {
     <div style={{ maxWidth: 1000 }}>
       {emailEvent && <EventEmailModal ev={emailEvent} onClose={function() { setEmailEvent(null); }} />}
       {menuOpen && <div onClick={function() { setMenuOpen(null); }} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 6, flexWrap: 'wrap' }}>
-        <div />
-        <button onClick={function() { setEditing({ type: tab, id: null }); }} style={{ background: GOLD_GRAD, color: '#fff', border: 'none', borderRadius: 10, padding: '12px 22px', fontSize: 14, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(125,96,57,0.25)' }}>{NEW_LABELS[tab]}</button>
-      </div>
-      <div style={{ display: 'flex', gap: 28, borderBottom: '0.5px solid #e6dfd3', marginBottom: 18 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 28, borderBottom: '0.5px solid #e6dfd3', marginBottom: 18, flexWrap: 'wrap' }}>
         {SU_BUILDER_TABS.map(function(t) {
           var on = tab === t.key;
           return <button key={t.key} onClick={function() { setTab(t.key); setSearch(''); }} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (on ? gold : 'transparent'), marginBottom: -1, padding: '10px 2px', fontSize: 14, fontWeight: on ? 700 : 500, color: on ? '#2c2418' : '#8a7e6b', cursor: 'pointer' }}>{TAB_LABELS[t.key]}</button>;
         })}
+        <button onClick={function() { setEditing({ type: tab, id: null }); }} style={{ marginLeft: 'auto', alignSelf: 'center', marginBottom: 8, background: GOLD_GRAD, color: '#fff', border: 'none', borderRadius: 10, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(125,96,57,0.25)' }}>{NEW_LABELS[tab]}</button>
       </div>
       <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '18px 20px 8px', boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
@@ -17150,7 +17180,7 @@ function FormBuilderView({ navigate }) {
         {loading ? <div style={{ color: '#b5a99a', fontSize: 13, textAlign: 'center', padding: '30px 0' }}>Loading…</div> : rows.length === 0 ? <SuEmpty text={emptyText} /> : (
           <div>
             {rows.map(function(r, idx) {
-              var tone = suFormTone((r.category || '') + ' ' + (r.name || ''));
+              var tone = suFormTone(r.name, r.category);
               return (
                 <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '16px 4px', borderBottom: idx === rows.length - 1 ? 'none' : '1px solid #ece6da', position: 'relative' }}>
                   <div onClick={r.onView} style={{ width: 46, height: 46, borderRadius: 12, background: tone.bg, color: tone.fg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: 'pointer' }}>{suFormIcon(tone.icon)}</div>
@@ -17944,9 +17974,9 @@ function SuFormResponses({ form }) {
   var groups = suGroupFieldsBySection(form.fields || []);
 
   return (
-    <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 14, padding: '20px 24px' }}>
-      <div style={{ fontSize: 18, fontWeight: 700, color: '#2a2a2a', marginBottom: 2 }}>{form.title}</div>
-      <div style={{ fontSize: 12, color: '#999', marginBottom: 20 }}>{responses.length} response{responses.length !== 1 ? 's' : ''}</div>
+    <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '20px 24px', boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
+      <div style={{ fontSize: 20, fontWeight: 700, color: gold, fontFamily: "'Cardo', Georgia, serif", marginBottom: 2 }}>{form.title}</div>
+      <div style={{ fontSize: 13, color: '#7a7060', marginBottom: 20 }}>{responses.length} response{responses.length !== 1 ? 's' : ''}</div>
       {!responses.length && <div style={{ color: '#ccc', fontSize: 13 }}>No responses yet.</div>}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         {responses.map(function(r) {
