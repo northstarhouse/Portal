@@ -284,10 +284,7 @@ export function MyChecklistCard({ full }) {
               <div style={{ flex: 1, overflowY: 'auto', padding: 20 }}>
                 {rec === null && <div style={{ color: MUTED, fontSize: 14 }}>Loading…</div>}
                 {rec && !rec.form && <div style={{ color: MUTED, fontSize: 14 }}>Could not load this response.</div>}
-                {rec && rec.form && <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '16px 22px', boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
-                  {rec.resp && <div style={{ fontSize: 13, fontWeight: 600, color: '#7a5f38', marginBottom: 10 }}>Received {fmt(rec.resp.created_at)}</div>}
-                  {window.__nshFormResponse ? window.__nshFormResponse(rec.form, vd.response_id) : <div style={{ color: MUTED, fontSize: 14 }}>Open the Forms page to see this response.</div>}
-                </div>}
+                {rec && rec.form && (window.__nshFormResponse ? window.__nshFormResponse(rec.form, vd.response_id) : <div style={{ color: MUTED, fontSize: 14 }}>Open the Forms page to see this response.</div>)}
               </div>
             </div>
           </div>

@@ -17992,14 +17992,26 @@ function SuFormResponses({ form, onlyId, panel }) {
   var groups = suGroupFieldsBySection(form.fields || []);
 
   var shownResponses = onlyId ? responses.filter(function(x) { return x.id === onlyId; }) : responses;
+  function whoOf(r) {
+    var a = r.answers || {}, fl = form.fields || [];
+    function val(re) { var f = fl.filter(function(q) { return re.test(q.label || '') && a[q.id] != null && String(a[q.id]).trim() !== ''; })[0]; return f ? String(a[f.id]).trim() : ''; }
+    var fn = val(/first name/i), ln = val(/last name/i);
+    var name = (fn || ln) ? (fn + ' ' + ln).trim() : (val(/(^|\s)name\b/i) || '');
+    return { name: name, email: val(/e-?mail/i), phone: val(/phone/i) };
+  }
   // One answer line: plain on the Forms page; a bold label-over-value block in the side panel.
   var entryLine = function(en, key) {
     if (panel) {
+      if (/^(first name|last name|your name|full name|name|e-?mail|email address|phone( number)?)$/i.test(String(en.label || '').trim())) return null;
+      var txt = Array.isArray(en.value) ? en.value.join(', ') : String(en.value);
+      var longVal = txt.length > 60 || txt.indexOf('\n') !== -1;
       return (
-        <div key={key} style={{ padding: '10px 0', borderTop: '0.5px solid #f0ebe2' }}>
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: '#8a7e6b', letterSpacing: 0.2, marginBottom: 3 }}>{en.label}</div>
-          <div style={{ fontSize: 16.5, fontWeight: 600, color: '#1f1b16', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{Array.isArray(en.value) ? en.value.join(', ') : String(en.value)}</div>
-          {en.note && <div style={{ color: '#8a7e6b', fontStyle: 'italic', marginTop: 3, fontSize: 13.5 }}>Note: {en.note}</div>}
+        <div key={key} style={longVal ? { padding: '14px 0', borderTop: '1px solid #f0ebe2' } : { padding: '13px 0', borderTop: '1px solid #f0ebe2', display: 'grid', gridTemplateColumns: 'minmax(110px, 190px) 1fr', gap: 16, alignItems: 'baseline' }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#8a7e6b', textTransform: 'uppercase', letterSpacing: 0.7, marginBottom: longVal ? 6 : 0 }}>{en.label}</div>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 600, color: '#1f1b16', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{txt}</div>
+            {en.note && <div style={{ color: '#7a7060', background: '#f8f4ea', borderRadius: 8, padding: '6px 10px', marginTop: 8, fontSize: 13.5 }}>Note: {en.note}</div>}
+          </div>
         </div>
       );
     }
@@ -18020,15 +18032,30 @@ function SuFormResponses({ form, onlyId, panel }) {
         {shownResponses.map(function(r) {
           return (
             <div key={r.id} style={{ paddingBottom: panel ? 0 : 20, borderBottom: panel ? 'none' : '0.5px solid #f5f0e8', opacity: deletingId === r.id ? 0.4 : ((r.status === 'handled' && !panel) ? 0.5 : 1) }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+              {panel && (function() {
+                var w = whoOf(r);
+                var initials = (w.name || '?').split(/\s+/).map(function(x) { return x[0]; }).slice(0, 2).join('').toUpperCase();
+                return (
+                  <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 18, padding: '20px 22px', marginBottom: 14, boxShadow: '0 1px 4px rgba(60,45,20,0.05)', display: 'flex', gap: 16, alignItems: 'center' }}>
+                    <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'linear-gradient(180deg, #f5ebd9 0%, #ead9b8 100%)', color: '#7a5f38', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, fontWeight: 700, fontFamily: "'Cardo', Georgia, serif", flexShrink: 0 }}>{initials}</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 24, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', Georgia, serif", lineHeight: 1.2 }}>{w.name || form.title}</div>
+                      {(w.email || w.phone) && <div style={{ fontSize: 14.5, color: '#5a5246', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: '2px 16px' }}>{w.email && <span>{w.email}</span>}{w.phone && <span>{w.phone}</span>}</div>}
+                      <div style={{ fontSize: 12.5, color: '#a09580', marginTop: 4 }}>{'Received ' + new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
+                    </div>
+                    <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 12px', borderRadius: 999, flexShrink: 0, background: r.status === 'handled' ? '#e8efe2' : '#f5ebd9', color: r.status === 'handled' ? '#4d6542' : '#8a6d3b' }}>{r.status === 'handled' ? 'Handled' : 'To review'}</span>
+                  </div>
+                );
+              })()}
+              <div style={panel ? { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '14px 18px', marginBottom: 14 } : { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: handlingId === r.id ? 'default' : 'pointer' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: handlingId === r.id ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
                     <input type="checkbox" title="Mark as handled" checked={r.status === 'handled'} disabled={handlingId === r.id}
                       onChange={function() { toggleHandled(r); }}
                       style={{ width: 14, height: 14, accentColor: '#2e7d32', cursor: handlingId === r.id ? 'default' : 'pointer', opacity: handlingId === r.id ? 0.5 : 1 }} />
                     <span style={{ fontSize: 11, color: r.status === 'handled' ? '#2e7d32' : '#bbb', fontWeight: r.status === 'handled' ? 600 : 400 }}>{r.status === 'handled' ? 'Handled' : 'Mark handled'}</span>
                   </label>
-                  <div style={{ fontSize: 11, color: '#bbb' }}>{new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>
+                  {!panel && <div style={{ fontSize: 11, color: '#bbb' }}>{new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>}
                   {form.id === DOCENT_TOUR_FORM_ID && r.tour_status && (function() {
                     // Mirrors Volunteer Hub's TourRequestsCard STATUS_COLORS --
                     // docents set this from their own dashboard, not here.
@@ -18036,7 +18063,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                     return <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 12, background: c.bg, color: c.color }}>{r.tour_status}</span>;
                   })()}
                 </div>
-                <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: panel ? 8 : 6, flexShrink: panel ? 1 : 0, alignItems: 'center', flexWrap: panel ? 'wrap' : 'nowrap' }}>
                   {form.id === DOCENT_TOUR_FORM_ID && (
                     <React.Fragment>
                       <button onClick={function() { startVenueReply(r); }} disabled={venueReplied[r.id]}
@@ -18209,6 +18236,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                   </div>
                 );
               })()}
+              <div style={panel ? { background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '4px 20px 8px', marginBottom: 14 } : null}>
               {groups.map(function(g, gi) {
                 if (!g.section) {
                   var q = g.fields[0];
@@ -18231,6 +18259,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                   </div>
                 );
               })}
+              </div>
               {!/newsletter/i.test(form.title || '') && <div style={{ marginTop: 10 }}>
                 <textarea rows={2} value={notesDraft[r.id] || ''} placeholder="Internal notes…" disabled={savingNotesId === r.id}
                   onChange={function(e) { var v = e.target.value; setNotesDraft(function(prev) { var n = Object.assign({}, prev); n[r.id] = v; return n; }); }}
