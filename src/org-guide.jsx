@@ -356,14 +356,6 @@ const CHAPTERS = [
 const SHORT = { mission: 'Mission & Vision', guidelines: 'Volunteer & Staff Guidelines', gift: 'Gift Acceptance Protocol', 'pillar-messaging': 'Pillar Support Messaging' };
 const SANS = "'Lato', 'Nunito', 'Segoe UI', system-ui, sans-serif";
 
-function HouseMark() {
-  return <svg width="104" height="66" viewBox="0 0 104 66" fill="none" stroke={GOLD} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-    <path d="M2 28 L52 3 L102 28" /><path d="M10 28 L52 8 L94 28" /><path d="M16 30 H88" />
-    <rect x="16" y="30" width="72" height="30" /><path d="M4 62 H100" /><rect x="22" y="36" width="10" height="12" /><rect x="72" y="36" width="10" height="12" />
-    <rect x="44" y="34" width="16" height="26" /><path d="M52 34 V60" /><rect x="47" y="14" width="10" height="9" /><rect x="14" y="8" width="6" height="8" />
-  </svg>;
-}
-
 export function OrgGuideView() {
   const [query, setQuery] = React.useState('');
   const [active, setActive] = React.useState('overview');
@@ -413,11 +405,8 @@ export function OrgGuideView() {
   const body = <div ref={scrollRef} onScroll={onScroll} style={{ position: 'relative', flex: 1, minWidth: 0, height: wide ? 'calc(100vh - 140px)' : 'auto', minHeight: 420, overflowY: wide ? 'auto' : 'visible', background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, boxShadow: '0 1px 6px rgba(60,45,20,0.06)' }}>
     <div style={{ maxWidth: 1080, margin: '0 auto', padding: wide ? '48px 56px 80px' : '28px 18px 50px', fontFamily: SANS }}>
       <header style={{ textAlign: 'center', paddingBottom: 30, borderBottom: '1px solid #bdb4a6', marginBottom: 30 }}>
-        <div style={{ display: 'flex', justifyContent: 'center' }}><HouseMark /></div>
-        <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: 8, color: '#9a7b3e', margin: '16px 0 14px', fontFamily: SERIF }}>NORTHSTARHOUSE</div>
-        <h1 style={{ margin: 0, fontSize: 46, fontWeight: 700, color: '#2d2a24', fontFamily: SERIF }}>Organization Guide</h1>
-        <div style={{ fontSize: 23, color: '#9a7b3e', margin: '12px 0 10px', fontFamily: SERIF, fontStyle: 'italic' }}>North Star Historic Conservancy</div>
-        <div style={{ width: 70, height: 3, background: '#bf9f5a', margin: '0 auto 14px', borderRadius: 2 }} />
+        <h1 style={{ margin: '4px 0 0', fontSize: 46, fontWeight: 700, color: '#2d2a24', fontFamily: SERIF }}>Organizational Guide</h1>
+        <div style={{ fontSize: 23, color: '#9a7b3e', margin: '12px 0 14px', fontFamily: SERIF, fontStyle: 'italic' }}>North Star Historic Conservancy</div>
         <div style={{ fontSize: 19, color: '#5a5246', fontFamily: SERIF }}>Internal Organizational Handbook</div>
       </header>
       {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
