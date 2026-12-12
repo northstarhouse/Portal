@@ -10,8 +10,8 @@ const GOLD = '#886c44';
 const BORDER = '#e0d8cc', BORDER_LIGHT = '#ede8df', TEXT = '#2a2a2a', MUTED = '#888888', BG = '#f7f3ec', CREAM = '#faf8f4';
 const FONT = "'Calibri', 'Segoe UI', sans-serif";
 const OWNER = 'media@thenorthstarhouse.org';
-const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email' };
-const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'] };
+const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email', form: 'Form' };
+const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'], form: ['#e8efe2', '#5b6e4f'] };
 const STATUS_COLOR = { Complete: '#5a7a4a', 'On Track': GOLD, Behind: '#c0392b', 'At Risk': '#c0392b' };
 
 export function isChecklistOwner() {
@@ -75,9 +75,10 @@ export function MyChecklistCard({ full }) {
   const open = shown.filter(i => !i.done).sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'));
   const done = shown.filter(i => i.done).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
   // Order of the list: starred emails first (even ahead of overdue), then anything with no date, then overdue, this week, coming up, later.
-  const notEmail = open.filter(i => i.source !== 'email');
+  const notEmail = open.filter(i => i.source !== 'email' && i.source !== 'form');
   const groups = [
     ['Emails to answer', open.filter(i => i.source === 'email')],
+    ['Forms to review', open.filter(i => i.source === 'form')],
     ['No date', notEmail.filter(i => !i.due_date)],
     ['Overdue', notEmail.filter(i => i.due_date && i.due_date < today)],
     ['This week', notEmail.filter(i => i.due_date && i.due_date >= today && i.due_date <= weekEnd)],
@@ -153,6 +154,9 @@ export function MyChecklistCard({ full }) {
             <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: '#fff', background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '5px 14px' }}>Reply in Portal</a>
             {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Open in Gmail</a>}
           </div>}
+          {it.source === 'form' && <div style={{ fontSize: 13.5, marginTop: 10 }}>
+            <a href="#form-builder" onClick={e => { e.preventDefault(); window.location.hash = 'form-builder'; }} style={{ color: '#fff', background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '5px 14px' }}>Open Forms</a>
+          </div>}
           {expandable && openId === it.id && <Goals d={d} />}
         </div>
         {xBtn(it)}
@@ -174,8 +178,8 @@ export function MyChecklistCard({ full }) {
   }
 
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
-  const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['email', 'Emails'], ['mine', 'Mine']];
-  const groupStyle = { Overdue: ['#b3261e', '#fbe9e6'], 'Emails to answer': ['#8a6d3b', '#f5ebd9'], 'This week': ['#5b6e4f', '#e8efe2'] };
+  const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['email', 'Emails'], ['form', 'Forms'], ['mine', 'Mine']];
+  const groupStyle = { Overdue: ['#b3261e', '#fbe9e6'], 'Emails to answer': ['#8a6d3b', '#f5ebd9'], 'Forms to review': ['#5b6e4f', '#e8efe2'], 'This week': ['#5b6e4f', '#e8efe2'] };
   return (
     <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, boxShadow: '0 1px 4px rgba(60,45,20,0.05)', padding: full ? '22px 24px' : '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
       <div style={{ marginBottom: expanded ? 14 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: full ? 'default' : 'pointer', userSelect: 'none' }} onClick={() => { if (!full) setExpanded(x => !x); }}>
