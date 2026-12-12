@@ -115,23 +115,115 @@ const GUIDE = [
     { t: 'ul', items: ['Board members must disclose any actual or potential conflict of interest in writing or during a meeting.', 'Individuals with a conflict must abstain from discussion and voting on the matter.', 'Disclosures will be recorded in the meeting minutes by the Secretary.', 'Annual conflict of interest forms must be completed by all board members.'] },
   ] },
   { id: 'bylaws', group: 'guide', title: "Bylaws at a Glance", blocks: [
-    { t:"p", text: "The bylaws were adopted on April 16, 2020. This is a plain-language summary of the points people ask about most. If anything here differs from the bylaws, the bylaws control." },
-    { t:"h", text: "Who we are" },
-    { t:"ul", items: ["**Legal name:** The North Star Historic Conservancy, a California nonprofit public benefit corporation formed for charitable and educational purposes.⟦§1.1, §3.1⟧","**Principal office:** 12075 Auburn Road, Grass Valley, California 95945.⟦§2.1⟧","**Nonpartisan:** We stay out of political campaigns, and lobbying can never be a substantial part of our work.⟦§4.1⟧","**Assets:** Everything we own is dedicated to our public purpose. Nothing may benefit a Director, Officer or other private person beyond reasonable pay for services, and if the Conservancy ever dissolves, what remains goes to another charitable 501(c)(3) organization.⟦§5.1, §5.2⟧","**Members:** We have no voting members. The Board may create non-voting associate memberships.⟦§6.1, §6.2⟧"] },
-    { t:"h", text: "The Board of Directors" },
-    { t:"ul", items: ["**Size:** Three to fifteen Directors, with the exact number set by a Board vote.⟦§7.1.1⟧","**Terms:** Directors are elected at the annual meeting for three-year terms.⟦§7.3⟧","**Vacancies:** A seat opens on a death, resignation or removal, or when the number of seats grows, and the Board may fill it.⟦§7.4⟧","**Removal:** The Board may declare a seat vacant if a Director is declared of unsound mind by a court, is convicted of a felony, is found by a court to have breached a duty under California nonprofit law, or misses five Board meetings in a calendar year.⟦§7.4.2⟧","**Resigning:** A Director resigns by written notice to the Chairperson, President, Secretary or the Board.⟦§7.4.4⟧","**Pay:** Directors are not paid for serving, though approved expenses can be reimbursed.⟦§7.15⟧"] },
-    { t:"h", text: "Meetings and voting" },
-    { t:"ul", items: ["**Annual meeting:** The Board meets at least once a year to elect Directors, appoint Officers, and review and approve the budget.⟦§7.5⟧","**Special meetings:** The Chairperson, President, Vice President, Secretary or any two Directors can call one.⟦§7.6⟧","**Notice:** Notice goes out by personal delivery, first-class mail, phone, or email or fax if the Director agreed to that. Mail must be sent at least four days ahead and other methods at least 48 hours ahead. A regular meeting already set by Board resolution needs no separate notice.⟦§7.7⟧","**Remote meetings:** Phone or similar equipment is fine as long as everyone can hear one another.⟦§7.8.1⟧","**Quorum:** Half or more of the Directors in office.⟦§7.9.1⟧","**Normal votes:** A majority of the Directors present at a meeting with a quorum.⟦§7.9.2⟧","**Larger votes:** A majority of all Directors in office is needed to approve a contract in which a Director has a material financial interest, to create a Board Committee, or to remove a Director without cause.⟦§7.9.3⟧","**Without a meeting:** The Board can act if every Director consents in writing or by email.⟦§7.14⟧"] },
-    { t:"h", text: "Officers" },
-    { t:"ul", items: ["**Offices:** President, Vice President, Immediate Past President, Secretary and Treasurer. The Board can add others.⟦§9.1⟧","**Elections:** The Board elects Officers at the annual meeting for one-year terms, up to three in a row.⟦§9.2⟧","**Combined roles:** The Secretary and Treasurer can’t also serve as President.⟦§9.1⟧","**Removal and vacancies:** The Board can remove an Officer with or without cause. If an office other than President is vacated, the President can appoint someone temporarily for up to 60 days or until the next regular Board meeting.⟦§9.3, §9.5⟧","**Executive Director:** The Board may hire one to run day-to-day operations. If none is named, the President holds that role.⟦§9.6.1, §9.7⟧"] },
-    { t:"h", text: "Committees" },
-    { t:"ul", items: ["**Board Committees:** Created by a majority of all Directors in office, each with at least two Directors. Non-Directors may join, but a standing committee’s Chair must be a Director. A Committee can’t amend the bylaws, fill Board vacancies, set Director pay, appoint other Committees, or approve a Director-interest transaction except as the bylaws allow.⟦§8.1⟧","**Advisory Committees:** Short-term groups for a single purpose that disband when the work is done. The Board must ratify their recommendations.⟦§8.5⟧","**Audit Committee:** Required in any year gross revenue reaches $2 million or more.⟦§8.4⟧"] },
-    { t:"h", text: "Money, contracts and conflicts of interest" },
-    { t:"ul", items: ["**Checks:** The Treasurer signs and the President countersigns, unless the Board decides otherwise.⟦§13.2⟧","**Contracts:** Only an Officer or agent the Board has authorized by resolution can sign a contract or bind the Conservancy.⟦§13.1⟧","**Gifts:** The Board accepts contributions, gifts, bequests and devises for the Conservancy’s purposes.⟦§13.4⟧","**Deposits:** All funds are deposited to the Conservancy’s credit in banks the Board selects.⟦§13.3⟧","**Conflicts of interest:** The Conservancy may not enter a transaction in which a Director or Officer has a material financial interest unless it benefits the Conservancy and is fair and reasonable, the Board approves it in good faith without counting the interested Director’s vote, the Board finds no better arrangement was available, and the minutes record those findings.⟦§10.1⟧","**Loans:** No loans to Directors or Officers without Attorney General approval, apart from two narrow exceptions.⟦§10.2⟧","**Liability:** Directors are not personally liable for the Conservancy’s debts. Article 11 covers indemnifying Directors, Officers, employees and agents.⟦§7.16, Article 11⟧"] },
-    { t:"h", text: "Records and reporting" },
-    { t:"ul", items: ["**Minute book:** Records all Board and Committee actions, notices, waivers, consents and dissents.⟦§12.1⟧","**Books and records:** Adequate books of account, plus the Articles, the bylaws, the federal tax-exemption application and the last three years of annual returns, are kept at the principal office.⟦§12.2–12.4⟧","**Annual report:** Every Director receives one within 120 days after the fiscal year ends. It covers assets and liabilities, revenue and expenses, certain large or interested transactions, and the year’s accomplishments.⟦§12.5⟧","**Director access:** Every Director may inspect the books, records and property at any reasonable time.⟦§12.6⟧"] },
-    { t:"h", text: "Changing the bylaws" },
-    { t:"p", text: "The Board can adopt, amend or repeal bylaws at a duly called meeting, with written notice that sets out the proposed changes and the reasons. A provision that requires a larger vote can only be changed by that larger vote, and no amendment can extend a Director’s term.⟦§15.1⟧" },
+    {"t":"p","text":"The bylaws of the North Star Historic Conservancy were adopted on April 16, 2020. They establish how the organization is governed, how decisions are made, and the responsibilities of its Board of Directors and Officers."},
+    {"t":"p","text":"The following summary is intended to make the bylaws more accessible and easier to reference. The official bylaws remain the governing authority if any information in this guide differs from the original document."},
+    {"t":"h2","text":"Organizational Structure"},
+    {"t":"ul","items":["**Legal Name:** The North Star Historic Conservancy.","**Organization Type:** A California nonprofit public benefit corporation established for charitable and educational purposes.","**Principal Office:** 12075 Auburn Road, Grass Valley, California 95945.","**Political Activity:** The Conservancy is nonpartisan and does not participate in political campaigns. Lobbying may not constitute a substantial portion of its activities.","**Organizational Assets:** All property, funds, and other assets must support the organization’s charitable and educational purposes. Individuals may receive reasonable compensation for services, but may not privately benefit from the organization’s assets.","**Dissolution:** If the organization dissolves, its remaining assets must be transferred to another qualifying 501(c)(3) charitable organization.","**Membership:** The Conservancy does not have voting members. The Board may establish non-voting associate membership opportunities."]},
+    {"t":"ref","text":"Bylaw references: Articles 1–6"},
+    {"t":"h2","text":"Board of Directors"},
+    {"t":"h3","text":"Board Composition & Terms"},
+    {"t":"ul","items":["**Board Size:** The Board consists of a minimum of three and a maximum of fifteen Directors.","**Length of Service:** Directors are elected at the annual Board meeting and serve three-year terms.","**Compensation:** Directors serve on a voluntary basis and do not receive compensation for their Board service. Approved organizational expenses may be reimbursed."]},
+    {"t":"h3","text":"Board Vacancies & Resignations"},
+    {"t":"p","text":"A Board position may become vacant when a Director resigns, passes away, is removed, or when the Board increases the number of available seats."},
+    {"t":"p","text":"The Board may appoint an individual to fill a vacant position."},
+    {"t":"p","text":"Directors wishing to resign must submit written notice to the Chairperson, President, Secretary, or Board of Directors."},
+    {"t":"h3","text":"Removal of a Director"},
+    {"t":"p","text":"The Board may declare a Director’s position vacant under certain circumstances, including:"},
+    {"t":"ul","items":["Missing five Board meetings within a calendar year.","Being convicted of a felony.","Being legally declared incapable of managing their affairs under the applicable bylaw provision.","Being found by a court to have violated duties established under California nonprofit law."]},
+    {"t":"p","text":"The Board may also remove a Director without cause through a majority vote of all Directors currently in office."},
+    {"t":"ref","text":"Bylaw references: §7.1–7.4, §7.9.3, §7.15"},
+    {"t":"h2","text":"Board Meetings"},
+    {"t":"h3","text":"Annual Meeting"},
+    {"t":"p","text":"The Board must hold at least one annual meeting to conduct essential organizational business, including:"},
+    {"t":"ul","items":["Electing Directors.","Electing Officers.","Reviewing and approving the organizational budget."]},
+    {"t":"h3","text":"Regular Meetings"},
+    {"t":"p","text":"Regular Board meetings are held according to the schedule established by the Board. Separate meeting notices are not required when the schedule has already been formally adopted."},
+    {"t":"h3","text":"Special Meetings"},
+    {"t":"p","text":"A special Board meeting may be called by:"},
+    {"t":"ul","items":["The Chairperson","The President","The Vice President","The Secretary","Any two Directors"]},
+    {"t":"h3","text":"Meeting Notice Requirements"},
+    {"t":"p","text":"When notice is required, Directors must be notified within the following timeframes:"},
+    {"t":"table","head":["Notification Method","Minimum Notice"],"rows":[["First-class mail","4 days"],["Personal delivery","48 hours"],["Telephone","48 hours"],["Email or fax, with prior consent","48 hours"]]},
+    {"t":"h3","text":"Remote Participation"},
+    {"t":"p","text":"Directors may participate in meetings by telephone or similar communication technology, provided all participants can hear one another."},
+    {"t":"ref","text":"Bylaw references: §7.5–7.8"},
+    {"t":"h2","text":"Voting & Decision-Making"},
+    {"t":"h3","text":"What Is a Quorum?"},
+    {"t":"p","text":"A quorum is the minimum number of Directors who must be present for the Board to officially conduct business."},
+    {"t":"p","text":"At least half of the Directors currently in office must be present."},
+    {"t":"p","text":"For example, if the Board has ten Directors, at least five must be present to establish a quorum."},
+    {"t":"h3","text":"Standard Board Decisions"},
+    {"t":"p","text":"Most decisions require approval from a majority of the Directors present at a meeting where a quorum has been established."},
+    {"t":"p","text":"Each Director has one vote."},
+    {"t":"h3","text":"Decisions Requiring Additional Approval"},
+    {"t":"p","text":"Certain decisions require approval from a majority of all Directors currently in office, rather than simply a majority of those attending the meeting."},
+    {"t":"p","text":"These include:"},
+    {"t":"ul","items":["Establishing a Board Committee.","Removing a Director without cause.","Approving a transaction in which a Director has a material financial interest, subject to conflict-of-interest requirements."]},
+    {"t":"h3","text":"Decisions Outside of Board Meetings"},
+    {"t":"p","text":"The Board may take official action without holding a meeting if every Director provides written consent, including consent submitted by email."},
+    {"t":"ref","text":"Bylaw references: §7.9, §7.14"},
+    {"t":"h2","text":"Board Officers"},
+    {"t":"h3","text":"Officer Positions"},
+    {"t":"p","text":"The organization’s designated Officer positions are:"},
+    {"t":"ul","items":["President","Vice President","Immediate Past President","Secretary","Treasurer"]},
+    {"t":"p","text":"The Board may establish additional Officer positions as needed."},
+    {"t":"h3","text":"Elections & Terms"},
+    {"t":"p","text":"Officers are elected at the annual Board meeting and serve one-year terms. Officers may serve up to three consecutive terms, subject to the provisions of the bylaws."},
+    {"t":"p","text":"The President may not simultaneously hold the position of Secretary or Treasurer."},
+    {"t":"h3","text":"Officer Vacancies & Removal"},
+    {"t":"p","text":"The Board may remove an Officer with or without cause."},
+    {"t":"p","text":"When an Officer position other than President becomes vacant, the President may appoint a temporary replacement for up to 60 days or until the next regular Board meeting."},
+    {"t":"h3","text":"Executive Director"},
+    {"t":"p","text":"The Board may appoint an Executive Director to oversee the organization’s day-to-day operations. If an Executive Director has not been appointed, the President assumes those responsibilities."},
+    {"t":"ref","text":"Bylaw references: Article 9"},
+    {"t":"h2","text":"Committees"},
+    {"t":"p","text":"Committees support the work of the Board by focusing on specific areas of the organization’s operations, programs, and strategic priorities."},
+    {"t":"h3","text":"Board Committees"},
+    {"t":"p","text":"Board Committees are established through a majority vote of all Directors currently in office."},
+    {"t":"p","text":"Each Board Committee must include at least two Directors. Individuals who are not Board members may also participate, but the Chair of a standing committee must be a Director."},
+    {"t":"p","text":"Committees operate within the authority granted to them by the Board. They may not independently:"},
+    {"t":"ul","items":["Amend the bylaws.","Fill vacancies on the Board.","Establish Director compensation.","Appoint other Board Committees.","Approve transactions involving a Director’s financial interest, except as specifically permitted by the bylaws."]},
+    {"t":"h3","text":"Advisory Committees"},
+    {"t":"p","text":"Advisory Committees are temporary groups established to address a specific project, objective, or organizational need."},
+    {"t":"p","text":"Their recommendations must be approved by the Board. Once their assigned work is complete, the committee is dissolved."},
+    {"t":"h3","text":"Audit Committee"},
+    {"t":"p","text":"An Audit Committee is required in any year the organization’s gross revenue reaches $2 million or more, as defined by the applicable requirements."},
+    {"t":"ref","text":"Bylaw references: Article 8"},
+    {"t":"h2","text":"Financial Management"},
+    {"t":"h3","text":"Financial Oversight"},
+    {"t":"p","text":"The Board is responsible for ensuring that the organization’s financial resources are managed responsibly and used to support its charitable purpose."},
+    {"t":"h3","text":"Financial Authorizations"},
+    {"t":"table","head":["Financial Activity","Authorization"],"rows":[["Checks and financial instruments","Signed by the Treasurer and countersigned by the President, unless otherwise authorized by the Board."],["Contracts and agreements","Signed only by an Officer or representative formally authorized by the Board."],["Donations and gifts","Accepted by the Board in support of the organization’s charitable purposes."],["Bank deposits","Deposited into organizational accounts at financial institutions approved by the Board."]]},
+    {"t":"h3","text":"Conflicts of Interest"},
+    {"t":"p","text":"Directors and Officers must act in the best interests of the organization rather than for personal financial benefit."},
+    {"t":"p","text":"A transaction involving a Director’s or Officer’s material financial interest may only be approved when the required conditions are met, including:"},
+    {"t":"ul","items":["The transaction benefits the Conservancy.","The terms are fair and reasonable.","The Board determines that a more advantageous arrangement was not available.","The Board approves the transaction in good faith without counting the interested Director’s vote.","The Board’s findings and decision are documented in the meeting minutes."]},
+    {"t":"h3","text":"Loans to Directors & Officers"},
+    {"t":"p","text":"The organization generally may not provide loans to Directors or Officers without approval from the California Attorney General, except in the limited circumstances outlined in the bylaws."},
+    {"t":"h3","text":"Liability & Legal Protection"},
+    {"t":"p","text":"Directors are not personally responsible for the organization’s debts solely because of their Board service."},
+    {"t":"p","text":"The bylaws also establish provisions for indemnification, which may provide legal and financial protection to Directors, Officers, employees, and authorized representatives under qualifying circumstances."},
+    {"t":"ref","text":"Bylaw references: §7.16, Articles 10, 11 and 13"},
+    {"t":"h2","text":"Organizational Records & Reporting"},
+    {"t":"h3","text":"Required Records"},
+    {"t":"p","text":"The Conservancy maintains official organizational records, including:"},
+    {"t":"ul","items":["Board and committee meeting minutes.","Official Board and committee decisions.","Meeting notices, waivers, written consents, and recorded objections.","Financial records and accounting documents.","Articles of Incorporation.","Current bylaws.","Federal tax-exemption application.","Annual tax returns for the previous three years."]},
+    {"t":"p","text":"These records are maintained at the organization’s principal office."},
+    {"t":"h3","text":"Annual Reporting"},
+    {"t":"p","text":"An annual report must be provided to every Director within 120 days following the end of the fiscal year."},
+    {"t":"p","text":"The report includes:"},
+    {"t":"ul","items":["Organizational assets and liabilities.","Revenue and expenses.","Certain significant financial transactions.","Certain transactions involving financially interested individuals.","Organizational activities and accomplishments throughout the year."]},
+    {"t":"h3","text":"Access to Records"},
+    {"t":"p","text":"Every Director has the right to inspect the organization’s books, records, and property at any reasonable time."},
+    {"t":"ref","text":"Bylaw references: Article 12"},
+    {"t":"h2","text":"Amendments to the Bylaws"},
+    {"t":"p","text":"The Board may adopt, amend, or repeal the bylaws at a properly called Board meeting."},
+    {"t":"p","text":"Before the meeting, Directors must receive written notice explaining the proposed changes and the reasons for them."},
+    {"t":"p","text":"If an existing bylaw provision requires a specific voting threshold, any amendment to that provision must meet the same voting requirement."},
+    {"t":"p","text":"An amendment may not extend a Director’s existing term of office."},
+    {"t":"ref","text":"Bylaw references: §15.1"},
+    {"t":"rule"},
+    {"t":"p","text":"**Official Governing Document:** This section serves as a general reference for understanding the Conservancy’s governance structure and operating requirements. Board members should consult the official bylaws when making governance, financial, procedural, or policy decisions."},
   ] },
   { id: 'guidelines', group: 'guide', title: 'Volunteer & Staff Guidelines', blocks: [
     { t: 'p', text: 'The North Star House depends on the dedication of its volunteers and staff to fulfill its mission. These guidelines outline the expectations, procedures, and supports in place to ensure that everyone has a safe, rewarding, and productive experience.' },
@@ -297,7 +389,7 @@ const GUIDE = [
 const strip = (s) => String(s || '').replace(/⟦.*?⟧/g, '').replace(/\*\*/g, '');
 function blockText(b) {
   switch (b.t) {
-    case 'p': case 'h': case 'note': return strip(b.text);
+    case 'p': case 'h': case 'h2': case 'h3': case 'note': return strip(b.text);
     case 'ul': case 'check': return flatItems(b.items).join(' ');
     case 'fields': return b.items.join(' ');
     case 'table': return b.head.join(' ') + ' ' + b.rows.map(r => r.join(' ')).join(' ');
@@ -348,6 +440,10 @@ function Block({ b, q, sep }) {
   switch (b.t) {
     case 'p': return <p style={sep ? { ...para, paddingBottom: 14, borderBottom: '1px solid rgba(191,159,90,0.35)', marginBottom: 16 } : para}><Rich text={b.text} q={q} /></p>;
     case 'h': return <h3 style={{ margin: '20px 0 8px', fontSize: 18, fontFamily: SERIF, color: '#1f1c18', fontWeight: 700 }}><Hl text={b.text} q={q} /></h3>;
+    case 'h2': return <h3 style={{ margin: '40px 0 12px', paddingTop: 22, borderTop: '1px solid #e6dcc6', fontSize: 25, fontFamily: SERIF, color: '#1f1c18', fontWeight: 700 }}><Hl text={b.text} q={q} /></h3>;
+    case 'h3': return <h4 style={{ margin: '20px 0 6px', fontSize: 16.5, fontFamily: SERIF, color: '#6f5630', fontWeight: 700, letterSpacing: 0.3 }}><Hl text={b.text} q={q} /></h4>;
+    case 'ref': return <div style={{ fontSize: 11.5, color: '#a89f8e', fontStyle: 'italic', margin: '2px 0 10px' }}>{b.text}</div>;
+    case 'rule': return <div style={{ borderTop: '1px solid #d9cfb9', margin: '34px 0 20px' }} />;
     case 'note': return <p style={{ ...para, fontStyle: 'italic', color: '#6b6355' }}><Rich text={b.text} q={q} /></p>;
     case 'tbd': return <div><span style={tbdStyle}>To be completed</span></div>;
     case 'ul': return <Items items={b.items} q={q} />;
@@ -385,7 +481,7 @@ function Block({ b, q, sep }) {
     case 'quote': return <div style={{ margin: '0 0 14px', padding: '4px 16px', background: '#fbf8f2', borderLeft: '3px solid #e6dcc6', borderRadius: 4 }}>{b.paras.map((p, i) => <p key={i} style={para}><Hl text={p} q={q} /></p>)}</div>;
     case 'arrows': return <ul style={{ margin: '0 0 14px', padding: 0, listStyle: 'none' }}>{b.items.map((it, i) => <li key={i} style={{ fontSize: 16.5, lineHeight: 1.6, color: '#33302b', margin: '3px 0', display: 'flex', gap: 9 }}><span style={{ color: GOLD }}>➔</span><span><Hl text={it[0]} q={q} />{it[1] && <em style={{ color: '#8a8272' }}> ({it[1]})</em>}</span></li>)}</ul>;
     case 'table': {
-      const widths = ['38%', '22%', '40%'];
+      const widths = b.head.length === 3 ? ['38%', '22%', '40%'] : ['34%', '66%'];
       const cell = (c, j) => {
         const parts = String(c).split(/\s+·\s+/);
         if (j !== b.head.length - 1 || parts.length < 2) return <Hl text={c} q={q} />;
