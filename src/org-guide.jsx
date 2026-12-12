@@ -459,7 +459,7 @@ function Items({ items, q, box, level = 0 }) {
   return <ul style={{ margin: level ? '4px 0 4px' : '0 0 14px', paddingLeft: level ? 22 : 4, listStyle: 'none' }}>
     {items.map((it, i) => {
       const text = typeof it === 'string' ? it : it.text, sub = typeof it === 'string' ? null : it.sub;
-      return <li key={i} style={{ fontSize: 16.5, lineHeight: 1.6, color: '#33302b', margin: level ? '3px 0' : 0, padding: level ? 0 : '8px 0', borderTop: (!level && i > 0) ? '1px solid rgba(191,159,90,0.25)' : 'none', display: 'flex', gap: 9, alignItems: 'baseline', flexWrap: 'wrap' }}>
+      return <li key={i} style={{ fontSize: 16.5, lineHeight: 1.6, color: '#33302b', margin: level ? '3px 0' : 0, padding: level ? 0 : '8px 0', ...((!level && i > 0) ? HAIR : null), display: 'flex', gap: 9, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <span style={{ color: GOLD, flexShrink: 0, fontSize: box ? 13 : 9 }}>{box ? '☐' : level ? '○' : '●'}</span>
         <span style={{ flex: 1, minWidth: 0 }}><Rich text={text} q={q} />{sub && <Items items={sub} q={q} box={box} level={level + 1} />}</span>
       </li>;
@@ -467,6 +467,8 @@ function Items({ items, q, box, level = 0 }) {
   </ul>;
 }
 
+// A faint short line (about half the width, fading out) used between parts inside a section.
+const HAIR = { backgroundImage: 'linear-gradient(to right, rgba(191,159,90,0.38) 0, rgba(191,159,90,0.38) 40%, rgba(191,159,90,0) 70%)', backgroundSize: '100% 1px', backgroundRepeat: 'no-repeat', backgroundPosition: 'top left' };
 // Prints one section on its own: copies it into a hidden frame (print button left out) and opens the print dialog.
 function printSection(id, title) {
   const el = document.getElementById('og-' + id);
@@ -489,14 +491,14 @@ function Blocks({ blocks, q }) {
     const prev = blocks[i - 1];
     const line = i > 0 && SELF.indexOf(b.t) < 0 && prev && ['h', 'h2', 'h3', 'rule'].indexOf(prev.t) < 0;
     const el = <Block b={b} q={q} />;
-    return line ? <div key={i} style={{ borderTop: '1px solid rgba(191,159,90,0.35)', paddingTop: 14 }}>{el}</div> : <React.Fragment key={i}>{el}</React.Fragment>;
+    return line ? <div key={i} style={{ ...HAIR, paddingTop: 14 }}>{el}</div> : <React.Fragment key={i}>{el}</React.Fragment>;
   })}</>;
 }
 function Block({ b, q, sep }) {
   switch (b.t) {
     case 'p': return <p style={sep ? { ...para, paddingBottom: 14, borderBottom: '1px solid rgba(191,159,90,0.35)', marginBottom: 16 } : para}><Rich text={b.text} q={q} /></p>;
     case 'h': return <h3 style={{ margin: '20px 0 8px', fontSize: 18, fontFamily: SERIF, color: '#1f1c18', fontWeight: 700 }}><Hl text={b.text} q={q} /></h3>;
-    case 'h2': return <h3 style={{ margin: '40px 0 12px', paddingTop: 22, borderTop: '1px solid #e6dcc6', fontSize: 25, fontFamily: SERIF, color: '#1f1c18', fontWeight: 700 }}><Hl text={b.text} q={q} /></h3>;
+    case 'h2': return <h3 style={{ margin: '40px 0 12px', paddingTop: 22, ...HAIR, fontSize: 25, fontFamily: SERIF, color: '#1f1c18', fontWeight: 700 }}><Hl text={b.text} q={q} /></h3>;
     case 'h3': return <h4 style={{ margin: '20px 0 6px', fontSize: 16.5, fontFamily: SERIF, color: '#6f5630', fontWeight: 700, letterSpacing: 0.3 }}><Hl text={b.text} q={q} /></h4>;
     case 'ref': return <div style={{ fontSize: 11.5, color: '#a89f8e', fontStyle: 'italic', margin: '2px 0 10px' }}>{b.text}</div>;
     case 'rule': return <div style={{ borderTop: '1px solid #d9cfb9', margin: '34px 0 20px' }} />;
@@ -507,7 +509,7 @@ function Block({ b, q, sep }) {
     case 'fields': return <div style={{ margin: '0 0 14px', border: '1px solid #ece5d8', borderRadius: 8, overflow: 'hidden' }}>
       {b.items.map((f, i) => <div key={i} style={{ padding: '8px 12px', fontSize: 15.5, color: '#4a453e', borderTop: i ? '1px solid #f1ebdf' : 'none', background: i % 2 ? '#fdfbf7' : '#fff' }}><Hl text={f} q={q} /></div>)}
     </div>;
-    case 'brole': return <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 36px', borderTop: '1px solid #d9cfb9', padding: '26px 4px' }}>
+    case 'brole': return <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 36px', ...HAIR, padding: '26px 4px' }}>
       <div style={{ flex: '0 0 310px', maxWidth: '100%' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{ width: 50, height: 50, borderRadius: 14, background: '#f1e9dc', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={b.icon} size={24} color="#8a6d3b" /></div>
@@ -516,14 +518,14 @@ function Block({ b, q, sep }) {
       </div>
       <div style={{ flex: '1 1 320px', minWidth: 0 }}>
         {b.intro.map((t, i) => <p key={i} style={{ ...para, fontSize: 16.5, color: '#3a362f' }}><Rich text={t} q={q} /></p>)}
-        {b.sections.map((sec, i) => <div key={i} style={{ margin: '0 0 14px', paddingTop: 14, borderTop: '1px solid #e6dcc6' }}>
+        {b.sections.map((sec, i) => <div key={i} style={{ margin: '0 0 14px', paddingTop: 14, ...HAIR }}>
           <div style={{ ...FIELD_LABEL, marginBottom: 8, color: '#8a7e6b' }}>{sec.label}</div>
           {sec.body.map((x, k) => Array.isArray(x) ? <Items key={k} items={x} q={q} /> : <p key={k} style={{ ...para, fontSize: 16 }}><Rich text={x} q={q} /></p>)}
         </div>)}
         {b.refs && <div style={{ fontSize: 11.5, color: '#a89f8e', fontStyle: 'italic', marginTop: 4 }}>Bylaw references: {b.refs}</div>}
       </div>
     </div>;
-    case 'role': return <div style={{ margin: 0, padding: '16px 0 6px', borderTop: '1px solid #e6dcc6' }}>
+    case 'role': return <div style={{ margin: 0, padding: '16px 0 6px', ...HAIR }}>
       <div style={{ fontWeight: 700, fontSize: 20, color: '#1f1c18', fontFamily: SERIF, marginBottom: 8 }}><Hl text={b.name} q={q} /></div>
       {b.fields.map((f, i) => <div key={i} style={{ margin: '0 0 12px' }}>
         <div style={{ fontSize: 11.5, fontWeight: 700, letterSpacing: 1.3, color: '#8a7e6b', textTransform: 'uppercase', marginBottom: 3 }}><Hl text={f} q={q} /></div>
@@ -633,7 +635,7 @@ function AreaCards({ blocks, q }) {
       const others = g.fields.filter(f => f !== lead);
       const isCommittee = /committee/i.test(g.title);
       const leadText = lead && lead.value ? lead.value.replace(/\s+[-–]\s+/, ' · ') + (/·/.test(lead.value.replace(/\s+[-–]\s+/, ' · ')) ? '' : ' · ' + (isCommittee ? 'Chair' : 'Area Lead')) : '';
-      return <div key={gi} style={{ borderTop: '1px solid #d9cfb9', padding: '26px 4px', margin: 0 }}>
+      return <div key={gi} style={{ ...HAIR, padding: '26px 4px', margin: 0 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 36px', paddingBottom: 18 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ width: 54, height: 54, borderRadius: 14, background: '#f1e9dc', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={iconKind(g.title)} size={26} color="#8a6d3b" /></div>
@@ -644,16 +646,16 @@ function AreaCards({ blocks, q }) {
           </div>
           {when && <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15.5, color: GREY }}><Icon kind="calendar" size={18} color="#8a7e6b" /><span><Hl text={when} q={q} /></span></div>}
         </div>
-        <div style={{ minWidth: 0, borderTop: '1px solid #e6dcc6', paddingTop: 18 }}>
+        <div style={{ minWidth: 0, ...HAIR, paddingTop: 18 }}>
           {g.desc && <p style={{ ...para, fontSize: 16.5, color: '#3a362f', marginBottom: others.length || g.roles.length ? 16 : 0 }}><Rich text={g.desc} q={q} /></p>}
-          {others.map((f, fi) => <div key={fi} style={{ margin: '0 0 14px', paddingTop: 14, borderTop: '1px solid #e6dcc6' }}>
+          {others.map((f, fi) => <div key={fi} style={{ margin: '0 0 14px', paddingTop: 14, ...HAIR }}>
             <div style={lbl}>{f.label}</div>
             {f.tbd || !f.value ? <span style={tbdStyle}>To be completed</span> : <div style={{ fontSize: 16, lineHeight: 1.65, color: '#4a443b' }}><Rich text={f.value} q={q} /></div>}
           </div>)}
-          {g.roles.length > 0 && <div style={{ paddingTop: 14, borderTop: '1px solid #e6dcc6' }}>
+          {g.roles.length > 0 && <div style={{ paddingTop: 14, ...HAIR }}>
             <div style={lbl}>Roles</div>
             <div>
-              {g.roles.map((r, ri) => <div key={ri} style={{ padding: '11px 0', borderTop: ri ? '1px solid #f0ebe0' : 'none' }}>
+              {g.roles.map((r, ri) => <div key={ri} style={{ padding: '11px 0', ...(ri ? HAIR : null) }}>
                 <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 17, color: '#1f1b16', marginBottom: 3 }}><Hl text={r.name} q={q} /></div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 22px' }}>{r.fields.map((f, k) => <span key={k} style={{ fontSize: 14, color: GREY }}>{f}: <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 12.5 }}>to be completed</span></span>)}</div>
               </div>)}
