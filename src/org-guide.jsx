@@ -414,47 +414,43 @@ function AreaCards({ blocks, q }) {
     }
     cur.rest.push(b);
   }
-  const initials = (n) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  const GREY = '#7a7060';
+  const lbl = { fontSize: 11.5, fontWeight: 700, letterSpacing: 1.3, color: '#8a7e6b', textTransform: 'uppercase', fontFamily: SANS, marginBottom: 6 };
   return <div>
     {pre.map((b, i) => <Block key={'p' + i} b={b} q={q} />)}
     {groups.map((g, gi) => {
       const sm = g.title.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
       const name = sm ? sm[1] : g.title, when = sm ? sm[2] : '';
-      return <div key={gi} style={{ border: '1px solid #e6dbc2', borderRadius: 16, background: '#fff', boxShadow: '0 2px 10px rgba(60,45,20,0.06)', margin: '0 0 24px', overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '18px 24px', background: 'linear-gradient(180deg, #fbf6ea 0%, #f5ecd9 100%)', borderBottom: '1px solid #eadfc6' }}>
-          <div style={{ width: 52, height: 52, borderRadius: 14, background: '#fff', border: '1px solid #e3d3ae', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={iconKind(g.title)} size={26} /></div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 26, fontWeight: 700, color: '#6f5630', lineHeight: 1.2 }}><Hl text={name} q={q} /></h3>
-            {when && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 7, background: '#fff', border: '1px solid #e3d3ae', borderRadius: 999, padding: '3px 12px 3px 9px', fontSize: 13.5, color: '#7d6039', fontFamily: SANS }}><Icon kind="clock" size={14} />{when}</span>}
+      const lead = g.fields.find(f => /^lead$/i.test(f.label));
+      const others = g.fields.filter(f => f !== lead);
+      const isCommittee = /committee/i.test(g.title);
+      const leadText = lead && lead.value ? lead.value.replace(/\s+[-–]\s+/, ' · ') + (/·/.test(lead.value.replace(/\s+[-–]\s+/, ' · ')) ? '' : ' · ' + (isCommittee ? 'Chair' : 'Area Lead')) : '';
+      return <div key={gi} style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 40px', border: '1px solid #ece5d6', borderRadius: 14, background: '#fff', padding: '22px 26px', margin: '0 0 16px' }}>
+        <div style={{ flex: '0 0 300px', maxWidth: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div style={{ width: 54, height: 54, borderRadius: 14, background: '#f1e9dc', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={iconKind(g.title)} size={26} color="#8a6d3b" /></div>
+            <div style={{ minWidth: 0 }}>
+              <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 25, fontWeight: 700, color: '#1f1b16', lineHeight: 1.2 }}><Hl text={name} q={q} /></h3>
+              {lead && (lead.tbd || !lead.value ? <div style={{ fontSize: 15.5, color: GREY, marginTop: 3 }}>Lead to be assigned</div> : <div style={{ fontSize: 15.5, color: GREY, marginTop: 3 }}><Hl text={leadText} q={q} /></div>)}
+            </div>
           </div>
+          {when && <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, fontSize: 15.5, color: GREY }}><Icon kind="calendar" size={18} color="#8a7e6b" /><span><Hl text={when} q={q} /></span></div>}
         </div>
-        <div style={{ padding: '20px 24px 6px' }}>
-          {g.desc && <p style={{ ...para, fontSize: 17, color: '#4a443b', marginBottom: 18 }}><Rich text={g.desc} q={q} /></p>}
-          {g.fields.map((f, fi) => {
-            if (/^lead$/i.test(f.label)) {
-              const parts = f.value.split(/\s+[-–]\s+/), who = parts[0], role = parts.slice(1).join(' - ');
-              return <div key={fi} style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '0 0 18px', paddingBottom: 18, borderBottom: '1px solid rgba(191,159,90,0.3)' }}>
-                <span style={{ ...FIELD_LABEL, width: 118 }}>Lead</span>
-                {f.tbd || !who ? <span style={tbdStyle}>To be completed</span> : <>
-                  <span style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(180deg, #f5ebd9 0%, #ead9b8 100%)', color: '#7a5f38', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13.5, fontWeight: 700, fontFamily: SERIF }}>{initials(who)}</span>
-                  <span style={{ fontSize: 17, color: '#2d2a24' }}><Hl text={who} q={q} />{role && <span style={{ color: '#8a7e6b' }}> · <Hl text={role} q={q} /></span>}</span>
-                </>}
-              </div>;
-            }
-            return <div key={fi} style={{ margin: '0 0 18px', padding: '14px 18px', background: '#fbf8f2', borderLeft: '3px solid #d9bf86', borderRadius: '0 10px 10px 0' }}>
-              <div style={{ ...FIELD_LABEL, marginBottom: 6 }}>{f.label}</div>
-              {f.tbd || !f.value ? <span style={tbdStyle}>To be completed</span> : <div style={{ fontSize: 16.5, lineHeight: 1.65, color: '#33302b' }}><Rich text={f.value} q={q} /></div>}
-            </div>;
-          })}
-          {g.roles.length > 0 && <>
-            <div style={{ ...FIELD_LABEL, margin: '4px 0 10px' }}>Roles</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 12, marginBottom: 20 }}>
-              {g.roles.map((r, ri) => <div key={ri} style={{ border: '1px solid #ece3d0', borderRadius: 12, padding: '12px 14px', background: '#fffdf9' }}>
-                <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 17, color: '#6f5630', marginBottom: 6 }}><Hl text={r.name} q={q} /></div>
-                {r.fields.map((f, k) => <div key={k} style={{ fontSize: 14.5, color: '#6b6355', margin: '2px 0' }}><span style={{ fontWeight: 600, color: GOLD }}>{f}:</span> <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 12.5 }}>to be completed</span></div>)}
+        <div style={{ flex: '1 1 380px', minWidth: 0 }}>
+          {g.desc && <p style={{ ...para, fontSize: 16.5, color: '#3a362f', marginBottom: others.length || g.roles.length ? 16 : 0 }}><Rich text={g.desc} q={q} /></p>}
+          {others.map((f, fi) => <div key={fi} style={{ margin: '0 0 14px', paddingTop: 14, borderTop: '1px solid #f0ebe0' }}>
+            <div style={lbl}>{f.label}</div>
+            {f.tbd || !f.value ? <span style={tbdStyle}>To be completed</span> : <div style={{ fontSize: 16, lineHeight: 1.65, color: '#4a443b' }}><Rich text={f.value} q={q} /></div>}
+          </div>)}
+          {g.roles.length > 0 && <div style={{ paddingTop: 14, borderTop: '1px solid #f0ebe0' }}>
+            <div style={lbl}>Roles</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
+              {g.roles.map((r, ri) => <div key={ri} style={{ border: '1px solid #ece5d6', borderRadius: 10, padding: '10px 14px' }}>
+                <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 17, color: '#1f1b16', marginBottom: 4 }}><Hl text={r.name} q={q} /></div>
+                {r.fields.map((f, k) => <div key={k} style={{ fontSize: 14, color: GREY, margin: '1px 0' }}>{f}: <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 12.5 }}>to be completed</span></div>)}
               </div>)}
             </div>
-          </>}
+          </div>}
           {g.rest.map((b, i) => <Block key={i} b={b} q={q} />)}
         </div>
       </div>;
@@ -510,7 +506,7 @@ export function OrgGuideView() {
     </div>)}
   </>;
   const body = <div ref={scrollRef} onScroll={onScroll} style={{ position: 'relative', flex: 1, minWidth: 0, height: wide ? 'calc(100vh - 140px)' : 'auto', minHeight: 420, overflowY: wide ? 'auto' : 'visible', background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, boxShadow: '0 1px 6px rgba(60,45,20,0.06)' }}>
-    <div style={{ maxWidth: 1080, margin: '0 auto', padding: wide ? '48px 56px 80px' : '28px 18px 50px', fontFamily: SANS }}>
+    <div style={{ maxWidth: 1320, margin: '0 auto', padding: wide ? '48px 48px 80px' : '28px 18px 50px', fontFamily: SANS }}>
       <header style={{ textAlign: 'center', paddingBottom: 30, borderBottom: '1px solid #bdb4a6', marginBottom: 30 }}>
         <h1 style={{ margin: '4px 0 0', fontSize: 46, fontWeight: 700, color: '#2d2a24', fontFamily: SERIF }}>Organizational Guide</h1>
         <div style={{ fontSize: 23, color: '#9a7b3e', margin: '12px 0 14px', fontFamily: SERIF, fontStyle: 'italic' }}>North Star Historic Conservancy</div>
