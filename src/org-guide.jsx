@@ -316,9 +316,9 @@ function Items({ items, q, box, level = 0 }) {
   </ul>;
 }
 
-function Block({ b, q }) {
+function Block({ b, q, sep }) {
   switch (b.t) {
-    case 'p': return <p style={para}><Rich text={b.text} q={q} /></p>;
+    case 'p': return <p style={sep ? { ...para, paddingBottom: 14, borderBottom: '1px solid rgba(191,159,90,0.35)', marginBottom: 16 } : para}><Rich text={b.text} q={q} /></p>;
     case 'h': return <h3 style={{ margin: '20px 0 8px', fontSize: 18, fontFamily: SERIF, color: '#1f1c18', fontWeight: 700 }}><Hl text={b.text} q={q} /></h3>;
     case 'note': return <p style={{ ...para, fontStyle: 'italic', color: '#6b6355' }}><Rich text={b.text} q={q} /></p>;
     case 'tbd': return <div><span style={tbdStyle}>To be completed</span></div>;
@@ -413,7 +413,7 @@ export function OrgGuideView() {
         shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={{ marginBottom: 34 }}>
           {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '8px 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
           <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
-          {sec.blocks.map((b, i) => <Block key={i} b={b} q={q} />)}
+          {sec.blocks.map((b, i) => { const lab = (x) => x && x.t === 'p' && /^\*\*[^*]+\*\*/.test(x.text); return <Block key={i} b={b} q={q} sep={lab(b) && lab(sec.blocks[i + 1])} />; })}
         </section>))}
     </div>
   </div>;
