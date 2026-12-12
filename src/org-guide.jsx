@@ -278,69 +278,18 @@ function blockText(b) {
     case 'p': case 'h': case 'note': return strip(b.text);
     case 'ul': case 'check': return flatItems(b.items).join(' ');
     case 'fields': return b.items.join(' ');
-    case 'table': return b.head.join(' ') + ' ' + b.rows.map(r => r.join(' ')).join(' ');
-    case 'role': return b.name + ' ' + b.fields.join(' ');
-    case 'faq': return b.q + ' ' + strip(b.a);
-    case 'quote': return b.paras.join(' ');
-    case 'arrows': return b.items.map(i => i.join(' ')).join(' ');
-    case 'tbd': return 'to be completed';
-    default: return '';
-  }
-}
-function flatItems(items) { return (items || []).flatMap(i => typeof i === 'string' ? [strip(i)] : [strip(i.text), ...flatItems(i.sub)]); }
-const sectionText = (s) => (s.title + ' ' + s.blocks.map(blockText).join(' ')).toLowerCase();
-
-function Hl({ text, q }) {
-  const s = String(text == null ? '' : text);
-  if (!q) return <>{s}</>;
-  const parts = s.split(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'));
-  return <>{parts.map((p, i) => i % 2 ? <mark key={i} style={{ background: '#f6e3a8', color: 'inherit', padding: 0, borderRadius: 2 }}>{p}</mark> : p)}</>;
-}
-// **bold** inline
-function Rich({ text, q }) {
-  const parts = String(text || '').split(/\*\*(.+?)\*\*/g);
-  return <>{parts.map((p, i) => i % 2 ? <strong key={i} style={{ color: GOLD, fontWeight: 700 }}><Hl text={p} q={q} /></strong> : <Hl key={i} text={p} q={q} />)}</>;
-}
-const para = { margin: '0 0 12px', fontSize: 16.5, lineHeight: 1.65, color: '#33302b' };
-const tbdStyle = { display: 'inline-block', color: '#a89f8e', fontStyle: 'italic', fontSize: 13, background: '#f6f1e8', borderRadius: 5, padding: '1px 8px', margin: '0 0 12px' };
-
-function Items({ items, q, box, level = 0 }) {
-  return <ul style={{ margin: level ? '4px 0 4px' : '0 0 14px', paddingLeft: level ? 22 : 4, listStyle: 'none' }}>
-    {items.map((it, i) => {
-      const text = typeof it === 'string' ? it : it.text, sub = typeof it === 'string' ? null : it.sub;
-      return <li key={i} style={{ fontSize: 16.5, lineHeight: 1.6, color: '#33302b', margin: '3px 0', display: 'flex', gap: 9, alignItems: 'baseline', flexWrap: 'wrap' }}>
-        <span style={{ color: GOLD, flexShrink: 0, fontSize: box ? 13 : 9 }}>{box ? '☐' : level ? '○' : '●'}</span>
-        <span style={{ flex: 1, minWidth: 0 }}><Rich text={text} q={q} />{sub && <Items items={sub} q={q} box={box} level={level + 1} />}</span>
-      </li>;
-    })}
-  </ul>;
-}
-
-function Block({ b, q, sep }) {
-  switch (b.t) {
-    case 'p': return <p style={sep ? { ...para, paddingBottom: 14, borderBottom: '1px solid rgba(191,159,90,0.35)', marginBottom: 16 } : para}><Rich text={b.text} q={q} /></p>;
-    case 'h': return <h3 style={{ margin: '20px 0 8px', fontSize: 18, fontFamily: SERIF, color: '#1f1c18', fontWeight: 700 }}><Hl text={b.text} q={q} /></h3>;
-    case 'note': return <p style={{ ...para, fontStyle: 'italic', color: '#6b6355' }}><Rich text={b.text} q={q} /></p>;
-    case 'tbd': return <div><span style={tbdStyle}>To be completed</span></div>;
-    case 'ul': return <Items items={b.items} q={q} />;
-    case 'check': return <Items items={b.items} q={q} box />;
-    case 'fields': return <div style={{ margin: '0 0 14px', border: '1px solid #ece5d8', borderRadius: 8, overflow: 'hidden' }}>
-      {b.items.map((f, i) => <div key={i} style={{ padding: '8px 12px', fontSize: 15.5, color: '#4a453e', borderTop: i ? '1px solid #f1ebdf' : 'none', background: i % 2 ? '#fdfbf7' : '#fff' }}><Hl text={f} q={q} /></div>)}
-    </div>;
-    case 'role': return <div style={{ margin: '10px 0 14px 4px', paddingLeft: 12, borderLeft: '3px solid #e6dcc6' }}>
-      <div style={{ fontWeight: 700, fontSize: 16, color: '#1f1c18', fontFamily: SERIF }}><Hl text={b.name} q={q} /></div>
-      {b.fields.map((f, i) => <div key={i} style={{ fontSize: 15.5, color: '#6b6355', margin: '3px 0 0' }}><strong style={{ fontWeight: 600, color: GOLD }}><Hl text={f} q={q} />:</strong> <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 13 }}>to be completed</span></div>)}
-    </div>;
-    case 'faq': return <div style={{ margin: '0 0 16px' }}>
-      <div style={{ fontWeight: 700, fontSize: 16.5, fontFamily: SERIF, color: '#1f1c18', marginBottom: 4 }}><Hl text={b.q} q={q} /></div>
-      <div style={{ ...para, display: 'flex', gap: 9, margin: 0 }}><span style={{ color: GOLD }}>★</span><span><Rich text={b.a} q={q} /></span></div>
-    </div>;
-    case 'quote': return <div style={{ margin: '0 0 14px', padding: '4px 16px', background: '#fbf8f2', borderLeft: '3px solid #e6dcc6', borderRadius: 4 }}>{b.paras.map((p, i) => <p key={i} style={para}><Hl text={p} q={q} /></p>)}</div>;
-    case 'arrows': return <ul style={{ margin: '0 0 14px', padding: 0, listStyle: 'none' }}>{b.items.map((it, i) => <li key={i} style={{ fontSize: 16.5, lineHeight: 1.6, color: '#33302b', margin: '3px 0', display: 'flex', gap: 9 }}><span style={{ color: GOLD }}>➔</span><span><Hl text={it[0]} q={q} />{it[1] && <em style={{ color: '#8a8272' }}> ({it[1]})</em>}</span></li>)}</ul>;
-    case 'table': return <div style={{ overflowX: 'auto', margin: '0 0 14px' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15.5 }}>
-      <thead><tr>{b.head.map((h, i) => <th key={i} style={{ textAlign: 'left', padding: '8px 10px', background: '#f6f1e8', border: '1px solid #e6dcc6', color: '#4a3b24' }}>{h}</th>)}</tr></thead>
-      <tbody>{b.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} style={{ padding: '8px 10px', border: '1px solid #ece5d8', verticalAlign: 'top', color: '#33302b' }}><Hl text={c} q={q} /></td>)}</tr>)}</tbody>
-    </table></div>;
+    case 'table': {
+      const widths = ['38%', '22%', '40%'];
+      const cell = (c, j) => {
+        const parts = String(c).split(/\s+·\s+/);
+        if (j !== b.head.length - 1 || parts.length < 2) return <Hl text={c} q={q} />;
+        return <>{parts.map((x, k) => /@/.test(x) ? <div key={k} style={{ marginBottom: 2 }}><a href={'mailto:' + x.trim()} style={{ color: GOLD, textDecoration: 'none', wordBreak: 'break-all' }}><Hl text={x} q={q} /></a></div> : /^[\d\s().+-]{7,}$/.test(x.trim()) ? <div key={k} style={{ color: '#6b6355', whiteSpace: 'nowrap' }}><Hl text={x} q={q} /></div> : <div key={k}><Hl text={x} q={q} /></div>)}</>;
+      };
+      return <div style={{ overflowX: 'auto', margin: '4px 0 18px' }}><table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 16, tableLayout: 'fixed', minWidth: 560 }}>
+        <thead><tr>{b.head.map((h, i) => <th key={i} style={{ width: widths[i] || 'auto', textAlign: 'left', padding: '10px 14px 10px 4px', borderTop: '2px solid #bf9f5a', borderBottom: '1px solid #d9cfb9', fontSize: 11.5, fontWeight: 700, letterSpacing: 1.3, textTransform: 'uppercase', color: '#8a7e6b' }}>{h}</th>)}</tr></thead>
+        <tbody>{b.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} style={{ padding: '14px 14px 14px 4px', borderBottom: '1px solid #ece5d6', verticalAlign: 'top', lineHeight: 1.5, color: j === 1 ? '#1f1b16' : '#33302b', fontWeight: j === 1 ? 600 : 400 }}>{cell(c, j)}</td>)}</tr>)}</tbody>
+      </table></div>;
+    }
     default: return null;
   }
 }
