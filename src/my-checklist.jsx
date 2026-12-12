@@ -142,8 +142,9 @@ export function MyChecklistCard({ full }) {
 
   function Row({ it }) {
     const d = it.details || {};
-    const overdue = it.due_date && it.due_date < today;
-    const dueToday = it.due_date === today;
+    const noDue = it.source === 'form'; // form responses are just "to review": no due date shown
+    const overdue = !noDue && it.due_date && it.due_date < today;
+    const dueToday = !noDue && it.due_date === today;
     const expandable = it.source === 'quarterly';
     const tf = timeframe(it);
     const k = KIND[it.source] || ['#f1ebdf', GOLD];
@@ -161,7 +162,7 @@ export function MyChecklistCard({ full }) {
             {it.catch_up && tag('Catch up', '#a06a2c', '#f9ecd8')}
             {expandable && d.stale && tag('Goals ' + (d.goals_quarter || 'missing'), '#c0392b', '#fbe9e6')}
             {tf && <span style={{ color: GOLD, fontWeight: 600, marginRight: 8 }}>{tf}</span>}
-            {it.due_date && (overdue
+            {!noDue && it.due_date && (overdue
               ? <span style={{ color: '#b3261e', background: '#fbe9e6', borderRadius: 999, padding: '2px 10px', fontWeight: 700 }}>{'Overdue · ' + fmt(it.due_date)}</span>
               : <span style={{ color: dueToday ? '#8a6d3b' : '#7a7060', background: dueToday ? '#f5ebd9' : '#f3f0e9', borderRadius: 999, padding: '2px 10px', fontWeight: dueToday ? 700 : 500 }}>{dueToday ? 'Due today' : 'Due ' + fmt(it.due_date)}</span>)}
           </div>

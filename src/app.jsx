@@ -17386,6 +17386,8 @@ var DOCENT_TOUR_FORM_ID = '0635cd26-b0c7-4076-b9b1-bd25d1949467';
 // checkboxes field (v_interest) lets someone pick more than one area, so
 // everything below treats "the area" as a list rather than a single value.
 var VOLUNTEER_INTEREST_FORM_ID = '11342c74-d0f0-4cb3-9b9e-57f30b4ae3a7';
+// The Women's History Month volunteer form picks an event (not an area), so its responses go to the Events lead.
+var WHM_VOLUNTEER_FORM_ID = '55c40796-fa10-44a1-a400-bdc9978a3ee1';
 // WEDDING_INQUIRY_FORM_ID now declared up near RENTAL_INQUIRY_FORM_IDS (see
 // comment there).
 
@@ -17662,7 +17664,23 @@ function SuFormResponses({ form, onlyId, panel }) {
   // area-of-interest option to its Operational Area lead/schedule, so the
   // response record can show "who owns this" and the two email buttons
   // below know who to write to.
+  // Both volunteer forms in one shape (v_first, v_last, v_email, v_phone, v_about) so the lead email, thank-you and onboarding buttons work on either.
+  function volNorm(r) {
+    var a = r.answers || {};
+    if (form.id !== WHM_VOLUNTEER_FORM_ID) return a;
+    var parts = String(a.wv_name || '').trim().split(/\s+/);
+    var bits = [];
+    if (a.wv_event) bits.push('Event: ' + a.wv_event);
+    if (a.wv_connected === 'Yes') bits.push('Organization: ' + (a.wv_org || 'yes'));
+    if (a.wv_exchange) bits.push('Volunteer exchange interest: ' + a.wv_exchange);
+    if (a.wv_notes) bits.push(a.wv_notes);
+    return { v_first: parts[0] || '', v_last: parts.slice(1).join(' '), v_email: a.wv_email || '', v_phone: a.wv_phone || '', v_about: bits.join('\n') };
+  }
   function volunteerAreaEntries(r) {
+    if (form.id === WHM_VOLUNTEER_FORM_ID) {
+      var evDef = AREA_DEFAULTS['Events'];
+      return [{ formArea: "Women's History Month events", canonicalArea: 'Events', lead: evDef ? evDef.lead : '', leadEmail: evDef ? evDef.leadEmail : '', volunteerMessage: evDef ? evDef.volunteerMessage : '' }];
+    }
     var raw = (r.answers || {}).v_interest;
     var areas = Array.isArray(raw) ? raw : (raw ? [raw] : []);
     return areas.map(function(formArea) {
@@ -17685,7 +17703,7 @@ function SuFormResponses({ form, onlyId, panel }) {
 
   function buildVolunteerAreaLeadEmail(r) {
     function esc(s) { return String(s == null || s === '' ? '—' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-    var a = r.answers || {};
+    var a = volNorm(r);
     var name = ((a.v_first || '') + ' ' + (a.v_last || '')).trim() || 'Someone';
     var email = a.v_email || '';
     var phone = a.v_phone || '';
@@ -17722,7 +17740,7 @@ function SuFormResponses({ form, onlyId, panel }) {
   // the person's info by hand into a separate "Add new" form.
   function startOnboardingFromResponse(r) {
     if (startingOb[r.id] || startedOb[r.id]) return;
-    var a = r.answers || {};
+    var a = volNorm(r);
     var areaNames = volunteerAreaEntries(r).map(function(e) { return e.formArea; }).join(', ');
     setStartingOb(function(prev) { var n = Object.assign({}, prev); n[r.id] = true; return n; });
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Vol Onboarding'), {
@@ -17774,7 +17792,7 @@ function SuFormResponses({ form, onlyId, panel }) {
   // Operational Budgets).
   function buildVolunteerThankYouEmail(r) {
     function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-    var a = r.answers || {};
+    var a = volNorm(r);
     var firstName = (a.v_first || '').trim() || 'there';
     var areaEntries = volunteerAreaEntries(r);
     var areaList = formatVolunteerAreaList(areaEntries.map(function(e) { return e.formArea; })) || 'volunteering with us';
@@ -17825,7 +17843,7 @@ function SuFormResponses({ form, onlyId, panel }) {
 
   function sendVolunteerThankYouEmail(r) {
     if (sendingVol[r.id] || sentVol[r.id]) return;
-    var toEmail = (r.answers || {}).v_email;
+    var toEmail = volNorm(r).v_email;
     if (!toEmail) { alert('No email on file for this volunteer.'); return; }
     var built = buildVolunteerThankYouEmail(r);
     var leadEmails = Array.from(new Set(volunteerAreaEntries(r).map(function(e) { return e.leadEmail; }).filter(Boolean)));
@@ -18059,7 +18077,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                       </button>
                     </React.Fragment>
                   )}
-                  {form.id === VOLUNTEER_INTEREST_FORM_ID && (
+                  {(form.id === VOLUNTEER_INTEREST_FORM_ID || form.id === WHM_VOLUNTEER_FORM_ID) && (
                     <React.Fragment>
                       <button onClick={function() { sendVolunteerAreaLeadEmail(r); }} disabled={sendingLead[r.id] || sentLead[r.id]}
                         title="Email the lead(s) for the area(s) this person selected"
@@ -18174,7 +18192,7 @@ function SuFormResponses({ form, onlyId, panel }) {
               })()}
               {form.id === WHM_FORM_ID && r.answers && r.answers.whm_date1 && <WhmAddToCalendar r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onAdded={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />}
               {form.id === WHM_FORM_ID && r.answers && r.answers.whm_date1 && <WhmPushToOverview r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onPushed={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />}
-              {form.id === VOLUNTEER_INTEREST_FORM_ID && (function() {
+              {(form.id === VOLUNTEER_INTEREST_FORM_ID || form.id === WHM_VOLUNTEER_FORM_ID) && (function() {
                 var areaEntries = volunteerAreaEntries(r);
                 if (!areaEntries.length) return null;
                 return (
