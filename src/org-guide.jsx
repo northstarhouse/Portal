@@ -459,7 +459,7 @@ function Items({ items, q, box, level = 0 }) {
   return <ul style={{ margin: level ? '4px 0 4px' : '0 0 14px', paddingLeft: level ? 22 : 4, listStyle: 'none' }}>
     {items.map((it, i) => {
       const text = typeof it === 'string' ? it : it.text, sub = typeof it === 'string' ? null : it.sub;
-      return <li key={i} style={{ fontSize: 16.5, lineHeight: 1.6, color: '#33302b', margin: '3px 0', display: 'flex', gap: 9, alignItems: 'baseline', flexWrap: 'wrap' }}>
+      return <li key={i} style={{ fontSize: 16.5, lineHeight: 1.6, color: '#33302b', margin: level ? '3px 0' : 0, padding: level ? 0 : '8px 0', borderTop: (!level && i > 0) ? '1px solid rgba(191,159,90,0.25)' : 'none', display: 'flex', gap: 9, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <span style={{ color: GOLD, flexShrink: 0, fontSize: box ? 13 : 9 }}>{box ? '☐' : level ? '○' : '●'}</span>
         <span style={{ flex: 1, minWidth: 0 }}><Rich text={text} q={q} />{sub && <Items items={sub} q={q} box={box} level={level + 1} />}</span>
       </li>;
@@ -467,6 +467,16 @@ function Items({ items, q, box, level = 0 }) {
   </ul>;
 }
 
+// Renders a list of blocks with a faint gold line between neighbours (not after a heading, and not around blocks that draw their own rules).
+function Blocks({ blocks, q }) {
+  const SELF = ['h', 'h2', 'h3', 'ref', 'rule', 'role', 'brole', 'tbd'];
+  return <>{blocks.map((b, i) => {
+    const prev = blocks[i - 1];
+    const line = i > 0 && SELF.indexOf(b.t) < 0 && prev && ['h', 'h2', 'h3', 'rule'].indexOf(prev.t) < 0;
+    const el = <Block b={b} q={q} />;
+    return line ? <div key={i} style={{ borderTop: '1px solid rgba(191,159,90,0.35)', paddingTop: 14 }}>{el}</div> : <React.Fragment key={i}>{el}</React.Fragment>;
+  })}</>;
+}
 function Block({ b, q, sep }) {
   switch (b.t) {
     case 'p': return <p style={sep ? { ...para, paddingBottom: 14, borderBottom: '1px solid rgba(191,159,90,0.35)', marginBottom: 16 } : para}><Rich text={b.text} q={q} /></p>;
@@ -600,7 +610,7 @@ function AreaCards({ blocks, q }) {
   const GREY = '#7a7060';
   const lbl = { fontSize: 11.5, fontWeight: 700, letterSpacing: 1.3, color: '#8a7e6b', textTransform: 'uppercase', fontFamily: SANS, marginBottom: 6 };
   return <div>
-    {pre.map((b, i) => <Block key={'p' + i} b={b} q={q} />)}
+    <Blocks blocks={pre} q={q} />
     {groups.map((g, gi) => {
       const sm = g.title.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
       const name = sm ? sm[1] : g.title, when = sm ? sm[2] : '';
@@ -703,7 +713,7 @@ export function OrgGuideView() {
           <div style={{ maxWidth: 1320, margin: '0 auto', padding: k === 0 ? (wide ? '36px 48px 30px' : '26px 18px 24px') : (wide ? '8px 48px 30px' : '6px 18px 24px') }}>
             {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '0 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
             <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
-            {CARD_SECTIONS.has(sec.id) ? <AreaCards blocks={sec.blocks} q={q} /> : sec.blocks.map((b, i) => { const lab = (x) => x && x.t === 'p' && /^\*\*[^*]+\*\*/.test(x.text); return <Block key={i} b={b} q={q} sep={lab(b) && lab(sec.blocks[i + 1])} />; })}
+            {CARD_SECTIONS.has(sec.id) ? <AreaCards blocks={sec.blocks} q={q} /> : <Blocks blocks={sec.blocks} q={q} />}
           </div>
         </section>))}
     </div>
