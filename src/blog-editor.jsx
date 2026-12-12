@@ -605,7 +605,7 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
     ['Scheduled', count('scheduled'), <Ico size={26}><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" /></Ico>],
     ['Drafts', count('draft'), <Ico size={26}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></Ico>],
   ];
-  const sel = { ...inputStyle, borderRadius: 12, padding: '11px 14px', width: 'auto', appearance: 'auto' };
+  const sel = { ...inputStyle, border: '1px solid #e8e1d4', borderRadius: 12, padding: '11px 14px', width: 'auto', appearance: 'auto' };
   const thumb = (p, w, h) => p.hero_image_url ? <img src={p.hero_image_url} alt="" style={{ width: w, height: h, objectFit: 'cover', borderRadius: 8, flexShrink: 0, display: 'block' }} /> : <div style={{ width: w, height: h, borderRadius: 8, background: '#f5f0e8', flexShrink: 0 }} />;
   const pill = (p) => { const st = STATUS_STYLE[p.status] || STATUS_STYLE.draft; return <span style={{ background: st.bg, color: st.color, borderRadius: 14, padding: '4px 14px', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 5 }}>{p.status === 'published' && <Ico size={13}><polyline points="20 6 9 17 4 12" /></Ico>}{st.label}</span>; };
   const meta = (p) => <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12.5, color: '#6b5d4a', marginTop: 4 }}>
@@ -625,33 +625,32 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
   </div>;
   return (
     <div>
-      {back('Admin', () => navigate('admin'))}
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'stretch', marginBottom: 22 }}>
+      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'stretch', marginBottom: 24 }}>
         {tiles.map(([label, n, icon]) => (
-          <div key={label} style={{ flex: '1 1 140px', display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '0.5px solid #e0dacd', borderRadius: 14, padding: '14px 18px' }}>
-            <span style={{ color: GOLD, display: 'flex' }}>{icon}</span>
+          <div key={label} style={{ flex: '1 1 150px', display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid #e8e1d4', borderRadius: 16, padding: '16px 18px', boxShadow: '0 1px 3px rgba(60,45,20,0.05)' }}>
+            <span style={{ width: 46, height: 46, borderRadius: 13, background: '#f1e9dc', color: '#8a6d3b', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{icon}</span>
             <div><div style={{ fontFamily: "'Cardo', serif", fontSize: 28, fontWeight: 700, color: '#1f1b16', lineHeight: 1 }}>{posts === null ? '–' : n}</div><div style={{ fontSize: 13.5, color: '#555', marginTop: 3 }}>{label}</div></div>
           </div>
         ))}
-        <button onClick={() => openPost(null)} style={{ flex: '0 0 auto', background: '#fff', color: GOLD, border: '1.5px solid ' + GOLD, borderRadius: 14, padding: '0 28px', fontFamily: "'Cardo', serif", fontSize: 20, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 10, minHeight: 62 }}><Ico size={22}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Ico>New Post</button>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-        <div style={{ fontFamily: "'Cardo', serif", fontSize: 26, fontWeight: 700, color: GOLD, flex: 1, minWidth: 140 }}>All Posts</div>
+        <div style={{ fontFamily: "'Cardo', serif", fontSize: 26, fontWeight: 700, color: '#1f1b16', flex: 1, minWidth: 140 }}>All Posts</div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: '#444' }}>Sort:
           <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort posts" style={sel}><option value="newest">Newest First</option><option value="oldest">Oldest First</option><option value="title">Title A–Z</option></select>
         </label>
-        <div style={{ display: 'flex', background: '#fff', border: '0.5px solid #e0dacd', borderRadius: 12, padding: 3 }}>
+        <div style={{ display: 'flex', background: '#fff', border: '1px solid #e8e1d4', borderRadius: 12, padding: 3 }}>
           {[['list', 'List view', <Ico size={18}><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></Ico>], ['grid', 'Grid view', <Ico size={18}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /></Ico>]].map(([k, label, icon]) => (
             <button key={k} type="button" title={label} aria-label={label} aria-pressed={view === k} onClick={() => setView(k)} style={{ border: 'none', cursor: 'pointer', borderRadius: 9, padding: '8px 14px', display: 'flex', background: view === k ? GOLD : 'transparent', color: view === k ? '#fff' : '#555' }}>{icon}</button>
           ))}
         </div>
+        <button onClick={() => openPost(null)} style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(125,96,57,0.25)', display: 'inline-flex', alignItems: 'center', gap: 7 }}><Ico size={16}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Ico>New Post</button>
       </div>
 
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
         <div style={{ position: 'relative', flex: '2 1 260px' }}>
           <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#777', display: 'flex', pointerEvents: 'none' }}><Ico size={18}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></Ico></span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search posts by title or keyword..." style={{ ...inputStyle, borderRadius: 12, padding: '12px 14px 12px 42px' }} />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search posts by title or keyword..." style={{ ...inputStyle, border: '1px solid #e8e1d4', borderRadius: 12, padding: '12px 14px 12px 42px' }} />
         </div>
         <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Category" style={{ ...sel, flex: '1 1 160px' }}><option value="all">All Categories</option>{allCats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
         <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Status" style={{ ...sel, flex: '1 1 160px' }}><option value="all">All Statuses</option><option value="published">Published</option><option value="scheduled">Scheduled</option><option value="draft">Drafts</option></select>
@@ -662,7 +661,7 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
       {view === 'list' ? (
         <div style={{ display: 'grid', gap: 10 }}>
           {shown.map((p) => (
-            <div key={p.id} onClick={() => openPost(p)} style={{ display: 'flex', gap: 14, alignItems: 'center', background: '#fff', border: '0.5px solid #e0dacd', borderRadius: 12, padding: '10px 14px 10px 10px', cursor: 'pointer' }}>
+            <div key={p.id} onClick={() => openPost(p)} style={{ display: 'flex', gap: 14, alignItems: 'center', background: '#fff', border: '1px solid #e8e1d4', borderRadius: 16, padding: '12px 16px 12px 12px', cursor: 'pointer', boxShadow: '0 1px 3px rgba(60,45,20,0.05)' }}>
               {thumb(p, 124, 58)}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontFamily: "'Cardo', serif", fontWeight: 700, fontSize: 18, color: '#1f1b16', lineHeight: 1.25 }}>{p.title || '(untitled)'}</div>
@@ -676,7 +675,7 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
           {shown.map((p) => (
-            <div key={p.id} onClick={() => openPost(p)} style={{ background: '#fff', border: '0.5px solid #e0dacd', borderRadius: 12, padding: 10, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div key={p.id} onClick={() => openPost(p)} style={{ background: '#fff', border: '1px solid #e8e1d4', borderRadius: 16, padding: 12, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, boxShadow: '0 1px 3px rgba(60,45,20,0.05)' }}>
               {p.hero_image_url ? <img src={p.hero_image_url} alt="" style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 8, display: 'block' }} /> : <div style={{ height: 130, borderRadius: 8, background: '#f5f0e8' }} />}
               <div style={{ fontFamily: "'Cardo', serif", fontWeight: 700, fontSize: 17, color: '#1f1b16', lineHeight: 1.25 }}>{p.title || '(untitled)'}</div>
               {meta(p)}
