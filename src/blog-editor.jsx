@@ -634,9 +634,10 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
         ))}
       </div>
 
-      <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, overflow: 'hidden' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '14px 22px', background: '#f6f0e6' }}>
-          <div style={{ fontSize: 17, fontWeight: 700, color: '#7a5f38', flex: 1, minWidth: 120 }}>All posts</div>
+      <div style={{ background: '#fff', border: '1px solid #e8e1d4', borderRadius: 18, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '20px 24px', background: '#f5ebdc' }}>
+          <span style={{ color: '#a8803f', display: 'flex' }}><Ico size={26}><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" /></Ico></span>
+          <div style={{ fontSize: 22, fontWeight: 600, color: '#2a2620', flex: 1, minWidth: 120 }}>All posts</div>
           <div style={{ fontSize: 14, color: '#6b6152' }}>{posts === null ? '' : shown.length + (shown.length === 1 ? ' post' : ' posts')}</div>
         <div style={{ display: 'flex', background: '#fff', border: '1px solid #e8e1d4', borderRadius: 12, padding: 3 }}>
           {[['list', 'List view', <Ico size={18}><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></Ico>], ['grid', 'Grid view', <Ico size={18}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /></Ico>]].map(([k, label, icon]) => (
