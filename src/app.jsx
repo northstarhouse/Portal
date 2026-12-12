@@ -17154,7 +17154,8 @@ function FormBuilderView({ navigate }) {
           var on = tab === t.key;
           return <button key={t.key} onClick={function() { setTab(t.key); setSearch(''); }} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (on ? gold : 'transparent'), marginBottom: -1, padding: '10px 2px', fontSize: 14, fontWeight: on ? 700 : 500, color: on ? '#2c2418' : '#8a7e6b', cursor: 'pointer' }}>{TAB_LABELS[t.key]}</button>;
         })}
-        <button onClick={function() { setEditing({ type: tab, id: null }); }} style={{ marginLeft: 'auto', alignSelf: 'center', marginBottom: 8, background: GOLD_GRAD, color: '#fff', border: 'none', borderRadius: 10, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(125,96,57,0.25)' }}>{NEW_LABELS[tab]}</button>
+        {tab === 'forms' && !nshHides('form-input') && <button onClick={function() { navigate('form-input'); }} style={{ marginLeft: 'auto', alignSelf: 'center', marginBottom: 8, background: '#fff', color: '#7a5f38', border: '1px solid #c9b48c', borderRadius: 10, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Enter a form</button>}
+        <button onClick={function() { setEditing({ type: tab, id: null }); }} style={{ marginLeft: tab === 'forms' && !nshHides('form-input') ? 0 : 'auto', alignSelf: 'center', marginBottom: 8, background: GOLD_GRAD, color: '#fff', border: 'none', borderRadius: 10, padding: '9px 18px', fontSize: 13, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(125,96,57,0.25)' }}>{NEW_LABELS[tab]}</button>
       </div>
       <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '18px 20px 8px', boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
