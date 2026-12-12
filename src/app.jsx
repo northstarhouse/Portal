@@ -18097,7 +18097,7 @@ function SuFormResponses({ form, onlyId, panel }) {
         <div key={key} style={longVal ? { padding: '14px 0', borderTop: '1px solid #f0ebe2' } : { padding: '13px 0', borderTop: '1px solid #f0ebe2', display: 'grid', gridTemplateColumns: 'minmax(110px, 190px) 1fr', gap: 16, alignItems: 'baseline' }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: '#8a7e6b', textTransform: 'uppercase', letterSpacing: 0.7, marginBottom: longVal ? 6 : 0 }}>{en.label}</div>
           <div>
-            <div style={{ fontSize: 16, fontWeight: 600, color: '#1f1b16', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{txt}</div>
+            <div style={{ fontSize: 15.5, fontWeight: 400, color: '#2a2620', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{txt}</div>
             {en.note && <div style={{ color: '#7a7060', background: '#f8f4ea', borderRadius: 8, padding: '6px 10px', marginTop: 8, fontSize: 13.5 }}>Note: {en.note}</div>}
           </div>
         </div>
