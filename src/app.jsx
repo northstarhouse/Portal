@@ -28653,7 +28653,11 @@ function NshUpdatesView({ navigate }) {
   var shown = (rows || []).filter(function(u) { return u.kind === tab; });
   if (tab === 'upcoming') shown = shown.slice().sort(function(a, b) { return String(a.happened_on || '9999').localeCompare(String(b.happened_on || '9999')); });
   var inp = { padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'system-ui, sans-serif', background: '#fff' };
-  var tabBtn = function(k, label) { return <button onClick={function() { setTab(k); if (!editId) set('kind', k); }} style={{ background: tab === k ? gold : '#fff', color: tab === k ? '#fff' : gold, border: '0.5px solid ' + gold, borderRadius: 8, padding: '5px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{label}</button>; };
+  var tabBtn = function(k, label) { var on = tab === k; return <button onClick={function() { setTab(k); if (!editId) set('kind', k); }} style={{ background: on ? 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)' : 'transparent', color: on ? '#fff' : '#7a5f38', border: 'none', borderRadius: 999, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer', boxShadow: on ? '0 1px 4px rgba(125,96,57,0.3)' : 'none' }}>{label}</button>; };
+  var uIcon = function(kids) { return <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">{kids}</svg>; };
+  var checkI = uIcon(<g><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9.5"/></g>);
+  var clockI = uIcon(<g><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></g>);
+  var smallBtn = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 30, height: 30, borderRadius: '50%', background: '#fff', border: '1px solid #e3dccd', cursor: 'pointer', padding: 0 };
   return (
     <div style={{ maxWidth: 780 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
@@ -28661,7 +28665,7 @@ function NshUpdatesView({ navigate }) {
         <button onClick={function() { setShowBoardEmails(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Board emails</button>
       </div>
       {showBoardEmails && <BoardEmailsModal onClose={function() { setShowBoardEmails(false); }} />}
-      <form onSubmit={save} style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, padding: 16, marginBottom: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <form onSubmit={save} style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: 20, marginBottom: 22, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1 }}>{editId ? 'Editing' : 'Add'}</span>
           {[['done', 'Got done'], ['upcoming', 'Coming up']].map(function(o) {
@@ -28681,27 +28685,31 @@ function NshUpdatesView({ navigate }) {
           {editId && <button type="button" onClick={function() { setEditId(null); setForm(Object.assign({}, blank, { kind: tab })); }} style={{ background: '#fff', color: gold, border: '0.5px solid ' + gold, borderRadius: 8, padding: '8px 14px', fontSize: 13, cursor: 'pointer' }}>Cancel</button>}
         </div>
       </form>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>{tabBtn('done', 'Got done' + (rows ? ' (' + rows.filter(function(u) { return u.kind === 'done'; }).length + ')' : ''))}{tabBtn('upcoming', 'Coming up' + (rows ? ' (' + rows.filter(function(u) { return u.kind === 'upcoming'; }).length + ')' : ''))}</div>
+      <div style={{ display: 'inline-flex', gap: 4, marginBottom: 16, padding: 4, background: '#f1ebdf', borderRadius: 999 }}>{tabBtn('done', 'Got done' + (rows ? ' (' + rows.filter(function(u) { return u.kind === 'done'; }).length + ')' : ''))}{tabBtn('upcoming', 'Coming up' + (rows ? ' (' + rows.filter(function(u) { return u.kind === 'upcoming'; }).length + ')' : ''))}</div>
       {rows === null && <div style={{ color: '#bbb', fontSize: 13 }}>Loading…</div>}
       {rows && shown.length === 0 && <div style={{ color: '#aaa', fontSize: 13, padding: '16px 0' }}>{tab === 'done' ? 'Nothing logged as done yet.' : 'Nothing coming up logged yet.'}</div>}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {shown.map(function(u) {
           var inEmail = u.include_in_email !== false;
+          var isDone = u.kind === 'done';
           return (
-            <div key={u.id} style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderLeft: '3px solid ' + (u.kind === 'done' ? '#65965a' : gold), borderRadius: 10, padding: '11px 16px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a' }}>{u.title}</div>
-                <div style={{ fontSize: 11, color: '#999', flexShrink: 0 }}>{day(u.happened_on)}</div>
-              </div>
-              {u.details && <div style={{ fontSize: 13, color: '#555', marginTop: 3, whiteSpace: 'pre-wrap' }}>{u.details}</div>}
-              <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
-                {u.area && <span style={{ fontSize: 10, fontWeight: 700, background: '#f3ede2', color: '#8a6d1d', borderRadius: 10, padding: '2px 9px' }}>{u.area}</span>}
-                <button onClick={function() { toggleEmail(u); }} title="Click to change" style={{ fontSize: 10, fontWeight: 700, background: inEmail ? '#e8f5e9' : '#f3f4f6', color: inEmail ? '#2e7d32' : '#888', border: 'none', borderRadius: 10, padding: '2px 9px', cursor: 'pointer' }}>{inEmail ? 'In board email' : 'Not in email'}</button>
-                {u.created_by && <span style={{ fontSize: 11, color: '#aaa' }}>added by {u.created_by}</span>}
-                <span style={{ marginLeft: 'auto', display: 'flex', gap: 10 }}>
-                  <button onClick={function() { edit(u); }} style={{ background: 'none', border: 'none', color: gold, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Edit</button>
-                  <button onClick={function() { remove(u); }} style={{ background: 'none', border: 'none', color: '#b3261e', fontSize: 12, cursor: 'pointer' }}>Delete</button>
-                </span>
+            <div key={u.id} style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '16px 20px', boxShadow: '0 1px 4px rgba(60,45,20,0.05)', display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+              <div style={{ width: 38, height: 38, borderRadius: '50%', background: isDone ? '#e8efe2' : '#f5ebd9', color: isDone ? '#5b6e4f' : '#8a6d3b', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{isDone ? checkI : clockI}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
+                  <div style={{ fontSize: 17, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', Georgia, serif", lineHeight: 1.3 }}>{u.title}</div>
+                  <div style={{ fontSize: 12, color: '#8a7e6b', flexShrink: 0, background: '#f6f1e7', borderRadius: 999, padding: '3px 10px', marginTop: 2 }}>{day(u.happened_on)}</div>
+                </div>
+                {u.details && <div style={{ fontSize: 14, color: '#5a5246', marginTop: 4, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{u.details}</div>}
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, flexWrap: 'wrap' }}>
+                  {u.area && <span style={{ fontSize: 11.5, fontWeight: 600, background: '#f1e9db', color: '#7a5f38', borderRadius: 999, padding: '3px 11px' }}>{u.area}</span>}
+                  <button onClick={function() { toggleEmail(u); }} title="Click to change" style={{ fontSize: 11.5, fontWeight: 600, background: inEmail ? '#e8efe2' : '#f3f1ec', color: inEmail ? '#4d6542' : '#8a8478', border: 'none', borderRadius: 999, padding: '3px 11px', cursor: 'pointer' }}>{inEmail ? '✓ In board email' : 'Not in email'}</button>
+                  {u.created_by && <span style={{ fontSize: 12, color: '#a09580' }}>added by {u.created_by}</span>}
+                  <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+                    <button onClick={function() { edit(u); }} title="Edit" aria-label="Edit" style={Object.assign({}, smallBtn, { color: '#8a6d3b' })}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+                    <button onClick={function() { remove(u); }} title="Delete" aria-label="Delete" style={Object.assign({}, smallBtn, { color: '#b3261e' })}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+                  </span>
+                </div>
               </div>
             </div>
           );
