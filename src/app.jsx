@@ -13758,8 +13758,6 @@ function FinancialOverviewView({ navigate }) {
 
   return (
     <div style={{ paddingBottom: 60 }}>
-      <div style={{ fontSize: 19, fontWeight: 700, color: '#2a2a2a', margin: '0 0 4px' }}>Financial Tracking from Staff</div>
-
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 12, flexWrap: 'wrap' }}>
         <div />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
