@@ -407,7 +407,7 @@ export function OrgGuideView() {
       <header style={{ textAlign: 'center', paddingBottom: 30, borderBottom: '1px solid #bdb4a6', marginBottom: 30 }}>
         <h1 style={{ margin: '4px 0 0', fontSize: 46, fontWeight: 700, color: '#2d2a24', fontFamily: SERIF }}>Organizational Guide</h1>
         <div style={{ fontSize: 23, color: '#9a7b3e', margin: '12px 0 14px', fontFamily: SERIF, fontStyle: 'italic' }}>North Star Historic Conservancy</div>
-        <div style={{ fontSize: 19, color: '#5a5246', fontFamily: SERIF }}>Internal Organizational Handbook</div>
+        <div style={{ fontSize: 19, color: '#5a5246', fontFamily: SERIF }}>Internal Handbook</div>
       </header>
       {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
         shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={{ marginBottom: 34 }}>
