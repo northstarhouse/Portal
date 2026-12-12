@@ -345,67 +345,103 @@ function Block({ b, q }) {
   }
 }
 
+// Chapters group the guide's sections for the contents list and the "Chapter 01 — ..." labels (forms are their own last chapter).
+const CHAPTERS = [
+  { n: '01', title: 'Our Organization', ids: ['overview', 'mission', 'pillars'] },
+  { n: '02', title: 'People & Structure', ids: ['structure', 'areas', 'committees', 'together'] },
+  { n: '03', title: 'Governance', ids: ['governance', 'guidelines'] },
+  { n: '04', title: 'Messaging & FAQ', ids: ['messaging', 'pillar-messaging', 'faq'] },
+  { n: '05', title: 'Gifts & What\u2019s Next', ids: ['gift', 'coming'] },
+];
+const SHORT = { mission: 'Mission & Vision', guidelines: 'Volunteer & Staff Guidelines', gift: 'Gift Acceptance Protocol', 'pillar-messaging': 'Pillar Support Messaging' };
+const SANS = "'Lato', 'Nunito', 'Segoe UI', system-ui, sans-serif";
+
+function HouseMark() {
+  return <svg width="104" height="66" viewBox="0 0 104 66" fill="none" stroke={GOLD} strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+    <path d="M2 28 L52 3 L102 28" /><path d="M10 28 L52 8 L94 28" /><path d="M16 30 H88" />
+    <rect x="16" y="30" width="72" height="30" /><path d="M4 62 H100" /><rect x="22" y="36" width="10" height="12" /><rect x="72" y="36" width="10" height="12" />
+    <rect x="44" y="34" width="16" height="26" /><path d="M52 34 V60" /><rect x="47" y="14" width="10" height="9" /><rect x="14" y="8" width="6" height="8" />
+  </svg>;
+}
+
 export function OrgGuideView() {
   const [query, setQuery] = React.useState('');
-  const [wide, setWide] = React.useState(typeof window === 'undefined' ? true : window.innerWidth >= 820);
+  const [active, setActive] = React.useState('overview');
+  const [wide, setWide] = React.useState(typeof window === 'undefined' ? true : window.innerWidth >= 860);
   const scrollRef = React.useRef(null);
-  React.useEffect(() => { const f = () => setWide(window.innerWidth >= 820); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  React.useEffect(() => { const f = () => setWide(window.innerWidth >= 860); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
   const q = query.trim();
+  const byId = React.useMemo(() => Object.fromEntries(GUIDE.map(s => [s.id, s])), []);
   const texts = React.useMemo(() => Object.fromEntries(GUIDE.map(s => [s.id, sectionText(s)])), []);
-  const shown = q ? GUIDE.filter(s => texts[s.id].includes(q.toLowerCase())) : GUIDE;
-  const hits = (s) => q ? (texts[s.id].split(q.toLowerCase()).length - 1) : 0;
+  const formIds = GUIDE.filter(s => s.group === 'form').map(s => s.id);
+  const chapters = React.useMemo(() => CHAPTERS.concat([{ n: '06', title: 'Forms', ids: formIds }]).map(c => ({ ...c, secs: c.ids.map(id => byId[id]).filter(Boolean) })), [byId, formIds.join('|')]);
+  const match = (sec) => !q || texts[sec.id].includes(q.toLowerCase());
+  const hits = (sec) => q ? (texts[sec.id].split(q.toLowerCase()).length - 1) : 0;
+  const shownChapters = chapters.map(c => ({ ...c, secs: c.secs.filter(match) })).filter(c => c.secs.length);
+  const shownCount = shownChapters.reduce((a, c) => a + c.secs.length, 0);
+  const flat = shownChapters.flatMap(c => c.secs);
   function jump(id) {
     const box = scrollRef.current, el = document.getElementById('og-' + id);
-    if (box && el) box.scrollTo({ top: el.offsetTop - 8, behavior: 'smooth' });
+    if (box && el) { box.scrollTo({ top: el.offsetTop - 12, behavior: 'smooth' }); setActive(id); }
   }
-  const guideShown = shown.filter(s => s.group === 'guide'), formShown = shown.filter(s => s.group === 'form');
-  const tocBtn = (s) => <button key={s.id} type="button" onClick={() => jump(s.id)} style={{ display: 'flex', width: '100%', alignItems: 'baseline', gap: 6, textAlign: 'left', background: 'none', border: 'none', borderRadius: 6, padding: '6px 8px', fontSize: 13, color: '#4a453e', cursor: 'pointer', lineHeight: 1.35 }}
-    onMouseEnter={e => { e.currentTarget.style.background = '#f6f1e8'; }} onMouseLeave={e => { e.currentTarget.style.background = 'none'; }}>
-    <span style={{ flex: 1 }}>{s.title}</span>{q && <span style={{ fontSize: 11, color: GOLD, fontWeight: 700 }}>{hits(s)}</span>}
-  </button>;
-  // Timeline layout: a gold pill with the section number, a slim gold line running down through the pills, a dotted gold
-  // line out to the section's title and text.
-  const card = (s, n, list) => <section key={s.id} id={'og-' + s.id} style={{ display: 'flex', gap: 0, fontFamily: SERIF, position: 'relative' }}>
-    <div style={{ width: 92, flexShrink: 0, position: 'relative' }}>
-      {n < list.length - 1 && <div style={{ position: 'absolute', left: 34, top: 40, bottom: -2, borderLeft: '1px solid ' + GOLD, opacity: .55 }} />}
-      <div style={{ position: 'relative', zIndex: 1, width: 68, height: 38, borderRadius: 19, background: GOLD, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, fontWeight: 700, marginTop: 4 }}>{n + 1}</div>
-      <div style={{ position: 'absolute', left: 68, right: 8, top: 23, borderTop: '1px dotted ' + GOLD }} />
-      <div style={{ position: 'absolute', right: 3, top: 20, width: 7, height: 7, borderRadius: '50%', background: GOLD }} />
+  function onScroll() {
+    const box = scrollRef.current; if (!box) return;
+    let cur = flat.length ? flat[0].id : null;
+    for (const sec of flat) { const el = document.getElementById('og-' + sec.id); if (el && el.offsetTop - 40 <= box.scrollTop) cur = sec.id; }
+    if (cur && cur !== active) setActive(cur);
+  }
+  const titleOf = (sec) => SHORT[sec.id] || sec.title;
+  const inputWrap = <div style={{ position: 'relative' }}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8a7e6b" strokeWidth="2" strokeLinecap="round" style={{ position: 'absolute', left: 14, top: 14 }}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+    <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Find in document" style={{ width: '100%', boxSizing: 'border-box', padding: '12px 32px 12px 38px', border: '1px solid #e0d8cc', borderRadius: 12, fontSize: 15, background: '#fff', fontFamily: SANS, color: '#3a332a', outline: 'none' }} />
+    {query && <button type="button" onClick={() => setQuery('')} title="Clear search" style={{ position: 'absolute', right: 6, top: 8, background: 'none', border: 'none', fontSize: 18, color: '#999', cursor: 'pointer', padding: '2px 8px' }}>×</button>}
+  </div>;
+  const toc = <>
+    <div style={{ fontSize: 19, fontWeight: 700, color: '#7d6039', letterSpacing: 0.3, margin: '22px 4px 8px', fontFamily: SANS }}>CONTENTS</div>
+    {shownChapters.length === 0 && <div style={{ fontSize: 13.5, color: '#8a7e6b', padding: '8px 6px' }}>No sections match “{q}”.</div>}
+    {shownChapters.map(c => <div key={c.n} style={{ marginBottom: 6 }}>
+      <div style={{ fontSize: 16, fontWeight: 700, color: '#8a6d3b', padding: '9px 6px 5px', fontFamily: SANS }}>{c.n} {c.title}</div>
+      {c.secs.map(sec => {
+        const on = active === sec.id;
+        return <button key={sec.id} type="button" onClick={() => jump(sec.id)} style={{ display: 'flex', width: '100%', alignItems: 'baseline', textAlign: 'left', background: on ? '#efe3d0' : 'none', border: 'none', borderRadius: 10, padding: '9px 12px', margin: '1px 0', fontSize: 15.5, fontWeight: on ? 700 : 400, color: on ? '#7d6039' : '#4a443b', cursor: 'pointer', fontFamily: SANS }}
+          onMouseEnter={e => { if (!on) e.currentTarget.style.background = '#f3ece0'; }} onMouseLeave={e => { if (!on) e.currentTarget.style.background = 'none'; }}>
+          <span style={{ flex: 1 }}>{titleOf(sec)}</span>{q && <span style={{ fontSize: 11.5, color: '#8a6d3b', fontWeight: 700 }}>{hits(sec)}</span>}
+        </button>;
+      })}
+    </div>)}
+  </>;
+  const body = <div ref={scrollRef} onScroll={onScroll} style={{ position: 'relative', flex: 1, minWidth: 0, height: wide ? 'calc(100vh - 140px)' : 'auto', minHeight: 420, overflowY: wide ? 'auto' : 'visible', background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, boxShadow: '0 1px 6px rgba(60,45,20,0.06)' }}>
+    <div style={{ maxWidth: 820, margin: '0 auto', padding: wide ? '44px 40px 70px' : '28px 18px 50px', fontFamily: SANS }}>
+      <header style={{ textAlign: 'center', paddingBottom: 30, borderBottom: '1px solid #bdb4a6', marginBottom: 30 }}>
+        <div style={{ display: 'flex', justifyContent: 'center' }}><HouseMark /></div>
+        <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: 6, color: '#9a7b3e', margin: '16px 0 14px' }}>NORTHSTARHOUSE</div>
+        <h1 style={{ margin: 0, fontSize: 36, fontWeight: 700, color: '#2d2a24', fontFamily: SANS }}>Organization Guide</h1>
+        <div style={{ fontSize: 20, color: '#9a7b3e', margin: '12px 0 10px' }}>North Star Historic Conservancy</div>
+        <div style={{ width: 70, height: 3, background: '#bf9f5a', margin: '0 auto 14px', borderRadius: 2 }} />
+        <div style={{ fontSize: 18.5, color: '#5a5246' }}>Internal Organizational Handbook</div>
+      </header>
+      {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
+        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={{ marginBottom: 34 }}>
+          {k === 0 && <div style={{ fontSize: 18, fontWeight: 700, letterSpacing: 0.4, color: '#a8884f', textTransform: 'uppercase', margin: '8px 0 14px' }}>Chapter {c.n} — {c.title}</div>}
+          <h2 style={{ margin: '0 0 14px', fontFamily: SANS, fontSize: 30, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
+          {sec.blocks.map((b, i) => <Block key={i} b={b} q={q} />)}
+        </section>))}
     </div>
-    <div style={{ flex: 1, minWidth: 0, padding: '0 0 30px 6px' }}>
-      <h2 style={{ margin: '4px 0 10px', fontFamily: SERIF, fontSize: 24, fontWeight: 700, color: GOLD }}><Hl text={s.title} q={q} /></h2>
-      {s.blocks.map((b, i) => <Block key={i} b={b} q={q} />)}
-    </div>
-  </section>;
-  const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '11px 38px 11px 14px', border: '1px solid #ded7cb', borderRadius: 10, fontSize: 14, background: '#fff', fontFamily: 'inherit' };
+  </div>;
   return (
-    <div style={{ maxWidth: 1180 }}>
-      <div style={{ position: 'relative', marginBottom: 6 }}>
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search the guide: committees, contacts, policies, forms…" style={inputStyle} />
-        {query && <button type="button" onClick={() => setQuery('')} title="Clear search" style={{ position: 'absolute', right: 8, top: 7, background: 'none', border: 'none', fontSize: 18, color: '#999', cursor: 'pointer', padding: '2px 8px' }}>×</button>}
-      </div>
-      <div style={{ fontSize: 12, color: '#888', marginBottom: 12 }}>{q ? (shown.length ? shown.length + ' section' + (shown.length === 1 ? '' : 's') + ' match “' + q + '”' : 'No sections match “' + q + '”') : 'North Star House Overview & Organizational Guide. Scroll, or pick a section.'}</div>
-      <div style={{ display: 'flex', gap: 18, alignItems: 'flex-start' }}>
-        {wide && <nav aria-label="Guide sections" style={{ width: 250, flexShrink: 0, position: 'sticky', top: 0, maxHeight: 'calc(100vh - 210px)', overflowY: 'auto', background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, padding: '10px 8px' }}>
-          {guideShown.length > 0 && <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 1, padding: '4px 8px' }}>Guide</div>}
-          {guideShown.map(tocBtn)}
-          {formShown.length > 0 && <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 1, padding: '12px 8px 4px' }}>Forms</div>}
-          {formShown.map(tocBtn)}
-        </nav>}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {!wide && shown.length > 0 && <select value="" onChange={e => { if (e.target.value) jump(e.target.value); }} style={{ ...inputStyle, padding: '9px 12px', marginBottom: 12 }}>
-            <option value="">Jump to a section…</option>{shown.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
-          </select>}
-          <div ref={scrollRef} style={{ position: 'relative', height: 'calc(100vh - 210px)', minHeight: 380, overflowY: 'auto', paddingRight: 4 }}>
-            {shown.length === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14 }}>Nothing in the guide matches. Try a shorter word.</div> : <>
-              {guideShown.map((s, n) => card(s, n, guideShown))}
-              {formShown.length > 0 && <div style={{ fontFamily: SERIF, fontSize: 30, color: GOLD, textAlign: 'center', margin: '26px 0 6px', borderTop: '1px solid #cfc6b8', borderBottom: '1px solid #cfc6b8', padding: '14px 0' }}>Forms</div>}
-              {formShown.length > 0 && <div style={{ fontSize: 12.5, color: '#888', textAlign: 'center', marginBottom: 18 }}>Fill-in copies to print are in Admin → Printable Forms.</div>}
-              {formShown.map((s, n) => card(s, n, formShown))}
-            </>}
-          </div>
-        </div>
-      </div>
+    <div style={{ maxWidth: 1240, background: '#f3f0ea', border: '1px solid #e8e1d4', borderRadius: 16, padding: wide ? 16 : 10 }}>
+      {wide ? <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
+        <nav aria-label="Guide contents" style={{ width: 300, flexShrink: 0, height: 'calc(100vh - 140px)', overflowY: 'auto', background: 'linear-gradient(180deg, #fbf9f5 0%, #f7f3ec 100%)', border: '1px solid #ebe4d6', borderRadius: 14, padding: '16px 14px 24px' }}>
+          {inputWrap}{toc}
+        </nav>
+        {body}
+      </div> : <div>
+        <div style={{ marginBottom: 10 }}>{inputWrap}</div>
+        {flat.length > 0 && <select value="" onChange={e => { if (e.target.value) jump(e.target.value); }} style={{ width: '100%', padding: '10px 12px', border: '1px solid #e0d8cc', borderRadius: 10, fontSize: 14.5, background: '#fff', marginBottom: 10, fontFamily: SANS }}>
+          <option value="">Jump to a section…</option>{shownChapters.map(c => <optgroup key={c.n} label={c.n + ' ' + c.title}>{c.secs.map(sec => <option key={sec.id} value={sec.id}>{titleOf(sec)}</option>)}</optgroup>)}
+        </select>}
+        {body}
+      </div>}
     </div>
   );
 }
