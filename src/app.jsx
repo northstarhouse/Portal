@@ -18353,8 +18353,10 @@ function SuFormResponses({ form, onlyId, panel }) {
                 }
                 return <div style={{ fontSize: 12, fontWeight: 600, color: '#a15c00', background: '#fdf3e3', border: '1px solid #f0d9a8', borderRadius: 7, padding: '6px 10px', marginBottom: 10 }}>📅 {dispDate} — ⚠ Already on the calendar: {conflicts.map(function(c) { return c.SUMMARY || 'Untitled'; }).join(', ')}</div>;
               })()}
-              {form.id === WHM_FORM_ID && r.answers && r.answers.whm_date1 && <WhmAddToCalendar r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onAdded={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />}
-              {form.id === WHM_FORM_ID && r.answers && r.answers.whm_date1 && <WhmPushToOverview r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onPushed={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />}
+              {form.id === WHM_FORM_ID && r.answers && r.answers.whm_date1 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 8px', alignItems: 'flex-start' }}>
+              <WhmAddToCalendar r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onAdded={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />
+              <WhmPushToOverview r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onPushed={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />
+              </div>}
               {(form.id === VOLUNTEER_INTEREST_FORM_ID || form.id === WHM_VOLUNTEER_FORM_ID) && (function() {
                 var areaEntries = volunteerAreaEntries(r);
                 if (!areaEntries.length) return null;
