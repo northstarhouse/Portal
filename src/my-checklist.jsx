@@ -11,6 +11,7 @@ const BORDER = '#e0d8cc', BORDER_LIGHT = '#ede8df', TEXT = '#2a2a2a', MUTED = '#
 const FONT = "'Calibri', 'Segoe UI', sans-serif";
 const OWNER = 'media@thenorthstarhouse.org';
 const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email' };
+const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'] };
 const STATUS_COLOR = { Complete: '#5a7a4a', 'On Track': GOLD, Behind: '#c0392b', 'At Risk': '#c0392b' };
 
 export function isChecklistOwner() {
@@ -100,8 +101,10 @@ export function MyChecklistCard({ full }) {
   }
   function refresh() { setBusy(true); run('refresh').then(() => setBusy(false)); }
 
-  const tag = (label, color) => <span style={{ fontSize: 10.5, fontWeight: 500, letterSpacing: 0.3, textTransform: 'uppercase', color: color || GOLD, border: '0.5px solid ' + BORDER, background: '#fff', borderRadius: 8, padding: '1px 8px', marginRight: 6, whiteSpace: 'nowrap' }}>{label}</span>;
-  const field = { border: '0.5px solid ' + BORDER, borderRadius: 8, padding: '9px 12px', fontSize: 13, background: BG, color: TEXT, outline: 'none', fontFamily: FONT, boxSizing: 'border-box' };
+  const tag = (label, color, bg) => <span style={{ fontSize: 11.5, fontWeight: 600, color: color || GOLD, background: bg || '#f1ebdf', borderRadius: 999, padding: '2px 10px', marginRight: 6, whiteSpace: 'nowrap' }}>{label}</span>;
+  const field = { border: '1px solid #e3dccd', borderRadius: 12, padding: '12px 16px', fontSize: 15, background: '#fff', color: TEXT, outline: 'none', fontFamily: FONT, boxSizing: 'border-box' };
+  const circle = (on, onClick) => <button type="button" onClick={onClick} aria-label={on ? 'Mark not done' : 'Mark done'} style={{ width: 24, height: 24, borderRadius: '50%', border: '2px solid ' + (on ? '#7d6039' : '#c9b48c'), background: on ? '#7d6039' : '#fff', color: '#fff', cursor: 'pointer', padding: 0, flexShrink: 0, marginTop: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{on && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 12.5 10 17.5 19 7"/></svg>}</button>;
+  const xBtn = (it) => <button onClick={() => remove(it)} title={it.source ? 'Dismiss' : 'Delete'} aria-label={it.source ? 'Dismiss' : 'Delete'} style={{ background: 'none', border: 'none', color: '#c9bfae', cursor: 'pointer', fontSize: 20, lineHeight: 1, padding: '0 4px' }}>×</button>;
 
   function Goals({ d }) {
     return (
@@ -124,80 +127,91 @@ export function MyChecklistCard({ full }) {
   function Row({ it }) {
     const d = it.details || {};
     const overdue = it.due_date && it.due_date < today;
+    const dueToday = it.due_date === today;
     const expandable = it.source === 'quarterly';
     const tf = timeframe(it);
+    const k = KIND[it.source] || ['#f1ebdf', GOLD];
     return (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', borderTop: '0.5px solid ' + BORDER_LIGHT }}>
-        <input type="checkbox" checked={false} onChange={() => toggle(it)} style={{ marginTop: 3, accentColor: GOLD, cursor: 'pointer' }} />
-        <div style={{ flex: 1, minWidth: 0, fontSize: 14, color: TEXT, lineHeight: 1.4, wordBreak: 'break-word' }}>
-          <div onClick={expandable ? () => setOpenId(openId === it.id ? null : it.id) : undefined} style={{ cursor: expandable ? 'pointer' : 'default' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '14px 14px', borderTop: '1px solid #f0ebe2', borderLeft: '4px solid ' + (overdue ? '#c0392b' : it.source ? k[1] : '#e3dccd'), background: '#fff' }}>
+        {circle(false, () => toggle(it))}
+        <div style={{ flex: 1, minWidth: 0, color: TEXT, wordBreak: 'break-word' }}>
+          <div onClick={expandable ? () => setOpenId(openId === it.id ? null : it.id) : undefined} style={{ cursor: expandable ? 'pointer' : 'default', fontSize: 16, fontWeight: 600, lineHeight: 1.35, color: '#1f1b16' }}>
             {it.text}
-            {expandable && <span style={{ color: GOLD, fontSize: 12, marginLeft: 6 }}>{openId === it.id ? 'Hide goals' : 'See goals'}</span>}
+            {expandable && <span style={{ color: GOLD, fontSize: 12.5, fontWeight: 500, marginLeft: 8 }}>{openId === it.id ? 'Hide goals' : 'See goals'}</span>}
           </div>
-          {it.source === 'event' && d.event_title && <div style={{ fontSize: 12, color: MUTED, marginTop: 2 }}>{d.event_title} · {fmtShort(d.event_date)}</div>}
-          <div style={{ fontSize: 11.5, marginTop: 3, display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 4 }}>
-            {it.source && tag(SOURCES[it.source] || it.source)}
-            {it.catch_up && tag('Catch up', '#a06a2c')}
-            {expandable && d.stale && tag('Goals ' + (d.goals_quarter || 'missing'), '#c0392b')}
+          {it.source === 'event' && d.event_title && <div style={{ fontSize: 13.5, color: '#6b6152', marginTop: 3 }}>{d.event_title} · {fmtShort(d.event_date)}</div>}
+          <div style={{ fontSize: 12.5, marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 6 }}>
+            {it.source && tag(SOURCES[it.source] || it.source, k[1], k[0])}
+            {it.catch_up && tag('Catch up', '#a06a2c', '#f9ecd8')}
+            {expandable && d.stale && tag('Goals ' + (d.goals_quarter || 'missing'), '#c0392b', '#fbe9e6')}
             {tf && <span style={{ color: GOLD, fontWeight: 600, marginRight: 8 }}>{tf}</span>}
-            {it.due_date && <span style={{ color: overdue ? '#c0392b' : MUTED, fontWeight: overdue ? 600 : 400 }}>{overdue ? 'Overdue · ' : 'Due '}{fmt(it.due_date)}</span>}
+            {it.due_date && (overdue
+              ? <span style={{ color: '#b3261e', background: '#fbe9e6', borderRadius: 999, padding: '2px 10px', fontWeight: 700 }}>{'Overdue · ' + fmt(it.due_date)}</span>
+              : <span style={{ color: dueToday ? '#8a6d3b' : '#7a7060', background: dueToday ? '#f5ebd9' : '#f3f0e9', borderRadius: 999, padding: '2px 10px', fontWeight: dueToday ? 700 : 500 }}>{dueToday ? 'Due today' : 'Due ' + fmt(it.due_date)}</span>)}
           </div>
-          {it.source === 'email' && <div style={{ fontSize: 12, marginTop: 3, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: GOLD, fontWeight: 600 }}>Reply in Portal</a>
-            {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: GOLD }}>Open in Gmail</a>}
+          {it.source === 'email' && <div style={{ fontSize: 13.5, marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: '#fff', background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '5px 14px' }}>Reply in Portal</a>
+            {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Open in Gmail</a>}
           </div>}
           {expandable && openId === it.id && <Goals d={d} />}
         </div>
-        <button onClick={() => remove(it)} title={it.source ? 'Dismiss' : 'Delete'} style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
+        {xBtn(it)}
       </div>
     );
   }
 
   function DoneRow({ it }) {
     return (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '6px 0', borderTop: '0.5px solid ' + BORDER_LIGHT }}>
-        <input type="checkbox" checked onChange={() => toggle(it)} style={{ marginTop: 3, accentColor: GOLD, cursor: 'pointer' }} />
-        <div style={{ flex: 1, fontSize: 13, color: MUTED, wordBreak: 'break-word' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '10px 14px', borderTop: '1px solid #f0ebe2' }}>
+        {circle(true, () => toggle(it))}
+        <div style={{ flex: 1, fontSize: 14.5, color: MUTED, wordBreak: 'break-word' }}>
           <span style={{ textDecoration: 'line-through' }}>{it.text}</span>
-          <div style={{ fontSize: 11.5, marginTop: 2 }}>Finished {fmt(it.done_at)}{it.due_date ? ' · was due ' + fmt(it.due_date) : ''}</div>
+          <div style={{ fontSize: 12.5, marginTop: 2 }}>Finished {fmt(it.done_at)}{it.due_date ? ' · was due ' + fmt(it.due_date) : ''}</div>
         </div>
-        <button onClick={() => remove(it)} title={it.source ? 'Dismiss' : 'Delete'} style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
+        {xBtn(it)}
       </div>
     );
   }
 
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
   const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['email', 'Emails'], ['mine', 'Mine']];
+  const groupStyle = { Overdue: ['#b3261e', '#fbe9e6'], 'Emails to answer': ['#8a6d3b', '#f5ebd9'], 'This week': ['#5b6e4f', '#e8efe2'] };
   return (
-    <div style={{ background: '#fff', border: '0.5px solid ' + BORDER, borderRadius: 10, padding: '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
-      <div style={{ fontSize: 12, fontWeight: 600, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: expanded ? 10 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: 'pointer', userSelect: 'none' }} onClick={() => { if (!full) setExpanded(x => !x); }}>
-        <span>{!full && <span style={{ display: 'inline-block', width: 14, fontSize: 10 }}>{expanded ? '▼' : '▶'}</span>}My Checklist</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 10, textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>
-          {items && <span style={{ color: MUTED }}>{all.filter(i => !i.done).length} to do</span>}
-          {expanded && <button onClick={e => { e.stopPropagation(); refresh(); }} disabled={busy} style={{ background: 'none', border: '0.5px solid ' + BORDER_LIGHT, borderRadius: 6, padding: '3px 8px', fontSize: 11.5, color: GOLD, cursor: 'pointer', fontFamily: FONT }}>{busy ? 'Refreshing…' : 'Refresh'}</button>}
+    <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, boxShadow: '0 1px 4px rgba(60,45,20,0.05)', padding: full ? '22px 24px' : '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
+      <div style={{ marginBottom: expanded ? 14 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: full ? 'default' : 'pointer', userSelect: 'none' }} onClick={() => { if (!full) setExpanded(x => !x); }}>
+        <span style={{ fontSize: full ? 15 : 12, fontWeight: 600, color: GOLD, textTransform: full ? 'none' : 'uppercase', letterSpacing: full ? 0 : 0.8 }}>{!full && <span style={{ display: 'inline-block', width: 14, fontSize: 10 }}>{expanded ? '▼' : '▶'}</span>}{full ? (items ? <span><span style={{ fontSize: 28, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', Georgia, serif" }}>{all.filter(i => !i.done).length}</span> <span style={{ color: '#6b6152', fontSize: 15, marginLeft: 4 }}>to do</span></span> : 'Loading…') : 'My Checklist'}</span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 500 }}>
+          {!full && items && <span style={{ color: MUTED, fontSize: 12 }}>{all.filter(i => !i.done).length} to do</span>}
+          {expanded && <button onClick={e => { e.stopPropagation(); refresh(); }} disabled={busy} style={{ background: '#fff', border: '1px solid #e3dccd', borderRadius: 999, padding: '6px 16px', fontSize: 13, color: '#7a5f38', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{busy ? 'Refreshing…' : 'Refresh'}</button>}
         </span>
       </div>
       {expanded && <>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', marginBottom: 16, padding: 4, background: '#f1ebdf', borderRadius: 999 }}>
         {chips.map(([k, l]) => (
-          <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 11.5, fontWeight: 500, padding: '3px 12px', borderRadius: 8, cursor: 'pointer', fontFamily: FONT, border: '0.5px solid ' + (filter === k ? GOLD : BORDER), background: filter === k ? '#f0ebe2' : '#fff', color: GOLD }}>{l}</button>
+          <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 13, fontWeight: 600, padding: '6px 16px', borderRadius: 999, cursor: 'pointer', fontFamily: FONT, border: 'none', background: filter === k ? 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)' : 'transparent', color: filter === k ? '#fff' : '#7a5f38', boxShadow: filter === k ? '0 1px 4px rgba(125,96,57,0.3)' : 'none' }}>{l}</button>
         ))}
       </div>
-      <form onSubmit={add} style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-        <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={Object.assign({}, field, { flex: '1 1 180px', width: '100%' })} />
+      <form onSubmit={add} style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
+        <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={Object.assign({}, field, { flex: '1 1 220px', width: '100%' })} />
         <input type="date" value={due} onChange={e => setDue(e.target.value)} title="Due date (optional)" style={Object.assign({}, field, { flex: '0 0 auto', width: 'auto' })} />
-        <button type="submit" style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0, fontFamily: FONT }}>Add</button>
+        <button type="submit" style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 12, padding: '0 26px', fontSize: 15, fontWeight: 700, cursor: 'pointer', flexShrink: 0, fontFamily: FONT, boxShadow: '0 2px 6px rgba(125,96,57,0.25)' }}>Add</button>
       </form>
-      {err && <div style={{ color: '#c0392b', fontSize: 12, marginBottom: 8 }}>{err}</div>}
-      {items === null && <div style={{ fontSize: 13, color: MUTED }}>Loading…</div>}
-      {items !== null && open.length === 0 && <div style={{ fontSize: 13, color: MUTED, fontStyle: 'italic' }}>Nothing on your list. Nice.</div>}
-      {visibleGroups.filter(([, list, take]) => take.length).map(([label, list, take]) => (
-        <div key={label} style={{ marginBottom: 6 }}>
-          <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.6, color: label === 'Overdue' || label === 'Emails to answer' ? (label === 'Overdue' ? '#c0392b' : GOLD) : MUTED, margin: '8px 0 2px' }}>{label} · {list.length}</div>
-          {take.map(it => <Row key={it.id} it={it} />)}
+      {err && <div style={{ color: '#c0392b', fontSize: 13, marginBottom: 8 }}>{err}</div>}
+      {items === null && <div style={{ fontSize: 14, color: MUTED }}>Loading…</div>}
+      {items !== null && open.length === 0 && <div style={{ fontSize: 14, color: MUTED, fontStyle: 'italic' }}>Nothing on your list. Nice.</div>}
+      {visibleGroups.filter(([, list, take]) => take.length).map(([label, list, take]) => {
+        const gs = groupStyle[label] || ['#6b6152', '#f3f0e9'];
+        return (
+        <div key={label} style={{ marginBottom: 18, border: '1px solid #ece6da', borderRadius: 14, overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', background: gs[1] }}>
+            <span style={{ fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.8, color: gs[0] }}>{label}</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: gs[0], background: 'rgba(255,255,255,0.7)', borderRadius: 999, padding: '1px 9px' }}>{list.length}</span>
+          </div>
+          {take.map((it, i) => <div key={it.id} style={i === 0 ? { marginTop: -1 } : null}><Row it={it} /></div>)}
         </div>
-      ))}
-      {!full && <div style={{ marginTop: 6, fontSize: 12 }}><a href="#my-checklist" onClick={e => { e.preventDefault(); window.location.hash = 'my-checklist'; }} style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>See the whole checklist in the Portal</a></div>}
+        );
+      })}
+      {!full && <div style={{ marginTop: 6, fontSize: 13 }}><a href="#my-checklist" onClick={e => { e.preventDefault(); window.location.hash = 'my-checklist'; }} style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>See the whole checklist in the Portal</a></div>}
       {!full && totalNow > LIMIT && <div style={{ marginTop: 6, fontSize: 12, color: MUTED }}>{totalNow - LIMIT} more due now · <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer" style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>Open the full list in the Volunteer Hub</a></div>}
       {full && done.length > 0 && <div style={{ marginTop: 14 }}>
         <button onClick={() => setShowDone(x => !x)} style={linkBtn}>{showDone ? 'Hide' : 'Show'} finished ({done.length})</button>
