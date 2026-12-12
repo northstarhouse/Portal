@@ -17414,6 +17414,30 @@ function SuFormResponses({ form, onlyId, panel }) {
     var quoted = String(a.mc_message || '').trim() ? '\n\n---\nOn ' + when + ', ' + (String(a.mc_first || '').trim() || 'you') + ' wrote:\n' + String(a.mc_message).trim().split('\n').map(function(l) { return '> ' + l; }).join('\n') : '';
     setInfoReply({ id: r.id, to: String(a.mc_email || '').trim(), subject: 'Re: your message to North Star House', text: 'Hi' + (first ? ' ' + first : '') + ',\n\nThank you for reaching out to North Star House.\n\n\n\nWarmly,\nThe North Star House Team' + quoted, busy: false, err: '' });
   }
+  // Women's History Month partner form: the "your date is available, send us the event details" email, filled in from their submission.
+  function startWhmDetailsRequest(r) {
+    if (infoReply && infoReply.id === r.id) { setInfoReply(null); return; }
+    var a = r.answers || {};
+    var first = String(a.whm_contact || a.whm_org || '').trim().split(/\s+/)[0] || 'there';
+    var d = a.whm_date1 ? new Date(String(a.whm_date1).slice(0, 10) + 'T12:00:00') : null;
+    var dateTxt = d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '[Date]';
+    var timeTxt = String(a.whm_start || '').trim() || '[Start Time – End Time]';
+    var text = 'Hi ' + first + ',\n\n' +
+      "Thank you for submitting an event proposal for our Women’s History Month celebration at North Star House! We're happy to let you know that your requested date is available, and we'd love to move forward with adding your event to our March programming calendar.\n\n" +
+      'Proposed Event Date: ' + dateTxt + '\n' +
+      'Event Time: ' + timeTxt + '\n\n' +
+      "As we prepare to announce our Women’s History Month programming, we'd appreciate your help gathering a few details for your event listing, promotional flyer, and marketing materials.\n\n" +
+      'Event Name: The official title you would like us to use across all promotional materials.\n\n' +
+      'Event Description: A public-facing description of your event, including what attendees can expect.\n\n' +
+      'Presenter or Organization Bio: A brief introduction to the individual, group, or organization hosting the event.\n\n' +
+      'Event Photograph: A high-resolution photograph that represents your event, presenter, or organization. Please provide an original image without text or graphic overlays that we have permission to use for promotional purposes.\n\n' +
+      'Organization Logo: If applicable, please provide a high-resolution or transparent version of your logo.\n\n' +
+      "If you've already provided some of this information in your original submission, there's no need to resend it unless you would like to make changes.\n\n" +
+      'Once we receive these details, we can finalize your calendar listing and begin preparing your promotional materials.\n\n' +
+      "We're excited to have you be part of our Women’s History Month programming and look forward to bringing our community together to celebrate, recognize, and support women across Nevada County.\n\n" +
+      'Warmly,\n\nNorth Star House\nEvents Committee';
+    setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Your Women's History Month event at North Star House", text: text, busy: false, err: '' });
+  }
   function sendInfoReply(r) {
     var v = infoReply;
     if (!v || v.busy) return;
@@ -18085,6 +18109,12 @@ function SuFormResponses({ form, onlyId, panel }) {
                     <button onClick={function() { startInfoReply(r); }} disabled={infoReplied[r.id]} title="Reply to this person from info@"
                       style={{ background: infoReplied[r.id] ? '#eef7ee' : '#fff', color: infoReplied[r.id] ? '#2e7d32' : gold, border: '1px solid ' + (infoReplied[r.id] ? '#bfe0bf' : gold), borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: infoReplied[r.id] ? 'default' : 'pointer' }}>
                       {infoReplied[r.id] ? '✓ Reply sent' : (infoReply && infoReply.id === r.id) ? 'Close reply' : 'Reply from info@'}
+                    </button>
+                  )}
+                  {form.id === WHM_FORM_ID && (
+                    <button onClick={function() { startWhmDetailsRequest(r); }} disabled={infoReplied[r.id]} title="Tell them their date is available and ask for the event name, description, bio, photo and logo"
+                      style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: infoReplied[r.id] ? 'default' : 'pointer', opacity: infoReplied[r.id] ? 0.5 : 1 }}>
+                      Request event details
                     </button>
                   )}
                   {form.id === WEDDING_INQUIRY_FORM_ID && inquiryFollowUpAllowed(r, pendingTourEmails) && (
