@@ -18177,7 +18177,7 @@ function SuFormResponses({ form }) {
                   </div>
                 );
               })}
-              <div style={{ marginTop: 10 }}>
+              {!/newsletter/i.test(form.title || '') && <div style={{ marginTop: 10 }}>
                 <textarea rows={2} value={notesDraft[r.id] || ''} placeholder="Internal notes…" disabled={savingNotesId === r.id}
                   onChange={function(e) { var v = e.target.value; setNotesDraft(function(prev) { var n = Object.assign({}, prev); n[r.id] = v; return n; }); }}
                   style={{ width: '100%', padding: '7px 9px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 12, boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', outline: 'none', background: '#fbfaf7', resize: 'vertical' }} />
@@ -18187,7 +18187,7 @@ function SuFormResponses({ form }) {
                     {savingNotesId === r.id ? 'Saving…' : 'Save Notes'}
                   </button>
                 </div>
-              </div>
+              </div>}
             </div>
           );
         })}
