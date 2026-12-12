@@ -1711,6 +1711,35 @@ function EventsView({ navigate, initialTab }) {
   var [venueByDate, setVenueByDate] = useState({});
   // The waitlist for sold-out events (website "Join the waitlist"), shown under each event's Guest List.
   var [waitlist, setWaitlist] = useState([]);
+  // Email composer for an event's waitlist (blind-copied, edited before sending, nothing goes out until Send).
+  var [wlMail, setWlMail] = useState(null);
+  function openWaitlistMail(eventName, people) {
+    var emails = Array.from(new Set(people.map(function(w) { return String(w.email || '').trim().toLowerCase(); }).filter(function(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })));
+    setWlMail({ event: eventName, emails: emails, subject: eventName + ' at North Star House | Waitlist Update', text: 'Hello,\n\nThank you for joining the waitlist for ' + eventName + ' at North Star House.\n\n[Write your update here]\n\nWarmly,\n\nNorth Star House', busy: false, err: '', done: 0 });
+  }
+  function sendWaitlistMail() {
+    var v = wlMail;
+    if (!v || v.busy) return;
+    if (/\[[^\]]*\]/.test(v.text) || /\[[^\]]*\]/.test(v.subject)) { setWlMail(Object.assign({}, v, { err: 'Replace the [bracketed] text with your message first.' })); return; }
+    if (!v.subject.trim() || !v.text.trim()) { setWlMail(Object.assign({}, v, { err: 'Add a subject and a message.' })); return; }
+    if (!window.confirm('Send this to ' + v.emails.length + (v.emails.length === 1 ? ' person' : ' people') + ' on the ' + v.event + ' waitlist?')) return;
+    setWlMail(Object.assign({}, v, { busy: true, err: '' }));
+    var batches = []; for (var i = 0; i < v.emails.length; i += 40) batches.push(v.emails.slice(i, i + 40));
+    var sent = 0;
+    batches.reduce(function(chain, batch) {
+      return chain.then(function() {
+        return fetch(SUPABASE_URL + '/functions/v1/send-email', {
+          method: 'POST',
+          headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to: ['info@northstarhouse.org'], bcc: batch, subject: v.subject, body: v.text, sender: 'North Star House', replyTo: 'info@northstarhouse.org' })
+        }).then(function(res) { if (!res.ok) throw new Error('send failed'); sent += batch.length; });
+      });
+    }, Promise.resolve()).then(function() {
+      setWlMail(function(cur) { return Object.assign({}, cur, { busy: false, done: sent, err: '' }); });
+    }).catch(function() {
+      setWlMail(function(cur) { return Object.assign({}, cur, { busy: false, err: 'Sent to ' + sent + ' of ' + v.emails.length + '. Something failed, so check before trying again.' }); });
+    });
+  }
   useEffect(function() {
     fetch(SUPABASE_URL + '/rest/v1/event_waitlist?status=eq.waiting&select=id,created_at,event_title,event_slug,name,email,phone,guests&order=created_at.asc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
       .then(function(r) { return r.ok ? r.json() : []; })
@@ -2950,7 +2979,28 @@ function EventsView({ navigate, initialTab }) {
                       if (!waiting.length) return null;
                       return (
                         <div style={{ marginTop: 14 }}>
-                          <div style={{ fontSize: 12, fontWeight: 600, color: '#b36b00', marginBottom: 4 }}>Waitlist <span style={{ fontWeight: 400, color: '#999' }}>· {waitingSpots} wanted · {waiting.length} {waiting.length === 1 ? 'person' : 'people'}</span></div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 4 }}>
+                            <div style={{ fontSize: 12, fontWeight: 600, color: '#b36b00' }}>Waitlist <span style={{ fontWeight: 400, color: '#999' }}>· {waitingSpots} wanted · {waiting.length} {waiting.length === 1 ? 'person' : 'people'}</span></div>
+                            <button onClick={function() { wlMail && wlMail.event === c.name ? setWlMail(null) : openWaitlistMail(c.name, waiting); }} style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, border: '1px solid #bf9f5a', background: '#fff', color: '#7a5f2a', cursor: 'pointer', fontFamily: 'inherit' }}>{wlMail && wlMail.event === c.name ? 'Close' : 'Email waitlist'}</button>
+                          </div>
+                          {wlMail && wlMail.event === c.name && (
+                            <div style={{ border: '1px solid #e8e1d4', borderRadius: 12, padding: 14, margin: '6px 0 12px', background: '#fff' }}>
+                              {wlMail.done > 0 ? (
+                                <div style={{ fontSize: 13, color: '#2e6b3a' }}>Sent to {wlMail.done} {wlMail.done === 1 ? 'person' : 'people'}. Everyone was blind-copied, and the office got a copy.</div>
+                              ) : (
+                                <div>
+                                  <div style={{ fontSize: 12, color: '#777', marginBottom: 8 }}>To: {wlMail.emails.length} {wlMail.emails.length === 1 ? 'person' : 'people'} on the waitlist (blind-copied, so no one sees anyone else)</div>
+                                  <input value={wlMail.subject} onChange={function(e) { var val = e.target.value; setWlMail(function(cur) { return Object.assign({}, cur, { subject: val }); }); }} style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', marginBottom: 8 }} />
+                                  <textarea value={wlMail.text} onChange={function(e) { var val = e.target.value; setWlMail(function(cur) { return Object.assign({}, cur, { text: val }); }); }} rows={11} style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', lineHeight: 1.5, resize: 'vertical' }} />
+                                  {wlMail.err && <div style={{ fontSize: 12, color: '#b3261e', marginTop: 6 }}>{wlMail.err}</div>}
+                                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 10 }}>
+                                    <button onClick={function() { setWlMail(null); }} style={{ fontSize: 13, padding: '6px 14px', borderRadius: 8, border: '1px solid #e0d8cc', background: '#fff', color: '#555', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+                                    <button onClick={sendWaitlistMail} disabled={wlMail.busy || !wlMail.emails.length} style={{ fontSize: 13, padding: '6px 16px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg,#bf9f5a,#886c44)', color: '#fff', cursor: wlMail.busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: wlMail.busy ? 0.6 : 1 }}>{wlMail.busy ? 'Sending…' : 'Send to ' + wlMail.emails.length}</button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
                           {waiting.map(function(w) {
                             return (
                               <div key={w.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 0', borderBottom: '0.5px solid #f5f1eb' }}>
