@@ -356,6 +356,113 @@ const CHAPTERS = [
 const SHORT = { mission: 'Mission & Vision', guidelines: 'Volunteer & Staff Guidelines', gift: 'Gift Acceptance Protocol', 'pillar-messaging': 'Pillar Support Messaging' };
 const SANS = "'Lato', 'Nunito', 'Segoe UI', system-ui, sans-serif";
 
+// Operational Areas and Committees read as one card per area/committee: icon tile + name (and meeting time as a chip),
+// then the description, the lead, responsibilities and any roles.
+const CARD_SECTIONS = new Set(['areas', 'committees']);
+const ICON_PATHS = {
+  hammer: ['m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9', 'm18 15 4-4', 'm21.5 11.5-1.914-1.914A2 2 0 0 1 19 8.172V7l-2.26-2.26a6 6 0 0 0-4.202-1.756L9 2.96l.92.82A6.18 6.18 0 0 1 12 8.4V10l2 2h1.172a2 2 0 0 1 1.414.586L18.5 14.5'],
+  leaf: ['M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z', 'M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12'],
+  sofa: ['M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3', 'M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0Z', 'M4 18v2', 'M20 18v2'],
+  megaphone: ['m3 11 18-5v12L3 14v-3z', 'M11.6 16.8a3 3 0 1 1-5.8-1.6'],
+  key: ['m21 2-9.6 9.6', 'm15.5 7.5 3 3L22 7l-3-3', 'M13 15.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0Z'],
+  calendar: ['M8 2v4', 'M16 2v4', 'M3 10h18', 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'],
+  compass: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z', 'm16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z'],
+  briefcase: ['M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16', 'M4 6h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z'],
+  heart: ['M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'],
+  users: ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75'],
+  book: ['M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20'],
+  star: ['m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
+  clock: ['M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z', 'M12 6v6l4 2'],
+};
+function iconKind(title) {
+  const t = String(title).toLowerCase();
+  if (/restor|construct/.test(t)) return 'hammer';
+  if (/garden|ground/.test(t)) return 'leaf';
+  if (/interior/.test(t)) return 'sofa';
+  if (/market|communic/.test(t)) return 'megaphone';
+  if (/venue/.test(t)) return 'key';
+  if (/event/.test(t)) return 'calendar';
+  if (/planning/.test(t)) return 'compass';
+  if (/executive/.test(t)) return 'briefcase';
+  if (/develop|fundrais/.test(t)) return 'heart';
+  if (/docent/.test(t)) return 'users';
+  if (/histor/.test(t)) return 'book';
+  return 'star';
+}
+function Icon({ kind, size = 24, color = GOLD }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{(ICON_PATHS[kind] || ICON_PATHS.star).map((d, i) => <path key={i} d={d} />)}</svg>;
+}
+const FIELD_LABEL = { fontSize: 11.5, fontWeight: 700, letterSpacing: 1.4, color: '#a8884f', textTransform: 'uppercase', fontFamily: SANS };
+
+function AreaCards({ blocks, q }) {
+  const pre = [], groups = [], after = [];
+  let cur = null;
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.t === 'h') { cur = { title: b.text, desc: null, fields: [], roles: [], rest: [] }; groups.push(cur); continue; }
+    if (!cur) { pre.push(b); continue; }
+    if (b.t === 'role') { cur.roles.push(b); continue; }
+    if (b.t === 'p') {
+      const m = b.text.match(/^\*\*(.+?):\*\*\s*([\s\S]*)$/);
+      if (m) {
+        if (/^committee reporting/i.test(m[1])) { after.push(b); continue; }
+        const tbd = !m[2].trim() && blocks[i + 1] && blocks[i + 1].t === 'tbd';
+        if (tbd) i++;
+        cur.fields.push({ label: m[1], value: m[2].trim(), tbd });
+      } else if (!cur.desc) cur.desc = b.text; else cur.rest.push(b);
+      continue;
+    }
+    cur.rest.push(b);
+  }
+  const initials = (n) => n.split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  return <div>
+    {pre.map((b, i) => <Block key={'p' + i} b={b} q={q} />)}
+    {groups.map((g, gi) => {
+      const sm = g.title.match(/^(.*?)\s*\(([^)]*)\)\s*$/);
+      const name = sm ? sm[1] : g.title, when = sm ? sm[2] : '';
+      return <div key={gi} style={{ border: '1px solid #e6dbc2', borderRadius: 16, background: '#fff', boxShadow: '0 2px 10px rgba(60,45,20,0.06)', margin: '0 0 24px', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '18px 24px', background: 'linear-gradient(180deg, #fbf6ea 0%, #f5ecd9 100%)', borderBottom: '1px solid #eadfc6' }}>
+          <div style={{ width: 52, height: 52, borderRadius: 14, background: '#fff', border: '1px solid #e3d3ae', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={iconKind(g.title)} size={26} /></div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 26, fontWeight: 700, color: '#6f5630', lineHeight: 1.2 }}><Hl text={name} q={q} /></h3>
+            {when && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 7, background: '#fff', border: '1px solid #e3d3ae', borderRadius: 999, padding: '3px 12px 3px 9px', fontSize: 13.5, color: '#7d6039', fontFamily: SANS }}><Icon kind="clock" size={14} />{when}</span>}
+          </div>
+        </div>
+        <div style={{ padding: '20px 24px 6px' }}>
+          {g.desc && <p style={{ ...para, fontSize: 17, color: '#4a443b', marginBottom: 18 }}><Rich text={g.desc} q={q} /></p>}
+          {g.fields.map((f, fi) => {
+            if (/^lead$/i.test(f.label)) {
+              const parts = f.value.split(/\s+[-–]\s+/), who = parts[0], role = parts.slice(1).join(' - ');
+              return <div key={fi} style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '0 0 18px', paddingBottom: 18, borderBottom: '1px solid rgba(191,159,90,0.3)' }}>
+                <span style={{ ...FIELD_LABEL, width: 118 }}>Lead</span>
+                {f.tbd || !who ? <span style={tbdStyle}>To be completed</span> : <>
+                  <span style={{ width: 36, height: 36, borderRadius: '50%', background: 'linear-gradient(180deg, #f5ebd9 0%, #ead9b8 100%)', color: '#7a5f38', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 13.5, fontWeight: 700, fontFamily: SERIF }}>{initials(who)}</span>
+                  <span style={{ fontSize: 17, color: '#2d2a24' }}><Hl text={who} q={q} />{role && <span style={{ color: '#8a7e6b' }}> · <Hl text={role} q={q} /></span>}</span>
+                </>}
+              </div>;
+            }
+            return <div key={fi} style={{ margin: '0 0 18px', padding: '14px 18px', background: '#fbf8f2', borderLeft: '3px solid #d9bf86', borderRadius: '0 10px 10px 0' }}>
+              <div style={{ ...FIELD_LABEL, marginBottom: 6 }}>{f.label}</div>
+              {f.tbd || !f.value ? <span style={tbdStyle}>To be completed</span> : <div style={{ fontSize: 16.5, lineHeight: 1.65, color: '#33302b' }}><Rich text={f.value} q={q} /></div>}
+            </div>;
+          })}
+          {g.roles.length > 0 && <>
+            <div style={{ ...FIELD_LABEL, margin: '4px 0 10px' }}>Roles</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 12, marginBottom: 20 }}>
+              {g.roles.map((r, ri) => <div key={ri} style={{ border: '1px solid #ece3d0', borderRadius: 12, padding: '12px 14px', background: '#fffdf9' }}>
+                <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 17, color: '#6f5630', marginBottom: 6 }}><Hl text={r.name} q={q} /></div>
+                {r.fields.map((f, k) => <div key={k} style={{ fontSize: 14.5, color: '#6b6355', margin: '2px 0' }}><span style={{ fontWeight: 600, color: GOLD }}>{f}:</span> <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 12.5 }}>to be completed</span></div>)}
+              </div>)}
+            </div>
+          </>}
+          {g.rest.map((b, i) => <Block key={i} b={b} q={q} />)}
+        </div>
+      </div>;
+    })}
+    {after.map((b, i) => <Block key={'a' + i} b={b} q={q} />)}
+  </div>;
+}
+
 export function OrgGuideView() {
   const [query, setQuery] = React.useState('');
   const [active, setActive] = React.useState('overview');
@@ -413,7 +520,7 @@ export function OrgGuideView() {
         shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={flat[0] && flat[0].id === sec.id ? { marginBottom: 40 } : { marginBottom: 40, paddingTop: 36, borderTop: '2px solid #bf9f5a' }}>
           {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '8px 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
           <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
-          {sec.blocks.map((b, i) => { const lab = (x) => x && x.t === 'p' && /^\*\*[^*]+\*\*/.test(x.text); return <Block key={i} b={b} q={q} sep={lab(b) && lab(sec.blocks[i + 1])} />; })}
+          {CARD_SECTIONS.has(sec.id) ? <AreaCards blocks={sec.blocks} q={q} /> : sec.blocks.map((b, i) => { const lab = (x) => x && x.t === 'p' && /^\*\*[^*]+\*\*/.test(x.text); return <Block key={i} b={b} q={q} sep={lab(b) && lab(sec.blocks[i + 1])} />; })}
         </section>))}
     </div>
   </div>;
