@@ -19762,7 +19762,13 @@ function AdminView({ navigate }) {
   var globeIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>;
   var calIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>;
   var peopleIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
-  var sectionIcons = { 'Events & Rentals': calIcon, 'Volunteers & Visitors': peopleIcon, 'House Operations': houseIcon, 'Communications': megaIcon, 'Website Management': globeIcon, 'Finance': walletIcon, 'Brick Program': brickIcon, 'Planning & Reference': targetIcon, 'Manager View': targetIcon };
+  var clipIcon = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h.01M9 16h.01M12.5 12H16M12.5 16H16"/></svg>;
+  var giftIcon2 = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><path d="M12 8v12"/><path d="M12 8c-1.5-3-5-3.5-5-1.5S10 8 12 8zM12 8c1.5-3 5-3.5 5-1.5S14 8 12 8z"/></svg>;
+  var sectionTones = {
+    'Events & Rentals': ['#f5ebdc', '#a8803f'], 'Volunteers & Visitors': ['#e9eee6', '#5f7f6a'], 'Manager View': ['#e8ecf3', '#5f7392'], 'Gift Inquiries': ['#f4e7ea', '#9a5a6a'],
+    'House Operations': ['#f1ece4', '#8a7350'], 'Communications': ['#eee8f2', '#7b6592'], 'Website Management': ['#e6eef0', '#4f7783'], 'Finance': ['#e9efe3', '#6a7f4f'], 'Brick Program': ['#f3e8e1', '#a0623f'], 'Planning & Reference': ['#f2ede0', '#8d7a3f']
+  };
+  var sectionIcons = { 'Gift Inquiries': giftIcon2, 'Manager View': clipIcon, 'Events & Rentals': calIcon, 'Volunteers & Visitors': peopleIcon, 'House Operations': houseIcon, 'Communications': megaIcon, 'Website Management': globeIcon, 'Finance': walletIcon, 'Brick Program': brickIcon, 'Planning & Reference': targetIcon, 'Manager View': targetIcon };
   var goTool = function(t) { if (t.newPost) { try { sessionStorage.setItem('nsh_blog_new', '1'); } catch (e) {} } if (t.view) navigate(t.view); else if (t.url) window.open(t.url, '_blank', 'noopener'); };
   var quick = [
     SHOW_VENUE_RENTALS ? { label: 'Venue Rentals', view: 'venue', icon: calIcon } : null,
@@ -19805,27 +19811,29 @@ function AdminView({ navigate }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'stretch' }}>
         {visibleSections.map(function(sec) {
           return (
-            <div key={sec.title} style={{ background: '#fff', border: cardBorder, borderRadius: 14, padding: '18px 22px 8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: 14, borderBottom: '1px solid #e6dcc6', marginBottom: 6 }}>
-                <span style={{ color: '#b5894a', display: 'flex' }}>{big(sectionIcons[sec.title] || docIcon, 20)}</span>
-                <span style={{ fontSize: 17, fontWeight: 700, color: '#1f1b16' }}>{sec.title}</span>
+            <div key={sec.title} style={{ background: '#fff', border: '1px solid #e8e1d4', borderRadius: 18, overflow: 'hidden', boxShadow: '0 1px 3px rgba(60,45,20,0.04)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '20px 24px', background: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[0] }}>
+                <span style={{ color: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[1], display: 'flex' }}>{big(sectionIcons[sec.title] || docIcon, 26)}</span>
+                <span style={{ fontSize: 21, fontWeight: 600, color: '#2d2a26' }}>{sec.title}</span>
               </div>
+              <div style={{ padding: '8px 0 12px' }}>
               {sec.items.map(function(tool) {
                 var live = !!(tool.view || tool.url);
                 return (
                   <div key={tool.label} role="button" tabIndex={live ? 0 : -1} onClick={function() { if (live) goTool(tool); }}
                     onKeyDown={function(e) { if (live && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); goTool(tool); } }}
-                    style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 0', fontSize: 14, color: live ? '#2a2620' : '#aaa', cursor: live ? 'pointer' : 'default' }}
-                    onMouseEnter={function(e) { if (live) e.currentTarget.style.color = '#8a6d3b'; }}
-                    onMouseLeave={function(e) { e.currentTarget.style.color = live ? '#2a2620' : '#aaa'; }}>
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 24px', fontSize: 17, color: live ? '#2a2620' : '#aaa', cursor: live ? 'pointer' : 'default' }}
+                    onMouseEnter={function(e) { if (live) { e.currentTarget.style.color = '#8a6d3b'; e.currentTarget.style.background = '#fbf8f2'; } }}
+                    onMouseLeave={function(e) { e.currentTarget.style.color = live ? '#2a2620' : '#aaa'; e.currentTarget.style.background = 'transparent'; }}>
                     <span>{tool.label}</span>
                     {tool.badge && <span style={{ background: '#c0392b', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 20, padding: '1px 7px' }}>{tool.badge}</span>}
-                    <span style={{ marginLeft: 'auto', color: '#aaa', display: 'flex' }}>
-                      <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+                    <span style={{ marginLeft: 'auto', color: '#9a9488', display: 'flex' }}>
+                      <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                     </span>
                   </div>
                 );
               })}
+              </div>
             </div>
           );
         })}
