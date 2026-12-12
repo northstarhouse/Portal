@@ -229,7 +229,7 @@ export function MyChecklistCard({ full }) {
   const groupStyle = { Overdue: ['#b3261e', '#fbe9e6'], 'Emails to answer': ['#8a6d3b', '#f5ebd9'], 'Forms to review': ['#5b6e4f', '#e8efe2'], 'This week': ['#5b6e4f', '#e8efe2'] };
   return (
     <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, boxShadow: '0 1px 4px rgba(60,45,20,0.05)', padding: full ? '22px 24px' : '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
-      <div style={{ marginBottom: expanded ? 14 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: full ? 'default' : 'pointer', userSelect: 'none' }} onClick={() => { if (!full) setExpanded(x => !x); }}>
+      <div style={{ marginBottom: expanded ? 14 : 0, display: full ? 'none' : 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: full ? 'default' : 'pointer', userSelect: 'none' }} onClick={() => { if (!full) setExpanded(x => !x); }}>
         <span style={{ fontSize: full ? 15 : 12, fontWeight: 600, color: GOLD, textTransform: full ? 'none' : 'uppercase', letterSpacing: full ? 0 : 0.8 }}>{!full && <span style={{ display: 'inline-block', width: 14, fontSize: 10 }}>{expanded ? '▼' : '▶'}</span>}{full ? null : 'My Checklist'}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 500 }}>
           {!full && items && <span style={{ color: MUTED, fontSize: 12 }}>{todoNow} to do</span>}
@@ -237,10 +237,13 @@ export function MyChecklistCard({ full }) {
         </span>
       </div>
       {expanded && <>
-      <div style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', marginBottom: 16, padding: 4, background: '#f1ebdf', borderRadius: 999 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+      <div style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', padding: 4, background: '#f1ebdf', borderRadius: 999 }}>
         {chips.map(([k, l]) => (
           <button key={k} onClick={() => setFilter(k)} style={{ fontSize: 13, fontWeight: 600, padding: '6px 16px', borderRadius: 999, cursor: 'pointer', fontFamily: FONT, border: 'none', background: filter === k ? 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)' : 'transparent', color: filter === k ? '#fff' : '#7a5f38', boxShadow: filter === k ? '0 1px 4px rgba(125,96,57,0.3)' : 'none' }}>{l}</button>
         ))}
+      </div>
+      {full && <button onClick={refresh} disabled={busy} style={{ background: '#fff', border: '1px solid #e3dccd', borderRadius: 999, padding: '7px 18px', fontSize: 13, color: '#7a5f38', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{busy ? 'Refreshing…' : 'Refresh'}</button>}
       </div>
       <form onSubmit={add} style={{ display: 'flex', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
         <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={Object.assign({}, field, { flex: '1 1 220px', width: '100%' })} />
