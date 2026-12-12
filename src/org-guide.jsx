@@ -484,7 +484,7 @@ function printSection(id, title) {
 }
 // Renders a list of blocks with a faint gold line between neighbours (not after a heading, and not around blocks that draw their own rules).
 function Blocks({ blocks, q }) {
-  const SELF = ['h', 'h2', 'h3', 'ref', 'rule', 'role', 'brole', 'tbd'];
+  const SELF = ['ref', 'rule', 'role', 'brole', 'tbd'];
   return <>{blocks.map((b, i) => {
     const prev = blocks[i - 1];
     const line = i > 0 && SELF.indexOf(b.t) < 0 && prev && ['h', 'h2', 'h3', 'rule'].indexOf(prev.t) < 0;
