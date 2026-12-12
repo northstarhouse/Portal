@@ -467,8 +467,8 @@ function Items({ items, q, box, level = 0 }) {
   </ul>;
 }
 
-// A faint short line (about half the width, fading out) used between parts inside a section.
-const HAIR = { backgroundImage: 'linear-gradient(to right, rgba(191,159,90,0.38) 0, rgba(191,159,90,0.38) 40%, rgba(191,159,90,0) 70%)', backgroundSize: '100% 1px', backgroundRepeat: 'no-repeat', backgroundPosition: 'top left' };
+// A faint line across the full text width, used between parts inside a section.
+const HAIR = { backgroundImage: 'linear-gradient(to right, rgba(191,159,90,0.3), rgba(191,159,90,0.3))', backgroundSize: '100% 1px', backgroundRepeat: 'no-repeat', backgroundPosition: 'top left' };
 // Prints one section on its own: copies it into a hidden frame (print button left out) and opens the print dialog.
 function printSection(id, title) {
   const el = document.getElementById('og-' + id);
