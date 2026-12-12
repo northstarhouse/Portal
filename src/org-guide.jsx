@@ -634,11 +634,11 @@ function AreaCards({ blocks, q }) {
       const isCommittee = /committee/i.test(g.title);
       const leadText = lead && lead.value ? lead.value.replace(/\s+[-–]\s+/, ' · ') + (/·/.test(lead.value.replace(/\s+[-–]\s+/, ' · ')) ? '' : ' · ' + (isCommittee ? 'Chair' : 'Area Lead')) : '';
       return <div key={gi} style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 40px', borderTop: '1px solid #d9cfb9', padding: '26px 4px', margin: 0 }}>
-        <div style={{ flex: '0 0 300px', maxWidth: '100%' }}>
+        <div style={{ flex: '0 0 auto', minWidth: 300, maxWidth: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ width: 54, height: 54, borderRadius: 14, background: '#f1e9dc', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={iconKind(g.title)} size={26} color="#8a6d3b" /></div>
             <div style={{ minWidth: 0 }}>
-              <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 20, fontWeight: 700, color: '#1f1b16', lineHeight: 1.25 }}><Hl text={name} q={q} /></h3>
+              <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 20, fontWeight: 700, color: '#1f1b16', lineHeight: 1.25, whiteSpace: 'nowrap' }}><Hl text={name} q={q} /></h3>
               {lead && (lead.tbd || !lead.value ? <div style={{ fontSize: 15.5, color: GREY, marginTop: 3 }}>Lead to be assigned</div> : <div style={{ fontSize: 15.5, color: GREY, marginTop: 3 }}><Hl text={leadText} q={q} /></div>)}
             </div>
           </div>
