@@ -191,7 +191,6 @@ export function MyChecklistCard({ full }) {
           </div>}
           {it.source === 'event' && d.event_title && <div style={{ fontSize: 13.5, color: '#6b6152', marginTop: 3 }}>{d.event_title} · {fmtShort(d.event_date)}</div>}
           <div style={{ fontSize: 12.5, marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 6 }}>
-            {it.source && it.source !== 'form' && tag(SOURCES[it.source] || it.source, k[1], k[0])}
             {it.catch_up && tag('Catch up', '#a06a2c', '#f9ecd8')}
             {expandable && d.stale && tag('Goals ' + (d.goals_quarter || 'missing'), '#c0392b', '#fbe9e6')}
             {tf && <span style={{ color: GOLD, fontWeight: 600, marginRight: 8 }}>{tf}</span>}
@@ -199,12 +198,13 @@ export function MyChecklistCard({ full }) {
               ? <span style={{ color: '#b3261e', background: '#fbe9e6', borderRadius: 999, padding: '2px 10px', fontWeight: 700 }}>{'Overdue · ' + fmt(it.due_date)}</span>
               : <span style={{ color: dueToday ? '#8a6d3b' : '#7a7060', background: dueToday ? '#f5ebd9' : '#f3f0e9', borderRadius: 999, padding: '2px 10px', fontWeight: dueToday ? 700 : 500 }}>{dueToday ? 'Due today' : 'Due ' + fmt(it.due_date)}</span>)}
           </div>
-          {it.source === 'email' && <div style={{ fontSize: 13.5, marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {expandable && openId === it.id && <Goals d={d} />}
+        </div>
+
+        {it.source === 'email' && <div style={{ fontSize: 13.5, display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end', alignSelf: 'center', flexShrink: 0 }}>
             <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Reply in Portal</a>
             {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Open in Gmail</a>}
           </div>}
-          {expandable && openId === it.id && <Goals d={d} />}
-        </div>
         {it.source === 'form' && <button onClick={() => setViewing(it)} style={{ color: '#7a5f38', background: '#fff', fontWeight: 600, border: '1px solid #c9b48c', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, borderRadius: 999, padding: '5px 22px', alignSelf: 'center', flexShrink: 0 }}>View</button>}
         {xBtn(it)}
       </div>
