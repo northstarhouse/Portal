@@ -12,6 +12,19 @@ const FONT = "'Calibri', 'Segoe UI', sans-serif";
 const OWNER = 'media@thenorthstarhouse.org';
 const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email', form: 'Form' };
 const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'], form: ['#e8efe2', '#5b6e4f'] };
+// Short facts shown under a form item: friendly labels for the fields that matter, else the first few answers.
+const FACT_LABELS = { v_interest: 'Interested in', wv_event: 'Event', wv_org: 'Organization', whm_title: 'Event name', whm_what: 'Event', whm_org: 'Organization', whm_date1: 'Preferred date' };
+const clip = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const ansText = v => Array.isArray(v) ? v.join(', ') : (v && typeof v === 'object') ? Object.values(v).filter(Boolean).join(' · ') : String(v == null ? '' : v);
+function summarize(fields, answers) {
+  const a = answers || {}, list = (fields || []).filter(f => f && f.type !== 'group' && f.type !== 'section' && ansText(a[f.id]).trim());
+  const find = re => list.find(f => re.test(f.label || '') || re.test(f.id || ''));
+  const email = find(/e-?mail/i), phone = find(/phone/i);
+  const facts = [];
+  list.filter(f => FACT_LABELS[f.id]).forEach(f => facts.push([FACT_LABELS[f.id], clip(ansText(a[f.id]), 70)]));
+  if (!facts.length) list.filter(f => !/name|e-?mail|phone|notes|anything|tell us|about yourself|message|comment|signature/i.test((f.label || '') + ' ' + f.id)).slice(0, 3).forEach(f => facts.push([clip(f.label, 28), clip(ansText(a[f.id]), 60)]));
+  return { facts, contact: [email && clip(ansText(a[email.id]), 50), phone && clip(ansText(a[phone.id]), 30)].filter(Boolean) };
+}
 const STATUS_COLOR = { Complete: '#5a7a4a', 'On Track': GOLD, Behind: '#c0392b', 'At Risk': '#c0392b' };
 
 export function isChecklistOwner() {
@@ -52,6 +65,7 @@ export function MyChecklistCard({ full }) {
   const [showDone, setShowDone] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [viewing, setViewing] = React.useState(null); // the form item whose response is open in the side panel
+  const [sums, setSums] = React.useState({}); // response id -> { facts, contact } for the form items
   const [rec, setRec] = React.useState(null);        // { form, resp } for that item
   React.useEffect(() => {
     setRec(null);
@@ -63,6 +77,21 @@ export function MyChecklistCard({ full }) {
       fetch(MC_URL + '/rest/v1/nsh_form_responses?id=eq.' + d.response_id + '&select=*', { headers: h }).then(r => r.json()),
     ]).then(([f, r]) => setRec({ form: (Array.isArray(f) && f[0]) || null, resp: (Array.isArray(r) && r[0]) || null })).catch(() => setRec({ form: null, resp: null }));
   }, [viewing]);
+  React.useEffect(() => {
+    const fi = (items || []).filter(i => i.source === 'form' && i.details && i.details.response_id && !i.done);
+    if (!fi.length) return;
+    const rids = fi.map(i => i.details.response_id).join(','), fids = Array.from(new Set(fi.map(i => i.details.form_id))).join(',');
+    const h = { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY };
+    Promise.all([
+      fetch(MC_URL + '/rest/v1/nsh_form_responses?id=in.(' + rids + ')&select=id,form_id,answers', { headers: h }).then(r => r.json()),
+      fetch(MC_URL + '/rest/v1/nsh_forms?id=in.(' + fids + ')&select=id,fields', { headers: h }).then(r => r.json()),
+    ]).then(([rs, fs]) => {
+      if (!Array.isArray(rs) || !Array.isArray(fs)) return;
+      const byForm = {}; fs.forEach(f => { byForm[f.id] = f.fields; });
+      const out = {}; rs.forEach(r => { out[r.id] = summarize(byForm[r.form_id], r.answers); });
+      setSums(out);
+    }).catch(() => {});
+  }, [items]);
   // Closing the panel re-reads the list, since handling a response ticks its item.
   function closeView() { setViewing(null); call('list').then(setItems).catch(() => {}); }
   const [expanded, setExpanded] = React.useState(!!full); // starts closed; click the header to pop it open
@@ -156,6 +185,10 @@ export function MyChecklistCard({ full }) {
             {it.text}
             {expandable && <span style={{ color: GOLD, fontSize: 12.5, fontWeight: 500, marginLeft: 8 }}>{openId === it.id ? 'Hide goals' : 'See goals'}</span>}
           </div>
+          {it.source === 'form' && sums[d.response_id] && (sums[d.response_id].facts.length > 0 || sums[d.response_id].contact.length > 0) && <div style={{ marginTop: 4 }}>
+            {sums[d.response_id].facts.length > 0 && <div style={{ fontSize: 14, color: '#4a4236', lineHeight: 1.45 }}>{sums[d.response_id].facts.map(([l, v], i) => <span key={i}>{i > 0 && <span style={{ color: '#c9bfae' }}> · </span>}<span style={{ color: '#8a7e6b' }}>{l}: </span><span style={{ fontWeight: 600 }}>{v}</span></span>)}</div>}
+            {sums[d.response_id].contact.length > 0 && <div style={{ fontSize: 13, color: '#8a7e6b', marginTop: 2 }}>{sums[d.response_id].contact.join(' · ')}</div>}
+          </div>}
           {it.source === 'event' && d.event_title && <div style={{ fontSize: 13.5, color: '#6b6152', marginTop: 3 }}>{d.event_title} · {fmtShort(d.event_date)}</div>}
           <div style={{ fontSize: 12.5, marginTop: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 6 }}>
             {it.source && tag(SOURCES[it.source] || it.source, k[1], k[0])}
