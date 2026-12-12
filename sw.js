@@ -1,8 +1,8 @@
-var CACHE = 'nsh-v1797056339517';
+var CACHE = 'nsh-v1797056480449';
 var STATIC = [
   '/Portal/',
   '/Portal/index.html',
-  '/Portal/assets/app.js?v=1797056339517',
+  '/Portal/assets/app.js?v=1797056480449',
   '/Portal/assets/logo.png',
   '/Portal/favicon.svg',
   'https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js',

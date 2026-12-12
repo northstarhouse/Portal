@@ -430,7 +430,7 @@ function AreaCards({ blocks, q }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ width: 54, height: 54, borderRadius: 14, background: '#f1e9dc', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={iconKind(g.title)} size={26} color="#8a6d3b" /></div>
             <div style={{ minWidth: 0 }}>
-              <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 25, fontWeight: 700, color: '#1f1b16', lineHeight: 1.2 }}><Hl text={name} q={q} /></h3>
+              <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 20, fontWeight: 700, color: '#1f1b16', lineHeight: 1.25 }}><Hl text={name} q={q} /></h3>
               {lead && (lead.tbd || !lead.value ? <div style={{ fontSize: 15.5, color: GREY, marginTop: 3 }}>Lead to be assigned</div> : <div style={{ fontSize: 15.5, color: GREY, marginTop: 3 }}><Hl text={leadText} q={q} /></div>)}
             </div>
           </div>
