@@ -19531,7 +19531,6 @@ function AdminView({ navigate }) {
       { label: 'Website Photos', view: 'site-photos', icon: suClipboardIcon },
       { label: 'Media Library', view: 'site-media', icon: suClipboardIcon },
       { label: 'Website Forms', view: 'form-builder', icon: suCalendarIcon, badge: formsUnread > 0 ? '+' + formsUnread : '' },
-      { label: 'Enter a Form', view: 'form-input', icon: formInputIcon },
       { label: 'Create Website Event', view: 'new-site-event', icon: suClipboardIcon },
     ] },
     { title: 'Finance', items: [
