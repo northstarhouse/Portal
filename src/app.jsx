@@ -27132,7 +27132,7 @@ function OperationalBudgetsView({ navigate }) {
                         {f.lead_email && <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: '#2a2620' }}><span style={{ color: '#8a6d3b', display: 'flex' }}>{mailI}</span>{f.lead_email}</div>}
                         {f.volunteer_message && <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 14, color: '#6b6152' }}><span style={{ color: '#8a6d3b', display: 'flex', marginTop: 1 }}>{calI}</span><span style={{ whiteSpace: 'pre-wrap' }}>{f.volunteer_message}</span></div>}
                       </div>
-                      <button onClick={function() { setEditArea(area); }} title="Edit details" aria-label={'Edit ' + area + ' details'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'none', border: 'none', color: '#8a6d3b', borderRadius: 8, width: 30, height: 30, cursor: 'pointer', flexShrink: 0, padding: 0 }}>{pencilI}</button>
+                      <button onClick={function() { setEditArea(area); }} title="Edit details" aria-label={'Edit ' + area + ' details'} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: '#fff', border: '1px solid #c9b48c', color: '#8a6d3b', borderRadius: '50%', width: 32, height: 32, cursor: 'pointer', flexShrink: 0, padding: 0 }}>{pencilI}</button>
                     </div>
                   )}
                   {open && (
