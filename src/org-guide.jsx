@@ -425,7 +425,7 @@ function AreaCards({ blocks, q }) {
       const others = g.fields.filter(f => f !== lead);
       const isCommittee = /committee/i.test(g.title);
       const leadText = lead && lead.value ? lead.value.replace(/\s+[-–]\s+/, ' · ') + (/·/.test(lead.value.replace(/\s+[-–]\s+/, ' · ')) ? '' : ' · ' + (isCommittee ? 'Chair' : 'Area Lead')) : '';
-      return <div key={gi} style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 40px', border: '1px solid #ece5d6', borderRadius: 14, background: '#fff', padding: '22px 26px', margin: '0 0 16px' }}>
+      return <div key={gi} style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 40px', borderTop: '1px solid #d9cfb9', padding: '26px 4px', margin: 0 }}>
         <div style={{ flex: '0 0 300px', maxWidth: '100%' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <div style={{ width: 54, height: 54, borderRadius: 14, background: '#f1e9dc', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={iconKind(g.title)} size={26} color="#8a6d3b" /></div>
@@ -444,10 +444,10 @@ function AreaCards({ blocks, q }) {
           </div>)}
           {g.roles.length > 0 && <div style={{ paddingTop: 14, borderTop: '1px solid #f0ebe0' }}>
             <div style={lbl}>Roles</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10 }}>
-              {g.roles.map((r, ri) => <div key={ri} style={{ border: '1px solid #ece5d6', borderRadius: 10, padding: '10px 14px' }}>
-                <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 17, color: '#1f1b16', marginBottom: 4 }}><Hl text={r.name} q={q} /></div>
-                {r.fields.map((f, k) => <div key={k} style={{ fontSize: 14, color: GREY, margin: '1px 0' }}>{f}: <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 12.5 }}>to be completed</span></div>)}
+            <div>
+              {g.roles.map((r, ri) => <div key={ri} style={{ padding: '11px 0', borderTop: ri ? '1px solid #f0ebe0' : 'none' }}>
+                <div style={{ fontFamily: SERIF, fontWeight: 700, fontSize: 17, color: '#1f1b16', marginBottom: 3 }}><Hl text={r.name} q={q} /></div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 22px' }}>{r.fields.map((f, k) => <span key={k} style={{ fontSize: 14, color: GREY }}>{f}: <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 12.5 }}>to be completed</span></span>)}</div>
               </div>)}
             </div>
           </div>}
@@ -455,6 +455,7 @@ function AreaCards({ blocks, q }) {
         </div>
       </div>;
     })}
+    {groups.length > 0 && <div style={{ borderTop: '1px solid #d9cfb9', marginBottom: 18 }} />}
     {after.map((b, i) => <Block key={'a' + i} b={b} q={q} />)}
   </div>;
 }
