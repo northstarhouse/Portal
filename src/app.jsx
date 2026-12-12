@@ -16885,6 +16885,26 @@ var SU_BUILDER_TABS = [
 
 var SU_FORM_CATEGORY_TABS = ['All'].concat(FORM_CATEGORIES);
 
+// Icon tile for a form row: soft tint by category or name, matching the Forms list design.
+function suFormTone(cat) {
+  var c = String(cat || '').toLowerCase();
+  if (/communic|news|email|letter/.test(c)) return { bg: '#efe6ef', fg: '#6b5670', icon: 'mail' };
+  if (/tour|visitor|rsvp/.test(c)) return { bg: '#e6edf4', fg: '#566a7c', icon: 'people' };
+  if (/volunt/.test(c)) return { bg: '#e8efe2', fg: '#5b6e4f', icon: 'heart' };
+  if (/donat|gift|brick|fund/.test(c)) return { bg: '#f5ebd9', fg: '#8a6d3b', icon: 'gift' };
+  if (/rent|venue|wedding|event/.test(c)) return { bg: '#f4e4de', fg: '#8a5a4a', icon: 'cal' };
+  return { bg: '#f1ebdf', fg: '#7a6a50', icon: 'doc' };
+}
+function suFormIcon(kind) {
+  var d = { mail: <g><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></g>,
+    people: <g><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6"/><path d="M18 14.8c1.8.6 3 2.2 3 4.7"/></g>,
+    heart: <g><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></g>,
+    gift: <g><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><line x1="12" y1="8" x2="12" y2="20"/><path d="M12 8c-2-3-5-3-5-1s3 1 5 1zM12 8c2-3 5-3 5-1s-3 1-5 1z"/></g>,
+    cal: <g><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></g>,
+    doc: <g><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></g> };
+  return <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{d[kind] || d.doc}</svg>;
+}
+
 function FormBuilderView({ navigate }) {
   var [tab, setTab] = useState('forms');
   var [emailEvent, setEmailEvent] = useState(null);
@@ -17061,8 +17081,7 @@ function FormBuilderView({ navigate }) {
        .concat([{ label: 'New category…', onClick: function() { moveBucket(fm, '__new__'); } }, { divider: '' }, { label: 'Delete form', danger: true, onClick: function() { handleDelete('form', fm.id, 'nsh_forms'); } }]);
       return {
         key: fm.id, name: fm.title, sub: fm.internal_note, unread: countUnreadResponses(responses, fm.id, seenMap),
-        cells: [fm.category ? <span style={pillStyle}>{fm.category}</span> : <span style={{ color: '#b5a99a' }}>—</span>,
-          <span style={{ fontWeight: 600 }}>{responses.length}</span>],
+        category: fm.category || '', subtitle: fm.category || 'No category', num: responses.length, numLabel: 'Responses', cells: [],
         onView: function() { openForm(fm); }, menu: menu
       };
     });
@@ -17074,21 +17093,21 @@ function FormBuilderView({ navigate }) {
       var menu = [{ label: copiedId === 'event' + ev.id ? '✓  Link copied' : 'Copy link', onClick: function() { handleCopyLink('event', ev.id, ev.title, ev.slug); } }];
       if (ev.slug) menu.push({ label: 'Send email', onClick: function() { setEmailEvent(ev); } });
       menu.push({ divider: '' }, { label: 'Delete', danger: true, onClick: function() { handleDelete('event', ev.id, 'vol_events'); } });
-      return { key: ev.id, name: ev.title, cells: [<span style={pillStyle}>{ev.event_type === 'shift' ? 'Shift sign-up' : 'RSVP'}</span>, ev.date ? suFmtDate(ev.date) : '—', <span style={{ fontWeight: 600 }}>{count}</span>], onView: function() { setViewing({ type: 'events', id: ev.id }); }, menu: menu };
+      return { key: ev.id, name: ev.title, category: 'Volunteers', subtitle: (ev.event_type === 'shift' ? 'Shift sign-up' : 'RSVP') + (ev.date ? ' · ' + suFmtDate(ev.date) : ''), num: String(count).split(' ')[0], numLabel: String(count).split(' ').slice(1).join(' '), cells: [], onView: function() { setViewing({ type: 'events', id: ev.id }); }, menu: menu };
     });
   } else if (tab === 'polls') {
     headers = ['Poll', '', '', 'Votes'];
     emptyText = 'No polls match.';
     rows = polls.filter(function(pl) { return !q || (pl.question || '').toLowerCase().indexOf(q) !== -1; }).map(function(pl) {
       var votes = (pl.vol_poll_votes && pl.vol_poll_votes[0] && pl.vol_poll_votes[0].count) || 0;
-      return { key: pl.id, name: pl.question, cells: ['', '', <span style={{ fontWeight: 600 }}>{votes}</span>], onView: function() { setViewing({ type: 'polls', id: pl.id }); },
+      return { key: pl.id, name: pl.question, category: 'Poll', subtitle: 'Poll', num: votes, numLabel: 'Votes', cells: [], onView: function() { setViewing({ type: 'polls', id: pl.id }); },
         menu: [{ label: copiedId === 'poll' + pl.id ? '✓  Link copied' : 'Copy link', onClick: function() { handleCopyLink('poll', pl.id, pl.question); } }, { divider: '' }, { label: 'Delete', danger: true, onClick: function() { handleDelete('poll', pl.id, 'vol_polls'); } }] };
     });
   } else {
     headers = ['Template', '', '', 'Questions'];
     emptyText = 'No templates match.';
     rows = templates.filter(function(tp) { return !q || (tp.name || '').toLowerCase().indexOf(q) !== -1; }).map(function(tp) {
-      return { key: tp.id, name: tp.name, cells: ['', '', <span style={{ fontWeight: 600 }}>{(tp.questions && tp.questions.length) || 0}</span>], onView: function() { setEditing({ type: 'templates', id: tp.id }); },
+      return { key: tp.id, name: tp.name, category: 'Template', subtitle: 'Template', num: (tp.questions && tp.questions.length) || 0, numLabel: 'Questions', cells: [], onView: function() { setEditing({ type: 'templates', id: tp.id }); },
         menu: [{ label: 'Delete', danger: true, onClick: function() { handleDelete('template', tp.id, 'nsh_templates'); } }] };
     });
   }
@@ -17129,42 +17148,38 @@ function FormBuilderView({ navigate }) {
           )}
         </div>
         {loading ? <div style={{ color: '#b5a99a', fontSize: 13, textAlign: 'center', padding: '30px 0' }}>Loading…</div> : rows.length === 0 ? <SuEmpty text={emptyText} /> : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 560 }}>
-              <thead><tr>
-                {headers.map(function(h, i) { return <th key={i} style={Object.assign({}, thSt, i === 0 ? { width: '38%' } : null)}>{h}</th>; })}
-                <th style={Object.assign({}, thSt, { width: 150 })}>Actions</th>
-              </tr></thead>
-              <tbody>
-                {rows.map(function(r) {
-                  return (
-                    <tr key={r.key}>
-                      <td style={tdSt}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                          <span onClick={r.onView} style={{ fontSize: 15, fontWeight: 700, color: '#2c2418', cursor: 'pointer' }}>{r.name || '(untitled)'}</span>
-                          {!!r.unread && <span style={{ background: '#c0392b', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 20, padding: '1px 7px' }}>{'+' + r.unread}</span>}
-                        </div>
-                        {r.sub && <div style={{ fontSize: 12, color: '#a09580', marginTop: 2 }}>{r.sub}</div>}
-                      </td>
-                      {r.cells.map(function(c, i) { return <td key={i} style={tdSt}>{c}</td>; })}
-                      <td style={Object.assign({}, tdSt, { position: 'relative', whiteSpace: 'nowrap' })}>
-                        <button onClick={r.onView} style={{ background: '#fff', border: '1px solid #c9b48c', color: '#7a5f38', borderRadius: 8, padding: '6px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>View</button>
-                        <button onClick={function() { setMenuOpen(menuOpen === r.key ? null : r.key); }} aria-label="More actions" style={{ background: 'none', border: 'none', fontSize: 20, color: '#5a4d38', cursor: 'pointer', marginLeft: 8, padding: '0 6px', lineHeight: 1 }}>•••</button>
-                        {menuOpen === r.key && (
-                          <div style={{ position: 'absolute', right: 10, top: 'calc(100% - 8px)', zIndex: 50, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 24px rgba(60,45,20,0.16)', padding: '6px 0', minWidth: 210, maxHeight: 340, overflowY: 'auto', textAlign: 'left' }}>
-                            {r.menu.map(function(m, i) {
-                              if (m.divider !== undefined) return <div key={i} style={{ borderTop: '0.5px solid #eee6d8', margin: '6px 0 4px', padding: m.divider ? '6px 14px 2px' : 0, fontSize: 10.5, fontWeight: 700, color: '#a09580', textTransform: 'uppercase', letterSpacing: 1 }}>{m.divider}</div>;
-                              return <div key={i} onClick={function() { setMenuOpen(null); m.onClick(); }} style={{ padding: '8px 14px', fontSize: 13, cursor: 'pointer', color: m.danger ? '#b3261e' : '#3a3226' }}
-                                onMouseEnter={function(e) { e.currentTarget.style.background = '#faf6ec'; }} onMouseLeave={function(e) { e.currentTarget.style.background = 'transparent'; }}>{m.label}</div>;
-                            })}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          <div>
+            {rows.map(function(r, idx) {
+              var tone = suFormTone((r.category || '') + ' ' + (r.name || ''));
+              return (
+                <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '16px 4px', borderBottom: idx === rows.length - 1 ? 'none' : '1px solid #ece6da', position: 'relative' }}>
+                  <div onClick={r.onView} style={{ width: 46, height: 46, borderRadius: 12, background: tone.bg, color: tone.fg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, cursor: 'pointer' }}>{suFormIcon(tone.icon)}</div>
+                  <div onClick={r.onView} style={{ flex: 1, minWidth: 0, cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: 17, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', Georgia, serif", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.name || '(untitled)'}</span>
+                      {!!r.unread && <span style={{ background: '#c0392b', color: '#fff', fontSize: 10, fontWeight: 700, borderRadius: 20, padding: '1px 7px', flexShrink: 0 }}>{'+' + r.unread}</span>}
+                    </div>
+                    <div style={{ fontSize: 13, color: '#7a7060', marginTop: 2 }}>{r.subtitle}</div>
+                    {r.sub && <div style={{ fontSize: 12, color: '#a09580', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.sub}</div>}
+                  </div>
+                  <div onClick={r.onView} style={{ textAlign: 'right', cursor: 'pointer', flexShrink: 0 }}>
+                    <div style={{ fontSize: 22, fontWeight: 700, color: '#8a6d3b', lineHeight: 1.1 }}>{r.num}</div>
+                    <div style={{ fontSize: 13, color: '#7a7060' }}>{r.numLabel}</div>
+                  </div>
+                  <span onClick={r.onView} style={{ color: '#b5894a', display: 'flex', cursor: 'pointer' }}><svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
+                  <button onClick={function() { setMenuOpen(menuOpen === r.key ? null : r.key); }} aria-label="More actions" style={{ background: 'none', border: 'none', fontSize: 18, color: '#5a4d38', cursor: 'pointer', padding: '0 6px', lineHeight: 1, flexShrink: 0 }}>•••</button>
+                  {menuOpen === r.key && (
+                    <div style={{ position: 'absolute', right: 4, top: 'calc(100% - 10px)', zIndex: 50, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 24px rgba(60,45,20,0.16)', padding: '6px 0', minWidth: 210, maxHeight: 340, overflowY: 'auto', textAlign: 'left' }}>
+                      {r.menu.map(function(m, i) {
+                        if (m.divider !== undefined) return <div key={i} style={{ borderTop: '0.5px solid #eee6d8', margin: '6px 0 4px', padding: m.divider ? '6px 14px 2px' : 0, fontSize: 10.5, fontWeight: 700, color: '#a09580', textTransform: 'uppercase', letterSpacing: 1 }}>{m.divider}</div>;
+                        return <div key={i} onClick={function() { setMenuOpen(null); m.onClick(); }} style={{ padding: '8px 14px', fontSize: 13, cursor: 'pointer', color: m.danger ? '#b3261e' : '#3a3226' }}
+                          onMouseEnter={function(e) { e.currentTarget.style.background = '#faf6ec'; }} onMouseLeave={function(e) { e.currentTarget.style.background = 'transparent'; }}>{m.label}</div>;
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
