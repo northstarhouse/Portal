@@ -17163,7 +17163,7 @@ function FormBuilderView({ navigate }) {
                     {r.sub && <div style={{ fontSize: 12, color: '#a09580', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.sub}</div>}
                   </div>
                   <div onClick={r.onView} style={{ textAlign: 'right', cursor: 'pointer', flexShrink: 0 }}>
-                    <div style={{ fontSize: 22, fontWeight: 700, color: '#8a6d3b', lineHeight: 1.1 }}>{r.num}</div>
+                    <div style={{ fontSize: 22, fontWeight: 400, color: '#8a6d3b', lineHeight: 1.1 }}>{r.num}</div>
                     <div style={{ fontSize: 13, color: '#7a7060' }}>{r.numLabel}</div>
                   </div>
                   <span onClick={r.onView} style={{ color: '#b5894a', display: 'flex', cursor: 'pointer' }}><svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
