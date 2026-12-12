@@ -634,56 +634,57 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
         ))}
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-        <div style={{ fontFamily: "'Cardo', serif", fontSize: 26, fontWeight: 700, color: '#1f1b16', flex: 1, minWidth: 140 }}>All Posts</div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, color: '#444' }}>Sort:
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort posts" style={sel}><option value="newest">Newest First</option><option value="oldest">Oldest First</option><option value="title">Title A–Z</option></select>
-        </label>
+      <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '14px 22px', background: '#f6f0e6' }}>
+          <div style={{ fontSize: 17, fontWeight: 700, color: '#7a5f38', flex: 1, minWidth: 120 }}>All posts</div>
+          <div style={{ fontSize: 14, color: '#6b6152' }}>{posts === null ? '' : shown.length + (shown.length === 1 ? ' post' : ' posts')}</div>
         <div style={{ display: 'flex', background: '#fff', border: '1px solid #e8e1d4', borderRadius: 12, padding: 3 }}>
           {[['list', 'List view', <Ico size={18}><line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" /><line x1="3" y1="6" x2="3.01" y2="6" /><line x1="3" y1="12" x2="3.01" y2="12" /><line x1="3" y1="18" x2="3.01" y2="18" /></Ico>], ['grid', 'Grid view', <Ico size={18}><rect x="3" y="3" width="7" height="7" /><rect x="14" y="3" width="7" height="7" /><rect x="14" y="14" width="7" height="7" /><rect x="3" y="14" width="7" height="7" /></Ico>]].map(([k, label, icon]) => (
             <button key={k} type="button" title={label} aria-label={label} aria-pressed={view === k} onClick={() => setView(k)} style={{ border: 'none', cursor: 'pointer', borderRadius: 9, padding: '8px 14px', display: 'flex', background: view === k ? GOLD : 'transparent', color: view === k ? '#fff' : '#555' }}>{icon}</button>
           ))}
         </div>
         <button onClick={() => openPost(null)} style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 13.5, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 6px rgba(125,96,57,0.25)', display: 'inline-flex', alignItems: 'center', gap: 7 }}><Ico size={16}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Ico>New Post</button>
-      </div>
+        </div>
 
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-        <div style={{ position: 'relative', flex: '2 1 260px' }}>
-          <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#777', display: 'flex', pointerEvents: 'none' }}><Ico size={18}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></Ico></span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search posts by title or keyword..." style={{ ...inputStyle, border: '1px solid #e8e1d4', borderRadius: 12, padding: '12px 14px 12px 42px' }} />
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', padding: '16px 22px', borderBottom: '1px solid #efe8da' }}>
+          <div style={{ position: 'relative', flex: '2 1 260px' }}>
+            <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: '#777', display: 'flex', pointerEvents: 'none' }}><Ico size={18}><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></Ico></span>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search posts by title or keyword..." style={{ ...inputStyle, border: '1px solid #e8e1d4', borderRadius: 12, padding: '11px 14px 11px 42px' }} />
+          </div>
+          <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Category" style={{ ...sel, flex: '1 1 150px' }}><option value="all">All Categories</option>{allCats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+          <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Status" style={{ ...sel, flex: '1 1 150px' }}><option value="all">All Statuses</option><option value="published">Published</option><option value="scheduled">Scheduled</option><option value="draft">Drafts</option></select>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort posts" style={{ ...sel, flex: '1 1 150px' }}><option value="newest">Newest First</option><option value="oldest">Oldest First</option><option value="title">Title A–Z</option></select>
         </div>
-        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Category" style={{ ...sel, flex: '1 1 160px' }}><option value="all">All Categories</option>{allCats.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Status" style={{ ...sel, flex: '1 1 160px' }}><option value="all">All Statuses</option><option value="published">Published</option><option value="scheduled">Scheduled</option><option value="draft">Drafts</option></select>
-      </div>
-      {msg && <div style={{ background: '#fdecea', color: '#b3261e', borderRadius: 8, padding: '9px 13px', fontSize: 13, marginBottom: 10 }}>{msg.text}</div>}
-      {posts === null && <div style={{ color: '#999', fontSize: 13 }}>Loading posts…</div>}
-      {posts && !shown.length && <div style={{ color: '#999', fontSize: 13 }}>No posts match.</div>}
-      {view === 'list' ? (
-        <div style={{ display: 'grid', gap: 10 }}>
-          {shown.map((p) => (
-            <div key={p.id} onClick={() => openPost(p)} style={{ display: 'flex', gap: 14, alignItems: 'center', background: '#fff', border: '1px solid #e8e1d4', borderRadius: 16, padding: '12px 16px 12px 12px', cursor: 'pointer', boxShadow: '0 1px 3px rgba(60,45,20,0.05)' }}>
-              {thumb(p, 124, 58)}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontFamily: "'Cardo', serif", fontWeight: 700, fontSize: 18, color: '#1f1b16', lineHeight: 1.25 }}>{p.title || '(untitled)'}</div>
-                {meta(p)}
+        {msg && <div style={{ background: '#fdecea', color: '#b3261e', padding: '9px 22px', fontSize: 13 }}>{msg.text}</div>}
+        {posts === null && <div style={{ color: '#999', fontSize: 13, padding: '18px 22px' }}>Loading posts…</div>}
+        {posts && !shown.length && <div style={{ color: '#999', fontSize: 13, padding: '18px 22px' }}>No posts match.</div>}
+        {view === 'list' ? (
+          <div>
+            {shown.map((p, i) => (
+              <div key={p.id} onClick={() => openPost(p)} style={{ display: 'flex', gap: 16, alignItems: 'center', padding: '14px 22px', cursor: 'pointer', borderTop: i ? '1px solid #efe8da' : 'none' }}>
+                {thumb(p, 124, 58)}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontFamily: "'Cardo', serif", fontWeight: 700, fontSize: 18, color: '#1f1b16', lineHeight: 1.25 }}>{p.title || '(untitled)'}</div>
+                  {meta(p)}
+                </div>
+                {pill(p)}
+                {actions(p)}
               </div>
-              {pill(p)}
-              {actions(p)}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 14 }}>
-          {shown.map((p) => (
-            <div key={p.id} onClick={() => openPost(p)} style={{ background: '#fff', border: '1px solid #e8e1d4', borderRadius: 16, padding: 12, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, boxShadow: '0 1px 3px rgba(60,45,20,0.05)' }}>
-              {p.hero_image_url ? <img src={p.hero_image_url} alt="" style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 8, display: 'block' }} /> : <div style={{ height: 130, borderRadius: 8, background: '#f5f0e8' }} />}
-              <div style={{ fontFamily: "'Cardo', serif", fontWeight: 700, fontSize: 17, color: '#1f1b16', lineHeight: 1.25 }}>{p.title || '(untitled)'}</div>
-              {meta(p)}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>{pill(p)}{actions(p)}</div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 16, padding: '18px 22px 22px' }}>
+            {shown.map((p) => (
+              <div key={p.id} onClick={() => openPost(p)} style={{ background: '#fff', border: '1px solid #e8e1d4', borderRadius: 14, padding: 12, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {p.hero_image_url ? <img src={p.hero_image_url} alt="" style={{ width: '100%', height: 130, objectFit: 'cover', borderRadius: 8, display: 'block' }} /> : <div style={{ height: 130, borderRadius: 8, background: '#f5f0e8' }} />}
+                <div style={{ fontFamily: "'Cardo', serif", fontWeight: 700, fontSize: 17, color: '#1f1b16', lineHeight: 1.25 }}>{p.title || '(untitled)'}</div>
+                {meta(p)}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 'auto' }}>{pill(p)}{actions(p)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
