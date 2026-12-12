@@ -26940,6 +26940,16 @@ function OperationalBudgetsView({ navigate }) {
   var [adds, setAdds] = useState({}); // area -> additions to that area's budget for the chosen year
   var [addsOk, setAddsOk] = useState(true);
   var [newAdd, setNewAdd] = useState({});
+  var [roster, setRoster] = useState([]);
+  useEffect(function() {
+    cachedSbFetch('2026 Volunteers', ['id','First Name','Last Name','Email','Status']).then(function(data) {
+      if (!Array.isArray(data)) return;
+      var list = data.map(function(v) { return { name: ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).trim(), email: (v['Email'] || '').trim(), status: v['Status'] || '' }; })
+        .filter(function(v) { return v.name && !/inactive/i.test(v.status); })
+        .sort(function(a, b) { return a.name.localeCompare(b.name); });
+      setRoster(list);
+    }).catch(function() {});
+  }, []);
 
   function load() {
     var h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
@@ -27130,7 +27140,16 @@ function OperationalBudgetsView({ navigate }) {
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 10 }}>
                         <div>
                           <label style={lb}>Lead</label>
-                          <input value={f.lead} onChange={function(e) { setField(area, 'lead', e.target.value); }} placeholder="Name…" style={inpSt} />
+                          <select value={f.lead} onChange={function(e) {
+                            var name = e.target.value;
+                            var hit = roster.filter(function(v) { return v.name === name; })[0];
+                            setField(area, 'lead', name);
+                            if (hit && hit.email) setField(area, 'lead_email', hit.email);
+                          }} style={inpSt}>
+                            <option value="">Choose a lead…</option>
+                            {f.lead && !roster.some(function(v) { return v.name === f.lead; }) && <option value={f.lead}>{f.lead}</option>}
+                            {roster.map(function(v, i) { return <option key={v.name + i} value={v.name}>{v.name}</option>; })}
+                          </select>
                         </div>
                         <div>
                           <label style={lb}>Lead Email</label>
