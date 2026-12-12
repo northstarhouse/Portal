@@ -26936,16 +26936,24 @@ function OperationalBudgetsView({ navigate }) {
   var curYear = new Date().getFullYear();
   var [year, setYear] = useState(curYear);
   var [yearTableOk, setYearTableOk] = useState(true);
+  var [adds, setAdds] = useState({}); // area -> additions to that area's budget for the chosen year
+  var [addsOk, setAddsOk] = useState(true);
+  var [newAdd, setNewAdd] = useState({});
 
   function load() {
     var h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
     Promise.all([
       fetch(SUPABASE_URL + '/rest/v1/operational_area_budgets?select=*', { headers: h }).then(function(r) { return r.json(); }),
-      fetch(SUPABASE_URL + '/rest/v1/operational_area_year_budgets?select=*&year=eq.' + year, { headers: h }).then(function(r) { return r.ok ? r.json().then(function(d) { return { ok: true, rows: d }; }) : { ok: false, rows: [] }; }).catch(function() { return { ok: false, rows: [] }; })
+      fetch(SUPABASE_URL + '/rest/v1/operational_area_year_budgets?select=*&year=eq.' + year, { headers: h }).then(function(r) { return r.ok ? r.json().then(function(d) { return { ok: true, rows: d }; }) : { ok: false, rows: [] }; }).catch(function() { return { ok: false, rows: [] }; }),
+      fetch(SUPABASE_URL + '/rest/v1/operational_area_budget_adds?select=*&year=eq.' + year + '&order=added_on.asc,created_at.asc', { headers: h }).then(function(r) { return r.ok ? r.json().then(function(d) { return { ok: true, rows: d }; }) : { ok: false, rows: [] }; }).catch(function() { return { ok: false, rows: [] }; })
     ]).then(function(res) {
       var data = res[0];
       var yr = res[1];
       setYearTableOk(yr.ok);
+      setAddsOk(res[2].ok);
+      var ab = {};
+      (Array.isArray(res[2].rows) ? res[2].rows : []).forEach(function(x) { (ab[x.area] = ab[x.area] || []).push(x); });
+      setAdds(ab);
       var yearByArea = {};
       (Array.isArray(yr.rows) ? yr.rows : []).forEach(function(r) { yearByArea[r.area] = r.budget; });
       var byArea = {};
@@ -26980,7 +26988,9 @@ function OperationalBudgetsView({ navigate }) {
       volunteer_message: f.volunteer_message.trim() || null
     };
     // The original single budget column stays the current year's budget (other pages read it); other years only go in the per-year table.
-    if (year === curYear) payload.budget = budgetVal;
+    var addSumNow = (adds[area] || []).reduce(function(t, x) { return t + (Number(x.amount) || 0); }, 0);
+    var totalNow = budgetVal == null && !addSumNow ? null : (budgetVal || 0) + addSumNow;
+    if (year === curYear) payload.budget = totalNow;
     var calls = [fetch(SUPABASE_URL + '/rest/v1/operational_area_budgets', { method: 'POST', headers: h, body: JSON.stringify(payload) })];
     if (yearTableOk) calls.push(fetch(SUPABASE_URL + '/rest/v1/operational_area_year_budgets', { method: 'POST', headers: h, body: JSON.stringify({ area: area, year: year, budget: budgetVal }) }));
     Promise.all(calls).then(function(rs) {
@@ -26991,13 +27001,48 @@ function OperationalBudgetsView({ navigate }) {
       if (!AREA_DEFAULTS[area]) AREA_DEFAULTS[area] = { lead: '', budget: null, pic: '', leadEmail: '', volunteerMessage: '' };
       AREA_DEFAULTS[area].lead = payload.lead || '';
       AREA_DEFAULTS[area].leadEmail = payload.lead_email || '';
-      if (year === curYear) AREA_DEFAULTS[area].budget = budgetVal;
+      if (year === curYear) AREA_DEFAULTS[area].budget = totalNow;
       AREA_DEFAULTS[area].volunteerMessage = payload.volunteer_message || '';
     }).catch(function() { setSavingArea(null); alert('Failed to save: network error.'); });
   }
 
   var inpSt = { width: '100%', padding: '7px 9px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' };
   var lb = { fontSize: 10, color: '#888', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 3 };
+
+  function setNA(area, key, value) {
+    setNewAdd(function(prev) { var n = Object.assign({}, prev); n[area] = Object.assign({}, n[area], { [key]: value }); return n; });
+  }
+  // Re-read this area's additions, and keep the current-year total on the original budget column in step.
+  function refreshAdds(area) {
+    var h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+    fetch(SUPABASE_URL + '/rest/v1/operational_area_budget_adds?select=*&area=eq.' + encodeURIComponent(area) + '&year=eq.' + year + '&order=added_on.asc,created_at.asc', { headers: h })
+      .then(function(r) { return r.json(); }).then(function(list) {
+        list = Array.isArray(list) ? list : [];
+        setAdds(function(prev) { var n = Object.assign({}, prev); n[area] = list; return n; });
+        if (year !== curYear) return;
+        var start = forms[area] && forms[area].budget !== '' ? parseFloat(forms[area].budget) : 0;
+        var tot = (isNaN(start) ? 0 : start) + list.reduce(function(t, x) { return t + (Number(x.amount) || 0); }, 0);
+        fetch(SUPABASE_URL + '/rest/v1/operational_area_budgets', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, h), body: JSON.stringify({ area: area, budget: tot }) }).catch(function() {});
+        if (AREA_DEFAULTS[area]) AREA_DEFAULTS[area].budget = tot;
+      }).catch(function() {});
+  }
+  function addAddition(area) {
+    var na = newAdd[area] || {};
+    var amt = parseFloat(na.amount);
+    if (isNaN(amt) || amt === 0) { alert('Enter the amount that came in.'); return; }
+    var h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+    fetch(SUPABASE_URL + '/rest/v1/operational_area_budget_adds', { method: 'POST', headers: h, body: JSON.stringify({ area: area, year: year, amount: amt, note: (na.note || '').trim() || null, added_on: na.date || new Date().toISOString().slice(0, 10) }) })
+      .then(function(r) {
+        if (!r.ok) { alert('Could not add that.'); return; }
+        setNewAdd(function(prev) { var n = Object.assign({}, prev); n[area] = {}; return n; });
+        refreshAdds(area);
+      }).catch(function() { alert('Could not add that: network error.'); });
+  }
+  function removeAddition(area, id) {
+    if (!window.confirm('Remove this addition?')) return;
+    fetch(SUPABASE_URL + '/rest/v1/operational_area_budget_adds?id=eq.' + id, { method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function() { refreshAdds(area); }).catch(function() {});
+  }
 
   var ico = function(kids) { return <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{kids}</svg>; };
   var AREA_ICONS = {
@@ -27017,7 +27062,7 @@ function OperationalBudgetsView({ navigate }) {
   var money = function(n) { return '$' + Math.round(n).toLocaleString('en-US'); };
   var loaded = rows !== null;
   var total = 0;
-  OPERATIONAL_AREAS.forEach(function(area) { var f = forms[area]; var n = f && f.budget !== '' ? parseFloat(f.budget) : NaN; if (!isNaN(n)) total += n; });
+  OPERATIONAL_AREAS.forEach(function(area) { var f = forms[area]; var n = f && f.budget !== '' ? parseFloat(f.budget) : NaN; if (!isNaN(n)) total += n; (adds[area] || []).forEach(function(x) { total += Number(x.amount) || 0; }); });
   var statCard = { background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, padding: '18px 22px' };
 
   return (
@@ -27055,6 +27100,10 @@ function OperationalBudgetsView({ navigate }) {
             {OPERATIONAL_AREAS.map(function(area, idx) {
               var f = forms[area] || { lead: '', lead_email: '', budget: '', volunteer_message: '' };
               var budgetNum = f.budget !== '' ? parseFloat(f.budget) : NaN;
+              var addList = adds[area] || [];
+              var addSum = addList.reduce(function(t, x) { return t + (Number(x.amount) || 0); }, 0);
+              var areaTotal = (isNaN(budgetNum) ? 0 : budgetNum) + addSum;
+              var na = newAdd[area] || {};
               var open = editArea === area;
               return (
                 <div key={area} style={{ padding: '20px 22px', borderTop: idx === 0 ? 'none' : '1px solid #ece6da' }}>
@@ -27065,8 +27114,8 @@ function OperationalBudgetsView({ navigate }) {
                       <div style={{ fontSize: 14, color: '#7a7060', marginTop: 3 }}>{f.lead ? f.lead + ' · Area Lead' : 'No lead set'}</div>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                      <div style={{ fontSize: 22, fontWeight: 600, color: '#8a6d3b', lineHeight: 1.1 }}>{isNaN(budgetNum) ? '—' : money(budgetNum)}</div>
-                      <div style={{ fontSize: 13, color: '#7a7060', marginTop: 2 }}>{year + ' budget'}</div>
+                      <div style={{ fontSize: 22, fontWeight: 600, color: '#8a6d3b', lineHeight: 1.1 }}>{isNaN(budgetNum) && !addSum ? '—' : money(areaTotal)}</div>
+                      <div style={{ fontSize: 13, color: '#7a7060', marginTop: 2 }}>{addSum ? ('Starting ' + (isNaN(budgetNum) ? '$0' : money(budgetNum)) + ' + ' + money(addSum) + ' added') : (year + ' budget')}</div>
                     </div>
                   </div>
                   {!open && (
@@ -27090,13 +27139,37 @@ function OperationalBudgetsView({ navigate }) {
                           <input value={f.lead_email} onChange={function(e) { setField(area, 'lead_email', e.target.value); }} placeholder="email@…" style={inpSt} />
                         </div>
                         <div>
-                          <label style={lb}>Budget ($)</label>
+                          <label style={lb}>Starting budget ($)</label>
                           <input type="number" value={f.budget} onChange={function(e) { setField(area, 'budget', e.target.value); }} placeholder="0" style={inpSt} />
                         </div>
                       </div>
                       <div style={{ marginBottom: 12 }}>
                         <label style={lb}>Schedule (fills the "Schedule for {area}" line in the volunteer thank-you email)</label>
                         <textarea rows={3} value={f.volunteer_message} onChange={function(e) { setField(area, 'volunteer_message', e.target.value); }} placeholder="e.g. Every Tuesday & Thursday, 9am-12pm" style={Object.assign({}, inpSt, { resize: 'vertical' })} />
+                      </div>
+                      <div style={{ marginBottom: 14, padding: '12px 14px', background: '#faf7f0', border: '0.5px solid #ece4d3', borderRadius: 10 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: '#7a5f38', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 8 }}>{'Added to ' + year + ' budget (things that came in)'}</div>
+                        {!addsOk && <div style={{ fontSize: 12, color: '#7a5f20' }}>Additions need a one-time database update before they can be saved.</div>}
+                        {addsOk && addList.length === 0 && <div style={{ fontSize: 12.5, color: '#a09580', marginBottom: 8 }}>Nothing added yet.</div>}
+                        {addsOk && addList.map(function(x) {
+                          return (
+                            <div key={x.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0', borderBottom: '0.5px solid #efe8d8', fontSize: 13.5 }}>
+                              <span style={{ color: '#8a7e6b', width: 84, flexShrink: 0 }}>{x.added_on ? suFmtDate(x.added_on) : ''}</span>
+                              <span style={{ flex: 1, color: '#3a3226' }}>{x.note || 'Added'}</span>
+                              <span style={{ fontWeight: 600, color: Number(x.amount) < 0 ? '#b3261e' : '#5b6e4f' }}>{(Number(x.amount) < 0 ? '−' : '+') + money(Math.abs(Number(x.amount)))}</span>
+                              <button onClick={function() { removeAddition(area, x.id); }} aria-label="Remove" style={{ background: 'none', border: 'none', color: '#b3a58c', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
+                            </div>
+                          );
+                        })}
+                        {addsOk && (
+                          <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                            <div style={{ width: 110 }}><label style={lb}>Amount ($)</label><input type="number" value={na.amount || ''} onChange={function(e) { setNA(area, 'amount', e.target.value); }} placeholder="500" style={inpSt} /></div>
+                            <div style={{ flex: '1 1 180px' }}><label style={lb}>What came in</label><input value={na.note || ''} onChange={function(e) { setNA(area, 'note', e.target.value); }} placeholder="e.g. Grant, donation, fundraiser" style={inpSt} /></div>
+                            <div style={{ width: 150 }}><label style={lb}>Date</label><input type="date" value={na.date || ''} onChange={function(e) { setNA(area, 'date', e.target.value); }} style={inpSt} /></div>
+                            <button onClick={function() { addAddition(area); }} style={{ background: '#fff', border: '1px solid #c9b48c', color: '#7a5f38', borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>+ Add</button>
+                          </div>
+                        )}
+                        <div style={{ fontSize: 12.5, color: '#6b6152', marginTop: 10 }}>{'Total ' + year + ' budget: ' + money(areaTotal)}</div>
                       </div>
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button onClick={function() { handleSave(area); }} disabled={savingArea === area} style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 999, padding: '8px 22px', fontSize: 13, fontWeight: 600, cursor: savingArea === area ? 'default' : 'pointer', opacity: savingArea === area ? 0.6 : 1 }}>{savingArea === area ? 'Saving…' : 'Save'}</button>
