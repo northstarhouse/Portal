@@ -152,7 +152,7 @@ export function GiftInquiriesView({ navigate }) {
     fetch(SB_URL + '/rest/v1/gift_inquiries?id=eq.' + r.id, { method: 'DELETE', headers: HDR });
   }
 
-  const card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12 };
+  const card = { background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, boxShadow: '0 1px 4px rgba(60,45,20,0.05)' };
   const inp = { width: '100%', padding: '8px 10px', border: '0.5px solid #d9cfbe', borderRadius: 8, fontSize: 13, boxSizing: 'border-box', fontFamily: 'inherit', background: '#fff' };
   const iconBtn = { background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 7, width: 28, height: 28, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: '#a89a82', cursor: 'pointer', padding: 0 };
   const lab = { fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4, display: 'block' };
@@ -191,7 +191,6 @@ export function GiftInquiriesView({ navigate }) {
   return (
     <div style={{ maxWidth: 860 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
-        <button onClick={() => navigate('home')} style={{ background: 'none', border: 'none', fontSize: 16, cursor: 'pointer', color: '#aaa', padding: 0 }}>←</button>
         <div style={{ flex: 1 }} />
         <button onClick={() => { setAdding(a => !a); setMsg(null); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{adding ? 'Cancel' : '+ Add gift inquiry'}</button>
       </div>
@@ -214,7 +213,7 @@ export function GiftInquiriesView({ navigate }) {
       {!adding && msg && !msg.bad && <div style={{ fontSize: 12, color: '#2e7d32', marginBottom: 10 }}>{msg.text}</div>}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
         {['All'].concat(STATUSES).map(s => (
-          <button key={s} onClick={() => setFilter(s)} style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, cursor: 'pointer', border: '0.5px solid ' + (filter === s ? gold : '#e0d8cc'), background: filter === s ? '#f0ebe2' : '#fff', color: gold, fontWeight: 500 }}>{s}{s === 'All' ? ' (' + all.length + ')' : counts[s] ? ' (' + counts[s] + ')' : ''}</button>
+          <button key={s} onClick={() => setFilter(s)} style={{ fontSize: 13, padding: '6px 16px', borderRadius: 999, cursor: 'pointer', border: '1px solid ' + (filter === s ? 'transparent' : '#e3dccd'), background: filter === s ? 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)' : '#fff', color: filter === s ? '#fff' : '#7a5f38', fontWeight: 600 }}>{s}{s === 'All' ? ' (' + all.length + ')' : counts[s] ? ' (' + counts[s] + ')' : ''}</button>
         ))}
       </div>
       {rows === null && <div style={{ fontSize: 13, color: '#888' }}>Loading…</div>}
@@ -222,34 +221,54 @@ export function GiftInquiriesView({ navigate }) {
       {shown.map(r => {
         const open = openId === r.id, editing = edit && edit.id === r.id;
         return <div key={r.id} style={{ ...card, marginBottom: 10, overflow: 'hidden' }}>
-          <div onClick={() => setOpenId(open ? null : r.id)} style={{ padding: '12px 16px', cursor: 'pointer', display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-            <div style={{ flex: '1 1 300px', minWidth: 0 }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}>{r.donor_name || '(no name)'}</div>
-              <div style={{ fontSize: 13, color: '#555', marginTop: 2, overflow: open ? 'visible' : 'hidden', textOverflow: 'ellipsis', whiteSpace: open ? 'pre-wrap' : 'nowrap' }}>{r.items_offered}</div>
-              <div style={{ fontSize: 11, color: '#999', marginTop: 3 }}>Offered {fmtDay(r.date_of_offer || r.created_at)} · {r.source === 'online' ? 'Submitted on the website' : 'Entered by hand'}</div>
+          <div onClick={() => setOpenId(open ? null : r.id)} style={{ padding: '16px 20px', cursor: 'pointer', display: 'flex', gap: 14, alignItems: 'center' }}>
+            <div style={{ width: 44, height: 44, borderRadius: 12, background: '#f5ebd9', color: '#8a6d3b', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><line x1="12" y1="8" x2="12" y2="20"/><path d="M12 8c-2-3-5-3-5-1s3 1 5 1zM12 8c2-3 5-3 5-1s-3 1-5 1z"/></svg>
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', Georgia, serif" }}>{r.donor_name || '(no name)'}</div>
+              <div style={{ fontSize: 14, color: '#5a5246', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.items_offered}</div>
+              <div style={{ fontSize: 12, color: '#a09580', marginTop: 3 }}>Offered {fmtDay(r.date_of_offer || r.created_at)} · {r.source === 'online' ? 'Submitted on the website' : 'Entered by hand'}</div>
             </div>
             {pill(r.status, STATUS_COLOR[r.status] || STATUS_COLOR.New)}
+            <span style={{ color: '#b5894a', display: 'flex', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
           </div>
-          {open && <div style={{ padding: '0 16px 16px', borderTop: '0.5px solid #f0ebe2' }}>
+          {open && <div style={{ padding: '4px 20px 20px', borderTop: '1px solid #ece6da' }}>
             {editing ? <div style={{ paddingTop: 12 }}>
               {renderFields(edit, setEdit)}
               <button onClick={saveEdit} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer', marginRight: 8 }}>Save changes</button>
               <button onClick={() => setEdit(null)} style={{ background: 'none', border: '0.5px solid #d9cfbe', borderRadius: 8, padding: '8px 14px', fontSize: 13, color: '#777', cursor: 'pointer' }}>Cancel</button>
-            </div> : <div style={{ paddingTop: 10 }}>
-              {FIELDS.filter(f => f[0] !== 'donor_name' && f[0] !== 'items_offered' && f[0] !== 'date_of_offer' && r[f[0]]).map(f => (
-                <div key={f[0]} style={{ marginBottom: 8 }}><div style={lab}>{f[1].replace(/ \(.*\)$/, '')}</div><div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{r[f[0]]}</div></div>
-              ))}
-              {r.form_image_url && <div style={{ marginBottom: 8 }}><div style={lab}>Signed form</div><a href={r.form_image_url} target="_blank" rel="noreferrer" style={{ color: gold, fontSize: 13, fontWeight: 600 }}>Open the photo / scan</a></div>}
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12, paddingTop: 12, borderTop: '0.5px dashed #e8e0d5' }}>
-                <div><label style={lab}>Status</label><select value={r.status} onChange={e => setStatus(r, e.target.value)} style={{ ...inp, width: 'auto' }}>{STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select></div>
-                <div><label style={lab}>Decision date</label><input type="date" value={r.decision_date || ''} onChange={e => patch(r.id, { decision_date: e.target.value || null })} style={{ ...inp, width: 'auto' }} /></div>
+            </div> : <div style={{ paddingTop: 6 }}>
+              {[['Offer', ['items_offered', 'provenance', 'date_of_offer']], ['Donor', ['donor_name', 'contact_info', 'signature']], ["Donor's wishes", ['preferred_timeline', 'special_considerations', 'public_ack', 'unused_pref', 'additional_notes']]].map(sec => {
+                const items = sec[1].map(k => FIELDS.find(f => f[0] === k)).filter(f => f && r[f[0]]);
+                if (!items.length) return null;
+                return <div key={sec[0]} style={{ marginTop: 16 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#7a5f38', textTransform: 'uppercase', letterSpacing: 0.9, paddingBottom: 6, borderBottom: '1px solid #e6dcc6' }}>{sec[0]}</div>
+                  {items.map(f => (
+                    <div key={f[0]} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 210px) 1fr', gap: 16, padding: '10px 0', borderBottom: '0.5px solid #f0ebe2', alignItems: 'baseline' }}>
+                      <div style={{ fontSize: 13, color: '#8a7e6b', lineHeight: 1.4 }}>{f[1].replace(/ \(.*\)$/, '')}</div>
+                      <div style={{ fontSize: 15, color: '#1f1b16', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{f[2] === 'date' ? fmtDay(r[f[0]]) : r[f[0]]}</div>
+                    </div>
+                  ))}
+                </div>;
+              })}
+              {r.form_image_url && <div style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 210px) 1fr', gap: 16, padding: '10px 0', borderBottom: '0.5px solid #f0ebe2', alignItems: 'baseline' }}>
+                <div style={{ fontSize: 13, color: '#8a7e6b' }}>Signed form</div>
+                <a href={r.form_image_url} target="_blank" rel="noreferrer" style={{ color: gold, fontSize: 15, fontWeight: 600 }}>Open the photo / scan</a>
+              </div>}
+              <div style={{ marginTop: 18, padding: '14px 16px', background: '#faf7f0', border: '0.5px solid #ece4d3', borderRadius: 12 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#7a5f38', textTransform: 'uppercase', letterSpacing: 0.9, marginBottom: 10 }}>Review</div>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+                  <div><label style={lab}>Status</label><select value={r.status} onChange={e => setStatus(r, e.target.value)} style={{ ...inp, width: 'auto' }}>{STATUSES.map(s => <option key={s} value={s}>{s}</option>)}</select></div>
+                  <div><label style={lab}>Decision date</label><input type="date" value={r.decision_date || ''} onChange={e => patch(r.id, { decision_date: e.target.value || null })} style={{ ...inp, width: 'auto' }} /></div>
+                </div>
+                <div style={{ marginTop: 10 }}><label style={lab}>Review / decision notes</label>
+                  <textarea rows={3} defaultValue={r.decision_notes || ''} onBlur={e => { const v = e.target.value.trim(); if (v !== (r.decision_notes || '')) patch(r.id, { decision_notes: v || null }); }} placeholder="Committee comments, condition, where it will go, who is collecting it…" style={{ ...inp, resize: 'vertical' }} /></div>
               </div>
-              <div style={{ marginTop: 10 }}><label style={lab}>Review / decision notes</label>
-                <textarea rows={3} defaultValue={r.decision_notes || ''} onBlur={e => { const v = e.target.value.trim(); if (v !== (r.decision_notes || '')) patch(r.id, { decision_notes: v || null }); }} placeholder="Committee comments, condition, where it will go, who is collecting it…" style={{ ...inp, resize: 'vertical' }} /></div>
-              <div style={{ display: 'flex', gap: 14, marginTop: 10 }}>
-                <button onClick={() => setEdit({ id: r.id, form_image_url: r.form_image_url || '', ...FIELDS.reduce((o, f) => { o[f[0]] = r[f[0]] || ''; return o; }, {}) })} style={{ background: 'none', border: 'none', color: gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>Edit details</button>
-                <button onClick={() => emailBec(r)} style={{ background: 'none', border: 'none', color: gold, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>{sentId === r.id ? 'Sent to Bec ✓' : 'Email to Bec'}</button>
-                <button onClick={() => remove(r)} style={{ background: 'none', border: 'none', color: '#b04a3a', fontSize: 12, cursor: 'pointer', padding: 0 }}>Delete</button>
+              <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
+                <button onClick={() => setEdit({ id: r.id, form_image_url: r.form_image_url || '', ...FIELDS.reduce((o, f) => { o[f[0]] = r[f[0]] || ''; return o; }, {}) })} style={{ background: '#fff', border: '1px solid #c9b48c', color: '#7a5f38', borderRadius: 999, padding: '7px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Edit details</button>
+                <button onClick={() => emailBec(r)} style={{ background: '#fff', border: '1px solid #c9b48c', color: '#7a5f38', borderRadius: 999, padding: '7px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{sentId === r.id ? 'Sent to Bec ✓' : 'Email to Bec'}</button>
+                <button onClick={() => remove(r)} style={{ background: 'none', border: 'none', color: '#b04a3a', fontSize: 13, cursor: 'pointer', marginLeft: 'auto' }}>Delete</button>
               </div>
             </div>}
           </div>}
