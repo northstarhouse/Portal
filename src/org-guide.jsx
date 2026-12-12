@@ -668,8 +668,8 @@ export function OrgGuideView() {
         </div>
       </header>
       {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
-        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={flat[0] && flat[0].id === sec.id ? null : { borderTop: '2px solid #bf9f5a' }}>
-          <div style={{ maxWidth: 1320, margin: '0 auto', padding: wide ? '36px 48px 40px' : '26px 18px 30px' }}>
+        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={k === 0 && !(flat[0] && flat[0].id === sec.id) ? { borderTop: '2px solid #bf9f5a' } : null}>
+          <div style={{ maxWidth: 1320, margin: '0 auto', padding: k === 0 ? (wide ? '36px 48px 30px' : '26px 18px 24px') : (wide ? '8px 48px 30px' : '6px 18px 24px') }}>
             {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '0 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
             <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
             {CARD_SECTIONS.has(sec.id) ? <AreaCards blocks={sec.blocks} q={q} /> : sec.blocks.map((b, i) => { const lab = (x) => x && x.t === 'p' && /^\*\*[^*]+\*\*/.test(x.text); return <Block key={i} b={b} q={q} sep={lab(b) && lab(sec.blocks[i + 1])} />; })}
