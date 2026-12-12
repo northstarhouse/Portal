@@ -17469,6 +17469,7 @@ function SuFormResponses({ form, onlyId, panel }) {
   var [sentLead, setSentLead] = useState({});
   var [sendingVol, setSendingVol] = useState({});
   var [sentVol, setSentVol] = useState({});
+  var [volCompose, setVolCompose] = useState(null); // { id, to, cc, subject, text, busy, err } -- the editable volunteer thank-you
   var [startingOb, setStartingOb] = useState({});
   var [startedOb, setStartedOb] = useState({});
   var [handlingId, setHandlingId] = useState(null);
@@ -17883,6 +17884,43 @@ function SuFormResponses({ form, onlyId, panel }) {
     }).catch(function() { setSendingVol(function(prev) { var n = Object.assign({}, prev); delete n[r.id]; return n; }); alert('Failed to send email.'); });
   }
 
+  // "Email Volunteer" opens the thank-you as an editable draft (To, Cc, Subject, message) instead of sending right away.
+  function startVolCompose(r) {
+    if (sentVol[r.id]) return;
+    if (volCompose && volCompose.id === r.id) { setVolCompose(null); return; }
+    var built = buildVolunteerThankYouEmail(r);
+    var leadEmails = Array.from(new Set(volunteerAreaEntries(r).map(function(e) { return e.leadEmail; }).filter(Boolean)));
+    setVolCompose({ id: r.id, to: String(volNorm(r).v_email || '').trim(), cc: leadEmails.join(', '), subject: built.subject, text: built.text, busy: false, err: '' });
+  }
+  function sendVolCompose(r) {
+    var v = volCompose;
+    if (!v || v.busy) return;
+    var okEmail = function(x) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x); };
+    var ccList = v.cc.split(/[,;\s]+/).map(function(x) { return x.trim(); }).filter(Boolean);
+    if (!okEmail(v.to)) { setVolCompose(Object.assign({}, v, { err: 'Add a valid email address to send to.' })); return; }
+    if (ccList.some(function(x) { return !okEmail(x); })) { setVolCompose(Object.assign({}, v, { err: 'One of the Cc addresses is not valid.' })); return; }
+    function esc(x) { return String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    var paras = v.text.split(/\n{2,}/).map(function(p2) { return p2.trim(); }).filter(Boolean).map(function(p2) {
+      var h = esc(p2).replace(/\n/g, '<br/>').replace(/^((?:Lead of|Schedule for)[^:<]*:)/, '<b>$1</b>');
+      return '<p style="margin:0 0 14px">' + h + '</p>';
+    }).join('');
+    var html = buildBoardNotificationEmailHtml({
+      headline: 'Thank You for Your Interest in Volunteering!',
+      subtext: '<div style="text-align:left;font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.7;color:#3a332a">' + paras + '</div>',
+      footerLinks: TEMPLATE_EMAIL_FOOTER_LINKS
+    });
+    setVolCompose(Object.assign({}, v, { busy: true, err: '' }));
+    fetch(SUPABASE_URL + '/functions/v1/send-email', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: v.to, cc: ccList, bcc: [ADMIN_NOTIFY_BCC], subject: v.subject, body: v.text, html: html })
+    }).then(function(res) {
+      if (!res.ok) throw new Error('send failed');
+      setSentVol(function(prev) { var n = Object.assign({}, prev); n[r.id] = true; return n; });
+      setVolCompose(null);
+    }).catch(function() { setVolCompose(Object.assign({}, v, { busy: false, err: 'The email could not be sent. Please try again.' })); });
+  }
+
   // Wedding Inquiry follow-up: they saw the site, could've booked a tour on
   // the spot but didn't, and we want to follow up referencing their actual
   // message. Rather than write the email copy ourselves, this hands off a
@@ -18145,10 +18183,10 @@ function SuFormResponses({ form, onlyId, panel }) {
                         style={{ background: '#fff', color: '#888', border: '1px solid #e0d8cc', borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
                         Preview
                       </button>
-                      <button onClick={function() { sendVolunteerThankYouEmail(r); }} disabled={sendingVol[r.id] || sentVol[r.id]}
+                      <button onClick={function() { startVolCompose(r); }} disabled={sendingVol[r.id] || sentVol[r.id]}
                         title="Thank the volunteer and let them know who will be reaching out"
                         style={{ background: sentVol[r.id] ? '#eef7ee' : '#fff', color: sentVol[r.id] ? '#2e7d32' : gold, border: '1px solid ' + (sentVol[r.id] ? '#bfe0bf' : gold), borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: (sendingVol[r.id] || sentVol[r.id]) ? 'default' : 'pointer', opacity: sendingVol[r.id] ? 0.6 : 1 }}>
-                        {sentVol[r.id] ? '✓ Volunteer emailed' : sendingVol[r.id] ? 'Sending…' : 'Email Volunteer'}
+                        {sentVol[r.id] ? '✓ Volunteer emailed' : (volCompose && volCompose.id === r.id) ? 'Close email' : 'Email Volunteer'}
                       </button>
                       <button onClick={function() { startOnboardingFromResponse(r); }} disabled={startingOb[r.id] || startedOb[r.id]}
                         title="Add this person to the Volunteer Onboarding Pipeline"
@@ -18178,6 +18216,27 @@ function SuFormResponses({ form, onlyId, panel }) {
                     <button onClick={function() { sendInfoReply(r); }} disabled={infoReply.busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 18px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: infoReply.busy ? 0.6 : 1 }}>{infoReply.busy ? 'Sending…' : 'Send reply'}</button>
                     <button onClick={function() { setInfoReply(null); }} style={{ background: '#f0ece6', color: '#666', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12, cursor: 'pointer' }}>Cancel</button>
                     <span style={{ fontSize: 11, color: '#999' }}>Sending marks the message handled and adds a note.</span>
+                  </div>
+                </div>
+              )}
+              {(form.id === VOLUNTEER_INTEREST_FORM_ID || form.id === WHM_VOLUNTEER_FORM_ID) && volCompose && volCompose.id === r.id && (
+                <div style={{ background: '#fff', border: '1px solid #e3d9c4', borderRadius: 14, padding: 16, marginBottom: 14, boxShadow: '0 2px 10px rgba(60,45,20,0.08)' }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: '#8a6d3b', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10 }}>Email the volunteer · edit before sending</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '60px 1fr', gap: '8px 10px', alignItems: 'center', marginBottom: 10 }}>
+                    <label style={{ fontSize: 12.5, color: '#8a7e6b' }}>To</label>
+                    <input value={volCompose.to} onChange={function(e) { var t = e.target.value; setVolCompose(function(v) { return Object.assign({}, v, { to: t, err: '' }); }); }} style={{ padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13.5 }} />
+                    <label style={{ fontSize: 12.5, color: '#8a7e6b' }}>Cc</label>
+                    <input value={volCompose.cc} onChange={function(e) { var t = e.target.value; setVolCompose(function(v) { return Object.assign({}, v, { cc: t, err: '' }); }); }} placeholder="Area leads, separated by commas" style={{ padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13.5 }} />
+                    <label style={{ fontSize: 12.5, color: '#8a7e6b' }}>Subject</label>
+                    <input value={volCompose.subject} onChange={function(e) { var t = e.target.value; setVolCompose(function(v) { return Object.assign({}, v, { subject: t }); }); }} style={{ padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13.5 }} />
+                  </div>
+                  <textarea rows={14} value={volCompose.text} onChange={function(e) { var t = e.target.value; setVolCompose(function(v) { return Object.assign({}, v, { text: t }); }); }}
+                    style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', border: '1px solid #e0d8cc', borderRadius: 10, fontSize: 14, lineHeight: 1.55, fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
+                  {volCompose.err && <div style={{ color: '#b3261e', fontSize: 12.5, marginTop: 6 }}>{volCompose.err}</div>}
+                  <div style={{ display: 'flex', gap: 8, marginTop: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <button onClick={function() { sendVolCompose(r); }} disabled={volCompose.busy} style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 999, padding: '8px 22px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: volCompose.busy ? 0.6 : 1 }}>{volCompose.busy ? 'Sending…' : 'Send email'}</button>
+                    <button onClick={function() { setVolCompose(null); }} style={{ background: '#fff', color: '#7a5f38', border: '1px solid #c9b48c', borderRadius: 999, padding: '7px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+                    <button onClick={function() { var b = buildVolunteerThankYouEmail(r); setVolCompose(function(v) { return Object.assign({}, v, { text: b.text, subject: b.subject }); }); }} style={{ background: 'none', border: 'none', color: '#8a7e6b', fontSize: 12.5, cursor: 'pointer', textDecoration: 'underline' }}>Reset to template</button>
                   </div>
                 </div>
               )}
