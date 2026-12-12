@@ -83,12 +83,13 @@ export function MyChecklistCard({ full }) {
     ['Overdue', notEmail.filter(i => i.due_date && i.due_date < today)],
     ['This week', notEmail.filter(i => i.due_date && i.due_date >= today && i.due_date <= weekEnd)],
     ['Coming up', notEmail.filter(i => i.due_date && i.due_date > weekEnd && i.due_date < laterStart)],
-    ['Later', notEmail.filter(i => i.due_date && i.due_date >= laterStart)],
   ];
   // Fixed card size: only the most urgent few show, so the card never grows or scrolls; the full list is in the Volunteer Hub.
   const LIMIT = full ? 100000 : 4;
   const totalNow = groups.reduce((t, g) => t + g[1].length, 0);
-  const isUrgent = l => l !== 'Later' || full;
+  const isUrgent = () => true;
+  // Tasks due 30+ days out ("later") are left off the list and the count.
+  const todoNow = all.filter(i => !i.done && !(i.due_date && i.due_date >= laterStart)).length;
   let budget = LIMIT;
   const visibleGroups = groups.filter(g => isUrgent(g[0])).map(([label, list]) => { const take = list.slice(0, Math.max(0, budget)); budget -= take.length; return [label, list, take]; });
 
@@ -183,9 +184,9 @@ export function MyChecklistCard({ full }) {
   return (
     <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, boxShadow: '0 1px 4px rgba(60,45,20,0.05)', padding: full ? '22px 24px' : '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
       <div style={{ marginBottom: expanded ? 14 : 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: full ? 'default' : 'pointer', userSelect: 'none' }} onClick={() => { if (!full) setExpanded(x => !x); }}>
-        <span style={{ fontSize: full ? 15 : 12, fontWeight: 600, color: GOLD, textTransform: full ? 'none' : 'uppercase', letterSpacing: full ? 0 : 0.8 }}>{!full && <span style={{ display: 'inline-block', width: 14, fontSize: 10 }}>{expanded ? '▼' : '▶'}</span>}{full ? (items ? <span><span style={{ fontSize: 28, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', Georgia, serif" }}>{all.filter(i => !i.done).length}</span> <span style={{ color: '#6b6152', fontSize: 15, marginLeft: 4 }}>to do</span></span> : 'Loading…') : 'My Checklist'}</span>
+        <span style={{ fontSize: full ? 15 : 12, fontWeight: 600, color: GOLD, textTransform: full ? 'none' : 'uppercase', letterSpacing: full ? 0 : 0.8 }}>{!full && <span style={{ display: 'inline-block', width: 14, fontSize: 10 }}>{expanded ? '▼' : '▶'}</span>}{full ? (items ? <span><span style={{ fontSize: 28, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', Georgia, serif" }}>{todoNow}</span> <span style={{ color: '#6b6152', fontSize: 15, marginLeft: 4 }}>to do</span></span> : 'Loading…') : 'My Checklist'}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 500 }}>
-          {!full && items && <span style={{ color: MUTED, fontSize: 12 }}>{all.filter(i => !i.done).length} to do</span>}
+          {!full && items && <span style={{ color: MUTED, fontSize: 12 }}>{todoNow} to do</span>}
           {expanded && <button onClick={e => { e.stopPropagation(); refresh(); }} disabled={busy} style={{ background: '#fff', border: '1px solid #e3dccd', borderRadius: 999, padding: '6px 16px', fontSize: 13, color: '#7a5f38', fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>{busy ? 'Refreshing…' : 'Refresh'}</button>}
         </span>
       </div>
@@ -202,7 +203,7 @@ export function MyChecklistCard({ full }) {
       </form>
       {err && <div style={{ color: '#c0392b', fontSize: 13, marginBottom: 8 }}>{err}</div>}
       {items === null && <div style={{ fontSize: 14, color: MUTED }}>Loading…</div>}
-      {items !== null && open.length === 0 && <div style={{ fontSize: 14, color: MUTED, fontStyle: 'italic' }}>Nothing on your list. Nice.</div>}
+      {items !== null && totalNow === 0 && <div style={{ fontSize: 14, color: MUTED, fontStyle: 'italic' }}>Nothing on your list. Nice.</div>}
       {visibleGroups.filter(([, list, take]) => take.length).map(([label, list, take]) => {
         const gs = groupStyle[label] || ['#6b6152', '#f3f0e9'];
         return (
