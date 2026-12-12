@@ -299,7 +299,7 @@ function Hl({ text, q }) {
 // **bold** inline
 function Rich({ text, q }) {
   const parts = String(text || '').split(/\*\*(.+?)\*\*/g);
-  return <>{parts.map((p, i) => i % 2 ? <strong key={i}><Hl text={p} q={q} /></strong> : <Hl key={i} text={p} q={q} />)}</>;
+  return <>{parts.map((p, i) => i % 2 ? <strong key={i} style={{ color: GOLD, fontWeight: 700 }}><Hl text={p} q={q} /></strong> : <Hl key={i} text={p} q={q} />)}</>;
 }
 const para = { margin: '0 0 12px', fontSize: 16.5, lineHeight: 1.65, color: '#33302b' };
 const tbdStyle = { display: 'inline-block', color: '#a89f8e', fontStyle: 'italic', fontSize: 13, background: '#f6f1e8', borderRadius: 5, padding: '1px 8px', margin: '0 0 12px' };
@@ -329,7 +329,7 @@ function Block({ b, q }) {
     </div>;
     case 'role': return <div style={{ margin: '10px 0 14px 4px', paddingLeft: 12, borderLeft: '3px solid #e6dcc6' }}>
       <div style={{ fontWeight: 700, fontSize: 16, color: '#1f1c18', fontFamily: SERIF }}><Hl text={b.name} q={q} /></div>
-      {b.fields.map((f, i) => <div key={i} style={{ fontSize: 15.5, color: '#6b6355', margin: '3px 0 0' }}><strong style={{ fontWeight: 600 }}><Hl text={f} q={q} />:</strong> <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 13 }}>to be completed</span></div>)}
+      {b.fields.map((f, i) => <div key={i} style={{ fontSize: 15.5, color: '#6b6355', margin: '3px 0 0' }}><strong style={{ fontWeight: 600, color: GOLD }}><Hl text={f} q={q} />:</strong> <span style={{ color: '#a89f8e', fontStyle: 'italic', fontSize: 13 }}>to be completed</span></div>)}
     </div>;
     case 'faq': return <div style={{ margin: '0 0 16px' }}>
       <div style={{ fontWeight: 700, fontSize: 16.5, fontFamily: SERIF, color: '#1f1c18', marginBottom: 4 }}><Hl text={b.q} q={q} /></div>
