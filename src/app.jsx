@@ -26932,23 +26932,37 @@ function OperationalBudgetsView({ navigate }) {
   var [rows, setRows] = useState(null);
   var [forms, setForms] = useState({}); // area -> { lead, lead_email, budget }
   var [savingArea, setSavingArea] = useState(null);
+  var [editArea, setEditArea] = useState(null);
+  var curYear = new Date().getFullYear();
+  var [year, setYear] = useState(curYear);
+  var [yearTableOk, setYearTableOk] = useState(true);
 
   function load() {
-    fetch(SUPABASE_URL + '/rest/v1/operational_area_budgets?select=*', {
-      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
-    }).then(function(r) { return r.json(); }).then(function(data) {
+    var h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+    Promise.all([
+      fetch(SUPABASE_URL + '/rest/v1/operational_area_budgets?select=*', { headers: h }).then(function(r) { return r.json(); }),
+      fetch(SUPABASE_URL + '/rest/v1/operational_area_year_budgets?select=*&year=eq.' + year, { headers: h }).then(function(r) { return r.ok ? r.json().then(function(d) { return { ok: true, rows: d }; }) : { ok: false, rows: [] }; }).catch(function() { return { ok: false, rows: [] }; })
+    ]).then(function(res) {
+      var data = res[0];
+      var yr = res[1];
+      setYearTableOk(yr.ok);
+      var yearByArea = {};
+      (Array.isArray(yr.rows) ? yr.rows : []).forEach(function(r) { yearByArea[r.area] = r.budget; });
       var byArea = {};
       (Array.isArray(data) ? data : []).forEach(function(r) { byArea[r.area] = r; });
       setRows(byArea);
       var f = {};
       OPERATIONAL_AREAS.forEach(function(area) {
         var r = byArea[area] || {};
-        f[area] = { lead: r.lead || '', lead_email: r.lead_email || '', budget: r.budget != null ? String(r.budget) : '', volunteer_message: r.volunteer_message || '' };
+        // The chosen year's budget; for the current year the original single budget is the fallback.
+        var b = yearByArea[area] != null ? yearByArea[area] : (year === curYear ? r.budget : null);
+        f[area] = { lead: r.lead || '', lead_email: r.lead_email || '', budget: b != null ? String(b) : '', volunteer_message: r.volunteer_message || '' };
       });
       setForms(f);
     }).catch(function() { setRows({}); });
   }
-  useEffect(function() { load(); }, []);
+  useEffect(function() { load(); }, [year]);
+
 
   function setField(area, key, value) {
     setForms(function(prev) { var n = Object.assign({}, prev); n[area] = Object.assign({}, n[area], { [key]: value }); return n; });
@@ -26957,24 +26971,27 @@ function OperationalBudgetsView({ navigate }) {
   function handleSave(area) {
     setSavingArea(area);
     var f = forms[area];
+    var budgetVal = f.budget.trim() === '' ? null : parseFloat(f.budget);
+    var h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' };
     var payload = {
       area: area,
       lead: f.lead.trim() || null,
       lead_email: f.lead_email.trim() || null,
-      budget: f.budget.trim() === '' ? null : parseFloat(f.budget),
       volunteer_message: f.volunteer_message.trim() || null
     };
-    fetch(SUPABASE_URL + '/rest/v1/operational_area_budgets', {
-      method: 'POST',
-      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify(payload)
-    }).then(function(r) {
+    // The original single budget column stays the current year's budget (other pages read it); other years only go in the per-year table.
+    if (year === curYear) payload.budget = budgetVal;
+    var calls = [fetch(SUPABASE_URL + '/rest/v1/operational_area_budgets', { method: 'POST', headers: h, body: JSON.stringify(payload) })];
+    if (yearTableOk) calls.push(fetch(SUPABASE_URL + '/rest/v1/operational_area_year_budgets', { method: 'POST', headers: h, body: JSON.stringify({ area: area, year: year, budget: budgetVal }) }));
+    Promise.all(calls).then(function(rs) {
       setSavingArea(null);
-      if (!r.ok) { r.json().then(function(err) { alert('Failed to save: ' + (err.message || err.hint || r.status)); }).catch(function() { alert('Failed to save.'); }); return; }
+      var bad = rs.filter(function(r) { return !r.ok; })[0];
+      if (bad) { bad.json().then(function(err) { alert('Failed to save: ' + (err.message || err.hint || bad.status)); }).catch(function() { alert('Failed to save.'); }); return; }
+      setEditArea(null);
       if (!AREA_DEFAULTS[area]) AREA_DEFAULTS[area] = { lead: '', budget: null, pic: '', leadEmail: '', volunteerMessage: '' };
       AREA_DEFAULTS[area].lead = payload.lead || '';
       AREA_DEFAULTS[area].leadEmail = payload.lead_email || '';
-      AREA_DEFAULTS[area].budget = payload.budget;
+      if (year === curYear) AREA_DEFAULTS[area].budget = budgetVal;
       AREA_DEFAULTS[area].volunteerMessage = payload.volunteer_message || '';
     }).catch(function() { setSavingArea(null); alert('Failed to save: network error.'); });
   }
@@ -26982,45 +26999,115 @@ function OperationalBudgetsView({ navigate }) {
   var inpSt = { width: '100%', padding: '7px 9px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' };
   var lb = { fontSize: 10, color: '#888', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 3 };
 
+  var ico = function(kids) { return <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round">{kids}</svg>; };
+  var AREA_ICONS = {
+    Construction: ico(<g><path d="M14 4l6 6-3 3-6-6z"/><path d="M11 7 4 14l3 3 7-7"/><line x1="4" y1="20" x2="9" y2="15"/></g>),
+    Grounds: ico(<g><path d="M5 19c0-9 5-14 15-14 0 10-5 15-14 15"/><path d="M5 19l8-8"/></g>),
+    Interiors: ico(<g><path d="M5 11V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v3"/><path d="M3 15a2 2 0 0 1 4 0v1h10v-1a2 2 0 0 1 4 0v4H3z"/><line x1="6" y1="19" x2="6" y2="21"/><line x1="18" y1="19" x2="18" y2="21"/></g>),
+    Docents: ico(<g><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></g>),
+    Fundraising: ico(<g><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><line x1="12" y1="8" x2="12" y2="20"/><path d="M12 8c-2-3-5-3-5-1s3 1 5 1zM12 8c2-3 5-3 5-1s-3 1-5 1z"/></g>),
+    Events: ico(<g><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></g>),
+    Marketing: ico(<g><path d="M3 11l18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></g>),
+    Venue: ico(<g><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></g>)
+  };
+  var smallIcon = function(kids) { return <svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>{kids}</svg>; };
+  var mailI = smallIcon(<g><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></g>);
+  var calI = smallIcon(<g><rect x="3" y="5" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="16" y1="3" x2="16" y2="7"/></g>);
+  var pencilI = <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>;
+  var money = function(n) { return '$' + Math.round(n).toLocaleString('en-US'); };
+  var loaded = rows !== null;
+  var total = 0;
+  OPERATIONAL_AREAS.forEach(function(area) { var f = forms[area]; var n = f && f.budget !== '' ? parseFloat(f.budget) : NaN; if (!isNaN(n)) total += n; });
+  var statCard = { background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, padding: '18px 22px' };
+
   return (
-    <div style={{ maxWidth: 680 }}>
-      <button onClick={function() { navigate('admin'); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: gold, fontSize: 13, fontWeight: 500, padding: 0, marginBottom: 14 }}>← Admin</button>
-      <div style={{ fontSize: 22, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif", marginBottom: 4 }}>Operational Budgets</div>
-      <div style={{ fontSize: 13, color: '#999', marginBottom: 20 }}>Edit each Operational Area's lead, lead email, annual budget, and general schedule — the lead/email/schedule are what fill in the volunteer thank-you email sent from the Volunteer Sign Up form.</div>
+    <div style={{ maxWidth: 900 }}>
+      <button onClick={function() { navigate('admin'); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: gold, fontSize: 13, fontWeight: 500, padding: 0, marginBottom: 10 }}>← Admin</button>
+      <div style={{ fontSize: 14, color: '#7a7060', marginBottom: 18 }}>Manage department leads, annual budgets and volunteer schedules. The lead, email and schedule fill in the volunteer thank-you email sent from the Volunteer Sign Up form.</div>
 
       {rows === null ? (
         <div style={{ color: '#ccc', fontSize: 13, textAlign: 'center', padding: '30px 0' }}>Loading…</div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {OPERATIONAL_AREAS.map(function(area) {
-            var f = forms[area] || { lead: '', lead_email: '', budget: '', volunteer_message: '' };
-            return (
-              <div key={area} style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 16px' }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a', marginBottom: 10 }}>{area}</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 140px', gap: 10, alignItems: 'end', marginBottom: 10 }}>
-                  <div>
-                    <label style={lb}>Lead</label>
-                    <input value={f.lead} onChange={function(e) { setField(area, 'lead', e.target.value); }} placeholder="Name…" style={inpSt} />
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
+            <span style={{ fontSize: 14, fontWeight: 600, color: '#6b6152' }}>Budget year</span>
+            <button onClick={function() { setEditArea(null); setYear(year - 1); }} aria-label="Previous year" style={{ background: '#fff', border: '1px solid #c9b48c', color: '#7a5f38', borderRadius: 8, width: 32, height: 32, cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>‹</button>
+            <span style={{ fontSize: 20, fontWeight: 700, color: '#7a5f38', fontFamily: "'Cardo', Georgia, serif", minWidth: 56, textAlign: 'center' }}>{year}</span>
+            <button onClick={function() { setEditArea(null); setYear(year + 1); }} aria-label="Next year" style={{ background: '#fff', border: '1px solid #c9b48c', color: '#7a5f38', borderRadius: 8, width: 32, height: 32, cursor: 'pointer', fontSize: 16, lineHeight: 1 }}>›</button>
+            {year !== curYear && <button onClick={function() { setEditArea(null); setYear(curYear); }} style={{ background: 'none', border: 'none', color: gold, fontSize: 13, cursor: 'pointer', textDecoration: 'underline' }}>Back to {curYear}</button>}
+          </div>
+          {!yearTableOk && <div style={{ background: '#fff7e0', border: '0.5px solid #e8d9a8', borderRadius: 8, padding: '8px 12px', fontSize: 12, color: '#7a5f20', marginBottom: 14 }}>Budgets by year need a one-time database update, so only {curYear} can be saved for now.</div>}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 16, marginBottom: 20 }}>
+            <div style={statCard}>
+              <div style={{ fontSize: 14, color: '#6b6152' }}>{'Annual budget · ' + year}</div>
+              <div style={{ fontSize: 30, fontWeight: 600, color: '#8a6d3b', marginTop: 6 }}>{money(total)}</div>
+            </div>
+            <div style={statCard}>
+              <div style={{ fontSize: 14, color: '#6b6152' }}>Operational areas shown</div>
+              <div style={{ fontSize: 30, fontWeight: 600, color: '#8a6d3b', marginTop: 6 }}>{OPERATIONAL_AREAS.length}</div>
+            </div>
+          </div>
+          <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 22px', background: '#f6f0e6' }}>
+              <div style={{ fontSize: 17, fontWeight: 700, color: '#7a5f38' }}>Operational areas</div>
+              <div style={{ fontSize: 14, color: '#6b6152' }}>{year + ' budgets'}</div>
+            </div>
+            {OPERATIONAL_AREAS.map(function(area, idx) {
+              var f = forms[area] || { lead: '', lead_email: '', budget: '', volunteer_message: '' };
+              var budgetNum = f.budget !== '' ? parseFloat(f.budget) : NaN;
+              var open = editArea === area;
+              return (
+                <div key={area} style={{ padding: '20px 22px', borderTop: idx === 0 ? 'none' : '1px solid #ece6da' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+                    <div style={{ width: 52, height: 52, borderRadius: 12, background: '#f1e9db', color: '#8a6d3b', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{AREA_ICONS[area]}</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 20, fontWeight: 700, color: '#1f1b16', fontFamily: "'Cardo', Georgia, serif" }}>{area}</div>
+                      <div style={{ fontSize: 14, color: '#7a7060', marginTop: 3 }}>{f.lead ? f.lead + ' · Area Lead' : 'No lead set'}</div>
+                    </div>
+                    <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                      <div style={{ fontSize: 22, fontWeight: 600, color: '#8a6d3b', lineHeight: 1.1 }}>{isNaN(budgetNum) ? '—' : money(budgetNum)}</div>
+                      <div style={{ fontSize: 13, color: '#7a7060', marginTop: 2 }}>{year + ' budget'}</div>
+                    </div>
                   </div>
-                  <div>
-                    <label style={lb}>Lead Email</label>
-                    <input value={f.lead_email} onChange={function(e) { setField(area, 'lead_email', e.target.value); }} placeholder="email@…" style={inpSt} />
-                  </div>
-                  <div>
-                    <label style={lb}>Budget ($)</label>
-                    <input type="number" value={f.budget} onChange={function(e) { setField(area, 'budget', e.target.value); }} placeholder="0" style={inpSt} />
-                  </div>
+                  {!open && (
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, marginTop: 14 }}>
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {f.lead_email && <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, color: '#2a2620' }}><span style={{ color: '#8a6d3b', display: 'flex' }}>{mailI}</span>{f.lead_email}</div>}
+                        {f.volunteer_message && <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 14, color: '#6b6152' }}><span style={{ color: '#8a6d3b', display: 'flex', marginTop: 1 }}>{calI}</span><span style={{ whiteSpace: 'pre-wrap' }}>{f.volunteer_message}</span></div>}
+                      </div>
+                      <button onClick={function() { setEditArea(area); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid #c9b48c', color: '#4a3d28', borderRadius: 999, padding: '8px 18px', fontSize: 14, fontWeight: 500, cursor: 'pointer', flexShrink: 0 }}>{pencilI}Edit details</button>
+                    </div>
+                  )}
+                  {open && (
+                    <div style={{ marginTop: 16 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginBottom: 10 }}>
+                        <div>
+                          <label style={lb}>Lead</label>
+                          <input value={f.lead} onChange={function(e) { setField(area, 'lead', e.target.value); }} placeholder="Name…" style={inpSt} />
+                        </div>
+                        <div>
+                          <label style={lb}>Lead Email</label>
+                          <input value={f.lead_email} onChange={function(e) { setField(area, 'lead_email', e.target.value); }} placeholder="email@…" style={inpSt} />
+                        </div>
+                        <div>
+                          <label style={lb}>Budget ($)</label>
+                          <input type="number" value={f.budget} onChange={function(e) { setField(area, 'budget', e.target.value); }} placeholder="0" style={inpSt} />
+                        </div>
+                      </div>
+                      <div style={{ marginBottom: 12 }}>
+                        <label style={lb}>Schedule (fills the "Schedule for {area}" line in the volunteer thank-you email)</label>
+                        <textarea rows={3} value={f.volunteer_message} onChange={function(e) { setField(area, 'volunteer_message', e.target.value); }} placeholder="e.g. Every Tuesday & Thursday, 9am-12pm" style={Object.assign({}, inpSt, { resize: 'vertical' })} />
+                      </div>
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button onClick={function() { handleSave(area); }} disabled={savingArea === area} style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 999, padding: '8px 22px', fontSize: 13, fontWeight: 600, cursor: savingArea === area ? 'default' : 'pointer', opacity: savingArea === area ? 0.6 : 1 }}>{savingArea === area ? 'Saving…' : 'Save'}</button>
+                        <button onClick={function() { setEditArea(null); load(); }} style={{ background: '#fff', border: '1px solid #c9b48c', color: '#7a5f38', borderRadius: 999, padding: '8px 22px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <div style={{ marginBottom: 10 }}>
-                  <label style={lb}>Schedule (fills the "Schedule for {area}" line in the volunteer thank-you email)</label>
-                  <textarea rows={3} value={f.volunteer_message} onChange={function(e) { setField(area, 'volunteer_message', e.target.value); }} placeholder="e.g. Every Tuesday & Thursday, 9am-12pm" style={Object.assign({}, inpSt, { resize: 'vertical', fontFamily: 'system-ui, sans-serif' })} />
-                </div>
-                <button onClick={function() { handleSave(area); }} disabled={savingArea === area} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: savingArea === area ? 'default' : 'pointer', opacity: savingArea === area ? 0.6 : 1 }}>
-                  {savingArea === area ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
@@ -29834,7 +29921,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "form-builder" ? "Forms" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "form-input" ? "Enter a Form" : active === "gift-inquiries" ? "Gift Inquiries" : active === "my-checklist" ? "My Checklist" : active === "brick-orders" ? "Brick Orders" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "operational-budgets" ? "Operational Areas & Budgets" : active === "form-builder" ? "Forms" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "form-input" ? "Enter a Form" : active === "gift-inquiries" ? "Gift Inquiries" : active === "my-checklist" ? "My Checklist" : active === "brick-orders" ? "Brick Orders" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
