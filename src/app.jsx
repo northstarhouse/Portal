@@ -21420,17 +21420,17 @@ function VolEmailListsView({ navigate }) {
         );
       })()}
       {/* Header */}
-      <div style={{ background: '#fff', border: '1px solid #e8e0d5', borderRadius: 18, padding: '24px 28px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+      <div style={{ background: '#fff', border: '1px solid #e8e0d5', borderRadius: 18, padding: '18px 24px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 260 }}>
-          <div style={{ fontSize: 14, color: '#7a7266', marginTop: 8 }}>Manage recipients, send updates and track communications.</div>
+          <div style={{ fontSize: 14, color: '#7a7266' }}>Manage recipients, send updates and track communications.</div>
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 12 }}>
             {[['Update Info Reminder', openUpdateInfoModal], [copied === '__all_active__' ? '\u2713 Copied' : 'Copy all active emails', function() { copyEmails((volunteers || []).filter(isActive), '__all_active__'); }], ['Download CSV', function() { downloadEmailsCsv((volunteers || []).filter(isActive), 'active-volunteer-emails.csv'); }]].map(function(a) {
               return <button key={a[0]} onClick={a[1]} disabled={!volunteers} style={{ background: 'none', border: 'none', padding: 0, fontSize: 13, fontWeight: 600, color: gold, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: 3 }}>{a[0]}</button>;
             })}
           </div>
         </div>
-        <button onClick={openTemplateModal} disabled={!volunteers} style={{ display: 'inline-flex', alignItems: 'center', gap: 10, padding: '16px 24px', fontSize: 17, fontWeight: 700, border: 'none', borderRadius: 14, background: gold, color: '#fff', cursor: 'pointer' }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /><path d="M19 16v6" /><path d="M16 19h6" /></svg>
+        <button onClick={openTemplateModal} disabled={!volunteers} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 16px', fontSize: 13, fontWeight: 600, border: 'none', borderRadius: 10, background: gold, color: '#fff', cursor: 'pointer' }}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /><path d="M19 16v6" /><path d="M16 19h6" /></svg>
           Compose email
         </button>
       </div>
