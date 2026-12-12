@@ -17436,7 +17436,7 @@ function SuFormResponses({ form, onlyId, panel }) {
       'Once we receive these details, we can finalize your calendar listing and begin preparing your promotional materials.\n\n' +
       "We're excited to have you be part of our Women’s History Month programming and look forward to bringing our community together to celebrate, recognize, and support women across Nevada County.\n\n" +
       'Warmly,\n\nNorth Star House\nEvents Committee';
-    setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Your Women's History Month event at North Star House", text: text, busy: false, err: '' });
+    setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Women's History Month at North Star House | Event Confirmation & Next Steps", text: text, busy: false, err: '' });
   }
   function sendInfoReply(r) {
     var v = infoReply;
