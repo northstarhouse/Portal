@@ -482,14 +482,14 @@ function Block({ b, q, sep }) {
     case 'fields': return <div style={{ margin: '0 0 14px', border: '1px solid #ece5d8', borderRadius: 8, overflow: 'hidden' }}>
       {b.items.map((f, i) => <div key={i} style={{ padding: '8px 12px', fontSize: 15.5, color: '#4a453e', borderTop: i ? '1px solid #f1ebdf' : 'none', background: i % 2 ? '#fdfbf7' : '#fff' }}><Hl text={f} q={q} /></div>)}
     </div>;
-    case 'brole': return <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 40px', borderTop: '1px solid #d9cfb9', padding: '26px 4px' }}>
-      <div style={{ flex: '0 0 270px', maxWidth: '100%' }}>
+    case 'brole': return <div style={{ display: 'flex', flexWrap: 'wrap', gap: '18px 36px', borderTop: '1px solid #d9cfb9', padding: '26px 4px' }}>
+      <div style={{ flex: '0 0 310px', maxWidth: '100%' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
           <div style={{ width: 50, height: 50, borderRadius: 14, background: '#f1e9dc', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Icon kind={b.icon} size={24} color="#8a6d3b" /></div>
-          <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 21, fontWeight: 700, color: '#1f1b16', lineHeight: 1.25 }}><Hl text={b.name} q={q} /></h3>
+          <h3 style={{ margin: 0, fontFamily: SERIF, fontSize: 21, fontWeight: 700, color: '#1f1b16', lineHeight: 1.25, whiteSpace: 'nowrap' }}><Hl text={b.name} q={q} /></h3>
         </div>
       </div>
-      <div style={{ flex: '1 1 400px', minWidth: 0 }}>
+      <div style={{ flex: '1 1 320px', minWidth: 0 }}>
         {b.intro.map((t, i) => <p key={i} style={{ ...para, fontSize: 16.5, color: '#3a362f' }}><Rich text={t} q={q} /></p>)}
         {b.sections.map((sec, i) => <div key={i} style={{ margin: '0 0 14px', paddingTop: 14, borderTop: '1px solid #f0ebe0' }}>
           <div style={{ ...FIELD_LABEL, marginBottom: 8, color: '#8a7e6b' }}>{sec.label}</div>
