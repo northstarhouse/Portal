@@ -484,7 +484,7 @@ function printSection(id, title) {
 }
 // Renders a list of blocks with a faint gold line between neighbours (not after a heading, and not around blocks that draw their own rules).
 function Blocks({ blocks, q }) {
-  const SELF = ['ref', 'rule', 'role', 'brole', 'tbd'];
+  const SELF = ['h2', 'ref', 'rule', 'role', 'brole', 'tbd'];
   return <>{blocks.map((b, i) => {
     const prev = blocks[i - 1];
     const line = i > 0 && SELF.indexOf(b.t) < 0 && prev && ['h', 'h2', 'h3', 'rule'].indexOf(prev.t) < 0;
@@ -724,8 +724,8 @@ export function OrgGuideView() {
         </div>
       </header>
       {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
-        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={(k === 0 && !(flat[0] && flat[0].id === sec.id)) || (sec.group === 'form' && k > 0) ? { borderTop: '2px solid #bf9f5a' } : null}>
-          <div style={{ position: 'relative', maxWidth: 1320, margin: '0 auto', padding: sec.group === 'form' ? (wide ? '34px 48px 30px' : '26px 18px 24px') : k === 0 ? (wide ? '36px 48px 30px' : '26px 18px 24px') : (wide ? '8px 48px 30px' : '6px 18px 24px') }}>
+        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={!(flat[0] && flat[0].id === sec.id) ? { borderTop: '2px solid #bf9f5a' } : null}>
+          <div style={{ position: 'relative', maxWidth: 1320, margin: '0 auto', padding: wide ? '36px 48px 30px' : '26px 18px 24px' }}>
             {sec.group === 'form' && <button type="button" data-noprint="1" onClick={() => printSection(sec.id, sec.title)} title="Print this form" style={{ position: 'absolute', top: wide ? 30 : 22, right: wide ? 48 : 18, display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 16px', background: '#fff', border: '1px solid #d9cfb9', borderRadius: 999, color: '#8a6d3b', fontSize: 13.5, fontWeight: 600, fontFamily: SANS, cursor: 'pointer' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></svg>Print</button>}
             {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '0 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
             <h2 style={{ margin: '0 0 14px', paddingRight: sec.group === 'form' ? 120 : 0, fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
