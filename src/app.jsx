@@ -16902,6 +16902,7 @@ function FormBuilderView({ navigate }) {
   var [search, setSearch] = useState('');
   var [formView, setFormView] = useState('visible');
   var [menuOpen, setMenuOpen] = useState(null);
+  var [previewOpen, setPreviewOpen] = useState(false);
 
   function fetchAll() {
     setLoading(true);
@@ -16994,11 +16995,12 @@ function FormBuilderView({ navigate }) {
     var noun = viewing.type === 'forms' ? 'form' : viewing.type === 'events' ? 'event' : 'poll';
     return (
       <div style={{ maxWidth: 720 }}>
-        <SuBuilderBack onBack={function() { setViewing(null); fetchAll(); }} />
+        <SuBuilderBack onBack={function() { setPreviewOpen(false); setViewing(null); fetchAll(); }} />
         {!item ? <div style={{ color: '#ccc', fontSize: 13, textAlign: 'center', padding: '30px 0' }}>{loading ? 'Loading…' : 'Not found.'}</div> : (
           <div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
               <button onClick={function() { setEditing({ type: viewing.type, id: viewing.id }); }} style={SU_BTN_PRIMARY}>{'Edit ' + noun}</button>
+              {viewing.type === 'forms' && <button onClick={function() { setPreviewOpen(true); }} style={SU_BTN_GHOST}>View form</button>}
               {viewing.type === 'forms' && <button onClick={function() { handleCopyLink('form', item.id, item.title); }} style={SU_BTN_GHOST}>{copiedId === 'form' + item.id ? 'Link copied' : 'Copy link'}</button>}
               {viewing.type === 'forms' && <a href={suPublicLink('form', item.id, item.title)} target="_blank" rel="noreferrer" style={Object.assign({}, SU_BTN_GHOST, { textDecoration: 'none', display: 'inline-block' })}>Open live form ↗</a>}
               {viewing.type === 'events' && <button onClick={function() { handleCopyLink('event', item.id, item.title, item.slug); }} style={SU_BTN_GHOST}>{copiedId === 'event' + item.id ? 'Link copied' : 'Copy link'}</button>}
@@ -17006,7 +17008,21 @@ function FormBuilderView({ navigate }) {
               {viewing.type === 'polls' && <button onClick={function() { handleCopyLink('poll', item.id, item.question); }} style={SU_BTN_GHOST}>{copiedId === 'poll' + item.id ? 'Link copied' : 'Copy link'}</button>}
             </div>
             {emailEvent && <EventEmailModal ev={emailEvent} onClose={function() { setEmailEvent(null); }} />}
-            {viewing.type === 'forms' && <SuFormPreview form={item} onPrint={function() { printForm(item); }} />}
+            {viewing.type === 'forms' && previewOpen && (
+              <div onClick={function() { setPreviewOpen(false); }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1000 }}>
+                <div onClick={function(e) { e.stopPropagation(); }} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(560px, 100vw)', background: '#faf8f4', boxShadow: '-8px 0 30px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '14px 18px', borderBottom: '0.5px solid #e6dfd3', background: '#fff' }}>
+                    <div style={{ flex: 1, fontSize: 15, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</div>
+                    <button onClick={function() { setPreviewOpen(false); setEditing({ type: 'forms', id: item.id }); }} style={Object.assign({}, SU_BTN_PRIMARY, { padding: '7px 16px', fontSize: 12.5 })}>Edit</button>
+                    <button onClick={function() { printForm(item); }} style={Object.assign({}, SU_BTN_GHOST, { padding: '7px 16px', fontSize: 12.5 })}>🖨 Print</button>
+                    <button onClick={function() { setPreviewOpen(false); }} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 26, cursor: 'pointer', color: '#999', lineHeight: 1, padding: '0 4px' }}>×</button>
+                  </div>
+                  <div style={{ flex: 1, overflowY: 'auto', padding: '18px' }}>
+                    <SuFormPreview form={item} />
+                  </div>
+                </div>
+              </div>
+            )}
             {viewing.type === 'forms' && <div style={{ fontSize: 11, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 10 }}>Responses</div>}
             {viewing.type === 'forms' && <SuFormResponses form={item} />}
             {viewing.type === 'events' && <SuEventResponses event={item} />}
