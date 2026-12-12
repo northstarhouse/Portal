@@ -467,6 +467,21 @@ function Items({ items, q, box, level = 0 }) {
   </ul>;
 }
 
+// Prints one section on its own: copies it into a hidden frame (print button left out) and opens the print dialog.
+function printSection(id, title) {
+  const el = document.getElementById('og-' + id);
+  if (!el) return;
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll('[data-noprint]').forEach(n => n.remove());
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+  document.body.appendChild(fr);
+  const d = fr.contentWindow.document;
+  d.open();
+  d.write('<!doctype html><html><head><meta charset="utf-8"><title>' + String(title || 'Form').replace(/</g, '&lt;') + '</title><style>@page{margin:0.7in}body{margin:0;font-family:"Segoe UI",Arial,sans-serif;color:#33302b}section{border:0 !important}a{color:inherit;text-decoration:none}</style></head><body>' + clone.outerHTML + '</body></html>');
+  d.close();
+  setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) {} setTimeout(() => fr.remove(), 1500); }, 250);
+}
 // Renders a list of blocks with a faint gold line between neighbours (not after a heading, and not around blocks that draw their own rules).
 function Blocks({ blocks, q }) {
   const SELF = ['h', 'h2', 'h3', 'ref', 'rule', 'role', 'brole', 'tbd'];
@@ -709,10 +724,11 @@ export function OrgGuideView() {
         </div>
       </header>
       {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
-        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={k === 0 && !(flat[0] && flat[0].id === sec.id) ? { borderTop: '2px solid #bf9f5a' } : null}>
-          <div style={{ maxWidth: 1320, margin: '0 auto', padding: k === 0 ? (wide ? '36px 48px 30px' : '26px 18px 24px') : (wide ? '8px 48px 30px' : '6px 18px 24px') }}>
+        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={(k === 0 && !(flat[0] && flat[0].id === sec.id)) || (sec.group === 'form' && k > 0) ? { borderTop: '2px solid #bf9f5a' } : null}>
+          <div style={{ position: 'relative', maxWidth: 1320, margin: '0 auto', padding: sec.group === 'form' ? (wide ? '34px 48px 30px' : '26px 18px 24px') : k === 0 ? (wide ? '36px 48px 30px' : '26px 18px 24px') : (wide ? '8px 48px 30px' : '6px 18px 24px') }}>
+            {sec.group === 'form' && <button type="button" data-noprint="1" onClick={() => printSection(sec.id, sec.title)} title="Print this form" style={{ position: 'absolute', top: wide ? 30 : 22, right: wide ? 48 : 18, display: 'inline-flex', alignItems: 'center', gap: 7, padding: '8px 16px', background: '#fff', border: '1px solid #d9cfb9', borderRadius: 999, color: '#8a6d3b', fontSize: 13.5, fontWeight: 600, fontFamily: SANS, cursor: 'pointer' }}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" /></svg>Print</button>}
             {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '0 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
-            <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
+            <h2 style={{ margin: '0 0 14px', paddingRight: sec.group === 'form' ? 120 : 0, fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
             {CARD_SECTIONS.has(sec.id) ? <AreaCards blocks={sec.blocks} q={q} /> : <Blocks blocks={sec.blocks} q={q} />}
           </div>
         </section>))}
