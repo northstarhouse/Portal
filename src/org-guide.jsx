@@ -410,7 +410,7 @@ export function OrgGuideView() {
         <div style={{ fontSize: 19, color: '#5a5246', fontFamily: SERIF }}>Internal Handbook</div>
       </header>
       {shownCount === 0 ? <div style={{ padding: 30, textAlign: 'center', color: '#888', fontSize: 14.5 }}>Nothing in the guide matches. Try a shorter word.</div> :
-        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={{ marginBottom: 34 }}>
+        shownChapters.map(c => c.secs.map((sec, k) => <section key={sec.id} id={'og-' + sec.id} style={flat[0] && flat[0].id === sec.id ? { marginBottom: 40 } : { marginBottom: 40, paddingTop: 36, borderTop: '2px solid #bf9f5a' }}>
           {k === 0 && <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: 2, color: '#a8884f', textTransform: 'uppercase', margin: '8px 0 14px', fontFamily: SERIF }}>Chapter {c.n} — {c.title}</div>}
           <h2 style={{ margin: '0 0 14px', fontFamily: SERIF, fontSize: 36, fontWeight: 700, color: '#8a6d3b' }}><Hl text={sec.title} q={q} /></h2>
           {sec.blocks.map((b, i) => { const lab = (x) => x && x.t === 'p' && /^\*\*[^*]+\*\*/.test(x.text); return <Block key={i} b={b} q={q} sep={lab(b) && lab(sec.blocks[i + 1])} />; })}
