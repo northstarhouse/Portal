@@ -167,11 +167,11 @@ export function MyChecklistCard({ full }) {
               : <span style={{ color: dueToday ? '#8a6d3b' : '#7a7060', background: dueToday ? '#f5ebd9' : '#f3f0e9', borderRadius: 999, padding: '2px 10px', fontWeight: dueToday ? 700 : 500 }}>{dueToday ? 'Due today' : 'Due ' + fmt(it.due_date)}</span>)}
           </div>
           {it.source === 'email' && <div style={{ fontSize: 13.5, marginTop: 10, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: '#fff', background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '5px 14px' }}>Reply in Portal</a>
+            <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Reply in Portal</a>
             {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Open in Gmail</a>}
           </div>}
           {it.source === 'form' && <div style={{ fontSize: 13.5, marginTop: 10 }}>
-            <button onClick={() => setViewing(it)} style={{ color: '#fff', background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', fontWeight: 600, border: 'none', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, borderRadius: 999, padding: '5px 18px' }}>View</button>
+            <button onClick={() => setViewing(it)} style={{ color: '#7a5f38', background: '#fff', fontWeight: 600, border: '1px solid #c9b48c', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, borderRadius: 999, padding: '4px 18px' }}>View</button>
           </div>}
           {expandable && openId === it.id && <Goals d={d} />}
         </div>
