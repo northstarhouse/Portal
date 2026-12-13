@@ -12,7 +12,7 @@ export const PV_SECTIONS = [
 // Every card on the Admin page, so each one can be hidden on its own. Ids are the page's view name (or link:name for cards that open
 // another site). Venue Rentals is the section tick above, so it is not repeated here. A new Admin card needs adding here to be hideable.
 export const PV_ADMIN = [
-  ['Events & Rentals', [['event-overviews', 'Event Overviews'], ['email-notices', 'Event Email Notices'], ['add-to-calendar', 'Add to Calendar']]],
+  ['Events & Rentals', [['event-overviews', 'Event Overviews'], ['email-notices', 'Event Email Notices'], ['add-to-calendar', 'Add to Calendar'], ['whm', "Women's History Month"]]],
   ['Volunteers & Visitors', [['volunteer-hours', 'Volunteer Hours'], ['vol-email-lists', 'Volunteer Email Lists'], ['walk-in-guests', 'Walk-In Guest List'], ['link:volunteer-kiosk', 'Volunteer Kiosk']]],
   ['Gift Inquiries', [['gift-inquiries', 'Gift Inquiry Forms']]],
   ['House Operations', [['maintenance-request', 'Submit Maintenance Request'], ['mail-checks', 'Mail & Checks'], ['voicemail-log', 'Voicemail Log'], ['brick-orders', 'Brick Orders'], ['human-resources', 'Human Resources']]],
