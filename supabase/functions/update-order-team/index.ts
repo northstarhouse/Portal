@@ -1,7 +1,8 @@
 // Edit the team name and captain on a quiz/trivia night order, from the Portal's Event Overview guest list.
 // Website orders live in public.ticket_orders, which the Portal's key can only read and insert, so the edit goes through this
-// function (service key). Only a signed-in Portal session may call it, only for orders of a team event (quiz/trivia night),
-// and only the two team keys inside `answers` change: anything else already in answers is kept.
+// function (service key). Only a signed-in Portal session or a signed-in Volunteer Hub volunteer (listed in 2026 Volunteers) may
+// call it, only for orders of a team event (quiz/trivia night), and only the two team keys inside `answers` change: anything
+// else already in answers is kept.
 //
 // POST body: { id, team_name, captain }   (blank is allowed and means "still needed")
 // Returns:   { ok: true, answers }
@@ -18,6 +19,18 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const sb = (path: string, init: RequestInit = {}) =>
   fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', ...(init.headers || {}) } })
 
+// A Volunteer Hub volunteer: the caller's Supabase sign-in token must belong to someone in the 2026 Volunteers list.
+async function hubVolunteer(req: Request): Promise<boolean> {
+  const bearer = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!bearer || bearer === KEY) return false
+  const u = await fetch(`${URL_}/auth/v1/user`, { headers: { apikey: KEY, Authorization: `Bearer ${bearer}` } })
+  if (!u.ok) return false
+  const email = String((await u.json().catch(() => ({}))).email || '').trim().toLowerCase()
+  if (!email) return false
+  const v = await sb(`${encodeURIComponent('2026 Volunteers')}?select=Email&Email=ilike.${encodeURIComponent(email)}&limit=1`).then((r) => r.json()).catch(() => [])
+  return Array.isArray(v) && v.length > 0
+}
+
 // Same rule the website and the Portal use for "this event signs up by team".
 const isTeamEvent = (title: unknown) => /\b(trivia|quiz) night\b/i.test(String(title || ''))
 
@@ -29,7 +42,7 @@ Deno.serve(async (req) => {
     const ok = token
       ? await sb('rpc/has_valid_app_session', { method: 'POST', headers: { 'x-app-token': token }, body: '{}' }).then((r) => r.json()).catch(() => false)
       : false
-    if (ok !== true) return json({ error: token ? 'Staff session expired. Sign in again.' : 'Staff sign-in required.' }, 403)
+    if (ok !== true && !(await hubVolunteer(req))) return json({ error: token ? 'Staff session expired. Sign in again.' : 'Staff sign-in required.' }, 403)
 
     const body = await req.json().catch(() => ({}))
     const id = String(body.id || '').trim()
