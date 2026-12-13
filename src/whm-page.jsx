@@ -113,18 +113,6 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
         })}
       </div>
       <style>{'.whm-row:hover{background:#fcf9f3}@media (max-width:640px){.whm-prog{display:none}}'}</style>
-
-      {section('On Event Overviews', link('Open Event Overviews', 'event-overviews'))}
-      <div style={{ background: '#fff', border: '0.5px solid #e6dccb', borderRadius: 16, padding: '6px 16px' }}>
-        {events === null && <div style={{ fontSize: 13, color: '#888', padding: '10px 0' }}>Loading…</div>}
-        {events && events.length === 0 && <div style={{ fontSize: 13, color: '#888', padding: '10px 0' }}>Nothing pushed yet.</div>}
-        {(events || []).map((e, i) => (
-          <div key={e.id} style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '10px 0', borderTop: i ? '0.5px solid #f0e9de' : 'none' }}>
-            {tile(e.date)}
-            <div style={{ fontSize: 14, color: '#2c2418', fontWeight: 600 }}>{String(e.name || '').replace(/^WHM:\s*/, '')}</div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
