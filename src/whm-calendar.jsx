@@ -115,3 +115,26 @@ export function WhmAddToCalendar({ r, supabaseUrl, supabaseKey, logActivity, onA
     </div>
   );
 }
+
+// Shows staff whether each date the partner asked for (first and second choice) is still open on the
+// venue calendar, with the day of the week. Uses the same calendar cache as the wedding inquiry check.
+export function WhmDateAvailability({ r, calendarEvents, dateKey }) {
+  const a = r.answers || {};
+  const picks = [['First choice', a.whm_date1], ['Second choice', a.whm_date2]]
+    .map(([label, d]) => [label, String(d || '').slice(0, 10)])
+    .filter(([, d]) => /^\d{4}-\d{2}-\d{2}$/.test(d));
+  if (!picks.length) return null;
+  const long = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const base = { fontSize: 12, fontWeight: 600, borderRadius: 7, padding: '6px 10px' };
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10, width: '100%' }}>
+      {picks.map(([label, d]) => {
+        const head = label + ': ' + long(d);
+        if (calendarEvents === null) return <div key={label} style={{ ...base, fontWeight: 400, color: '#999', background: '#faf8f4', border: '1px solid #eee6da' }}>{head}, checking availability…</div>;
+        const hits = calendarEvents.filter((e) => dateKey(e.DTSTART || e['DTSTART;VALUE=DATE']) === d);
+        if (!hits.length) return <div key={label} style={{ ...base, color: '#2e7d32', background: '#eef7ee', border: '1px solid #bfe0bf' }}>{head}, ✓ Available</div>;
+        return <div key={label} style={{ ...base, color: '#a15c00', background: '#fdf3e3', border: '1px solid #f0d9a8' }}>{head}, ⚠ Already on the calendar: {hits.map((c) => c.SUMMARY || 'Untitled').join(', ')}</div>;
+      })}
+    </div>
+  );
+}
