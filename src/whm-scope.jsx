@@ -36,6 +36,7 @@ export function WhmScope({ r, supabaseUrl, supabaseKey, who, logActivity }) {
   const [me, setMe] = React.useState('');
   const [f, setF] = React.useState(null);
   const [dirty, setDirty] = React.useState(false);
+  const [editing, setEditing] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [kind, setKind] = React.useState('Flyer');
@@ -67,12 +68,13 @@ export function WhmScope({ r, supabaseUrl, supabaseKey, who, logActivity }) {
   }, [r.id]);
 
   function save(patch, note) {
-    const next = { response_id: String(r.id), scope: f, steps: (row && row.steps) || {}, files: (row && row.files) || [], ...patch, updated_at: new Date().toISOString(), updated_by: me || null };
+    const savedScope = { ...defaults(), ...((row && row.scope) || {}) };
+    const next = { response_id: String(r.id), scope: savedScope, steps: (row && row.steps) || {}, files: (row && row.files) || [], ...patch, updated_at: new Date().toISOString(), updated_by: me || null };
     setSaving(true); setMsg('');
     return fetch(supabaseUrl + '/rest/v1/whm_event_scope?on_conflict=response_id', { method: 'POST', headers: { ...H, Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(next) })
       .then((res) => (res.ok ? res.json() : res.text().then((t) => Promise.reject(new Error(t || String(res.status))))))
       
-      .then((d) => { setRow(d[0] || next); setDirty(false); if (note && logActivity) logActivity(note, 'whm_scope'); return true; })
+      .then((d) => { setRow(d[0] || next); if (note && logActivity) logActivity(note, 'whm_scope'); return true; })
       .catch(() => { setMsg('Could not save. Please try again.'); return false; })
       .finally(() => setSaving(false));
   }
@@ -135,7 +137,7 @@ export function WhmScope({ r, supabaseUrl, supabaseKey, who, logActivity }) {
   );
 
   return (
-    <div style={{ width: '100%' }}>
+    <div style={{ width: '100%', display: 'flex', flexDirection: 'column' }}>
       <div style={card}>
         <div style={head}>Timeline</div>
         <div style={{ display: 'flex', alignItems: 'flex-start' }}>
@@ -190,8 +192,37 @@ export function WhmScope({ r, supabaseUrl, supabaseKey, who, logActivity }) {
         </div>}
       </div>
 
-      <div style={card}>
-        <div style={head}>Event scope</div>
+      <div style={{ ...card, order: -1 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+          <div style={head}>Event details</div>
+          {!editing && <button onClick={() => { setF({ ...defaults(), ...((row && row.scope) || {}) }); setDirty(false); setEditing(true); }} style={{ background: 'none', border: '0.5px solid ' + GOLD, color: GOLD, borderRadius: 7, padding: '4px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Edit</button>}
+        </div>
+        {!editing && (() => {
+          const v = { ...defaults(), ...((row && row.scope) || {}) };
+          const dateTxt = /^\d{4}-\d{2}-\d{2}$/.test(v.date || '') ? new Date(v.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : v.date;
+          const fact = (label, val) => (
+            <div style={{ padding: '10px 0', borderTop: '0.5px solid #eee6da', display: 'flex', gap: 14 }}>
+              <div style={{ flex: '0 0 130px', fontSize: 10.5, fontWeight: 700, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, paddingTop: 2 }}>{label}</div>
+              <div style={{ flex: 1, fontSize: 13.5, color: val ? '#2a2a2a' : '#bbb', fontStyle: val ? 'normal' : 'italic', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{val || 'Not added yet'}</div>
+            </div>
+          );
+          return (
+            <div>
+              <div style={{ textAlign: 'center', padding: '4px 0 16px' }}>
+                <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, color: v.title ? '#2c2418' : '#bbb', fontStyle: v.title ? 'normal' : 'italic', lineHeight: 1.25 }}>{v.title || 'Event name not added yet'}</div>
+                {v.org && <div style={{ fontSize: 13, color: '#6f685c', marginTop: 4 }}>Presented by {v.org}</div>}
+                <div style={{ width: 60, height: 1, background: GOLD, margin: '12px auto' }} />
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: GOLD, letterSpacing: 0.6, textTransform: 'uppercase' }}>{[dateTxt, v.time].filter(Boolean).join('  ·  ') || 'Date and time not set'}</div>
+              </div>
+              {v.description && <div style={{ fontSize: 14, color: '#3a3226', lineHeight: 1.65, whiteSpace: 'pre-wrap', margin: '0 0 14px' }}>{v.description}</div>}
+              {fact('About the presenter', v.bio)}
+              {fact('Tickets', v.tickets)}
+              {fact('Planning notes', v.notes)}
+              {row && row.updated_at && <div style={{ fontSize: 11, color: '#aaa', marginTop: 8 }}>Last updated {short(row.updated_at)}{row.updated_by ? ' by ' + row.updated_by : ''}</div>}
+            </div>
+          );
+        })()}
+        {editing && <div>
         {field('title', 'Event name', { ph: 'The official title for the flyer and website' })}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           {field('date', 'Date', { half: true, type: 'date' })}
@@ -202,12 +233,13 @@ export function WhmScope({ r, supabaseUrl, supabaseKey, who, logActivity }) {
         {field('bio', 'Presenter or organization bio', { area: true, rows: 3 })}
         {field('tickets', 'Tickets', { ph: 'Free with a donation at the door' })}
         {field('notes', 'Planning notes', { area: true, rows: 3, ph: 'Setup, needs, anything the team should know' })}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <button onClick={() => save({}, "Women's History Month: scope saved for " + (f.title || 'a request'))} disabled={saving || !dirty}
-            style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: saving || !dirty ? 0.5 : 1 }}>{saving ? 'Saving…' : 'Save scope'}</button>
-          {row && row.updated_at && !dirty && <span style={{ fontSize: 11, color: '#aaa' }}>Saved {short(row.updated_at)}{row.updated_by ? ' by ' + row.updated_by : ''}</span>}
-          {dirty && <span style={{ fontSize: 11, color: '#a15c00' }}>Unsaved changes</span>}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button onClick={() => save({ scope: f }, "Women's History Month: scope saved for " + (f.title || 'a request')).then((ok) => { if (ok) { setDirty(false); setEditing(false); } })} disabled={saving}
+            style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: saving ? 0.5 : 1 }}>{saving ? 'Saving…' : 'Save'}</button>
+          <button onClick={() => { if (dirty && !window.confirm('Discard your changes?')) return; setDirty(false); setEditing(false); }} disabled={saving}
+            style={{ background: 'none', border: '1px solid #e0d8cc', borderRadius: 7, padding: '7px 14px', fontSize: 12, color: '#666', cursor: 'pointer' }}>Cancel</button>
         </div>
+        </div>}
       </div>
       {msg && <div style={{ fontSize: 12, color: '#b3402a', marginBottom: 10 }}>{msg}</div>}
     </div>
