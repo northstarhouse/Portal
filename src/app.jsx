@@ -17444,6 +17444,31 @@ var WHM_VOLUNTEER_FORM_ID = '55c40796-fa10-44a1-a400-bdc9978a3ee1';
 // WEDDING_INQUIRY_FORM_ID now declared up near RENTAL_INQUIRY_FORM_IDS (see
 // comment there).
 
+// The "Reply from info@" box. It keeps what is being typed in its own state, so typing does not re-draw every submission on the page
+// (that made typing very slow); the parent only hears about it when Send is pressed.
+function InfoReplyBox({ init, onSend, onCancel }) {
+  var [to, setTo] = useState(init.to || '');
+  var [subject, setSubject] = useState(init.subject || '');
+  var [text, setText] = useState(init.text || '');
+  return (
+    <div style={{ background: '#faf8f4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: 14, marginBottom: 10 }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Reply from info@ · edit before sending</div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+        <input value={to} onChange={function(e) { setTo(e.target.value); }} placeholder="Email" style={{ flex: '1 1 200px', padding: '7px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13 }} />
+        <input value={subject} onChange={function(e) { setSubject(e.target.value); }} style={{ flex: '2 1 260px', padding: '7px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13 }} />
+      </div>
+      <textarea rows={11} value={text} onChange={function(e) { setText(e.target.value); }}
+        style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, lineHeight: 1.5, fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
+      {init.err && <div style={{ color: '#b3261e', fontSize: 12, marginTop: 6 }}>{init.err}</div>}
+      <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
+        <button onClick={function() { onSend({ to: to, subject: subject, text: text }); }} disabled={init.busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 18px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: init.busy ? 0.6 : 1 }}>{init.busy ? 'Sending…' : 'Send reply'}</button>
+        <button onClick={onCancel} style={{ background: '#f0ece6', color: '#666', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12, cursor: 'pointer' }}>Cancel</button>
+        <span style={{ fontSize: 11, color: '#999' }}>Sending marks the message handled and adds a note.</span>
+      </div>
+    </div>
+  );
+}
+
 // Comments and questions on one form submission, from any leader signed in to the Portal. Each shows the writer's first name;
 // only the writer can delete their own; anyone can mark a question answered. Rows come from SuFormResponses (loaded once per form).
 function ResponseComments({ r, form, all, setAll }) {
@@ -17625,9 +17650,9 @@ function SuFormResponses({ form, onlyId, panel }) {
       'Warmly,\n\nNorth Star House\nEvents Committee';
     setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Women's History Month at North Star House | Event Confirmation & Next Steps", text: text, busy: false, err: '' });
   }
-  function sendInfoReply(r) {
-    var v = infoReply;
-    if (!v || v.busy) return;
+  function sendInfoReply(r, vals) {
+    var v = Object.assign({}, infoReply, vals);
+    if (!infoReply || infoReply.busy) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.to)) { setInfoReply(Object.assign({}, v, { err: 'Add a valid email address.' })); return; }
     setInfoReply(Object.assign({}, v, { busy: true, err: '' }));
     fetch(SUPABASE_URL + '/functions/v1/send-email', {
@@ -18425,21 +18450,7 @@ function SuFormResponses({ form, onlyId, panel }) {
               </div>
 
               {(form.id === MAIN_CONTACT_FORM_ID || form.id === WHM_FORM_ID) && infoReply && infoReply.id === r.id && (
-                <div style={{ background: '#faf8f4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: 14, marginBottom: 10 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>Reply from info@ · edit before sending</div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-                    <input value={infoReply.to} onChange={function(e) { var t = e.target.value; setInfoReply(function(v) { return Object.assign({}, v, { to: t, err: '' }); }); }} placeholder="Email" style={{ flex: '1 1 200px', padding: '7px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13 }} />
-                    <input value={infoReply.subject} onChange={function(e) { var t = e.target.value; setInfoReply(function(v) { return Object.assign({}, v, { subject: t }); }); }} style={{ flex: '2 1 260px', padding: '7px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13 }} />
-                  </div>
-                  <textarea rows={11} value={infoReply.text} onChange={function(e) { var t = e.target.value; setInfoReply(function(v) { return Object.assign({}, v, { text: t }); }); }}
-                    style={{ width: '100%', boxSizing: 'border-box', padding: '9px 11px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, lineHeight: 1.5, fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
-                  {infoReply.err && <div style={{ color: '#b3261e', fontSize: 12, marginTop: 6 }}>{infoReply.err}</div>}
-                  <div style={{ display: 'flex', gap: 8, marginTop: 8, alignItems: 'center' }}>
-                    <button onClick={function() { sendInfoReply(r); }} disabled={infoReply.busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 18px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: infoReply.busy ? 0.6 : 1 }}>{infoReply.busy ? 'Sending…' : 'Send reply'}</button>
-                    <button onClick={function() { setInfoReply(null); }} style={{ background: '#f0ece6', color: '#666', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12, cursor: 'pointer' }}>Cancel</button>
-                    <span style={{ fontSize: 11, color: '#999' }}>Sending marks the message handled and adds a note.</span>
-                  </div>
-                </div>
+                <InfoReplyBox key={r.id} init={infoReply} onSend={function(vals) { sendInfoReply(r, vals); }} onCancel={function() { setInfoReply(null); }} />
               )}
               {(form.id === VOLUNTEER_INTEREST_FORM_ID || form.id === WHM_VOLUNTEER_FORM_ID) && leadCompose && leadCompose.id === r.id && (
                 <div style={{ background: '#fff', border: '1px solid #e3d9c4', borderRadius: 14, padding: 16, marginBottom: 14, boxShadow: '0 2px 10px rgba(60,45,20,0.08)' }}>
