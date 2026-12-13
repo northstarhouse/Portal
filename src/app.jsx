@@ -17522,6 +17522,40 @@ function ResponseComments({ r, form, all, setAll }) {
   );
 }
 
+// A form submission in a panel that slides out from the right: the answers, the action buttons and the leaders' comments.
+// Pass the form if you have it; otherwise it is loaded by formId.
+function FormResponseDrawer({ form, formId, responseId, onClose }) {
+  var [f, setF] = useState(form || null);
+  useEffect(function() {
+    if (form) { setF(form); return; }
+    fetch(SUPABASE_URL + '/rest/v1/nsh_forms?id=eq.' + formId + '&select=id,title,fields', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(d) { setF((Array.isArray(d) && d[0]) || false); }).catch(function() { setF(false); });
+  }, [form && form.id, formId]);
+  useEffect(function() {
+    function key(e) { if (e.key === 'Escape') onClose(); }
+    window.addEventListener('keydown', key);
+    return function() { window.removeEventListener('keydown', key); };
+  }, []);
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1000 }}>
+      <div onClick={function(e) { e.stopPropagation(); }} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(680px, 100vw)', background: '#faf8f4', boxShadow: '-8px 0 30px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 22px', borderBottom: '3px solid #c9aa71', background: '#fff' }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#8a6d3b', textTransform: 'uppercase', letterSpacing: 1 }}>Form response</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(f && f.title) || (form && form.title) || 'Form response'}</div>
+          </div>
+          <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 28, cursor: 'pointer', color: '#999', lineHeight: 1, padding: '0 4px' }}>×</button>
+        </div>
+        <div style={{ flex: 1, overflowY: 'auto', padding: 20 }}>
+          {f === null && <div style={{ color: '#999', fontSize: 14 }}>Loading…</div>}
+          {f === false && <div style={{ color: '#999', fontSize: 14 }}>Could not load this response.</div>}
+          {f && <SuFormResponses form={f} onlyId={responseId} panel />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SuFormResponses({ form, onlyId, panel }) {
   var [responses, setResponses] = useState([]);
   var [loading, setLoading] = useState(true);
@@ -17619,6 +17653,7 @@ function SuFormResponses({ form, onlyId, panel }) {
   var [pendingTourEmails, setPendingTourEmails] = usePendingTourRequestEmails();
   var [calendarEvents, setCalendarEvents] = useState(null); // null = not loaded yet; only fetched for the Wedding Inquiry form
   var [respComments, setRespComments] = useState([]); // leaders' comments and questions on this form's submissions
+  var [drawerId, setDrawerId] = useState(null); // a submission opened in the side panel
   useEffect(function() {
     if (!form) return;
     fetch(SUPABASE_URL + '/rest/v1/form_response_comments?form_id=eq.' + form.id + '&select=*&order=created_at.asc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
@@ -18253,6 +18288,7 @@ function SuFormResponses({ form, onlyId, panel }) {
       {!onlyId && <div style={{ fontSize: 20, fontWeight: 700, color: gold, fontFamily: "'Cardo', Georgia, serif", marginBottom: 2 }}>{form.title}</div>}
       {!onlyId && <div style={{ fontSize: 13, color: '#7a7060', marginBottom: 20 }}>{responses.length} response{responses.length !== 1 ? 's' : ''}</div>}
       {!shownResponses.length && <div style={{ color: '#ccc', fontSize: 13 }}>{onlyId ? 'Could not find this response.' : 'No responses yet.'}</div>}
+      {drawerId && !panel && <FormResponseDrawer form={form} responseId={drawerId} onClose={function() { setDrawerId(null); }} />}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
         {shownResponses.map(function(r) {
           return (
@@ -18281,6 +18317,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                     <span style={{ fontSize: 11, color: r.status === 'handled' ? '#2e7d32' : '#bbb', fontWeight: r.status === 'handled' ? 600 : 400 }}>{r.status === 'handled' ? 'Handled' : 'Mark handled'}</span>
                   </label>
                   {!panel && <div style={{ fontSize: 11, color: '#bbb' }}>{new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>}
+                  {!panel && !/newsletter/i.test(form.title || '') && <button onClick={function() { setDrawerId(r.id); }} title="Open this submission in a side panel with comments and questions" style={{ background: '#fff', color: gold, border: '0.5px solid ' + gold, borderRadius: 7, padding: '2px 10px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Open ↗{(function() { var n = respComments.filter(function(c) { return c.response_id === String(r.id); }).length; return n ? ' · ' + n + ' 💬' : ''; })()}</button>}
                   {form.id === DOCENT_TOUR_FORM_ID && r.tour_status && (function() {
                     // Mirrors Volunteer Hub's TourRequestsCard STATUS_COLORS --
                     // docents set this from their own dashboard, not here.
@@ -29459,7 +29496,7 @@ const views = {
   events: EventsHubView,
   'website-payments': WebsitePaymentsView,
   'voicemail-log': VoicemailLogView,
-  whm: function(props) { return <WhmPage supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} navigate={props.navigate} />; },
+  whm: function(props) { return <WhmPage supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} navigate={props.navigate} Drawer={FormResponseDrawer} />; },
   'nsh-updates': NshUpdatesView,
   'treasurer': TreasurerView,
   'blog-editor': BlogEditorPage,

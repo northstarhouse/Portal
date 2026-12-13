@@ -6,13 +6,18 @@ import { WHM_FORM_ID } from './whm-calendar.jsx';
 const GOLD = '#886c44';
 const nice = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
-export function WhmPage({ supabaseUrl, supabaseKey, navigate }) {
+export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
+  const [open, setOpen] = React.useState(null);
+  const [cmts, setCmts] = React.useState([]);
   const [reqs, setReqs] = React.useState(null);
   const [events, setEvents] = React.useState(null);
   const [err, setErr] = React.useState('');
   const H = { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey };
 
+  const loadCmts = () => fetch(supabaseUrl + '/rest/v1/form_response_comments?form_id=eq.' + WHM_FORM_ID + '&select=response_id,kind,answered_at', { headers: H })
+    .then((r) => (r.ok ? r.json() : [])).then((d) => setCmts(Array.isArray(d) ? d : [])).catch(() => {});
   React.useEffect(() => {
+    loadCmts();
     fetch(supabaseUrl + '/rest/v1/nsh_form_responses?form_id=eq.' + WHM_FORM_ID + '&archived_at=is.null&select=id,created_at,answers,status,internal_notes&order=created_at.desc&limit=200', { headers: H })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('requests ' + r.status))))
       .then((d) => setReqs(Array.isArray(d) ? d : []))
@@ -35,6 +40,7 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate }) {
 
   return (
     <div style={{ maxWidth: 820 }}>
+      {open && Drawer && <Drawer formId={WHM_FORM_ID} responseId={open} onClose={() => { setOpen(null); loadCmts(); }} />}
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
         {stat(reqs && reqs.length, 'Partner requests')}
         {stat(reqs && todo.length, 'Still to answer')}
@@ -49,18 +55,22 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate }) {
         {(reqs || []).map((r) => {
           const a = r.answers || {};
           const done = r.status === 'handled';
+          const mine = cmts.filter((c) => c.response_id === String(r.id));
+          const openQ = mine.filter((c) => c.kind === 'question' && !c.answered_at).length;
           return (
-            <div key={r.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '8px 0', borderTop: '0.5px solid #f0e9de' }}>
+            <div key={r.id} onClick={() => setOpen(r.id)} title="Open this request" style={{ cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'baseline', padding: '8px 0', borderTop: '0.5px solid #f0e9de' }}>
               <span style={{ fontSize: 11, fontWeight: 600, color: done ? '#2e7d32' : GOLD, background: done ? '#eef7ee' : '#f5ebdc', borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap' }}>{done ? 'Handled' : 'To do'}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: '#3a3226' }}>{String(a.whm_title || a.whm_what || 'Event request').slice(0, 90)}</div>
                 <div style={{ fontSize: 12, color: '#888' }}>{[a.whm_org, a.whm_contact, nice(a.whm_date1)].filter(Boolean).join(' · ')}</div>
               </div>
+              {mine.length > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: openQ ? '#a15c00' : '#888', whiteSpace: 'nowrap' }}>💬 {mine.length}{openQ ? ' · ' + openQ + ' unanswered' : ''}</span>}
+              <span style={{ color: '#c9b999', fontSize: 16 }}>›</span>
             </div>
           );
         })}
         <div style={{ marginTop: 10 }}>
-          <button onClick={() => navigate && navigate('form-builder')} style={{ background: 'none', border: 'none', color: GOLD, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Open the form responses to reply, add to the calendar or push to Event Overviews</button>
+          <button onClick={() => navigate && navigate('form-builder')} style={{ background: 'none', border: 'none', color: GOLD, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Click a request to read it, comment or ask a question. Open all form responses</button>
         </div>
       </div>
 
