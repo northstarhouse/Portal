@@ -214,7 +214,10 @@ export function WhmScope({ r, supabaseUrl, supabaseKey, who, logActivity }) {
                 <div style={{ width: 60, height: 1, background: GOLD, margin: '12px auto' }} />
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: GOLD, letterSpacing: 0.6, textTransform: 'uppercase' }}>{[dateTxt, v.time].filter(Boolean).join('  ·  ') || 'Date and time not set'}</div>
               </div>
-              {v.description && <div style={{ fontSize: 14, color: '#3a3226', lineHeight: 1.65, whiteSpace: 'pre-wrap', margin: '0 0 14px' }}>{v.description}</div>}
+              {v.description && <div style={{ margin: '0 0 14px' }}>
+                <div style={{ fontSize: 10.5, fontWeight: 700, color: GOLD, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 4 }}>Scope</div>
+                <div style={{ fontSize: 14, color: '#3a3226', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>{v.description}</div>
+              </div>}
               {fact('About the presenter', v.bio)}
               {fact('Tickets', v.tickets)}
               {fact('Planning notes', v.notes)}
@@ -229,7 +232,7 @@ export function WhmScope({ r, supabaseUrl, supabaseKey, who, logActivity }) {
           {field('time', 'Time', { half: true, ph: '6:00 – 8:00 pm' })}
         </div>
         {field('org', 'Presented by')}
-        {field('description', 'Public description', { area: true, rows: 4, ph: 'What attendees can expect' })}
+        {field('description', 'Scope', { area: true, rows: 4, ph: 'What the event is: talk, reading, workshop, panel' })}
         {field('bio', 'Presenter or organization bio', { area: true, rows: 3 })}
         {field('tickets', 'Tickets', { ph: 'Free with a donation at the door' })}
         {field('notes', 'Planning notes', { area: true, rows: 3, ph: 'Setup, needs, anything the team should know' })}
