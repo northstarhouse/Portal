@@ -81,8 +81,8 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
       {section('Partner requests', link('All form responses', 'form-builder'))}
       {reqs === null && <div style={{ fontSize: 13, color: '#888' }}>Loading…</div>}
       {reqs && reqs.length === 0 && <div style={{ fontSize: 13, color: '#888', background: '#fff', border: '1px dashed #dccfb8', borderRadius: 14, padding: 24, textAlign: 'center' }}>No requests yet.</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
-        {sorted.map((r) => {
+      <div style={{ background: '#fff', border: '0.5px solid #e6dccb', borderRadius: 16, overflow: 'hidden' }}>
+        {sorted.map((r, idx) => {
           const a = r.answers || {};
           const done = r.status === 'handled';
           const mine = cmts.filter((c) => c.response_id === String(r.id));
@@ -91,35 +91,28 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
           const n = eventName(r, sc);
           const st = whmStage(r, sc);
           return (
-            <div key={r.id} onClick={() => setOpen(r.id)} title="Open this request" className="whm-card"
-              style={{ cursor: 'pointer', background: '#fff', border: '0.5px solid #e6dccb', borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: '0 1px 2px rgba(60,45,20,0.04)', transition: 'box-shadow .15s, transform .15s' }}>
-              <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
-                {tile(a.whm_date1)}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 3 }}>
-                    <div style={{ fontSize: 11, color: '#8a8070', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.whm_org || a.whm_contact || ''}</div>
-                    <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: done ? '#426b4a' : '#a15c00', background: done ? '#edf4ed' : '#fbf1e2', borderRadius: 20, padding: '3px 9px', whiteSpace: 'nowrap' }}>{done ? 'Handled' : 'To do'}</span>
-                  </div>
-                  <div style={{ fontFamily: serif, fontSize: 18, fontWeight: 700, color: n ? '#2c2418' : '#b9ad98', fontStyle: n ? 'normal' : 'italic', lineHeight: 1.25 }}>{n || 'Event name to come'}</div>
-                  {a.whm_what && <div title={String(a.whm_what)} style={{ fontSize: 12.5, color: '#6f685c', marginTop: 4, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{String(a.whm_what)}</div>}
-                </div>
+            <div key={r.id} onClick={() => setOpen(r.id)} title="Open this request" className="whm-row"
+              style={{ cursor: 'pointer', display: 'flex', gap: 16, alignItems: 'center', padding: '14px 18px', borderTop: idx ? '0.5px solid #f0e9de' : 'none' }}>
+              {tile(a.whm_date1)}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontFamily: serif, fontSize: 17, fontWeight: 700, color: n ? '#2c2418' : '#b9ad98', fontStyle: n ? 'normal' : 'italic', lineHeight: 1.25 }}>{n || 'Event name to come'}</div>
+                <div style={{ fontSize: 12, color: '#8a8070', fontWeight: 600, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[a.whm_org, a.whm_contact && a.whm_contact !== a.whm_org ? a.whm_contact : ''].filter(Boolean).join(' · ')}</div>
+                {a.whm_what && <div title={String(a.whm_what)} style={{ fontSize: 12.5, color: '#6f685c', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(a.whm_what)}</div>}
               </div>
-              <div style={{ marginTop: 'auto' }}>
-                <div style={{ display: 'flex', gap: 4 }}>
+              <div style={{ flex: '0 0 170px' }} className="whm-prog">
+                <div style={{ display: 'flex', gap: 3 }}>
                   {Array.from({ length: st.total }).map((_, i) => <div key={i} style={{ flex: 1, height: 4, borderRadius: 4, background: i < st.count ? (st.count === st.total ? '#6b8c6c' : GOLD) : '#eee6d8' }} />)}
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 7, fontSize: 11.5 }}>
-                  <span style={{ color: st.count === st.total ? '#426b4a' : '#6f685c', fontWeight: 600 }}>{st.label}</span>
-                  {mine.length > 0
-                    ? <span style={{ color: openQ ? '#a15c00' : '#9a8f7c', fontWeight: 600 }}>{mine.length} comment{mine.length === 1 ? '' : 's'}{openQ ? ' · ' + openQ + ' unanswered' : ''}</span>
-                    : <span style={{ color: '#c2b69f' }}>Open ›</span>}
-                </div>
+                <div style={{ fontSize: 11, marginTop: 5, color: st.count === st.total ? '#426b4a' : '#6f685c', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{st.label}</div>
+                {mine.length > 0 && <div style={{ fontSize: 11, color: openQ ? '#a15c00' : '#9a8f7c', fontWeight: 600 }}>{mine.length} comment{mine.length === 1 ? '' : 's'}{openQ ? ' · ' + openQ + ' unanswered' : ''}</div>}
               </div>
+              <span style={{ flex: '0 0 84px', textAlign: 'center', boxSizing: 'border-box', fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: done ? '#426b4a' : '#a15c00', background: done ? '#edf4ed' : '#fbf1e2', borderRadius: 20, padding: '4px 10px', whiteSpace: 'nowrap' }}>{done ? 'Handled' : 'To do'}</span>
+              <span style={{ color: '#c9b999', fontSize: 18 }}>›</span>
             </div>
           );
         })}
       </div>
-      <style>{'.whm-card:hover{box-shadow:0 8px 24px rgba(60,45,20,0.10)!important;transform:translateY(-1px)}'}</style>
+      <style>{'.whm-row:hover{background:#fcf9f3}@media (max-width:640px){.whm-prog{display:none}}'}</style>
 
       {section('On Event Overviews', link('Open Event Overviews', 'event-overviews'))}
       <div style={{ background: '#fff', border: '0.5px solid #e6dccb', borderRadius: 16, padding: '6px 16px' }}>
