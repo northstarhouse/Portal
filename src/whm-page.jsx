@@ -70,7 +70,7 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
                 {(() => { const n = eventName(r, scopes[String(r.id)]); return n
                   ? <div style={{ fontSize: 14, fontWeight: 700, color: '#2c2418' }}>{n.slice(0, 90)}</div>
                   : <div style={{ fontSize: 13, fontWeight: 600, color: '#a15c00', fontStyle: 'italic' }}>No event name yet</div>; })()}
-                {a.whm_what && <div style={{ fontSize: 12, color: '#6f685c' }}>{String(a.whm_what).slice(0, 110)}</div>}
+                {a.whm_what && <div title={String(a.whm_what)} style={{ fontSize: 12, color: '#6f685c', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(a.whm_what)}</div>}
                 <div style={{ fontSize: 12, color: '#888' }}>{[a.whm_org, a.whm_contact, nice(a.whm_date1)].filter(Boolean).join(' · ')}</div>
               </div>
               {(() => { const st = whmStage(r, scopes[String(r.id)]); return <span title={st.count + ' of ' + st.total + ' steps done'} style={{ fontSize: 11, color: st.count === st.total ? '#426b4a' : '#6f685c', whiteSpace: 'nowrap' }}>{st.count === st.total ? '✓ ' : st.count + '/' + st.total + ' · '}{st.label}</span>; })()}
