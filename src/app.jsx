@@ -28,6 +28,7 @@ import { NewSiteEventPage } from './site-event-editor.jsx';
 import { WhmAddToCalendar, WhmDateAvailability, WHM_FORM_ID } from './whm-calendar.jsx';
 import { WhmPushToOverview } from './whm-overview.jsx';
 import { WhmPage } from './whm-page.jsx';
+import { WhmScope } from './whm-scope.jsx';
 import { MediaLibraryView as SiteMediaLibrary, MediaPicker as EmailMediaPicker } from './media-library.jsx';
 import { SitePhotosView } from './site-photos.jsx';
 import { installDateFormatter } from './date-format.js';
@@ -18528,6 +18529,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                 return <div style={{ fontSize: 12, fontWeight: 600, color: '#a15c00', background: '#fdf3e3', border: '1px solid #f0d9a8', borderRadius: 7, padding: '6px 10px', marginBottom: 10 }}>📅 {dispDate} — ⚠ Already on the calendar: {conflicts.map(function(c) { return c.SUMMARY || 'Untitled'; }).join(', ')}</div>;
               })()}
               {form.id === WHM_FORM_ID && r.answers && r.answers.whm_date1 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 8px', alignItems: 'flex-start' }}>
+              <WhmScope r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} who={whoIsSignedIn} logActivity={logActivity} />
               <WhmDateAvailability r={r} calendarEvents={calendarEvents} dateKey={icalDateKey} />
               <WhmAddToCalendar r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onAdded={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />
               <WhmPushToOverview r={r} supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} logActivity={logActivity} onPushed={function(id, note) { setResponses(function(prev) { return prev.map(function(x) { return x.id === id ? Object.assign({}, x, { status: 'handled', internal_notes: note }) : x; }); }); setNotesDraft(function(p) { var n = Object.assign({}, p); n[id] = note; return n; }); }} />
