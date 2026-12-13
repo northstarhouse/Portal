@@ -1,12 +1,13 @@
 // Constant Contact connection for the Portal (Admin > Constant Contact).
 // Newsletter Sign Up and Volunteer Sign Up submissions are added to a Constant Contact list.
+// Women's History Month partner form submissions go on the newsletter list(s) too.
 //
 // POST { action: 'status' }                         -> { connected, newsletter_list, volunteer_list, log: [...] }
 // POST { action: 'auth-url' }                       -> { url } where the person clicks Allow (comes back to constant-contact-callback)
 // POST { action: 'lists' }                          -> { lists: [{ id, name }] }
 // POST { action: 'save-lists', newsletter_list_id, newsletter_list_name, volunteer_list_id, volunteer_list_name }
 // POST { action: 'sync', response_id }              -> adds that form response's person to the chosen list (called by a database trigger)
-// POST { action: 'backfill', form: 'newsletter' | 'volunteer' } -> adds everyone who already signed up through that form
+// POST { action: 'backfill', form: 'newsletter' | 'volunteer' | 'whm' } -> adds everyone who already signed up through that form
 //
 // Secrets: CC_CLIENT_SECRET (set with `supabase secrets set`). The client id is not secret.
 
@@ -17,6 +18,7 @@ const CLIENT_SECRET = Deno.env.get('CC_CLIENT_SECRET') || ''
 const REDIRECT_URI = `${SUPABASE_URL}/functions/v1/constant-contact-callback`
 const NEWSLETTER_FORM = 'ee7add8b-277c-4309-8c45-60b13b3befd3'
 const VOLUNTEER_FORM = '11342c74-d0f0-4cb3-9b9e-57f30b4ae3a7'
+const WHM_FORM = '7bad29bb-eb90-495d-b4fd-9ebc0f3f34ff'
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-app-token',
@@ -78,6 +80,10 @@ const clean = (s: unknown) => String(s ?? '').trim()
 function personFrom(formId: string, a: Record<string, unknown>) {
   if (formId === NEWSLETTER_FORM) {
     return { email: clean(a.email).toLowerCase(), first: clean(a.first_name || a.name).split(/\s+/)[0] || '', last: '', phone: '', source: 'Newsletter Sign Up', listKey: 'newsletter_lists' }
+  }
+  if (formId === WHM_FORM) {
+    const parts = clean(a.whm_contact).split(/\s+/).filter(Boolean)
+    return { email: clean(a.whm_email).toLowerCase(), first: parts[0] || '', last: parts.slice(1).join(' '), phone: clean(a.whm_phone), source: "Women's History Month partner form", listKey: 'newsletter_lists' }
   }
   return { email: clean(a.v_email).toLowerCase(), first: clean(a.v_first), last: clean(a.v_last), phone: clean(a.v_phone), source: 'Volunteer Sign Up', listKey: 'volunteer_lists' }
 }
@@ -231,7 +237,7 @@ Deno.serve(async (req) => {
       return json({ status: r.ok ? 'removed' : 'failed' })
     }
     if (action === 'backfill') {
-      const formId = body.form === 'volunteer' ? VOLUNTEER_FORM : NEWSLETTER_FORM
+      const formId = body.form === 'volunteer' ? VOLUNTEER_FORM : body.form === 'whm' ? WHM_FORM : NEWSLETTER_FORM
       const c = await getConn()
       if (!c || !c.refresh_token) return json({ error: 'Constant Contact is not connected yet' }, 400)
       const rr = await sb(`/rest/v1/nsh_form_responses?form_id=eq.${formId}&select=id,form_id,answers&order=created_at.asc&limit=5000`)
