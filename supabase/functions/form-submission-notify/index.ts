@@ -1,5 +1,7 @@
 // Emails a branded copy of a submitted form to a group of staff, every time that form is submitted.
 // Called by a database trigger (nsh_form_responses insert) with { response_id }. Add a form by adding it to RULES below.
+// Also called by a trigger on form_response_comments (insert) with { comment_id }: a new comment or question on a submission
+// is emailed to the same team, except the person who wrote it.
 //   Women's History Month partner form -> everyone on the Fundraising team (Development) in the Volunteer Hub.
 import { brandedEmail, esc } from "../_shared/rehearsal.ts";
 
@@ -30,9 +32,45 @@ function show(v: any): string {
 }
 const prettyDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }) : s;
 
+async function teamEmails(team: string, exceptFirstName = "") {
+  const vols: any[] = await rest(`2026%20Volunteers?select=Email,Team,First%20Name&Team=ilike.*${encodeURIComponent(team)}*&Email=not.is.null`);
+  const skip = exceptFirstName.trim().toLowerCase();
+  return [...new Set(vols
+    .filter((v) => !skip || String(v["First Name"] || "").trim().toLowerCase() !== skip)
+    .map((v) => String(v.Email || "").trim().toLowerCase()).filter((e) => /^\S+@\S+\.\S+$/.test(e)))];
+}
+
+// A new comment or question on a submission -> email the team (not the writer) with the comment and a link to the Portal.
+async function notifyComment(commentId: string | number) {
+  const c = (await rest(`form_response_comments?select=*&id=eq.${encodeURIComponent(String(commentId))}`))?.[0];
+  const rule = c ? RULES[c.form_id] : null;
+  if (!c || !rule) return Response.json({ ok: true, skipped: "no rule for this form" });
+  const resp = (await rest(`nsh_form_responses?select=answers&id=eq.${encodeURIComponent(c.response_id)}`))?.[0];
+  const a = resp?.answers || {};
+  const title = show(a["whm_title"]) || show(a["whm_what"]).slice(0, 60) || "a request";
+  const org = show(a["whm_org"]);
+  const to = await teamEmails(rule.team, c.author);
+  if (!to.length) return Response.json({ ok: true, skipped: "no one else on the team has an email" });
+  const isQ = c.kind === "question";
+  const what = isQ ? "asked a question" : "left a comment";
+  const link = "https://northstarhouse.github.io/Portal/#whm";
+  const html = `<p style="margin:0 0 16px;"><b>${esc(c.author)}</b> ${what} on <b>${esc(title)}</b>${org ? ` from <b>${esc(org)}</b>` : ""}.</p>`
+    + `<div style="background:#f5f0e8;border-left:3px solid #886c44;padding:12px 16px;margin:0 0 8px;white-space:pre-wrap;">${esc(c.text)}</div>`;
+  const text = `${c.author} ${what} on ${title}${org ? " from " + org : ""}:\n\n${c.text}\n\nReply in the Portal: ${link}`;
+  const subject = `${c.author} ${isQ ? "asked a question" : "commented"}: ${title}`;
+  const res = await fetch(`${URL_}/functions/v1/send-email`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ to, subject, body: text, html: brandedEmail(isQ ? "New Question" : "New Comment", html, { text: "Open in the Portal", url: link }), sender: "North Star House" }),
+  });
+  if (!res.ok) throw new Error(`send-email ${res.status}: ${await res.text()}`);
+  return Response.json({ ok: true, sent_to: to.length });
+}
+
 Deno.serve(async (req) => {
   try {
-    const { response_id, preview, preview_answers } = await req.json().catch(() => ({}));
+    const { response_id, comment_id, preview, preview_answers } = await req.json().catch(() => ({}));
+    if (comment_id) return await notifyComment(comment_id);
     if (!response_id && !preview) return new Response(JSON.stringify({ error: "response_id required" }), { status: 400 });
     // preview: render the email for made-up answers and return it without sending anything
     const resp = preview ? { id: "preview", form_id: "7bad29bb-eb90-495d-b4fd-9ebc0f3f34ff", answers: preview_answers || {}, created_at: "" } : (await rest(`nsh_form_responses?select=id,form_id,answers,created_at&id=eq.${encodeURIComponent(response_id)}`))?.[0];
@@ -41,8 +79,7 @@ Deno.serve(async (req) => {
     const form = (await rest(`nsh_forms?select=title,fields&id=eq.${resp.form_id}`))?.[0];
 
     // Everyone on the team (the Team column holds names like "Staff|Fundraising|TeamLead") with an email.
-    const vols: any[] = await rest(`2026%20Volunteers?select=Email,Team&Team=ilike.*${encodeURIComponent(rule.team)}*&Email=not.is.null`);
-    const to = [...new Set(vols.map((v) => String(v.Email || "").trim().toLowerCase()).filter((e) => /^\S+@\S+\.\S+$/.test(e)))];
+    const to = await teamEmails(rule.team);
     if (!to.length) return Response.json({ ok: true, skipped: "no one on the team has an email" });
 
     const answers = resp.answers || {};
