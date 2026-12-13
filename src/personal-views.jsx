@@ -21,6 +21,8 @@ export const PV_ADMIN = [
   ['Finance', [['financial-overview', 'Financial Overview'], ['treasurer', "Treasurer's Payment Records"], ['financials', 'Reimbursements'], ['office-cash-flow', 'Office Cash Flow'], ['operational-budgets', 'Operational Budgets'], ['link:finance-spreadsheet', 'Finance Spreadsheet']]],
   ['Planning & Reference', [['known-facts', 'Known Facts'], ['org-guide', 'Organization Guide'], ['strategy', 'Strategic Goal Progress'], ['link:printable-forms', 'Printable Forms'], ['link:archives', 'Archives']]],
 ];
+// Everything that can be a homepage shortcut: the main sections, then every Admin card that is a page (not a link to another site).
+export const PV_SHORTCUT_LABELS = (() => { const m = {}; PV_SECTIONS.forEach(([id, l]) => { m[id] = l; }); PV_ADMIN.forEach(([, items]) => items.forEach(([id, l]) => { if (id.indexOf('link:') !== 0) m[id] = l; })); m['my-checklist'] = 'My Checklist'; return m; })();
 const PV_ADMIN_IDS = PV_ADMIN.flatMap(([, items]) => items.map(i => i[0]));
 const pvGet = path => fetch(PV_URL + '/rest/v1/' + path, { headers: PV_H }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error((d && d.message) || 'Request failed'); return d; });
 
@@ -31,6 +33,7 @@ export function PersonalViewsView() {
   const [add, setAdd] = React.useState('');
   const [saved, setSaved] = React.useState('');
   const [openAdmin, setOpenAdmin] = React.useState({});
+  const [openShort, setOpenShort] = React.useState({});
 
   const load = React.useCallback(async () => {
     try {
@@ -51,9 +54,9 @@ export function PersonalViewsView() {
       const board = /board member/i.test(team), lead = /team lead/i.test(team), staff = /staff/i.test(team);
       if (!(board || lead || staff)) return;
       seen[email] = true;
-      out.push({ email, name: (String(v['First Name'] || '').trim() + ' ' + String(v['Last Name'] || '').trim()).trim(), role: board ? 'Board member' : lead ? 'Team leader' : 'Staff', hidden: (byEmail[email] || {}).hidden || [], saved: !!byEmail[email] });
+      out.push({ email, name: (String(v['First Name'] || '').trim() + ' ' + String(v['Last Name'] || '').trim()).trim(), role: board ? 'Board member' : lead ? 'Team leader' : 'Staff', hidden: (byEmail[email] || {}).hidden || [], shortcuts: (byEmail[email] || {}).shortcuts || [], saved: !!byEmail[email] });
     });
-    (rules || []).forEach(r => { if (!seen[r.email]) out.push({ email: r.email, name: r.note || r.email, role: '', hidden: r.hidden || [], saved: true }); });
+    (rules || []).forEach(r => { if (!seen[r.email]) out.push({ email: r.email, name: r.note || r.email, role: '', hidden: r.hidden || [], shortcuts: r.shortcuts || [], saved: true }); });
     const rk = r => r === 'Board member' ? 0 : r === 'Team leader' ? 1 : r === 'Staff' ? 2 : 3;
     out.sort((a, b) => rk(a.role) - rk(b.role) || a.name.localeCompare(b.name));
     return out;
@@ -64,6 +67,16 @@ export function PersonalViewsView() {
     setRules(prev => prev.some(r => r.email === rule.email) ? prev.map(r => r.email === rule.email ? { ...r, hidden } : r) : prev.concat([{ email: rule.email, hidden, note: rule.name || rule.note || '' }]));
     try {
       const res = await fetch(PV_URL + '/rest/v1/portal_view_rules?on_conflict=email', { method: 'POST', headers: { ...PV_H, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ email: rule.email, hidden, note: rule.name || rule.note || null, updated_at: new Date().toISOString() }) });
+      if (!res.ok) throw new Error('Could not save (' + res.status + ')');
+      setSaved('Saved. It takes effect the next time they open or refresh the Portal.');
+    } catch (e) { setErr(e.message); load(); }
+  }
+  // Which pages show as "Name's Shortcuts" on this person's Overview page, in the order they were ticked.
+  async function saveShortcuts(rule, shortcuts) {
+    setErr(''); setSaved('');
+    setRules(prev => prev.some(r => r.email === rule.email) ? prev.map(r => r.email === rule.email ? { ...r, shortcuts } : r) : prev.concat([{ email: rule.email, hidden: rule.hidden || [], shortcuts, note: rule.name || rule.note || '' }]));
+    try {
+      const res = await fetch(PV_URL + '/rest/v1/portal_view_rules?on_conflict=email', { method: 'POST', headers: { ...PV_H, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ email: rule.email, shortcuts, note: rule.name || rule.note || null, updated_at: new Date().toISOString() }) });
       if (!res.ok) throw new Error('Could not save (' + res.status + ')');
       setSaved('Saved. It takes effect the next time they open or refresh the Portal.');
     } catch (e) { setErr(e.message); load(); }
@@ -117,6 +130,33 @@ export function PersonalViewsView() {
             </label>;
           })}
         </div>
+        {(() => {
+          const sc = r.shortcuts || [];
+          const isOpen = !!openShort[r.email];
+          const groups = [['Main sections', PV_SECTIONS.filter(([id]) => !(r.hidden || []).includes(id))]].concat(PV_ADMIN.map(([title, items]) => [title, items.filter(([id]) => id.indexOf('link:') !== 0 && !(r.hidden || []).includes(id))])).filter(([, items]) => items.length);
+          const toggle = id => saveShortcuts(r, sc.includes(id) ? sc.filter(x => x !== id) : sc.concat([id]));
+          return <div style={{ marginTop: 12, borderTop: '1px solid #f0e9db', paddingTop: 10 }}>
+            <button type="button" onClick={() => setOpenShort(o => ({ ...o, [r.email]: !o[r.email] }))} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: GOLD }}>
+              {isOpen ? '▾' : '▸'} Homepage shortcuts{sc.length ? ' (' + sc.length + ')' : ' (none yet)'}
+            </button>
+            {isOpen && <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {sc.length > 0 && <div style={{ fontSize: 12, color: '#6b5d4a' }}><b>Shows in this order:</b> {sc.map(id => PV_SHORTCUT_LABELS[id] || id).join(' · ')}</div>}
+              {groups.map(([title, items]) => <div key={title}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#8a7e6b', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>{title}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(210px,1fr))', gap: 6 }}>
+                  {items.map(([id, label]) => {
+                    const on = sc.includes(id);
+                    return <label key={id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', border: '1px solid ' + (on ? '#c9b48c' : '#ece4d6'), background: on ? '#faf3e3' : '#fffefc', borderRadius: 9, fontSize: 13, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={on} onChange={() => toggle(id)} style={{ accentColor: GOLD, width: 14, height: 14 }} />
+                      <span style={{ flex: 1 }}>{label}</span>{on && <span style={{ fontSize: 10, fontWeight: 700, color: GOLD, textTransform: 'uppercase' }}>{sc.indexOf(id) + 1}</span>}
+                    </label>;
+                  })}
+                </div>
+              </div>)}
+              <div style={{ fontSize: 11, color: '#a09580' }}>These appear as "{(String(r.name || '').split(' ')[0] || 'Their')}'s Shortcuts" at the top of their Overview page. Nothing shows until at least one is ticked.</div>
+            </div>}
+          </div>;
+        })()}
         {!(r.hidden || []).includes('admin') && (() => {
           const hid = r.hidden || [];
           const count = PV_ADMIN_IDS.filter(id => hid.includes(id)).length;

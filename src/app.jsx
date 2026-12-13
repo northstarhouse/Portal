@@ -10,7 +10,7 @@ import { BrickOrdersView } from './brick-orders.jsx';
 import { KnownFactsView } from './known-facts.jsx';
 import { VolunteerHoursView } from './volunteer-hours.jsx';
 import { ConstantContactView } from './constant-contact.jsx';
-import { PersonalViewsView } from './personal-views.jsx';
+import { PersonalViewsView, PV_SHORTCUT_LABELS } from './personal-views.jsx';
 import { HumanResourcesView } from './human-resources.jsx';
 import { MyChecklistCard, isChecklistOwner } from './my-checklist.jsx';
 import { GiftInquiriesView } from './gift-inquiries.jsx';
@@ -915,6 +915,7 @@ function NavIcon({ id, active, size }) {
 
 // Personalized views: sections a signed-in person does not see (rules in portal_view_rules, set under Admin > Personalized Views).
 var NSH_HIDDEN = {};
+var NSH_SHORTCUTS = []; // page ids chosen for this person's homepage "Name's Shortcuts" (portal_view_rules.shortcuts)
 // Pages only Haley Wright and Wyn Spiller may open (Website Payments, Operational Budgets). Until the signed-in name is known nothing is hidden.
 var NSH_ME_NAME = '';
 var NSH_FINANCE_ONLY = { 'website-payments': true, 'operational-budgets': true, 'human-resources': true };
@@ -1119,6 +1120,28 @@ function SideCard({ title, icon, onSeeAll, actions, style, forceOpen, hide, chil
   );
 }
 
+// "Jen's Shortcuts": the pages chosen for this person (Admin > Personalized Views), as tiles at the top of their Overview page.
+function HomeShortcuts({ navigate }) {
+  var items = (NSH_SHORTCUTS || []).filter(function(id) { return PV_SHORTCUT_LABELS[id] && !nshHides(id); });
+  if (!items.length) return null;
+  var first = String(NSH_ME_NAME || '').split(' ')[0];
+  first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
+  return (
+    <div style={{ marginBottom: 24 }}>
+      <div style={{ fontSize: 13, color: '#5c3d1e', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>{first ? first + "'s Shortcuts" : 'Your Shortcuts'}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+        {items.map(function(id) {
+          return (
+            <button key={id} onClick={function() { navigate(id); }} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 12, padding: '11px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.05)', fontFamily: 'inherit' }}>
+              <span style={{ color: gold, display: 'flex' }}>{NAV_ICONS[id] ? <NavIcon id={id} size={18} /> : <NavIcon id="events" size={18} />}</span>{PV_SHORTCUT_LABELS[id]}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function HomeView({ navigate }) {
   const [donationTotal, setDonationTotal] = useState(null);
   const [activeVols, setActiveVols] = useState(null);
@@ -1316,6 +1339,8 @@ function HomeView({ navigate }) {
           </a>
         </div>
       </div>
+
+      <HomeShortcuts navigate={navigate} />
 
 
       {(function() {
@@ -30225,9 +30250,9 @@ function Dashboard() {
     var email = '';
     try { email = (viewAs && viewAs.email) || (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {}
     if (!email) return;
-    fetch(SUPABASE_URL + '/rest/v1/portal_view_rules?email=eq.' + encodeURIComponent(email) + '&select=hidden', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+    fetch(SUPABASE_URL + '/rest/v1/portal_view_rules?email=eq.' + encodeURIComponent(email) + '&select=hidden,shortcuts', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
       .then(function(r) { return r.json(); })
-      .then(function(rows) { nshSetHidden(Array.isArray(rows) && rows[0] ? (rows[0].hidden || []) : []); setViewRuleTick(function(t) { return t + 1; }); })
+      .then(function(rows) { NSH_SHORTCUTS = Array.isArray(rows) && rows[0] ? (rows[0].shortcuts || []) : []; nshSetHidden(Array.isArray(rows) && rows[0] ? (rows[0].hidden || []) : []); setViewRuleTick(function(t) { return t + 1; }); })
       .catch(function() {});
   }, [viewAs]);
   React.useEffect(function() {
