@@ -17455,6 +17455,24 @@ function ResponseComments({ r, form, all, setAll }) {
   var [saving, setSaving] = useState(false);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
   useEffect(function() { whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
+  // Team photos for the comment bubbles: first name -> Picture URL from the Volunteer Hub (active people win a tie).
+  var [pics, setPics] = useState({});
+  useEffect(function() {
+    cachedSbFetch('2026 Volunteers', ['Status', 'First Name', 'Last Name', 'Birthday', 'Picture URL']).then(function(rows) {
+      var m = {};
+      (rows || []).forEach(function(v) {
+        var k = String(v['First Name'] || '').trim().toLowerCase();
+        if (!k || !v['Picture URL']) return;
+        if (!m[k] || !/inactive/i.test(v.Status || '')) m[k] = driveImg(v['Picture URL']);
+      });
+      setPics(m);
+    }).catch(function() {});
+  }, []);
+  function bubble(name) {
+    var url = pics[String(name || '').trim().toLowerCase()];
+    if (url) return <img src={url} alt={name} style={{ width: 30, height: 30, borderRadius: '50%', objectFit: 'cover', flexShrink: 0, border: '1.5px solid #fff', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }} />;
+    return <div style={{ width: 30, height: 30, borderRadius: '50%', background: '#f0e6d4', color: gold, fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{String(name || '?').trim().charAt(0).toUpperCase()}</div>;
+  }
   var openQs = mine.filter(function(c) { return c.kind === 'question' && !c.answered_at; }).length;
   function post() {
     var t = text.trim();
@@ -17497,7 +17515,9 @@ function ResponseComments({ r, form, all, setAll }) {
               var isMine = me && String(c.author).toLowerCase() === me.toLowerCase();
               var q = c.kind === 'question';
               return (
-                <div key={c.id} style={{ background: '#fff', border: '1px solid #ece5da', borderLeft: '3px solid ' + (q ? (c.answered_at ? '#2e7d32' : '#e0a030') : '#d8cdb9'), borderRadius: 8, padding: '8px 11px' }}>
+                <div key={c.id} style={{ display: 'flex', gap: 9, alignItems: 'flex-start' }}>
+                {bubble(c.author)}
+                <div style={{ flex: 1, minWidth: 0, background: '#fff', border: '1px solid #ece5da', borderLeft: '3px solid ' + (q ? (c.answered_at ? '#2e7d32' : '#e0a030') : '#d8cdb9'), borderRadius: 8, padding: '8px 11px' }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 3 }}>
                     <div><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span>{q && <span style={{ fontSize: 10, fontWeight: 700, marginLeft: 6, color: c.answered_at ? '#2e7d32' : '#a15c00' }}>{c.answered_at ? 'QUESTION · ANSWERED' : 'QUESTION'}</span>} <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
                     <div style={{ display: 'flex', gap: 10 }}>
@@ -17507,6 +17527,7 @@ function ResponseComments({ r, form, all, setAll }) {
                   </div>
                   <div style={{ fontSize: 13.5, color: '#444', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{c.text}</div>
                   {q && c.answered_at && c.answered_by && <div style={{ fontSize: 11, color: '#999', marginTop: 3 }}>Marked answered by {c.answered_by}</div>}
+                </div>
                 </div>
               );
             })}
