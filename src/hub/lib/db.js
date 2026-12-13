@@ -615,7 +615,7 @@ const TICKET_ORDER_MONEY_KINDS = new Set(['paid', 'donation', 'membership', 'bri
 // Who bought tickets (or RSVP'd) on the website for one event: the Guest List fills itself from this. One entry per order; tickets = quantity.
 export async function fetchEventGuests(eventName) {
   if (!String(eventName || '').trim()) return [];
-  const rows = await get(`ticket_orders?status=eq.completed&event_title=eq.${encodeURIComponent(eventName)}&select=id,buyer_name,quantity,kind,event_date,tickets`);
+  const rows = await get(`ticket_orders?status=eq.completed&event_title=eq.${encodeURIComponent(eventName)}&select=id,buyer_name,quantity,kind,event_date,tickets,answers`);
   return (Array.isArray(rows) ? rows : []).filter(o => ['paid', 'rsvp', 'comp'].includes(o.kind) || o.kind == null).map(o => {
     let nm = String(o.buyer_name || '').trim();
     if (nm && nm === nm.toUpperCase()) nm = nm.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()); // ALL CAPS names read as normal names
@@ -626,7 +626,8 @@ export async function fetchEventGuests(eventName) {
     let date = null;
     if (o.event_date) { const dt = new Date(o.event_date); if (!isNaN(dt)) date = dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); }
     const kids = (Array.isArray(o.tickets) ? o.tickets : []).reduce((n, t) => n + (isKidTicket(t && t.tier) ? (parseInt(t.qty, 10) || 0) : 0), 0);
-    return { id: 'order-' + o.id, last, first, tickets: Math.max(1, parseInt(o.quantity, 10) || 1), kids, online: true, date };
+    const ans = o.answers && typeof o.answers === 'object' ? o.answers : {};
+    return { id: 'order-' + o.id, orderId: o.id, last, first, tickets: Math.max(1, parseInt(o.quantity, 10) || 1), kids, online: true, date, team: String(ans.team_name || ''), captain: String(ans.captain || '') };
   });
 }
 // A kids ticket is any ticket type whose name says so: "Kids", "Child", "Children 5-12", "Youth", "Under 12", "Ages 3-12".

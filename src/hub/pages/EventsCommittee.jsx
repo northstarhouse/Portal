@@ -8,6 +8,7 @@ import {
   fetchAllActiveVolunteers, syncInHouseEvent, logActivity, fetchEventMarketingNA, setEventMarketingNA, fetchHiddenCommitteeEvents, syncOverviewCardsFromCommittee,
   fetchEventFeedback, insertEventFeedback, updateEventFeedback, deleteEventFeedback, SOLD_OUT_RIBBON_WRAP, SOLD_OUT_RIBBON_BAND,
 } from '../lib/db.js';
+import { saveOrderTeam } from '../lib/orderTeam.js';
 import AreasTab, { PLANNING_PROMPTS, NSH_SPACES, MARKETING_CHANNELS, channelLabel, eventDetailsText, copyText, ChamberDraftButton, CHAMBER_CHANNEL } from './eventsCommitteeAreas.jsx';
 import EventOverviews from './EventOverviews.jsx';
 import RsvpPanel, { heads as rsvpHeads } from './RsvpPanel.jsx';
@@ -1415,6 +1416,18 @@ function GuestList({ ev, onUpdate }) {
   const otherDates = Array.from(new Set(allOnline.filter(g => g.date && evDate && g.date !== evDate).map(g => g.date))).sort();
   const list = [...online, ...mine];
   const [d, setD] = useState({ last: '', first: '', tickets: '1' });
+  // Quiz / trivia night: each website order has a team name and captain, editable here.
+  const isTeamEvent = /\b(trivia|quiz) night\b/i.test(String(ev.name || ''));
+  const [teamEdit, setTeamEdit] = useState(null);
+  async function saveTeam() {
+    const te = teamEdit; if (!te || te.busy) return;
+    setTeamEdit({ ...te, busy: true, err: '' });
+    try {
+      const a = await saveOrderTeam(te.orderId, te.team, te.captain);
+      setAllOnline(rows => rows.map(g => g.orderId === te.orderId ? { ...g, team: String(a.team_name || ''), captain: String(a.captain || '') } : g));
+      setTeamEdit(null);
+    } catch (e) { setTeamEdit({ ...te, busy: false, err: String((e && e.message) || e) }); }
+  }
   const save = (next) => onUpdate(e => ({ ...e, website: { ...(e.website || {}), guestList: next } }));
   const sorted = [...list].sort((a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''));
   const total = list.reduce((n, g) => n + (parseInt(g.tickets, 10) || 0), 0);
@@ -1458,7 +1471,25 @@ function GuestList({ ev, onUpdate }) {
       )}
       {sorted.map(g => (
         <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>
-          <span style={{ flex: 1 }}>{g.last}{g.last && g.first ? ', ' : ''}{g.first}</span>
+          <span style={{ flex: 1, minWidth: 0 }}>{g.last}{g.last && g.first ? ', ' : ''}{g.first}
+            {isTeamEvent && g.online && !(teamEdit && teamEdit.orderId === g.orderId) && (
+              <span style={{ display: 'block', fontSize: 11, color: 'var(--gold)' }}>
+                {g.team || g.captain ? [g.team && 'Team: ' + g.team, g.captain && 'Captain: ' + g.captain].filter(Boolean).join(' · ') : <span style={{ color: '#b36b00' }}>Team name and captain still needed</span>}
+                <button className="edit-only" onClick={() => setTeamEdit({ orderId: g.orderId, team: g.team, captain: g.captain, busy: false, err: '' })} style={{ background: 'none', border: 'none', padding: 0, marginLeft: 8, fontSize: 11, color: 'var(--gold)', textDecoration: 'underline', cursor: 'pointer' }}>{g.team || g.captain ? 'Edit team' : 'Add team'}</button>
+              </span>
+            )}
+            {isTeamEvent && teamEdit && teamEdit.orderId === g.orderId && (
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6, maxWidth: 320 }}>
+                <input className="input" placeholder="Team name" maxLength={100} value={teamEdit.team} onChange={e => setTeamEdit(x => ({ ...x, team: e.target.value }))} />
+                <input className="input" placeholder="Team captain" maxLength={100} value={teamEdit.captain} onChange={e => setTeamEdit(x => ({ ...x, captain: e.target.value }))} />
+                {teamEdit.err && <span style={{ fontSize: 11, color: '#b3261e' }}>{teamEdit.err}</span>}
+                <span style={{ display: 'flex', gap: 6 }}>
+                  <button className="btn-gold" style={{ padding: '4px 14px', fontSize: 12 }} disabled={teamEdit.busy} onClick={saveTeam}>{teamEdit.busy ? 'Saving…' : 'Save'}</button>
+                  <button className="btn-ghost" style={{ padding: '4px 12px', fontSize: 12 }} disabled={teamEdit.busy} onClick={() => setTeamEdit(null)}>Cancel</button>
+                </span>
+              </span>
+            )}
+          </span>
           {g.online && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--light)', color: 'var(--gold)' }}>Website</span>}
           {g.kids > 0 && <span style={{ fontSize: 11, color: 'var(--muted)' }}>{g.kids} {g.kids === 1 ? 'kid' : 'kids'}</span>}
           <span style={{ color: 'var(--muted)' }}>x{g.tickets}</span>

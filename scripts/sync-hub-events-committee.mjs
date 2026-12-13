@@ -37,6 +37,14 @@ db = db.replace(envUrl, JSON.stringify(SUPABASE_URL)).replace(envKey, JSON.strin
 if (db.includes('import.meta.env')) throw new Error('db.js uses another import.meta.env value; update the adapter.');
 files['lib/db.js'] = banner('lib/db.js') + db;
 
+// Saves a quiz/trivia night order's team name and captain (update-order-team function). The Portal has no Supabase session,
+// so it sends the anon key plus its app-session token (added to every request by installFetchGate).
+let orderTeam = read(path.join(hub, 'lib/orderTeam.js'));
+if (!orderTeam.includes(envUrl) || !orderTeam.includes(envKey)) throw new Error('orderTeam.js env variables not found; update the adapter.');
+orderTeam = orderTeam.replace(envUrl, JSON.stringify(SUPABASE_URL)).replace(envKey, JSON.stringify(SUPABASE_KEY));
+if (orderTeam.includes('import.meta.env')) throw new Error('orderTeam.js uses another import.meta.env value; update the adapter.');
+files['lib/orderTeam.js'] = banner('lib/orderTeam.js') + orderTeam;
+
 // Hub stylesheet -> .hub-scope (variables, base text, and the shared classes). The Hub's own dashboard / Event
 // Overviews layout rules are not needed here; media queries (the phone layout) are kept, scoped the same way.
 function scopedCss(css) {
