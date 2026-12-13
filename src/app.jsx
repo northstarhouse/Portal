@@ -1716,6 +1716,22 @@ function EventsView({ navigate, initialTab }) {
   var [waitlist, setWaitlist] = useState([]);
   // Email composer for an event's waitlist (blind-copied, edited before sending, nothing goes out until Send).
   var [wlMail, setWlMail] = useState(null);
+  // Inline edit of a quiz/trivia night order's team name and captain (Guest List).
+  var [teamEdit, setTeamEdit] = useState(null);
+  function saveTeamEdit() {
+    var te = teamEdit; if (!te || te.busy) return;
+    setTeamEdit(Object.assign({}, te, { busy: true, err: '' }));
+    fetch(SUPABASE_URL + '/functions/v1/update-order-team', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: te.id, team_name: te.team, captain: te.captain })
+    }).then(function(r) { return r.json().catch(function() { return {}; }).then(function(j) { if (!r.ok || !j.ok) throw new Error(j.error || 'Could not save'); return j; }); })
+      .then(function(j) {
+        setTicketOrders(function(prev) { return (prev || []).map(function(o) { return o.id === te.id ? Object.assign({}, o, { answers: j.answers }) : o; }); });
+        setTeamEdit(null);
+      })
+      .catch(function(e) { setTeamEdit(Object.assign({}, te, { busy: false, err: String((e && e.message) || e) })); });
+  }
   function openWaitlistMail(eventName, people) {
     var emails = Array.from(new Set(people.map(function(w) { return String(w.email || '').trim().toLowerCase(); }).filter(function(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e); })));
     setWlMail({ event: eventName, emails: emails, subject: eventName + ' at North Star House | Waitlist Update', text: 'Hello,\n\nThank you for joining the waitlist for ' + eventName + ' at North Star House.\n\n[Write your update here]\n\nWarmly,\n\nNorth Star House', busy: false, err: '', done: 0 });
@@ -2961,13 +2977,33 @@ function EventsView({ navigate, initialTab }) {
                       var a = o.answers && typeof o.answers === 'object' ? o.answers : null;
                       var team = a && (a.team_name || a.captain) ? [a.team_name && ('Team: ' + a.team_name), a.captain && ('Captain: ' + a.captain)].filter(Boolean).join(' · ') : '';
                       var teamMissing = a && (!a.team_name || !a.captain);
+                      var isTeamOrder = /\b(trivia|quiz) night\b/i.test(String(c.name || ''));
+                      var editingTeam = !!(teamEdit && teamEdit.id === o.id);
                       return (
                         <div key={o.id || i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, padding: '7px 0', borderBottom: '0.5px solid #f5f1eb' }}>
                           <div style={{ minWidth: 0 }}>
                             <div style={{ fontSize: 13, color: '#2a2a2a', fontWeight: 600 }}>{o.buyer_name || '(no name)'}</div>
                             <div style={{ fontSize: 11, color: '#999', marginTop: 1, wordBreak: 'break-word' }}>{[o.buyer_email, o.buyer_phone].filter(Boolean).join(' · ')}</div>
                             {team && <div style={{ fontSize: 11, color: gold, marginTop: 1 }}>{team}</div>}
-                            {teamMissing && <div style={{ fontSize: 11, color: '#b36b00', marginTop: 1 }}>{a.team_name || a.captain ? 'Still needs ' + (a.team_name ? 'a captain' : 'a team name') : 'Team name and captain still needed'}</div>}
+                            {teamMissing && !isTeamOrder && <div style={{ fontSize: 11, color: '#b36b00', marginTop: 1 }}>{a.team_name || a.captain ? 'Still needs ' + (a.team_name ? 'a captain' : 'a team name') : 'Team name and captain still needed'}</div>}
+                            {isTeamOrder && !editingTeam && (
+                              <div style={{ fontSize: 11, marginTop: 1, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                {!(a && a.team_name) && !(a && a.captain) && <span style={{ color: '#b36b00' }}>Team name and captain still needed</span>}
+                                {!!(a && (a.team_name || a.captain)) && teamMissing && <span style={{ color: '#b36b00' }}>Still needs {a.team_name ? 'a captain' : 'a team name'}</span>}
+                                <button onClick={function() { setTeamEdit({ id: o.id, team: (a && a.team_name) || '', captain: (a && a.captain) || '', busy: false, err: '' }); }} style={{ background: 'none', border: 'none', padding: 0, fontSize: 11, color: gold, textDecoration: 'underline', cursor: 'pointer', fontFamily: 'inherit' }}>{team ? 'Edit team' : 'Add team'}</button>
+                              </div>
+                            )}
+                            {editingTeam && (
+                              <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 320 }}>
+                                <input value={teamEdit.team} placeholder="Team name" maxLength={100} onChange={function(e) { var val = e.target.value; setTeamEdit(function(cur) { return Object.assign({}, cur, { team: val }); }); }} style={{ padding: '6px 9px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 12, fontFamily: 'inherit' }} />
+                                <input value={teamEdit.captain} placeholder="Team captain" maxLength={100} onChange={function(e) { var val = e.target.value; setTeamEdit(function(cur) { return Object.assign({}, cur, { captain: val }); }); }} style={{ padding: '6px 9px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 12, fontFamily: 'inherit' }} />
+                                {teamEdit.err && <div style={{ fontSize: 11, color: '#b3261e' }}>{teamEdit.err}</div>}
+                                <div style={{ display: 'flex', gap: 6 }}>
+                                  <button onClick={saveTeamEdit} disabled={teamEdit.busy} style={{ fontSize: 12, padding: '4px 14px', borderRadius: 8, border: 'none', background: 'linear-gradient(135deg,#bf9f5a,#886c44)', color: '#fff', cursor: teamEdit.busy ? 'default' : 'pointer', fontFamily: 'inherit', opacity: teamEdit.busy ? 0.6 : 1 }}>{teamEdit.busy ? 'Saving…' : 'Save'}</button>
+                                  <button onClick={function() { setTeamEdit(null); }} disabled={teamEdit.busy} style={{ fontSize: 12, padding: '4px 12px', borderRadius: 8, border: '1px solid #e0d8cc', background: '#fff', color: '#555', cursor: 'pointer', fontFamily: 'inherit' }}>Cancel</button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, fontSize: 12 }}>
                             {multiDate && o.event_date && <span style={{ color: '#999' }}>{o.event_date}</span>}
