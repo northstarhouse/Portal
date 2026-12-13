@@ -17525,7 +17525,7 @@ function ResponseComments({ r, form, all, setAll }) {
 
 // A form submission in a panel that slides out from the right: the answers, the action buttons and the leaders' comments.
 // Pass the form if you have it; otherwise it is loaded by formId.
-function FormResponseDrawer({ form, formId, responseId, onClose }) {
+function FormResponseDrawer({ form, formId, responseId, onClose, heading, kicker }) {
   var [f, setF] = useState(form || null);
   useEffect(function() {
     if (form) { setF(form); return; }
@@ -17542,8 +17542,8 @@ function FormResponseDrawer({ form, formId, responseId, onClose }) {
       <div onClick={function(e) { e.stopPropagation(); }} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(680px, 100vw)', background: '#faf8f4', boxShadow: '-8px 0 30px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 22px', borderBottom: '3px solid #c9aa71', background: '#fff' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#8a6d3b', textTransform: 'uppercase', letterSpacing: 1 }}>Form response</div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{(f && f.title) || (form && form.title) || 'Form response'}</div>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: '#8a6d3b', textTransform: 'uppercase', letterSpacing: 1 }}>{kicker || 'Form response'}</div>
+            <div style={{ fontSize: 22, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{heading || (f && f.title) || (form && form.title) || 'Form response'}</div>
           </div>
           <button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 28, cursor: 'pointer', color: '#999', lineHeight: 1, padding: '0 4px' }}>×</button>
         </div>
