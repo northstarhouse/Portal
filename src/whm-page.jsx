@@ -7,7 +7,6 @@ import { whmStage } from './whm-scope.jsx';
 const GOLD = '#886c44';
 // The event's name: what the team saved in its scope, else what the partner wrote on the form.
 const eventName = (r, sc) => String(((sc && sc.scope && sc.scope.title) || (r.answers || {}).whm_title || '')).trim();
-const nice = (d) => (d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
 export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
   const [open, setOpen] = React.useState(null);
@@ -35,68 +34,103 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
   }, []);
 
   const todo = (reqs || []).filter((r) => r.status !== 'handled');
-  const card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, padding: '16px 18px', marginBottom: 16 };
-  const h = { fontSize: 15, fontWeight: 600, color: '#3a3226', margin: '0 0 10px' };
-  const stat = (n, label) => (
-    <div style={{ flex: '1 1 120px', background: '#fdfaf4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '12px 14px' }}>
-      <div style={{ fontSize: 24, fontWeight: 700, color: GOLD }}>{n == null ? '…' : n}</div>
-      <div style={{ fontSize: 12, color: '#888' }}>{label}</div>
+  const serif = "'Cardo', Georgia, serif";
+  // Requests in date order, like the program itself.
+  const sorted = (reqs || []).slice().sort((x, y) => String((x.answers || {}).whm_date1 || '9').localeCompare(String((y.answers || {}).whm_date1 || '9')));
+  const tile = (d) => {
+    const ok = /^\d{4}-\d{2}-\d{2}/.test(String(d || ''));
+    const dt = ok ? new Date(String(d).slice(0, 10) + 'T12:00:00') : null;
+    return (
+      <div style={{ width: 52, flexShrink: 0, borderRadius: 10, overflow: 'hidden', border: '0.5px solid #e6dccb', textAlign: 'center', background: '#fff' }}>
+        <div style={{ background: GOLD, color: '#fff', fontSize: 10, fontWeight: 700, letterSpacing: 1, padding: '3px 0' }}>{dt ? dt.toLocaleDateString('en-US', { month: 'short' }).toUpperCase() : 'TBD'}</div>
+        <div style={{ fontFamily: serif, fontSize: 22, fontWeight: 700, color: '#2c2418', lineHeight: 1.15, paddingTop: 3 }}>{dt ? dt.getDate() : '–'}</div>
+        <div style={{ fontSize: 9.5, color: '#9a8f7c', fontWeight: 600, letterSpacing: 0.6, paddingBottom: 4 }}>{dt ? dt.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase() : ''}</div>
+      </div>
+    );
+  };
+  const stat = (n, label, accent) => (
+    <div style={{ flex: '1 1 150px', padding: '14px 18px', borderLeft: '0.5px solid #eadfcc' }}>
+      <div style={{ fontFamily: serif, fontSize: 30, fontWeight: 700, color: accent || '#2c2418', lineHeight: 1 }}>{n == null ? '…' : n}</div>
+      <div style={{ fontSize: 11, color: '#8a8070', textTransform: 'uppercase', letterSpacing: 0.9, fontWeight: 600, marginTop: 6 }}>{label}</div>
     </div>
   );
+  const section = (title, right) => (
+    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, margin: '26px 0 12px' }}>
+      <h3 style={{ fontFamily: serif, fontSize: 21, fontWeight: 700, color: '#2c2418', margin: 0 }}>{title}</h3>
+      {right}
+    </div>
+  );
+  const link = (label, to) => <button onClick={() => navigate && navigate(to)} style={{ background: 'none', border: 'none', color: GOLD, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>{label} →</button>;
 
   return (
-    <div style={{ maxWidth: 820 }}>
+    <div style={{ maxWidth: 960 }}>
       {open && Drawer && <Drawer formId={WHM_FORM_ID} responseId={open} heading={(() => { const rr = (reqs || []).find((x) => x.id === open); return rr ? (eventName(rr, scopes[String(rr.id)]) || 'No event name yet') : ''; })()} kicker="Women's History Month request" onClose={() => { setOpen(null); loadCmts(); loadScopes(); }} />}
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-        {stat(reqs && reqs.length, 'Partner requests')}
-        {stat(reqs && todo.length, 'Still to answer')}
+
+      <div style={{ background: 'linear-gradient(135deg, #fffdf9 0%, #f6efe3 100%)', border: '0.5px solid #e8dcc6', borderRadius: 18, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', overflow: 'hidden' }}>
+        <div style={{ flex: '2 1 240px', padding: '18px 22px' }}>
+          <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 1.6, textTransform: 'uppercase' }}>March 2027</div>
+          <div style={{ fontFamily: serif, fontSize: 26, fontWeight: 700, color: '#2c2418', lineHeight: 1.2, marginTop: 4 }}>Women’s History Month</div>
+          <div style={{ fontSize: 12.5, color: '#7a705f', marginTop: 4 }}>Partner events at North Star House</div>
+        </div>
+        {stat(reqs && reqs.length, 'Requests')}
+        {stat(reqs && todo.length, 'To answer', todo.length ? '#a15c00' : null)}
         {stat(events && events.length, 'On Event Overviews')}
       </div>
-      {err && <div style={{ fontSize: 12, color: '#b3402a', marginBottom: 10 }}>Some of this could not load ({err}). Try refreshing.</div>}
+      {err && <div style={{ fontSize: 12, color: '#b3402a', marginTop: 10 }}>Some of this could not load ({err}). Try refreshing.</div>}
 
-      <div style={card}>
-        <h3 style={h}>Partner requests</h3>
-        {reqs === null && <div style={{ fontSize: 13, color: '#888' }}>Loading…</div>}
-        {reqs && reqs.length === 0 && <div style={{ fontSize: 13, color: '#888' }}>No requests yet.</div>}
-        {(reqs || []).map((r) => {
+      {section('Partner requests', link('All form responses', 'form-builder'))}
+      {reqs === null && <div style={{ fontSize: 13, color: '#888' }}>Loading…</div>}
+      {reqs && reqs.length === 0 && <div style={{ fontSize: 13, color: '#888', background: '#fff', border: '1px dashed #dccfb8', borderRadius: 14, padding: 24, textAlign: 'center' }}>No requests yet.</div>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 }}>
+        {sorted.map((r) => {
           const a = r.answers || {};
           const done = r.status === 'handled';
           const mine = cmts.filter((c) => c.response_id === String(r.id));
           const openQ = mine.filter((c) => c.kind === 'question' && !c.answered_at).length;
+          const sc = scopes[String(r.id)];
+          const n = eventName(r, sc);
+          const st = whmStage(r, sc);
           return (
-            <div key={r.id} onClick={() => setOpen(r.id)} title="Open this request" style={{ cursor: 'pointer', display: 'flex', gap: 10, alignItems: 'baseline', padding: '8px 0', borderTop: '0.5px solid #f0e9de' }}>
-              <span style={{ fontSize: 11, fontWeight: 600, color: done ? '#2e7d32' : GOLD, background: done ? '#eef7ee' : '#f5ebdc', borderRadius: 6, padding: '2px 8px', whiteSpace: 'nowrap' }}>{done ? 'Handled' : 'To do'}</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                {(() => { const n = eventName(r, scopes[String(r.id)]); return n
-                  ? <div style={{ fontSize: 14, fontWeight: 700, color: '#2c2418' }}>{n.slice(0, 90)}</div>
-                  : <div style={{ fontSize: 13, fontWeight: 600, color: '#a15c00', fontStyle: 'italic' }}>No event name yet</div>; })()}
-                {a.whm_what && <div title={String(a.whm_what)} style={{ fontSize: 12, color: '#6f685c', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(a.whm_what)}</div>}
-                <div style={{ fontSize: 12, color: '#888' }}>{[a.whm_org, a.whm_contact, nice(a.whm_date1)].filter(Boolean).join(' · ')}</div>
+            <div key={r.id} onClick={() => setOpen(r.id)} title="Open this request" className="whm-card"
+              style={{ cursor: 'pointer', background: '#fff', border: '0.5px solid #e6dccb', borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12, boxShadow: '0 1px 2px rgba(60,45,20,0.04)', transition: 'box-shadow .15s, transform .15s' }}>
+              <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+                {tile(a.whm_date1)}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center', marginBottom: 3 }}>
+                    <div style={{ fontSize: 11, color: '#8a8070', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.whm_org || a.whm_contact || ''}</div>
+                    <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: done ? '#426b4a' : '#a15c00', background: done ? '#edf4ed' : '#fbf1e2', borderRadius: 20, padding: '3px 9px', whiteSpace: 'nowrap' }}>{done ? 'Handled' : 'To do'}</span>
+                  </div>
+                  <div style={{ fontFamily: serif, fontSize: 18, fontWeight: 700, color: n ? '#2c2418' : '#b9ad98', fontStyle: n ? 'normal' : 'italic', lineHeight: 1.25 }}>{n || 'Event name to come'}</div>
+                  {a.whm_what && <div title={String(a.whm_what)} style={{ fontSize: 12.5, color: '#6f685c', marginTop: 4, lineHeight: 1.45, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{String(a.whm_what)}</div>}
+                </div>
               </div>
-              {(() => { const st = whmStage(r, scopes[String(r.id)]); return <span title={st.count + ' of ' + st.total + ' steps done'} style={{ fontSize: 11, color: st.count === st.total ? '#426b4a' : '#6f685c', whiteSpace: 'nowrap' }}>{st.count === st.total ? '✓ ' : st.count + '/' + st.total + ' · '}{st.label}</span>; })()}
-              {mine.length > 0 && <span style={{ fontSize: 11, fontWeight: 600, color: openQ ? '#a15c00' : '#888', whiteSpace: 'nowrap' }}>💬 {mine.length}{openQ ? ' · ' + openQ + ' unanswered' : ''}</span>}
-              <span style={{ color: '#c9b999', fontSize: 16 }}>›</span>
+              <div style={{ marginTop: 'auto' }}>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {Array.from({ length: st.total }).map((_, i) => <div key={i} style={{ flex: 1, height: 4, borderRadius: 4, background: i < st.count ? (st.count === st.total ? '#6b8c6c' : GOLD) : '#eee6d8' }} />)}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 7, fontSize: 11.5 }}>
+                  <span style={{ color: st.count === st.total ? '#426b4a' : '#6f685c', fontWeight: 600 }}>{st.label}</span>
+                  {mine.length > 0
+                    ? <span style={{ color: openQ ? '#a15c00' : '#9a8f7c', fontWeight: 600 }}>{mine.length} comment{mine.length === 1 ? '' : 's'}{openQ ? ' · ' + openQ + ' unanswered' : ''}</span>
+                    : <span style={{ color: '#c2b69f' }}>Open ›</span>}
+                </div>
+              </div>
             </div>
           );
         })}
-        <div style={{ marginTop: 10 }}>
-          <button onClick={() => navigate && navigate('form-builder')} style={{ background: 'none', border: 'none', color: GOLD, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Click a request to see its timeline, flyer and scope, or to comment. Open all form responses</button>
-        </div>
       </div>
+      <style>{'.whm-card:hover{box-shadow:0 8px 24px rgba(60,45,20,0.10)!important;transform:translateY(-1px)}'}</style>
 
-      <div style={card}>
-        <h3 style={h}>Events on Event Overviews</h3>
-        {events === null && <div style={{ fontSize: 13, color: '#888' }}>Loading…</div>}
-        {events && events.length === 0 && <div style={{ fontSize: 13, color: '#888' }}>Nothing pushed yet.</div>}
-        {(events || []).map((e) => (
-          <div key={e.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '8px 0', borderTop: '0.5px solid #f0e9de' }}>
-            <span style={{ fontSize: 12, color: '#888', minWidth: 130 }}>{nice(e.date) || 'No date yet'}</span>
-            <span style={{ fontSize: 13, color: '#3a3226' }}>{e.name}</span>
+      {section('On Event Overviews', link('Open Event Overviews', 'event-overviews'))}
+      <div style={{ background: '#fff', border: '0.5px solid #e6dccb', borderRadius: 16, padding: '6px 16px' }}>
+        {events === null && <div style={{ fontSize: 13, color: '#888', padding: '10px 0' }}>Loading…</div>}
+        {events && events.length === 0 && <div style={{ fontSize: 13, color: '#888', padding: '10px 0' }}>Nothing pushed yet.</div>}
+        {(events || []).map((e, i) => (
+          <div key={e.id} style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '10px 0', borderTop: i ? '0.5px solid #f0e9de' : 'none' }}>
+            {tile(e.date)}
+            <div style={{ fontSize: 14, color: '#2c2418', fontWeight: 600 }}>{String(e.name || '').replace(/^WHM:\s*/, '')}</div>
           </div>
         ))}
-        <div style={{ marginTop: 10 }}>
-          <button onClick={() => navigate && navigate('event-overviews')} style={{ background: 'none', border: 'none', color: GOLD, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Open Event Overviews</button>
-        </div>
       </div>
     </div>
   );
