@@ -130,6 +130,7 @@ export function WhmDateAvailability({ r, calendarEvents, dateKey }) {
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10, width: '100%' }}>
       {picks.map(([label, d]) => {
         const head = label + ': ' + long(d);
+        if (new Date(d + 'T12:00:00').getDay() === 4) return <div key={label} style={{ ...base, color: '#a15c00', background: '#fdf3e3', border: '1px solid #f0d9a8' }}>{head}, ⚠ Thursdays are not available</div>;
         if (calendarEvents === null) return <div key={label} style={{ ...base, fontWeight: 400, color: '#999', background: '#faf8f4', border: '1px solid #eee6da' }}>{head}, checking availability…</div>;
         const hits = calendarEvents.filter((e) => dateKey(e.DTSTART || e['DTSTART;VALUE=DATE']) === d);
         if (!hits.length) return <div key={label} style={{ ...base, color: '#2e7d32', background: '#eef7ee', border: '1px solid #bfe0bf' }}>{head}, ✓ Available</div>;
