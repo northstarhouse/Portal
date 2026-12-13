@@ -827,6 +827,7 @@ function suNormalizeFields(fields) {
 var MobileCtx = React.createContext(false);
 
 var NAV_ICONS = {
+  whm: '<circle cx="12" cy="8" r="5"/><line x1="12" y1="13" x2="12" y2="22"/><line x1="8.5" y1="18" x2="15.5" y2="18"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   quarterly: '<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/>',
   volunteers: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -17442,6 +17443,85 @@ var WHM_VOLUNTEER_FORM_ID = '55c40796-fa10-44a1-a400-bdc9978a3ee1';
 // WEDDING_INQUIRY_FORM_ID now declared up near RENTAL_INQUIRY_FORM_IDS (see
 // comment there).
 
+// Comments and questions on one form submission, from any leader signed in to the Portal. Each shows the writer's first name;
+// only the writer can delete their own; anyone can mark a question answered. Rows come from SuFormResponses (loaded once per form).
+function ResponseComments({ r, form, all, setAll }) {
+  var mine = (all || []).filter(function(c) { return c.response_id === String(r.id); });
+  var [open, setOpen] = useState(false);
+  var [text, setText] = useState('');
+  var [kind, setKind] = useState('comment');
+  var [me, setMe] = useState('');
+  var [saving, setSaving] = useState(false);
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+  useEffect(function() { whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
+  var openQs = mine.filter(function(c) { return c.kind === 'question' && !c.answered_at; }).length;
+  function post() {
+    var t = text.trim();
+    if (!t || saving) return;
+    if (!me) { alert('We could not tell who you are. Please sign in again.'); return; }
+    setSaving(true);
+    fetch(SUPABASE_URL + '/rest/v1/form_response_comments', { method: 'POST', headers: Object.assign({ Prefer: 'return=representation' }, H), body: JSON.stringify({ response_id: String(r.id), form_id: String(form.id), author: me, kind: kind, text: t }) })
+      .then(function(res) { return res.ok ? res.json() : Promise.reject(new Error(String(res.status))); })
+      .then(function(rows) {
+        setSaving(false); setText(''); setKind('comment');
+        setAll(function(p) { return (p || []).concat(rows); });
+        logActivity(me + (kind === 'question' ? ' asked a question' : ' commented') + ' on a "' + (form.title || 'form') + '" submission', 'form_response_comment');
+      }).catch(function() { setSaving(false); alert('Could not post. Has the form_response_comments table been set up (supabase/migrations_manual/form_response_comments.sql)?'); });
+  }
+  function remove(c) {
+    if (!window.confirm('Delete this ' + c.kind + '?')) return;
+    fetch(SUPABASE_URL + '/rest/v1/form_response_comments?id=eq.' + c.id, { method: 'DELETE', headers: H })
+      .then(function(res) { if (!res.ok) throw new Error(); setAll(function(p) { return (p || []).filter(function(x) { return x.id !== c.id; }); }); })
+      .catch(function() { alert('Could not delete. Please try again.'); });
+  }
+  function toggleAnswered(c) {
+    var patch = c.answered_at ? { answered_at: null, answered_by: null } : { answered_at: new Date().toISOString(), answered_by: me || null };
+    fetch(SUPABASE_URL + '/rest/v1/form_response_comments?id=eq.' + c.id, { method: 'PATCH', headers: Object.assign({ Prefer: 'return=minimal' }, H), body: JSON.stringify(patch) })
+      .then(function(res) { if (!res.ok) throw new Error(); setAll(function(p) { return (p || []).map(function(x) { return x.id === c.id ? Object.assign({}, x, patch) : x; }); }); })
+      .catch(function() { alert('Could not update. Please try again.'); });
+  }
+  function when(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  var chip = function(k, label) { return <button onClick={function() { setKind(k); }} style={{ background: kind === k ? gold : '#fff', color: kind === k ? '#fff' : gold, border: '0.5px solid ' + gold, borderRadius: 7, padding: '3px 11px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>{label}</button>; };
+  return (
+    <div style={{ marginTop: 10 }}>
+      <button onClick={function() { setOpen(!open); }} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: gold }}>
+        {open ? '▾' : '▸'} Comments &amp; questions{mine.length ? ' · ' + mine.length : ''}
+        {openQs > 0 && <span style={{ marginLeft: 8, background: '#fdf3e3', color: '#a15c00', border: '1px solid #f0d9a8', borderRadius: 10, padding: '1px 8px', fontSize: 11 }}>{openQs} unanswered</span>}
+      </button>
+      {open && (
+        <div style={{ marginTop: 8, background: '#faf8f5', border: '1px solid #e8e0d5', borderRadius: 10, padding: '10px 12px' }}>
+          {mine.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic', marginBottom: 8 }}>Nothing yet. Leave a comment or ask the team a question.</div>}
+          {mine.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
+            {mine.map(function(c) {
+              var isMine = me && String(c.author).toLowerCase() === me.toLowerCase();
+              var q = c.kind === 'question';
+              return (
+                <div key={c.id} style={{ background: '#fff', border: '1px solid #ece5da', borderLeft: '3px solid ' + (q ? (c.answered_at ? '#2e7d32' : '#e0a030') : '#d8cdb9'), borderRadius: 8, padding: '8px 11px' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 3 }}>
+                    <div><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span>{q && <span style={{ fontSize: 10, fontWeight: 700, marginLeft: 6, color: c.answered_at ? '#2e7d32' : '#a15c00' }}>{c.answered_at ? 'QUESTION · ANSWERED' : 'QUESTION'}</span>} <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
+                    <div style={{ display: 'flex', gap: 10 }}>
+                      {q && <button onClick={function() { toggleAnswered(c); }} style={{ background: 'none', border: 'none', color: gold, cursor: 'pointer', fontSize: 11, padding: 0 }}>{c.answered_at ? 'Reopen' : 'Mark answered'}</button>}
+                      {isMine && <button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button>}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 13.5, color: '#444', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{c.text}</div>
+                  {q && c.answered_at && c.answered_by && <div style={{ fontSize: 11, color: '#999', marginTop: 3 }}>Marked answered by {c.answered_by}</div>}
+                </div>
+              );
+            })}
+          </div>}
+          <textarea value={text} onChange={function(e) { setText(e.target.value); }} rows={2} placeholder={(kind === 'question' ? 'Ask a question' : 'Comment') + (me ? ' as ' + me : '') + '…'}
+            style={{ width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
+          <div style={{ marginTop: 6, display: 'flex', gap: 6, alignItems: 'center' }}>
+            {chip('comment', 'Comment')}{chip('question', 'Question')}
+            <button onClick={post} disabled={saving || !text.trim()} style={{ marginLeft: 'auto', background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (saving || !text.trim()) ? 0.5 : 1 }}>{saving ? 'Posting…' : 'Post'}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SuFormResponses({ form, onlyId, panel }) {
   var [responses, setResponses] = useState([]);
   var [loading, setLoading] = useState(true);
@@ -17538,6 +17618,12 @@ function SuFormResponses({ form, onlyId, panel }) {
   var [sentFollowUp, setSentFollowUp] = useState({});
   var [pendingTourEmails, setPendingTourEmails] = usePendingTourRequestEmails();
   var [calendarEvents, setCalendarEvents] = useState(null); // null = not loaded yet; only fetched for the Wedding Inquiry form
+  var [respComments, setRespComments] = useState([]); // leaders' comments and questions on this form's submissions
+  useEffect(function() {
+    if (!form) return;
+    fetch(SUPABASE_URL + '/rest/v1/form_response_comments?form_id=eq.' + form.id + '&select=*&order=created_at.asc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setRespComments(Array.isArray(d) ? d : []); }).catch(function() { setRespComments([]); });
+  }, [form && form.id]);
   useEffect(function() {
     if (!form) { setLoading(false); return; }
     fetch(SUPABASE_URL + '/rest/v1/nsh_form_responses?form_id=eq.' + form.id + '&select=*&order=created_at.desc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
@@ -18461,6 +18547,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                   </button>
                 </div>
               </div>}
+              {!/newsletter/i.test(form.title || '') && <ResponseComments r={r} form={form} all={respComments} setAll={setRespComments} />}
             </div>
           );
         })}
