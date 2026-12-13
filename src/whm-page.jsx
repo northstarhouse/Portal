@@ -66,7 +66,7 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
     <div style={{ maxWidth: 960 }}>
       {open && Drawer && <Drawer formId={WHM_FORM_ID} responseId={open} heading={(() => { const rr = (reqs || []).find((x) => x.id === open); return rr ? (eventName(rr, scopes[String(rr.id)]) || 'No event name yet') : ''; })()} kicker="Women's History Month request" onClose={() => { setOpen(null); loadCmts(); loadScopes(); }} />}
 
-      <div style={{ background: 'linear-gradient(135deg, #fffdf9 0%, #f6efe3 100%)', border: '0.5px solid #e8dcc6', borderRadius: 18, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', overflow: 'hidden' }}>
+      <div style={{ background: '#fff', border: '0.5px solid #e8dcc6', borderRadius: 18, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', overflow: 'hidden' }}>
         <div style={{ flex: '2 1 240px', padding: '18px 22px' }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 1.6, textTransform: 'uppercase' }}>March 2027</div>
           <div style={{ fontFamily: serif, fontSize: 26, fontWeight: 700, color: '#2c2418', lineHeight: 1.2, marginTop: 4 }}>Women’s History Month</div>
