@@ -1403,7 +1403,7 @@ function HomeView({ navigate }) {
           );
         })()}
       </div>
-      <div style={{ maxWidth: 900 }}>
+      <div style={{ maxWidth: 'none' }}>
 
 
       {(function() {
@@ -1475,7 +1475,7 @@ function HomeView({ navigate }) {
       })()}
 
 
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 300px', gap: 16, marginBottom: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 340px', gap: 16, marginBottom: 16 }}>
         <div style={{ minWidth: 0 }}>
         {isChecklistOwner() && <MyChecklistCard />}
         <div style={{ background: "#fff", border: "0.5px solid #e0d8cc", borderRadius: 10, padding: "16px 18px" }}>
