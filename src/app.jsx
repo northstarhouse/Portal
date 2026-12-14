@@ -1405,7 +1405,7 @@ function HomeView({ navigate }) {
                 onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}>
                 <span style={{ color: '#c0392b', display: 'flex', flexShrink: 0 }}><svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
                 <span style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', color: '#6f5b3a', whiteSpace: 'nowrap' }}>Quarterly Update Due</span>
-                <span style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, color: '#2c2418' }}>{dueStr}</span>
+                <span style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 15, color: '#2c2418' }}>{dueStr}</span>
                 <span style={{ marginLeft: 'auto', fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', fontWeight: 700, color: '#c0392b', flexShrink: 0, whiteSpace: 'nowrap' }}>{label} →</span>
               </div>
             </div>
