@@ -1399,12 +1399,15 @@ function HomeView({ navigate }) {
           var labelColor = '#c0392b';
           var labelBg = '#fce4e4';
           return (
-            <div onClick={function() { navigate('quarterly'); }} style={{ background: "#fce4e4", border: "0.5px solid #e8a0a0", borderRadius: 0, borderLeft: "none", borderRight: "none", padding: isMobile ? "8px 16px" : "8px 32px", marginBottom: 0, display: "flex", alignItems: "center", gap: 10, cursor: 'pointer' }}
-              onMouseEnter={function(e) { e.currentTarget.style.background = '#f8d7d7'; }}
-              onMouseLeave={function(e) { e.currentTarget.style.background = '#fce4e4'; }}>
-              <div style={{ fontSize: 14, color: '#c0392b' }}>⚠</div>
-              <div style={{ fontSize: 12, fontWeight: 500, color: "#c0392b", fontStyle: 'italic' }}>Quarterly Update Due — {dueStr}</div>
-              <div style={{ marginLeft: "auto", fontSize: 12, fontWeight: 600, color: '#c0392b', flexShrink: 0 }}>{label} →</div>
+            <div style={{ padding: isMobile ? '12px 14px 0' : '18px 32px 0' }}>
+              <div onClick={function() { navigate('quarterly'); }} style={{ background: 'linear-gradient(180deg, #fff 0%, #fbf8f2 100%)', border: '1px solid #e2d3b4', borderLeft: '3px solid #c0392b', borderRadius: 10, padding: isMobile ? '10px 14px' : '11px 20px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: isMobile ? 'wrap' : 'nowrap', cursor: 'pointer', transition: 'box-shadow .15s' }}
+                onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 10px rgba(138,106,46,0.15)'; }}
+                onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}>
+                <span style={{ color: '#c0392b', display: 'flex', flexShrink: 0 }}><svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+                <span style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', color: '#6f5b3a', whiteSpace: 'nowrap' }}>Quarterly Update Due</span>
+                <span style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, color: '#2c2418' }}>{dueStr}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', fontWeight: 700, color: '#c0392b', flexShrink: 0, whiteSpace: 'nowrap' }}>{label} →</span>
+              </div>
             </div>
           );
         })()}
