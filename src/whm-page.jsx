@@ -49,9 +49,9 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
     );
   };
   const stat = (n, label, accent) => (
-    <div style={{ flex: '1 1 150px', padding: '14px 18px', borderLeft: '0.5px solid #eadfcc' }}>
-      <div style={{ fontFamily: serif, fontSize: 30, fontWeight: 700, color: accent || '#2c2418', lineHeight: 1 }}>{n == null ? '…' : n}</div>
-      <div style={{ fontSize: 11, color: '#8a8070', textTransform: 'uppercase', letterSpacing: 0.9, fontWeight: 600, marginTop: 6 }}>{label}</div>
+    <div style={{ flex: '1 1 110px', padding: '8px 14px', borderLeft: '0.5px solid #eadfcc', alignSelf: 'stretch', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+      <div style={{ fontFamily: serif, fontSize: 21, fontWeight: 700, color: accent || '#2c2418', lineHeight: 1 }}>{n == null ? '…' : n}</div>
+      <div style={{ fontSize: 9.5, color: '#8a8070', textTransform: 'uppercase', letterSpacing: 0.8, fontWeight: 600, marginTop: 4 }}>{label}</div>
     </div>
   );
   const section = (title, right) => (
@@ -66,11 +66,11 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
     <div style={{ maxWidth: 960 }}>
       {open && Drawer && <Drawer formId={WHM_FORM_ID} responseId={open} heading={(() => { const rr = (reqs || []).find((x) => x.id === open); return rr ? (eventName(rr, scopes[String(rr.id)]) || 'No event name yet') : ''; })()} kicker="Women's History Month request" onClose={() => { setOpen(null); loadCmts(); loadScopes(); }} />}
 
-      <div style={{ background: '#fff', border: '0.5px solid #e8dcc6', borderRadius: 18, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', overflow: 'hidden' }}>
-        <div style={{ flex: '2 1 240px', padding: '18px 22px' }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: GOLD, letterSpacing: 1.6, textTransform: 'uppercase' }}>March 2027</div>
-          <div style={{ fontFamily: serif, fontSize: 26, fontWeight: 700, color: '#2c2418', lineHeight: 1.2, marginTop: 4 }}>Women’s History Month</div>
-          <div style={{ fontSize: 12.5, color: '#7a705f', marginTop: 4 }}>Partner events at North Star House</div>
+      <div style={{ background: '#fff', border: '0.5px solid #e8dcc6', borderRadius: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', overflow: 'hidden' }}>
+        <div style={{ flex: '2 1 240px', padding: '10px 16px' }}>
+          <div style={{ fontSize: 9.5, fontWeight: 700, color: GOLD, letterSpacing: 1.4, textTransform: 'uppercase' }}>March 2027</div>
+          <div style={{ fontFamily: serif, fontSize: 19, fontWeight: 700, color: '#2c2418', lineHeight: 1.2, marginTop: 2 }}>Women’s History Month</div>
+          <div style={{ fontSize: 11.5, color: '#7a705f', marginTop: 2 }}>Partner events at North Star House</div>
         </div>
         {stat(reqs && reqs.length, 'Requests')}
         {stat(reqs && todo.length, 'To answer', todo.length ? '#a15c00' : null)}
