@@ -15637,7 +15637,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
   );
 }
 
-function IdeasView() {
+function IdeasView({ navigate }) {
   var { useState, useEffect, useRef } = React;
   var isMobile = React.useContext(MobileCtx);
   var today = new Date().toISOString().slice(0, 10);
@@ -15874,27 +15874,29 @@ function IdeasView() {
     if (/rental|venue|building|remodel|renovat|room/.test(t)) return 'house';
     return 'idea';
   }
-  var IDEA_TINTS = [['#f4ead6', '#ecdcba'], ['#e8eee4', '#d6e2cf'], ['#f1e4de', '#e6cfc4'], ['#e7ebf1', '#d3dbe6'], ['#efe6f0', '#e0d0e3']];
+  var IDEA_TINTS = [['#f3e3c4', '#e6cb98'], ['#efe0c9', '#dcc29a'], ['#f1e5d3', '#e0c9a8'], ['#ebdcc0', '#d8c196'], ['#f4e6d0', '#e6cfa6']];
+  var accent = '#97733a';
   var goBack = function() { setSelected(null); setEditing(false); };
   var tabBtn = function(id, label) {
     var isOn = mainTab === id;
     return <button key={id} onClick={function() { setMainTab(id); setFilterStatus(id === 'initiatives' ? 'Active' : 'All'); setSelected(null); }}
-      style={{ padding: '9px 26px', fontSize: 14, fontWeight: isOn ? 700 : 500, color: isOn ? '#fff' : '#5a5246', background: isOn ? gold : 'transparent', border: 'none', borderRadius: '10px 10px 0 0', cursor: 'pointer' }}>{label}</button>;
+      style={{ padding: '9px 26px', fontSize: 14, fontWeight: isOn ? 700 : 500, color: isOn ? '#fff' : '#5a5246', background: isOn ? accent : 'transparent', border: 'none', borderRadius: '10px 10px 0 0', cursor: 'pointer' }}>{label}</button>;
   };
   var tile = function(icon, n, label, onClick) {
-    return <div onClick={onClick} style={{ cursor: 'pointer', background: '#f6eee2', border: '0.5px solid #ead9bd', borderRadius: 12, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-      <span style={{ color: gold, display: 'flex' }}><svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: icon }} /></span>
+    return <div onClick={onClick} style={{ cursor: 'pointer', background: '#f8eee0', border: '0.5px solid #ecdcc3', borderRadius: 12, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+      <span style={{ color: '#c68b2f', display: 'flex' }}><svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: icon }} /></span>
       <div><div style={{ fontSize: 24, fontWeight: 700, color: '#2c2418', lineHeight: 1.1, fontFamily: "'Cardo', Georgia, serif" }}>{n}</div><div style={{ fontSize: 13, color: '#6f685c' }}>{label}</div></div>
     </div>;
   };
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 18, borderBottom: '1.5px solid ' + gold }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1fr) 240px', gap: 24, alignItems: 'start' }}>
+      <div style={{ minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 18, borderBottom: '1.5px solid ' + accent }}>
         <div style={{ display: 'flex', gap: 4 }}>
           {tabBtn('initiatives', 'Active Initiatives')}{tabBtn('ideas', 'Idea Stage')}{tabBtn('completed', 'Completed')}
         </div>
-        <button onClick={function() { setShowAdd(true); }} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '7px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>+ New Idea</button>
       </div>
 
       {!selected && <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
@@ -15906,12 +15908,11 @@ function IdeasView() {
 
       {!selected && <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
         <input value={ideaQuery} onChange={function(e) { setIdeaQuery(e.target.value); }} placeholder="Search initiatives…" style={{ flex: '1 1 260px', maxWidth: 420, padding: '10px 14px', border: '0.5px solid #e0d8cc', borderRadius: 10, fontSize: 14, background: '#fff', boxSizing: 'border-box' }} />
-        {mainTab === 'initiatives' && (nHold > 0 || ideas.some(function(i) { return i.status === 'Inactive'; })) && <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 13, color: '#6f685c' }}>Show:</span>
-          {['Active', 'On Hold', 'Inactive', 'All'].map(function(s) {
-            var isOn = filterStatus === s;
-            return <button key={s} onClick={function() { setFilterStatus(s); }} style={{ fontSize: 12, fontWeight: isOn ? 700 : 500, padding: '4px 12px', borderRadius: 20, border: '0.5px solid ' + (isOn ? gold : '#e0d8cc'), background: isOn ? '#f6eee2' : '#fff', color: isOn ? gold : '#8a8070', cursor: 'pointer' }}>{s}</button>;
-          })}
+        {mainTab === 'initiatives' && <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <span style={{ fontSize: 14, color: '#6f685c' }}>Show:</span>
+          <select value={filterStatus} onChange={function(e) { setFilterStatus(e.target.value); }} style={{ padding: '9px 34px 9px 14px', border: '0.5px solid #e0d8cc', borderRadius: 10, fontSize: 14, background: '#fff', color: '#3a3226', cursor: 'pointer', fontFamily: 'inherit', minWidth: 170 }}>
+            {['Active', 'On Hold', 'Inactive', 'All'].map(function(o) { return <option key={o} value={o}>{o === 'All' ? 'All statuses' : o}</option>; })}
+          </select>
         </div>}
       </div>}
 
@@ -16164,6 +16165,28 @@ function IdeasView() {
           })()}
         </div>
       )}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <button onClick={function() { setShowAdd(true); }} style={{ background: accent, color: '#fff', border: 'none', borderRadius: 10, padding: '13px 18px', fontSize: 15, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(120,90,40,0.28)', fontFamily: 'inherit' }}>+ Add New Idea</button>
+        <div style={{ background: '#f8f1e6', border: '0.5px solid #ecdcc3', borderRadius: 14, padding: '16px 18px' }}>
+          <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: '#2c2418', marginBottom: 6 }}>Quick Links</div>
+          {[
+            { label: 'Add New Idea', icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', go: function() { setShowAdd(true); } },
+            { label: 'Organization Guide', view: 'org-guide', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>' },
+            { label: 'Team & Roles', view: 'volunteers', icon: IDEA_ICONS.people },
+            { label: 'Event Calendar', view: 'event-overviews', icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
+          ].filter(function(l) { return !l.view || !nshHides(l.view); }).map(function(l, n) {
+            return (
+              <div key={l.label} onClick={function() { if (l.go) l.go(); else if (navigate) navigate(l.view); }}
+                style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 2px', cursor: 'pointer', borderTop: n ? '0.5px solid #e6d8bf' : 'none', fontSize: 14, color: '#3a3226' }}
+                onMouseEnter={function(e) { e.currentTarget.style.color = accent; }} onMouseLeave={function(e) { e.currentTarget.style.color = '#3a3226'; }}>
+                <span style={{ color: accent, display: 'flex' }}><svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: l.icon }} /></span>{l.label}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      </div>
 
       {editing && selected && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: 24 }}>
@@ -30597,7 +30620,7 @@ function Dashboard() {
           </div>
         </div>
         <div style={{ flex: 1, padding: isMobile ? "16px 14px" : "28px 32px", paddingBottom: isMobile ? 64 : 96 }}>
-          <div style={{ maxWidth: (active === 'events' || active === 'event-overviews' || active === 'org-guide' || active === 'home') ? 'none' : 900 }}>
+          <div style={{ maxWidth: (active === 'events' || active === 'event-overviews' || active === 'org-guide' || active === 'home' || active === 'ideas') ? 'none' : 900 }}>
             <View navigate={navigate} opArea={opArea} navigateOp={function(a) { setOpArea(a); navigate('operational'); }} quarterlyArea={quarterlyArea} navigateToQuarterly={function(a) { setQuarterlyArea(a); navigate('quarterly'); }} />
           </div>
         </div>
