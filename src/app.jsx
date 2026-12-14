@@ -1127,27 +1127,28 @@ function HomeHeader({ navigate, isMobile }) {
   var first = String(NSH_ME_NAME || '').split(' ')[0];
   first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
   var serif = "'Cardo', Georgia, serif";
-  var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 84, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 12, padding: '11px 12px', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
+  var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
   return (
-    <div style={{ background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', border: '0.5px solid #e8dcc6', borderRadius: 18, padding: isMobile ? '16px 16px' : '16px 24px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap' }}>
+    <div style={{ background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
       {!isMobile && <div role="img" aria-label="North Star House" style={{ width: 172, height: 38, flexShrink: 0, background: '#a98a55', WebkitMaskImage: 'url(assets/logo.png)', maskImage: 'url(assets/logo.png)', WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'left center', maskPosition: 'left center' }} />}
       {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 54, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0 }} />}
-      <div style={{ minWidth: 0, flex: isMobile ? '1 1 100%' : '1 1 auto' }}>
+      <div style={{ minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
         <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 400, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first && <em style={{ fontStyle: 'italic' }}>{first}</em>}</div>
-        <div style={{ fontSize: 11.5, letterSpacing: 2, textTransform: 'uppercase', color: '#8a8070', marginTop: 5 }}>Operations Dashboard · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
+        <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Operations Dashboard · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
-      <div style={{ flex: '1 1 100%' }}>
-        <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#5c3d1e', marginBottom: 6 }}>Quick View</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 'auto' }} />}
+      <div style={{ flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
+        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#5c3d1e', marginBottom: 5 }}>Quick View</div>
+        <div style={{ display: 'flex', flexWrap: isMobile ? 'wrap' : 'nowrap', gap: 6 }}>
           {items.map(function(id) {
             return (
               <button key={id} onClick={function() { navigate(id); }} style={tile}>
-                <span style={{ color: gold, display: 'flex' }}>{NAV_ICONS[id] ? <NavIcon id={id} size={22} /> : <NavIcon id="events" size={22} />}</span>{PV_SHORTCUT_LABELS[id]}
+                <span style={{ color: gold, display: 'flex' }}>{NAV_ICONS[id] ? <NavIcon id={id} size={18} /> : <NavIcon id="events" size={18} />}</span>{PV_SHORTCUT_LABELS[id]}
               </button>
             );
           })}
           <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer" style={tile}>
-            <span style={{ color: gold, display: 'flex' }}><NavIcon id="volunteers" size={22} /></span>Volunteer Hub
+            <span style={{ color: gold, display: 'flex' }}><NavIcon id="volunteers" size={18} /></span>Volunteer Hub
           </a>
         </div>
       </div>
@@ -1170,9 +1171,9 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   var heart = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>;
   var people = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
   return (
-    <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 18, display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', overflow: 'hidden', marginBottom: 24, boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
+    <div style={{ background: '#fff', borderBottom: '0.5px solid #e6dfd3', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', overflow: 'hidden' }}>
       {showImpact && (
-        <div style={{ background: isMobile ? 'linear-gradient(135deg, #8a6d3b 0%, #6b5230 100%)' : 'linear-gradient(90deg, rgba(107,82,48,0.1) 0%, rgba(107,82,48,0.5) 16%, rgba(107,82,48,0.92) 38%, #6b5230 56%), url(assets/header-house.jpg) left 28% / cover no-repeat', color: '#fff', padding: isMobile ? '18px 20px' : '20px 52px 20px 120px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
+        <div style={{ background: isMobile ? 'linear-gradient(135deg, #8a6d3b 0%, #6b5230 100%)' : 'linear-gradient(90deg, rgba(107,82,48,0.1) 0%, rgba(107,82,48,0.5) 16%, rgba(107,82,48,0.92) 38%, #6b5230 56%), url(assets/header-house.jpg) left 28% / cover no-repeat', color: '#fff', padding: isMobile ? '18px 20px' : '20px 60px 20px 150px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
           {head(heart, 'Our Impact', true)}
           <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
             {!nshHides('donors') && <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Total Donations</div></div>}
@@ -1181,7 +1182,7 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
         </div>
       )}
       {showVol && (
-        <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '18px 16px' : '20px 20px 20px 34px' }}>
+        <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '18px 16px' : '20px 32px 20px 40px' }}>
           {head(people, 'Volunteer Engagement', false)}
           <div style={{ display: 'flex', flexWrap: 'wrap', rowGap: 14 }}>
             {stat(num(activeVols), 'Active Volunteers', function() { navigate('volunteers'); })}
@@ -1379,28 +1380,31 @@ function HomeView({ navigate }) {
   }, []);
   return (
     <div>
-      <HomeHeader navigate={navigate} isMobile={isMobile} />
+      <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px' }}>
+        <HomeHeader navigate={navigate} isMobile={isMobile} />
+        <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
+        {(function() {
+          var next = nextUpcomingDue();
+          var due = next.date;
+          var now = new Date(); now.setHours(0,0,0,0);
+          var days = Math.round((due - now) / 86400000);
+          var dueStr = next.q + ' — ' + due.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+          var label = days === 0 ? 'Due today' : days + ' days away';
+          var labelColor = '#c0392b';
+          var labelBg = '#fce4e4';
+          return (
+            <div onClick={function() { navigate('quarterly'); }} style={{ background: "#fce4e4", border: "0.5px solid #e8a0a0", borderRadius: 0, borderLeft: "none", borderRight: "none", padding: isMobile ? "8px 16px" : "8px 32px", marginBottom: 0, display: "flex", alignItems: "center", gap: 10, cursor: 'pointer' }}
+              onMouseEnter={function(e) { e.currentTarget.style.background = '#f8d7d7'; }}
+              onMouseLeave={function(e) { e.currentTarget.style.background = '#fce4e4'; }}>
+              <div style={{ fontSize: 14, color: '#c0392b' }}>⚠</div>
+              <div style={{ fontSize: 12, fontWeight: 500, color: "#c0392b", fontStyle: 'italic' }}>Quarterly Update Due — {dueStr}</div>
+              <div style={{ marginLeft: "auto", fontSize: 12, fontWeight: 600, color: '#c0392b', flexShrink: 0 }}>{label} →</div>
+            </div>
+          );
+        })()}
+      </div>
+      <div style={{ maxWidth: 900 }}>
 
-
-      {(function() {
-        var next = nextUpcomingDue();
-        var due = next.date;
-        var now = new Date(); now.setHours(0,0,0,0);
-        var days = Math.round((due - now) / 86400000);
-        var dueStr = next.q + ' — ' + due.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-        var label = days === 0 ? 'Due today' : days + ' days away';
-        var labelColor = '#c0392b';
-        var labelBg = '#fce4e4';
-        return (
-          <div onClick={function() { navigate('quarterly'); }} style={{ background: "#fce4e4", border: "0.5px solid #e8a0a0", borderRadius: 6, padding: "7px 14px", marginBottom: 20, display: "flex", alignItems: "center", gap: 10, cursor: 'pointer' }}
-            onMouseEnter={function(e) { e.currentTarget.style.background = '#f8d7d7'; }}
-            onMouseLeave={function(e) { e.currentTarget.style.background = '#fce4e4'; }}>
-            <div style={{ fontSize: 14, color: '#c0392b' }}>⚠</div>
-            <div style={{ fontSize: 12, fontWeight: 500, color: "#c0392b", fontStyle: 'italic' }}>Quarterly Update Due — {dueStr}</div>
-            <div style={{ marginLeft: "auto", fontSize: 12, fontWeight: 600, color: '#c0392b', flexShrink: 0 }}>{label} →</div>
-          </div>
-        );
-      })()}
 
       {(function() {
         if (!vaEvent || vaResponses === null) return null;
@@ -1470,7 +1474,6 @@ function HomeView({ navigate }) {
         );
       })()}
 
-      <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 300px', gap: 16, marginBottom: 16 }}>
         <div style={{ minWidth: 0 }}>
@@ -1688,6 +1691,7 @@ function HomeView({ navigate }) {
 
       </div>
 
+      </div>
     </div>
   );
 }
@@ -30531,7 +30535,7 @@ function Dashboard() {
           </div>
         </div>
         <div style={{ flex: 1, padding: isMobile ? "16px 14px" : "28px 32px", paddingBottom: isMobile ? 64 : 96 }}>
-          <div style={{ maxWidth: (active === 'events' || active === 'event-overviews' || active === 'org-guide') ? 'none' : 900 }}>
+          <div style={{ maxWidth: (active === 'events' || active === 'event-overviews' || active === 'org-guide' || active === 'home') ? 'none' : 900 }}>
             <View navigate={navigate} opArea={opArea} navigateOp={function(a) { setOpArea(a); navigate('operational'); }} quarterlyArea={quarterlyArea} navigateToQuarterly={function(a) { setQuarterlyArea(a); navigate('quarterly'); }} />
           </div>
         </div>
