@@ -1120,24 +1120,75 @@ function SideCard({ title, icon, onSeeAll, actions, style, forceOpen, hide, chil
   );
 }
 
-// "Jen's Shortcuts": the pages chosen for this person (Admin > Personalized Views), as tiles at the top of their Overview page.
-function HomeShortcuts({ navigate }) {
+// The Overview page header: "Welcome back, Haley", and Quick View tiles to the right. The tiles are the pages chosen for this person
+// (Admin > Personalized Views > Homepage shortcuts), plus the Volunteer Hub. Nothing is chosen until someone assigns them.
+function HomeHeader({ navigate, isMobile }) {
   var items = (NSH_SHORTCUTS || []).filter(function(id) { return PV_SHORTCUT_LABELS[id] && !nshHides(id); });
-  if (!items.length) return null;
   var first = String(NSH_ME_NAME || '').split(' ')[0];
   first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
+  var serif = "'Cardo', Georgia, serif";
+  var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 84, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 12, padding: '11px 12px', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
   return (
-    <div style={{ marginBottom: 24 }}>
-      <div style={{ fontSize: 13, color: '#5c3d1e', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>{first ? first + "'s Shortcuts" : 'Your Shortcuts'}</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {items.map(function(id) {
-          return (
-            <button key={id} onClick={function() { navigate(id); }} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 12, padding: '11px 16px', cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.05)', fontFamily: 'inherit' }}>
-              <span style={{ color: gold, display: 'flex' }}>{NAV_ICONS[id] ? <NavIcon id={id} size={18} /> : <NavIcon id="events" size={18} />}</span>{PV_SHORTCUT_LABELS[id]}
-            </button>
-          );
-        })}
+    <div style={{ background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', border: '0.5px solid #e8dcc6', borderRadius: 18, padding: isMobile ? '16px 16px' : '16px 24px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap' }}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 400, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first && <em style={{ fontStyle: 'italic' }}>{first}</em>}</div>
+        <div style={{ fontSize: 11.5, letterSpacing: 2, textTransform: 'uppercase', color: '#8a8070', marginTop: 5 }}>Operations Dashboard · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
+      <div>
+        <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#5c3d1e', marginBottom: 6 }}>Quick View</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {items.map(function(id) {
+            return (
+              <button key={id} onClick={function() { navigate(id); }} style={tile}>
+                <span style={{ color: gold, display: 'flex' }}>{NAV_ICONS[id] ? <NavIcon id={id} size={22} /> : <NavIcon id="events" size={22} />}</span>{PV_SHORTCUT_LABELS[id]}
+              </button>
+            );
+          })}
+          <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer" style={tile}>
+            <span style={{ color: gold, display: 'flex' }}><NavIcon id="volunteers" size={22} /></span>Volunteer Hub
+          </a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// The headline numbers as one band: Our Impact (donations, sponsors) in a deep gold-brown block, then Volunteer Engagement.
+// Each half is left out for people who have that section hidden.
+function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, activeVols, volHoursMonth, volHoursYear, boardYear }) {
+  var serif = "'Cardo', Georgia, serif";
+  var showImpact = !(nshHides('donors') && nshHides('sponsors'));
+  var showVol = !nshHides('volunteers');
+  if (!showImpact && !showVol) return null;
+  var num = function(v, opts) { return v === null || v === undefined ? '...' : Number(v).toLocaleString('en-US', opts || { maximumFractionDigits: 1 }); };
+  var big = { fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 700, lineHeight: 1.1 };
+  var cap = { fontSize: 10.5, letterSpacing: 1.4, textTransform: 'uppercase', marginTop: 5 };
+  var stat = function(value, label, onClick) { return <div onClick={onClick} style={{ textAlign: 'center', cursor: onClick ? 'pointer' : 'default', padding: '0 14px', flex: '1 1 110px' }}><div style={Object.assign({}, big, { color: '#2c2418' })}>{value}</div><div style={Object.assign({}, cap, { color: '#7a705f' })}>{label}</div></div>; };
+  var head = function(icon, text, light) { return <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, fontWeight: 700, letterSpacing: 2.5, textTransform: 'uppercase', color: light ? '#f3e7cf' : '#5c3d1e', marginBottom: 14 }}>{icon}{text}<span style={{ flex: 1, height: 1, background: light ? 'rgba(243,231,207,0.45)' : '#d9c8a6' }} /></div>; };
+  var heart = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>;
+  var people = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+  return (
+    <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 18, display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', overflow: 'hidden', marginBottom: 24, boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
+      {showImpact && (
+        <div style={{ background: 'linear-gradient(135deg, #8a6d3b 0%, #6b5230 100%)', color: '#fff', padding: isMobile ? '18px 20px' : '20px 52px 20px 24px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
+          {head(heart, 'Our Impact', true)}
+          <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start' }}>
+            {!nshHides('donors') && <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 28 : 36 })}>{donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Total Donations</div></div>}
+            {!nshHides('sponsors') && <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer', borderLeft: nshHides('donors') ? 'none' : '1px solid rgba(243,231,207,0.45)', paddingLeft: nshHides('donors') ? 0 : 24 }}><div style={Object.assign({}, big, { fontSize: isMobile ? 28 : 36 })}>{num(sponsorCount)}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Sponsors</div></div>}
+          </div>
+        </div>
+      )}
+      {showVol && (
+        <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '18px 16px' : '20px 24px 20px 40px' }}>
+          {head(people, 'Volunteer Engagement', false)}
+          <div style={{ display: 'flex', flexWrap: 'wrap', rowGap: 14 }}>
+            {stat(num(activeVols), 'Active Volunteers', function() { navigate('volunteers'); })}
+            {stat(num(volHoursMonth), 'Hours This Month')}
+            {stat(num(volHoursYear), 'Hours This Year')}
+            {stat(num(boardYear), 'Board Hours This Year')}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1326,21 +1377,7 @@ function HomeView({ navigate }) {
   }, []);
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 13, color: "#5c3d1e", fontWeight: 500, textTransform: "uppercase", letterSpacing: 0.8 }}>Today — {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
-            <span style={{ color: '#777', fontSize: 13 }}>—</span>
-            <span style={{ fontSize: 13, color: "#888" }}>Here's your organization at a glance.</span>
-          </div>
-          <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer"
-            style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: 'pointer', textDecoration: 'none', flexShrink: 0 }}>
-            Volunteer Hub
-          </a>
-        </div>
-      </div>
-
-      <HomeShortcuts navigate={navigate} />
+      <HomeHeader navigate={navigate} isMobile={isMobile} />
 
 
       {(function() {
@@ -1431,14 +1468,7 @@ function HomeView({ navigate }) {
         );
       })()}
 
-      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(3, 1fr)", gap: 12, marginBottom: 24 }}>
-        <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer', display: nshHides('donors') ? 'none' : undefined }}><StatCard label="Donations" value={donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} /></div>
-        <div onClick={function() { navigate('volunteers'); }} style={{ cursor: 'pointer', display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Active Volunteers" value={activeVols === null ? '...' : activeVols} /></div>
-<div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer', display: nshHides('sponsors') ? 'none' : undefined }}><StatCard label="Sponsors" value={sponsors === null ? '...' : sponsors.length} /></div>
-        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Volunteer Hours This Month" value={volHoursMonth === null ? '...' : volHoursMonth.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
-        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Volunteer Hours This Year" value={volHoursYear === null ? '...' : volHoursYear.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
-        <div style={{ display: nshHides('volunteers') ? 'none' : undefined }}><StatCard label="Board Volunteer Hours This Year" value={boardHours === null ? '...' : boardHours.year.toLocaleString('en-US', { maximumFractionDigits: 1 })} /></div>
-      </div>
+      <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 300px', gap: 16, marginBottom: 16 }}>
         <div style={{ minWidth: 0 }}>
