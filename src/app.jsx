@@ -1199,20 +1199,9 @@ function HomeHeader({ navigate, navigateOp, isMobile }) {
   );
 }
 
-// The headline numbers as one thin strip: icon, small-caps label and value, with thin dividers between.
+// "Current Stats": the headline numbers as a drop-down card above Recent Activity. Click a row to open that page.
 // Donations and sponsors, and the volunteer numbers, are left out for people who have those sections hidden.
-function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, activeVols, volHoursMonth, volHoursYear, boardYear }) {
-  var stripRef = React.useRef(null);
-  var [stripW, setStripW] = React.useState(0);
-  React.useEffect(function() {
-    var el = stripRef.current;
-    if (!el) return;
-    setStripW(el.clientWidth);
-    if (typeof ResizeObserver === 'undefined') { var f = function() { setStripW(el.clientWidth); }; window.addEventListener('resize', f); return function() { window.removeEventListener('resize', f); }; }
-    var ro = new ResizeObserver(function() { setStripW(el.clientWidth); });
-    ro.observe(el);
-    return function() { ro.disconnect(); };
-  });
+function HomeStatsCard({ navigate, donationTotal, sponsorCount, activeVols, volHoursMonth, volHoursYear, boardYear }) {
   var serif = "'Cardo', Georgia, serif";
   var num = function(v, opts) { return v === null || v === undefined ? '...' : Number(v).toLocaleString('en-US', opts || { maximumFractionDigits: 1 }); };
   var ico = function(inner) { return <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: inner }} />; };
@@ -1235,25 +1224,20 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
     items.push({ icon: 'bars', label: 'Board Hours', value: num(boardYear) });
   }
   if (!items.length) return null;
-  // Largest even split of the stats (6 -> 6, 3, 2, 1) whose cells are still wide enough to hold a stat.
-  var nItems = items.length;
-  var cols = nItems;
-  if (stripW > 0 && !isMobile) {
-    cols = 1;
-    for (var d = nItems; d >= 1; d--) { if (nItems % d === 0 && (stripW - 48) / d >= 205) { cols = d; break; } }
-  } else if (isMobile) { cols = 2; }
   return (
-    <div ref={stripRef} style={{ background: '#fff', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '2px 14px' : '2px 24px', display: 'grid', gridTemplateColumns: 'repeat(' + cols + ', minmax(0, 1fr))', alignItems: 'center', rowGap: 0 }}>
-      {items.map(function(it, n) {
-        return (
-          <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '7px 8px' : '7px 10px', justifyContent: 'center', minWidth: 0, borderLeft: (!isMobile && n % cols !== 0) ? '1px solid #e2d3b4' : 'none', borderTop: n >= cols ? '1px solid #e2d3b4' : 'none' }}>
-            <span style={{ color: '#8a6a2e', display: 'flex', flexShrink: 0 }}>{ico(ICONS[it.icon])}</span>
-            <span style={{ fontSize: 9, letterSpacing: 1.1, textTransform: 'uppercase', fontWeight: 600, color: '#4a3a22', whiteSpace: 'nowrap' }}>{it.label}</span>
-            <span style={{ fontFamily: serif, fontSize: 15, fontWeight: 700, color: '#1f180d', whiteSpace: 'nowrap' }}>{it.value}</span>
-          </div>
-        );
-      })}
-    </div>
+    <SideCard title="Current Stats" icon={<svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS.bars }} />}>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {items.map(function(it, n) {
+          return (
+            <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: it.go ? 'pointer' : 'default', padding: '9px 2px', borderTop: n > 0 ? '1px solid #f0eadf' : 'none' }}>
+              <span style={{ color: '#8a6a2e', display: 'flex', flexShrink: 0 }}>{ico(ICONS[it.icon])}</span>
+              <span style={{ fontSize: 10, letterSpacing: 1.2, textTransform: 'uppercase', fontWeight: 600, color: '#4a3a22', flex: 1, minWidth: 0 }}>{it.label}</span>
+              <span style={{ fontFamily: serif, fontSize: 16, fontWeight: 700, color: '#1f180d', whiteSpace: 'nowrap' }}>{it.value}</span>
+            </div>
+          );
+        })}
+      </div>
+    </SideCard>
   );
 }
 
@@ -1598,7 +1582,6 @@ function HomeView({ navigate, navigateOp }) {
       <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px', position: 'relative', zIndex: 2 }}>
         {!isMobile && <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 28px 0', background: '#fffdf9', position: 'relative', zIndex: 30 }}><TopBarTools navigate={navigate} /></div>}
         <HomeHeader navigate={navigate} navigateOp={navigateOp} isMobile={isMobile} />
-        <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
         {(function() {
           var next = nextUpcomingDue();
           var due = next.date;
@@ -1762,6 +1745,7 @@ function HomeView({ navigate, navigateOp }) {
 
         <div className="nsh-stack" style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
         <style>{".nsh-stack > .nsh-sidecard { border-radius: 0 !important; margin-top: -0.5px; } .nsh-stack > .nsh-sidecard:first-of-type { border-radius: 10px 10px 0 0 !important; margin-top: 0; } .nsh-stack > .nsh-sidecard:last-of-type { border-radius: 0 0 10px 10px !important; } .nsh-stack > .nsh-sidecard:only-of-type { border-radius: 10px !important; }"}</style>
+        <HomeStatsCard navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
         <SideCard title="Recent Activity" onSeeAll={function() { navigate('activity-log'); }} hide={nshHides('donors') || nshHides('volunteers') || nshHides('admin')} icon={<svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>}>
           {activity === null && <div style={{ fontSize: 12, color: '#aaa' }}>Loading…</div>}
           {activity !== null && activity.length === 0 && <div style={{ fontSize: 12, color: '#aaa', fontStyle: 'italic' }}>No recent activity from the Volunteer Hub.</div>}
