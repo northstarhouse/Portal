@@ -15880,8 +15880,8 @@ function IdeasView({ navigate }) {
     if (/rental|venue|building|remodel|renovat|room/.test(t)) return 'house';
     return 'idea';
   }
-  var IDEA_TINTS = [['#f3e3c4', '#e6cb98'], ['#efe0c9', '#dcc29a'], ['#f1e5d3', '#e0c9a8'], ['#ebdcc0', '#d8c196'], ['#f4e6d0', '#e6cfa6']];
-  var accent = '#97733a';
+  var IDEA_TINTS = [['#f4ead6', '#ecdcba'], ['#e8eee4', '#d6e2cf'], ['#f1e4de', '#e6cfc4'], ['#e7ebf1', '#d3dbe6'], ['#efe6f0', '#e0d0e3']];
+  var accent = '#b5a185';
   var goBack = function() { setSelected(null); setEditing(false); };
   var tabBtn = function(id, label) {
     var isOn = mainTab === id;
@@ -15889,8 +15889,8 @@ function IdeasView({ navigate }) {
       style={{ padding: '9px 26px', fontSize: 14, fontWeight: isOn ? 700 : 500, color: isOn ? '#fff' : '#5a5246', background: isOn ? accent : 'transparent', border: 'none', borderRadius: '10px 10px 0 0', cursor: 'pointer' }}>{label}</button>;
   };
   var tile = function(icon, n, label, onClick) {
-    return <div onClick={onClick} style={{ cursor: 'pointer', background: '#f8eee0', border: '0.5px solid #ecdcc3', borderRadius: 12, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
-      <span style={{ color: '#c68b2f', display: 'flex' }}><svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: icon }} /></span>
+    return <div onClick={onClick} style={{ cursor: 'pointer', background: '#fff', border: '0.5px solid #e8e0d2', borderRadius: 12, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+      <span style={{ color: '#b5a185', display: 'flex' }}><svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: icon }} /></span>
       <div><div style={{ fontSize: 24, fontWeight: 700, color: '#2c2418', lineHeight: 1.1, fontFamily: "'Cardo', Georgia, serif" }}>{n}</div><div style={{ fontSize: 13, color: '#6f685c' }}>{label}</div></div>
     </div>;
   };
