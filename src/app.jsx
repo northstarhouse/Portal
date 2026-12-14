@@ -30074,7 +30074,15 @@ const views = {
   'vol-email-lists': VolEmailListsView,
   'email-notices': EmailNoticesView,
   'send-email-notice': SendEmailNoticeView,
-  'newsletter-outline': NewsletterOutlineView,
+  'newsletter-outline': function() {
+    return <NewsletterOutlineView supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} loadCalendar={function(start, end) {
+      return fetchCalendarEvents().then(function(events) {
+        return occurrencesInRange(events, start, end).map(function(e) {
+          return { title: String(e['SUMMARY'] || 'Untitled').replace(/\\,/g, ',').replace(/\\n/g, ' '), start: e._occStart || parseIcalDate(e['DTSTART']) };
+        });
+      });
+    }} />;
+  },
   'gift-inquiries': GiftInquiriesView,
   'form-input': FormInputView,
   'wix-forms': WixFormsView,
