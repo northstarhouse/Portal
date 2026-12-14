@@ -1137,10 +1137,10 @@ function HomeHeader({ navigate, isMobile }) {
         <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 400, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first}</div>
         <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Leadership Portal · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
-      {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 'auto' }} />}
-      <div style={{ position: 'relative', zIndex: 1, flex: isMobile ? '1 1 100%' : '1 1 0', minWidth: 0 }}>
+      {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 8 }} />}
+      <div style={{ position: 'relative', zIndex: 1, flex: isMobile ? '1 1 100%' : '0 0 auto', minWidth: 0 }}>
         <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#5c3d1e', marginBottom: 5 }}>Quick View</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <div style={isMobile ? { display: 'flex', flexWrap: 'wrap', gap: 6 } : { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, width: 'fit-content' }}>
           {items.map(function(id) {
             return (
               <button key={id} onClick={function() { navigate(id); }} style={tile}>
@@ -1179,7 +1179,7 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   return (
     <div style={{ background: '#fff', borderBottom: '0.5px solid #e6dfd3', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', overflow: 'hidden' }}>
       {showImpact && (
-        <div style={{ position: 'relative', background: 'linear-gradient(100deg, #4a3a2c 0%, #2e251c 100%)', color: '#fff', textShadow: '0 1px 8px rgba(0,0,0,0.45)', padding: isMobile ? '18px 20px' : '20px 60px 20px 32px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
+        <div style={{ position: 'relative', background: 'linear-gradient(90deg, #2a2a2e 0%, #35302d 40%, #4e3d2d 100%)', color: '#fff', textShadow: '0 1px 8px rgba(0,0,0,0.45)', padding: isMobile ? '18px 20px' : '20px 60px 20px 32px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
           <div style={{ position: 'relative', zIndex: 1 }}>
           {head(heart, 'Our Impact', true)}
           <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
