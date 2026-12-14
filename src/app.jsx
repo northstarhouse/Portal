@@ -1133,7 +1133,7 @@ function HomeHeader({ navigate, isMobile }) {
   return (
     <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px 14px 40px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
       <div style={{ position: 'relative', zIndex: 1, minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
-        <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 700, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first}</div>
+        <div style={{ fontFamily: serif, fontSize: isMobile ? 22 : 26, fontWeight: 700, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first}</div>
         <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Leadership Portal · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
       {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 8 }} />}
@@ -1192,11 +1192,164 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
         return (
           <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '0 8px' : '2px 14px', flex: isMobile ? '1 1 45%' : '0 1 auto', minWidth: 0, borderLeft: (n > 0 && !isMobile) ? '1px solid #e2d3b4' : 'none' }}>
             <span style={{ color: '#8a6a2e', display: 'flex', flexShrink: 0 }}>{ico(ICONS[it.icon])}</span>
-            <span style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', color: '#6f5b3a', whiteSpace: 'nowrap' }}>{it.label}</span>
-            <span style={{ fontFamily: serif, fontSize: 18, fontWeight: 400, color: '#2c2418', whiteSpace: 'nowrap' }}>{it.value}</span>
+            <span style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', fontWeight: 600, color: '#4a3a22', whiteSpace: 'nowrap' }}>{it.label}</span>
+            <span style={{ fontFamily: serif, fontSize: 18, fontWeight: 700, color: '#1f180d', whiteSpace: 'nowrap' }}>{it.value}</span>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// Top-right corner tools: a search that pops open (jump to any page), a bell with the latest activity,
+// and the signed-in person's profile card.
+function TopBarTools({ navigate }) {
+  var { useState, useEffect, useRef } = React;
+  var isMobile = React.useContext(MobileCtx);
+  var [open, setOpen] = useState(null); // 'search' | 'bell' | 'me'
+  var [q, setQ] = useState('');
+  var [hi, setHi] = useState(0);
+  var [acts, setActs] = useState(null);
+  var [seen, setSeen] = useState(function() { try { return localStorage.getItem('nsh-bell-seen') || ''; } catch (e) { return ''; } });
+  var [me, setMe] = useState(null);
+  var inputRef = useRef(null);
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+  var email = '';
+  try { var va = JSON.parse(sessionStorage.getItem('nsh-view-as') || 'null'); if (va && va.email) email = String(va.email).trim().toLowerCase(); } catch (e) {}
+  if (!email) { try { email = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {} }
+
+  useEffect(function() {
+    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,description,created_at&order=created_at.desc&limit=8', { headers: H })
+      .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setActs(Array.isArray(rows) ? rows : []); }).catch(function() { setActs([]); });
+  }, []);
+  useEffect(function() {
+    setMe(null);
+    if (!email) return;
+    var cols = ['First Name', 'Last Name', 'Team', 'Email', 'Phone Number', 'Birthday', 'Volunteer Anniversary', 'Picture URL'].join(',');
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent(cols) + '&Email=ilike.' + encodeURIComponent(email) + '&limit=1', { headers: H })
+      .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setMe(Array.isArray(rows) && rows[0] ? rows[0] : false); }).catch(function() { setMe(false); });
+  }, [email]);
+  useEffect(function() {
+    if (open === 'search') { setQ(''); setHi(0); setTimeout(function() { if (inputRef.current) inputRef.current.focus(); }, 30); }
+    if (open === 'bell' && acts && acts[0]) { try { localStorage.setItem('nsh-bell-seen', acts[0].created_at); } catch (e) {} setSeen(acts[0].created_at); }
+  }, [open]);
+  useEffect(function() {
+    function onKey(e) { if (e.key === 'Escape') setOpen(null); }
+    window.addEventListener('keydown', onKey);
+    return function() { window.removeEventListener('keydown', onKey); };
+  }, []);
+
+  var unread = !!(acts && acts[0] && acts[0].created_at > seen);
+  var first = me ? String(me['First Name'] || '').trim() : (NSH_ME_NAME ? String(NSH_ME_NAME).split(' ')[0] : '');
+  var initial = (first || email || '?').charAt(0).toUpperCase();
+  var fullName = me ? (String(me['First Name'] || '').trim() + ' ' + String(me['Last Name'] || '').trim()).trim() : '';
+  var pic = me && /^https?:/i.test(String(me['Picture URL'] || '')) ? me['Picture URL'] : '';
+
+  var pages = Object.keys(PV_SHORTCUT_LABELS).filter(function(id) { return !nshHides(id); }).map(function(id) { return { id: id, label: PV_SHORTCUT_LABELS[id] }; });
+  var words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  var results = words.length ? pages.filter(function(pg) { var l = pg.label.toLowerCase(); return words.every(function(w) { return l.indexOf(w) !== -1; }); }).slice(0, 8) : [];
+  function go(id) { setOpen(null); navigate(id); }
+  function signOut() { try { localStorage.removeItem(APP_TOKEN_KEY); localStorage.removeItem('nsh-app-email'); sessionStorage.removeItem('nsh-view-as'); } catch (e) {} window.location.reload(); }
+  function ago(iso) {
+    var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+    var h = Math.round(m / 60); if (h < 24) return h + ' hr ago';
+    var d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago');
+  }
+
+  var iconBtn = { background: 'none', border: 'none', cursor: 'pointer', color: '#6f5b3a', padding: 6, display: 'flex', alignItems: 'center', position: 'relative', borderRadius: 8 };
+  var panel = { position: 'absolute', top: 'calc(100% + 8px)', right: 0, background: '#fff', border: '1px solid #e2d3b4', borderRadius: 12, boxShadow: '0 10px 30px rgba(60,45,20,0.18)', zIndex: 100, overflow: 'hidden' };
+  var capStyle = { fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', color: '#6f5b3a' };
+  return (
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: isMobile ? 2 : 6 }}>
+      {open && <div onClick={function() { setOpen(null); }} style={{ position: 'fixed', inset: 0, zIndex: 99 }} />}
+
+      <div style={{ position: 'relative', zIndex: 100 }}>
+        <button title="Search" aria-label="Search" onClick={function() { setOpen(open === 'search' ? null : 'search'); }} style={iconBtn}>
+          <svg width={21} height={21} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
+        {open === 'search' && (
+          <div style={Object.assign({}, panel, { width: isMobile ? 'min(92vw, 340px)' : 360 })}>
+            <div style={{ padding: '10px 12px', borderBottom: '0.5px solid #ece5da' }}>
+              <input ref={inputRef} value={q} placeholder="Search the Portal…"
+                onChange={function(e) { setQ(e.target.value); setHi(0); }}
+                onKeyDown={function(e) {
+                  if (e.key === 'ArrowDown') { e.preventDefault(); setHi(function(h) { return Math.min(h + 1, Math.max(results.length - 1, 0)); }); }
+                  else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(function(h) { return Math.max(h - 1, 0); }); }
+                  else if (e.key === 'Enter' && results[hi]) { go(results[hi].id); }
+                }}
+                style={{ width: '100%', boxSizing: 'border-box', border: '0.5px solid #d9c8a6', borderRadius: 8, padding: '9px 12px', fontSize: 14, outline: 'none', fontFamily: 'inherit' }} />
+            </div>
+            <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+              {!words.length && <div style={{ padding: '14px 16px', fontSize: 13, color: '#aaa' }}>Type a page name, like Volunteers or Maintenance.</div>}
+              {words.length > 0 && results.length === 0 && <div style={{ padding: '14px 16px', fontSize: 13, color: '#aaa' }}>No pages match "{q}".</div>}
+              {results.map(function(pg, n) {
+                return (
+                  <div key={pg.id} onClick={function() { go(pg.id); }} onMouseEnter={function() { setHi(n); }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', cursor: 'pointer', background: n === hi ? '#faf6ee' : '#fff', fontSize: 14, color: '#2c2418' }}>
+                    <span style={{ color: '#8a6a2e', display: 'flex' }}>{NAV_ICONS[pg.id] ? <NavIcon id={pg.id} size={17} /> : <NavIcon id="events" size={17} />}</span>{pg.label}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div style={{ position: 'relative', zIndex: 100 }}>
+        <button title="Recent activity" aria-label="Recent activity" onClick={function() { setOpen(open === 'bell' ? null : 'bell'); }} style={iconBtn}>
+          <svg width={21} height={21} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          {unread && <span style={{ position: 'absolute', top: 3, right: 4, width: 9, height: 9, borderRadius: '50%', background: '#b5873a', border: '1.5px solid #fff' }} />}
+        </button>
+        {open === 'bell' && (
+          <div style={Object.assign({}, panel, { width: isMobile ? 'min(92vw, 340px)' : 360 })}>
+            <div style={Object.assign({}, capStyle, { padding: '12px 16px 8px' })}>Recent activity</div>
+            <div style={{ maxHeight: 340, overflowY: 'auto' }}>
+              {acts === null && <div style={{ padding: '10px 16px 14px', fontSize: 13, color: '#aaa' }}>Loading…</div>}
+              {acts && acts.length === 0 && <div style={{ padding: '10px 16px 14px', fontSize: 13, color: '#aaa' }}>Nothing new.</div>}
+              {(acts || []).map(function(a) {
+                return (
+                  <div key={a.id} style={{ padding: '9px 16px', borderTop: '0.5px solid #f1ebe0' }}>
+                    <div style={{ fontSize: 13, color: '#2c2418', lineHeight: 1.45 }}>{a.description}</div>
+                    <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{ago(a.created_at)}</div>
+                  </div>
+                );
+              })}
+            </div>
+            {!nshHides('activity-log') && <div onClick={function() { go('activity-log'); }} style={{ padding: '10px 16px', borderTop: '0.5px solid #ece5da', fontSize: 12, fontWeight: 600, color: '#8a6a2e', cursor: 'pointer', textAlign: 'center' }}>See all activity →</div>}
+          </div>
+        )}
+      </div>
+
+      <div style={{ position: 'relative', zIndex: 100 }}>
+        <button title="Your profile" aria-label="Your profile" onClick={function() { setOpen(open === 'me' ? null : 'me'); }} style={Object.assign({}, iconBtn, { gap: 6, padding: '3px 4px' })}>
+          <span style={{ width: 34, height: 34, borderRadius: '50%', background: pic ? 'url(' + pic + ') center/cover' : '#a8834a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, flexShrink: 0 }}>{pic ? '' : initial}</span>
+          <svg width={10} height={10} viewBox="0 0 24 24" fill="currentColor"><path d="M4 8l8 9 8-9z"/></svg>
+        </button>
+        {open === 'me' && (
+          <div style={Object.assign({}, panel, { width: 300 })}>
+            <div style={{ padding: '18px 18px 12px', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg, #fffdf9, #f8f1e5)' }}>
+              <span style={{ width: 56, height: 56, borderRadius: '50%', background: pic ? 'url(' + pic + ') center/cover' : '#a8834a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, flexShrink: 0 }}>{pic ? '' : initial}</span>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: '#2c2418', lineHeight: 1.2 }}>{fullName || email || 'Signed in'}</div>
+                {me && me['Team'] && <div style={Object.assign({}, capStyle, { marginTop: 4 })}>{me['Team']}</div>}
+              </div>
+            </div>
+            <div style={{ padding: '6px 18px 10px' }}>
+              {me === null && email && <div style={{ fontSize: 13, color: '#aaa', padding: '8px 0' }}>Loading…</div>}
+              {[['Email', me && me['Email'] || email], ['Phone', me && me['Phone Number']], ['Birthday', me && me['Birthday']], ['Volunteer since', me && me['Volunteer Anniversary']]].filter(function(r) { return r[1]; }).map(function(r) {
+                return <div key={r[0]} style={{ display: 'flex', gap: 10, padding: '7px 0', borderBottom: '0.5px solid #f1ebe0', fontSize: 13 }}><span style={Object.assign({}, capStyle, { width: 92, flexShrink: 0, paddingTop: 2 })}>{r[0]}</span><span style={{ color: '#2c2418', wordBreak: 'break-word' }}>{String(r[1])}</span></div>;
+              })}
+              {me === false && <div style={{ fontSize: 12, color: '#aaa', padding: '8px 0' }}>No volunteer profile found for this email.</div>}
+            </div>
+            <div style={{ padding: '4px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button onClick={function() { go('submit-reimbursement'); }} style={{ background: '#fff', border: '0.5px solid #c9aa71', color: '#8a6a2e', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>Submit Reimbursement</button>
+              <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer" style={{ background: '#fff', border: '0.5px solid #c9aa71', color: '#8a6a2e', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>Volunteer Hub ↗</a>
+              {!sessionStorage.getItem('nsh-view-as') && <button onClick={signOut} style={{ background: 'none', border: 'none', color: '#a04545', fontSize: 13, cursor: 'pointer', textAlign: 'left', padding: '8px 12px' }}>Sign out</button>}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -1386,7 +1539,8 @@ function HomeView({ navigate }) {
   return (
     <div>
       {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'fixed', right: 26, bottom: 12, width: 'min(360px, 25vw)', opacity: 0.6, pointerEvents: 'none', zIndex: 0 }} />}
-      <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px', position: 'relative', zIndex: 1 }}>
+      <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px', position: 'relative', zIndex: 2 }}>
+        {!isMobile && <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 28px 0', background: '#fffdf9', position: 'relative', zIndex: 30 }}><TopBarTools navigate={navigate} /></div>}
         <HomeHeader navigate={navigate} isMobile={isMobile} />
         <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
         {(function() {
@@ -30723,6 +30877,7 @@ function Dashboard() {
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
               </button>
             )}
+            <div style={{ marginLeft: (active === "operational" && opArea) ? 14 : "auto", flexShrink: 0 }}><TopBarTools navigate={navigate} /></div>
           </div>
         </div>
         <div style={{ flex: 1, padding: isMobile ? "16px 14px" : "28px 32px", paddingBottom: isMobile ? 64 : 96 }}>
