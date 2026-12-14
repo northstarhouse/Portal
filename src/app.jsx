@@ -9062,6 +9062,65 @@ function goalEntries(g, u) {
   return out;
 }
 
+// Files attached to one goal in a quarterly review. They upload straight to Google Drive
+// (folder "Quarterly Report Attachments", same shared drive as the other uploads); the review keeps the links.
+function GoalAttachments({ list, onChange, fileTag }) {
+  var { useState, useRef } = React;
+  var [busy, setBusy] = useState(false);
+  var [err, setErr] = useState('');
+  var inputRef = useRef(null);
+  var items = Array.isArray(list) ? list : [];
+  function uploadOne(file) {
+    return new Promise(function(resolve, reject) {
+      if (file.size > 20 * 1024 * 1024) { reject(new Error(file.name + ' is over 20 MB.')); return; }
+      var reader = new FileReader();
+      reader.onload = function() {
+        var base64 = String(reader.result).split(',')[1];
+        var d = new Date();
+        var stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        fetch(SUPABASE_URL + '/functions/v1/upload-quarterly-attachment', {
+          method: 'POST',
+          headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: stamp + ' - ' + fileTag + ' - ' + file.name, mimeType: file.type || 'application/octet-stream', base64: base64 })
+        }).then(function(r) { return r.json(); }).then(function(res) {
+          if (!res.success) { reject(new Error(res.error || 'Upload failed')); return; }
+          resolve({ name: file.name, url: res.url });
+        }).catch(reject);
+      };
+      reader.onerror = function() { reject(new Error('Could not read ' + file.name + '.')); };
+      reader.readAsDataURL(file);
+    });
+  }
+  function pick(e) {
+    var files = Array.prototype.slice.call(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    setBusy(true); setErr('');
+    var added = [];
+    files.reduce(function(prev, f) { return prev.then(function() { return uploadOne(f).then(function(x) { added.push(x); }); }); }, Promise.resolve())
+      .catch(function(ex) { setErr((ex && ex.message) || 'Upload failed'); })
+      .then(function() { setBusy(false); if (added.length) onChange(items.concat(added)); });
+  }
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <button type="button" disabled={busy} onClick={function() { if (inputRef.current) inputRef.current.click(); }} style={{ background: '#fff', border: '0.5px solid #c9aa71', color: '#8a6a2e', borderRadius: 8, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Uploading…' : '+ Attach files'}</button>
+        <input ref={inputRef} type="file" multiple onChange={pick} style={{ display: 'none' }} />
+        {items.map(function(it, n) {
+          return (
+            <span key={it.url + n} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#faf6ee', border: '0.5px solid #e2d3b4', borderRadius: 14, padding: '3px 6px 3px 10px', fontSize: 12, maxWidth: 260 }}>
+              <a href={it.url} target="_blank" rel="noopener noreferrer" title={it.name} style={{ color: '#6f5b3a', textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📎 {it.name}</a>
+              <button type="button" title="Remove from this goal (the file stays in Drive)" onClick={function() { onChange(items.filter(function(_, k) { return k !== n; })); }} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 14, lineHeight: 1, padding: '0 2px' }}>×</button>
+            </span>
+          );
+        })}
+      </div>
+      {err && <div style={{ fontSize: 12, color: '#c0392b', marginTop: 4 }}>{err}</div>}
+      {items.length > 0 && <div style={{ fontSize: 11, color: '#aaa', marginTop: 4 }}>Saved to the review when you submit.</div>}
+    </div>
+  );
+}
+
 function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
   var { useState, useEffect } = React;
   var isMobile = React.useContext(MobileCtx);
@@ -9071,7 +9130,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
   var [quarter, setQuarter] = useState(cq);
   var [year, setYear] = useState(cy);
   var [currentGoals, setCurrentGoals] = useState(null);
-  var emptyForm = { what_went_well: '', goal_1_status: 'On Track', goal_1_summary: '', goal_2_status: 'On Track', goal_2_summary: '', goal_3_status: 'On Track', goal_3_summary: '', challenges: [], challenges_details: '', support_needed: [], support_details: '', other_notes: '', next_focus: '', goal_1: '', goal_2: '', goal_3: '', extra_goals: [], extra_goals_status: [], extra_goals_summary: [] };
+  var emptyForm = { goal_attachments: {}, what_went_well: '', goal_1_status: 'On Track', goal_1_summary: '', goal_2_status: 'On Track', goal_2_summary: '', goal_3_status: 'On Track', goal_3_summary: '', challenges: [], challenges_details: '', support_needed: [], support_details: '', other_notes: '', next_focus: '', goal_1: '', goal_2: '', goal_3: '', extra_goals: [], extra_goals_status: [], extra_goals_summary: [] };
   var [form, setForm] = useState(emptyForm);
   var [saving, setSaving] = useState(false);
   var [saved, setSaved] = useState(false);
@@ -9096,6 +9155,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
   useEffect(function() {
     if (!area) return;
     setExistingReflection(null);
+    setForm(function(f) { return Object.assign({}, f, { goal_attachments: {} }); });
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Quarterly Updates') + '?area=eq.' + encodeURIComponent(area) + '&quarter=eq.' + encodeURIComponent(quarter) + '&year=eq.' + year + '&select=*&order=date_submitted.desc&limit=1', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(rows) {
@@ -9123,6 +9183,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
             extra_goals: r.extra_goals || [],
             extra_goals_status: r.extra_goals_status || [],
             extra_goals_summary: r.extra_goals_summary || [],
+            goal_attachments: r.goal_attachments || {},
           });
         });
       }
@@ -9194,7 +9255,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
     var nextGoal2 = carryGoalsForward ? (carried.goal_2 || '') : form.goal_2;
     var nextGoal3 = carryGoalsForward ? (carried.goal_3 || '') : form.goal_3;
     var nextExtraGoals = carryGoalsForward ? (carried.extra_goals || []) : form.extra_goals;
-    var payload = { area: area, quarter: quarter, year: year, date_submitted: new Date().toISOString().slice(0,10), successes: form.what_went_well, goal_1_status: form.goal_1_status, goal_1_summary: form.goal_1_summary, goal_2_status: form.goal_2_status, goal_2_summary: form.goal_2_summary, goal_3_status: form.goal_3_status, goal_3_summary: form.goal_3_summary, extra_goals_status: form.extra_goals_status, extra_goals_summary: form.extra_goals_summary, challenges: form.challenges, challenges_details: form.challenges_details, support_needed: form.support_needed, support_details: form.support_details, other_notes: form.other_notes, next_focus: nextFocus, goal_1: nextGoal1, goal_2: nextGoal2, goal_3: nextGoal3, extra_goals: nextExtraGoals };
+    var payload = { area: area, quarter: quarter, year: year, goal_attachments: form.goal_attachments || {}, date_submitted: new Date().toISOString().slice(0,10), successes: form.what_went_well, goal_1_status: form.goal_1_status, goal_1_summary: form.goal_1_summary, goal_2_status: form.goal_2_status, goal_2_summary: form.goal_2_summary, goal_3_status: form.goal_3_status, goal_3_summary: form.goal_3_summary, extra_goals_status: form.extra_goals_status, extra_goals_summary: form.extra_goals_summary, challenges: form.challenges, challenges_details: form.challenges_details, support_needed: form.support_needed, support_details: form.support_details, other_notes: form.other_notes, next_focus: nextFocus, goal_1: nextGoal1, goal_2: nextGoal2, goal_3: nextGoal3, extra_goals: nextExtraGoals };
     var currentGoalsUpdate = currentGoals ? fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Quarter Goals') + '?id=eq.' + currentGoals.id, {
       method: 'PATCH',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
@@ -9394,6 +9455,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                       <input value={form[summaryKey]} onChange={function(e) { var v = e.target.value; setForm(function(f) { var p = {}; p[summaryKey] = v; return Object.assign({}, f, p); }); }} style={inpStyle} placeholder="Brief update on this goal..." />
                     </div>
                   </div>
+                  <GoalAttachments list={(form.goal_attachments || {})[keys[0]]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (i + 1)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m[keys[0]] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
                 </div>
               );
             })
@@ -9420,6 +9482,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                     <input value={form.extra_goals_summary[i] || ''} onChange={function(e) { setArrayAt('extra_goals_summary', i, e.target.value); }} style={inpStyle} placeholder="Brief update on this goal..." />
                   </div>
                 </div>
+                <GoalAttachments list={(form.goal_attachments || {})['extra_' + i]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (4 + i)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m['extra_' + i] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
               </div>
             );
           })}
