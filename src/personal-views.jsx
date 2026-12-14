@@ -18,7 +18,7 @@ export const PV_ADMIN = [
   ['House Operations', [['maintenance-request', 'Submit Maintenance Request'], ['mail-checks', 'Mail & Checks'], ['voicemail-log', 'Voicemail Log'], ['brick-orders', 'Brick Orders'], ['human-resources', 'Human Resources']]],
   ['Communications', [['nsh-updates', 'North Star House Updates'], ['send-email-notice', 'Send Email Notice'], ['announcements', 'Announcements'], ['constant-contact', 'Newsletter Signups']]],
   ['Website Management', [['blog-editor', 'Blog Editor'], ['site-photos', 'Website Photos'], ['site-media', 'Media Library'], ['form-builder', 'Website Forms'], ['form-input', 'Enter a Form'], ['new-site-event', 'Create Website Event']]],
-  ['Finance', [['financial-overview', 'Financial Overview'], ['treasurer', "Treasurer's Payment Records"], ['financials', 'Reimbursements'], ['office-cash-flow', 'Office Cash Flow'], ['operational-budgets', 'Operational Budgets'], ['link:finance-spreadsheet', 'Finance Spreadsheet']]],
+  ['Finance', [['submit-reimbursement', 'Submit Reimbursement'], ['financial-overview', 'Financial Overview'], ['treasurer', "Treasurer's Payment Records"], ['financials', 'Reimbursements'], ['office-cash-flow', 'Office Cash Flow'], ['operational-budgets', 'Operational Budgets'], ['link:finance-spreadsheet', 'Finance Spreadsheet']]],
   ['Planning & Reference', [['known-facts', 'Known Facts'], ['org-guide', 'Organization Guide'], ['strategy', 'Strategic Goal Progress'], ['link:printable-forms', 'Printable Forms'], ['link:archives', 'Archives']]],
 ];
 // Everything that can be a homepage shortcut: the main sections, then every Admin card that is a page (not a link to another site).

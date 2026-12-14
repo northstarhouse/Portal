@@ -28,6 +28,8 @@ files['pages/EventsCommittee.jsx'] = banner('pages/EventsCommittee.jsx') + read(
 files['pages/EventPlan.jsx'] = banner('pages/EventPlan.jsx') + read(path.join(hub, 'pages/EventPlan.jsx'));
 files['pages/eventsCommitteeAreas.jsx'] = banner('pages/eventsCommitteeAreas.jsx') + read(path.join(hub, 'pages/eventsCommitteeAreas.jsx'));
 files['pages/RsvpPanel.jsx'] = banner('pages/RsvpPanel.jsx') + read(path.join(hub, 'pages/RsvpPanel.jsx'));
+// Submit Reimbursement: the same page, shown in the Portal under Admin and in everyone's Quick View (src/hub/reimbursement-entry.jsx).
+files['pages/Reimbursements.jsx'] = banner('pages/Reimbursements.jsx') + read(path.join(hub, 'pages/Reimbursements.jsx'));
 
 let db = read(path.join(hub, 'lib/db.js'));
 const envUrl = 'import.meta.env.VITE_SUPABASE_URL';
