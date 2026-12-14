@@ -1187,7 +1187,7 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   }
   if (!items.length) return null;
   return (
-    <div style={{ background: 'linear-gradient(180deg, #fff 0%, #fbf8f2 100%)', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '12px 14px' : '14px 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: isMobile ? 'flex-start' : 'space-around', rowGap: 10 }}>
+    <div style={{ background: '#fff', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '12px 14px' : '14px 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: isMobile ? 'flex-start' : 'space-around', rowGap: 10 }}>
       {items.map(function(it, n) {
         return (
           <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '0 8px' : '2px 14px', flex: isMobile ? '1 1 45%' : '0 1 auto', minWidth: 0, borderLeft: (n > 0 && !isMobile) ? '1px solid #e2d3b4' : 'none' }}>
