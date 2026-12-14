@@ -1130,16 +1130,14 @@ function HomeHeader({ navigate, isMobile }) {
   var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
   return (
     <div style={{ background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-      {!isMobile && <div role="img" aria-label="North Star House" style={{ width: 172, height: 38, flexShrink: 0, background: '#a98a55', WebkitMaskImage: 'url(assets/logo.png)', maskImage: 'url(assets/logo.png)', WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'left center', maskPosition: 'left center' }} />}
-      {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 54, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0 }} />}
       <div style={{ minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
         <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 400, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first && <em style={{ fontStyle: 'italic' }}>{first}</em>}</div>
         <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Operations Dashboard · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
       {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 'auto' }} />}
-      <div style={{ flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
+      <div style={{ flex: isMobile ? '1 1 100%' : '1 1 0', minWidth: 0 }}>
         <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#5c3d1e', marginBottom: 5 }}>Quick View</div>
-        <div style={{ display: 'flex', flexWrap: isMobile ? 'wrap' : 'nowrap', gap: 6 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {items.map(function(id) {
             return (
               <button key={id} onClick={function() { navigate(id); }} style={tile}>
@@ -1173,11 +1171,15 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   return (
     <div style={{ background: '#fff', borderBottom: '0.5px solid #e6dfd3', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', overflow: 'hidden' }}>
       {showImpact && (
-        <div style={{ background: isMobile ? 'linear-gradient(135deg, #8a6d3b 0%, #6b5230 100%)' : 'linear-gradient(90deg, rgba(107,82,48,0.1) 0%, rgba(107,82,48,0.5) 16%, rgba(107,82,48,0.92) 38%, #6b5230 56%), url(assets/header-house.jpg) left 28% / cover no-repeat', color: '#fff', padding: isMobile ? '18px 20px' : '20px 60px 20px 150px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
+        <div style={{ position: 'relative', background: 'linear-gradient(100deg, #4a3a2c 0%, #2e251c 100%)', color: '#fff', textShadow: '0 1px 8px rgba(0,0,0,0.45)', padding: isMobile ? '18px 20px' : '20px 60px 20px 200px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
+          {!isMobile && <div aria-hidden="true" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundImage: 'url(assets/header-house.jpg)', backgroundSize: 'cover', backgroundPosition: '24% 64%', filter: 'saturate(1.1) contrast(1.06)', WebkitMaskImage: 'linear-gradient(90deg, #000 0%, rgba(0,0,0,0.95) 12%, rgba(0,0,0,0.78) 22%, rgba(0,0,0,0.52) 33%, rgba(0,0,0,0.28) 44%, rgba(0,0,0,0.1) 55%, rgba(0,0,0,0) 66%)', maskImage: 'linear-gradient(90deg, #000 0%, rgba(0,0,0,0.95) 12%, rgba(0,0,0,0.78) 22%, rgba(0,0,0,0.52) 33%, rgba(0,0,0,0.28) 44%, rgba(0,0,0,0.1) 55%, rgba(0,0,0,0) 66%)' }} />}
+          {!isMobile && <div aria-hidden="true" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, background: 'linear-gradient(180deg, rgba(20,14,8,0.32) 0%, rgba(20,14,8,0) 38%, rgba(20,14,8,0) 62%, rgba(20,14,8,0.3) 100%)' }} />}
+          <div style={{ position: 'relative', zIndex: 1 }}>
           {head(heart, 'Our Impact', true)}
           <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
             {!nshHides('donors') && <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Total Donations</div></div>}
             {!nshHides('sponsors') && <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer', borderLeft: nshHides('donors') ? 'none' : '1px solid rgba(243,231,207,0.45)', paddingLeft: nshHides('donors') ? 0 : 24 }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{num(sponsorCount)}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Sponsors</div></div>}
+          </div>
           </div>
         </div>
       )}
