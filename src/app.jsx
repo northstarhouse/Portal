@@ -1131,7 +1131,7 @@ function HomeHeader({ navigate, isMobile }) {
   var serif = "'Cardo', Georgia, serif";
   var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
   return (
-    <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
+    <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px 14px 40px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
       <div style={{ position: 'relative', zIndex: 1, minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
         <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 700, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first}</div>
         <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Leadership Portal · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
