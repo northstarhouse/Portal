@@ -1243,7 +1243,7 @@ function TopBarTools({ navigate }) {
   var first = me ? String(me['First Name'] || '').trim() : (NSH_ME_NAME ? String(NSH_ME_NAME).split(' ')[0] : '');
   var initial = (first || email || '?').charAt(0).toUpperCase();
   var fullName = me ? (String(me['First Name'] || '').trim() + ' ' + String(me['Last Name'] || '').trim()).trim() : '';
-  var pic = me && /^https?:/i.test(String(me['Picture URL'] || '')) ? me['Picture URL'] : '';
+  var pic = me && /^https?:/i.test(String(me['Picture URL'] || '')) ? driveImg(String(me['Picture URL'])) : '';
 
   var pages = Object.keys(PV_SHORTCUT_LABELS).filter(function(id) { return !nshHides(id); }).map(function(id) { return { id: id, label: PV_SHORTCUT_LABELS[id] }; });
   var words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -1323,13 +1323,13 @@ function TopBarTools({ navigate }) {
 
       <div style={{ position: 'relative', zIndex: 100 }}>
         <button title="Your profile" aria-label="Your profile" onClick={function() { setOpen(open === 'me' ? null : 'me'); }} style={Object.assign({}, iconBtn, { gap: 6, padding: '3px 4px' })}>
-          <span style={{ width: 34, height: 34, borderRadius: '50%', background: pic ? 'url(' + pic + ') center/cover' : '#a8834a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, flexShrink: 0 }}>{pic ? '' : initial}</span>
+          <span style={{ width: 34, height: 34, borderRadius: '50%', background: pic ? 'url("' + pic + '") center/cover' : '#a8834a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, flexShrink: 0 }}>{pic ? '' : initial}</span>
           <svg width={10} height={10} viewBox="0 0 24 24" fill="currentColor"><path d="M4 8l8 9 8-9z"/></svg>
         </button>
         {open === 'me' && (
           <div style={Object.assign({}, panel, { width: 300 })}>
             <div style={{ padding: '18px 18px 12px', display: 'flex', alignItems: 'center', gap: 14, background: 'linear-gradient(135deg, #fffdf9, #f8f1e5)' }}>
-              <span style={{ width: 56, height: 56, borderRadius: '50%', background: pic ? 'url(' + pic + ') center/cover' : '#a8834a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, flexShrink: 0 }}>{pic ? '' : initial}</span>
+              <span style={{ width: 56, height: 56, borderRadius: '50%', background: pic ? 'url("' + pic + '") center/cover' : '#a8834a', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, flexShrink: 0 }}>{pic ? '' : initial}</span>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: '#2c2418', lineHeight: 1.2 }}>{fullName || email || 'Signed in'}</div>
                 {me && me['Team'] && <div style={Object.assign({}, capStyle, { marginTop: 4 })}>{me['Team']}</div>}
