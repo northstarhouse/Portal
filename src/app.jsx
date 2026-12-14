@@ -1129,10 +1129,9 @@ function HomeHeader({ navigate, isMobile }) {
   var first = String(NSH_ME_NAME || '').split(' ')[0];
   first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
   var serif = "'Cardo', Georgia, serif";
-  var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: 'rgba(255,255,255,0.86)', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
+  var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
   return (
     <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-      {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'absolute', bottom: 0, right: 16, height: '84%', width: 'auto', maxWidth: '52%', objectFit: 'contain', objectPosition: 'right bottom', opacity: 0.5, pointerEvents: 'none', zIndex: 0, WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.1) 14%, rgba(0,0,0,0.38) 34%, rgba(0,0,0,0.75) 58%, #000 80%)', maskImage: 'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.1) 14%, rgba(0,0,0,0.38) 34%, rgba(0,0,0,0.75) 58%, #000 80%)' }} />}
       <div style={{ position: 'relative', zIndex: 1, minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
         <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 400, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first}</div>
         <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Leadership Portal · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
@@ -1184,7 +1183,6 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
           {head(heart, 'Our Impact', true)}
           <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
             {!nshHides('donors') && <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div style={Object.assign({}, cap, { color: '#8a6a2e' })}>Total Donations</div></div>}
-            {!nshHides('donors') && !nshHides('sponsors') && <span aria-hidden="true" style={{ width: 1, height: 58, background: '#c9aa71', transform: 'rotate(20deg)', alignSelf: 'center', flexShrink: 0, margin: '0 4px' }} />}
             {!nshHides('sponsors') && <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{num(sponsorCount)}</div><div style={Object.assign({}, cap, { color: '#8a6a2e' })}>Sponsors</div></div>}
           </div>
           </div>
@@ -1390,6 +1388,7 @@ function HomeView({ navigate }) {
   }, []);
   return (
     <div>
+      {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'fixed', right: 26, bottom: 12, width: 'min(360px, 25vw)', opacity: 0.6, pointerEvents: 'none', zIndex: 0 }} />}
       <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px', position: 'relative', zIndex: 1 }}>
         <HomeHeader navigate={navigate} isMobile={isMobile} />
         <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
