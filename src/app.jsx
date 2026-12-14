@@ -1124,7 +1124,25 @@ function SideCard({ title, icon, onSeeAll, actions, style, forceOpen, hide, chil
 
 // The Overview page header: "Welcome back, Haley", and Quick View tiles to the right. The tiles are the pages chosen for this person
 // (Admin > Personalized Views > Homepage shortcuts), plus the Volunteer Hub. Nothing is chosen until someone assigns them.
-function HomeHeader({ navigate, isMobile }) {
+function HomeHeader({ navigate, navigateOp, isMobile }) {
+  // Areas this person leads (matched by lead email or lead name) come first in Quick View.
+  var [leadAreas, setLeadAreas] = React.useState([]);
+  var meEmail = '';
+  try { var va = JSON.parse(sessionStorage.getItem('nsh-view-as') || 'null'); if (va && va.email) meEmail = String(va.email).trim().toLowerCase(); } catch (e) {}
+  if (!meEmail) { try { meEmail = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {} }
+  var meName = String(NSH_ME_NAME || '').trim().toLowerCase();
+  React.useEffect(function() {
+    fetch(SUPABASE_URL + '/rest/v1/operational_area_budgets?select=area,lead,lead_email', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.ok ? r.json() : []; })
+      .then(function(rows) {
+        var mine = (Array.isArray(rows) ? rows : []).filter(function(a) {
+          var le = String(a.lead_email || '').trim().toLowerCase();
+          var ln = String(a.lead || '').trim().toLowerCase();
+          return (meEmail && le && le === meEmail) || (meName && ln && ln === meName);
+        }).map(function(a) { return a.area; }).sort();
+        setLeadAreas(mine);
+      }).catch(function() {});
+  }, [meEmail, meName]);
   var items = (NSH_SHORTCUTS || []).filter(function(id) { return PV_SHORTCUT_LABELS[id] && !nshHides(id); });
   var first = String(NSH_ME_NAME || '').split(' ')[0];
   first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
@@ -1140,6 +1158,13 @@ function HomeHeader({ navigate, isMobile }) {
       <div style={{ position: 'relative', zIndex: 1, flex: isMobile ? '1 1 100%' : '0 0 auto', minWidth: 0 }}>
         <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', color: '#6f5b3a', marginBottom: 5 }}>Quick View</div>
         <div style={isMobile ? { display: 'flex', flexWrap: 'wrap', gap: 6 } : { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, width: 'fit-content' }}>
+          {!nshHides('operational') && navigateOp && leadAreas.map(function(area) {
+            return (
+              <button key={'area_' + area} onClick={function() { navigateOp(area); }} style={tile}>
+                <span style={{ color: gold, display: 'flex' }}><NavIcon id="operational" size={18} /></span>{area}
+              </button>
+            );
+          })}
           {items.map(function(id) {
             return (
               <button key={id} onClick={function() { navigate(id); }} style={tile}>
@@ -1354,7 +1379,7 @@ function TopBarTools({ navigate }) {
   );
 }
 
-function HomeView({ navigate }) {
+function HomeView({ navigate, navigateOp }) {
   const [donationTotal, setDonationTotal] = useState(null);
   const [activeVols, setActiveVols] = useState(null);
   const [calEvents, setCalEvents] = useState(null);
@@ -1541,7 +1566,7 @@ function HomeView({ navigate }) {
       {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'fixed', right: 26, bottom: 12, width: 'min(360px, 25vw)', opacity: 0.6, pointerEvents: 'none', zIndex: 0 }} />}
       <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px', position: 'relative', zIndex: 2 }}>
         {!isMobile && <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 28px 0', background: '#fffdf9', position: 'relative', zIndex: 30 }}><TopBarTools navigate={navigate} /></div>}
-        <HomeHeader navigate={navigate} isMobile={isMobile} />
+        <HomeHeader navigate={navigate} navigateOp={navigateOp} isMobile={isMobile} />
         <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
         {(function() {
           var next = nextUpcomingDue();
