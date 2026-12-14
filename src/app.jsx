@@ -1261,7 +1261,7 @@ function TopBarTools({ navigate }) {
   if (!email) { try { email = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {} }
 
   useEffect(function() {
-    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,description,created_at&order=created_at.desc&limit=8', { headers: H })
+    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,description,created_at&description=not.ilike.Checkout*error*&order=created_at.desc&limit=8', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setActs(Array.isArray(rows) ? rows : []); }).catch(function() { setActs([]); });
   }, []);
   useEffect(function() {
@@ -1483,7 +1483,7 @@ function HomeView({ navigate, navigateOp }) {
         else setOotNotices([]);
       }).catch(function() { setOotNotices([]); });
     })();
-    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=*&order=created_at.desc&limit=7', {
+    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=*&description=not.ilike.Checkout*error*&order=created_at.desc&limit=7', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(rows) {
       setActivity(Array.isArray(rows) ? rows : []);
@@ -19621,7 +19621,7 @@ function ActivityLogView({ navigate }) {
   }
 
   useEffect(function() {
-    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=*&order=created_at.desc&limit=1000', {
+    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=*&description=not.ilike.Checkout*error*&order=created_at.desc&limit=1000', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(rows) {
       setActivity(Array.isArray(rows) ? rows : []);
