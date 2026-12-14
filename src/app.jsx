@@ -1698,6 +1698,12 @@ function HomeView({ navigate }) {
 
       </div>
 
+      {!isMobile && (
+        <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8, pointerEvents: 'none' }}>
+          <img src="assets/house-sketch.jpg" alt="" style={{ width: 560, maxWidth: '60%', opacity: 0.5, mixBlendMode: 'multiply', WebkitMaskImage: 'radial-gradient(ellipse 78% 82% at 72% 62%, #000 38%, transparent 100%)', maskImage: 'radial-gradient(ellipse 78% 82% at 72% 62%, #000 38%, transparent 100%)' }} />
+        </div>
+      )}
+
       </div>
     </div>
   );
