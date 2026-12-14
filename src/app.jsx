@@ -1184,7 +1184,8 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
           {head(heart, 'Our Impact', true)}
           <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
             {!nshHides('donors') && <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div style={Object.assign({}, cap, { color: '#8a6a2e' })}>Total Donations</div></div>}
-            {!nshHides('sponsors') && <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer', borderLeft: nshHides('donors') ? 'none' : '1px solid #c9aa71', paddingLeft: nshHides('donors') ? 0 : 24 }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{num(sponsorCount)}</div><div style={Object.assign({}, cap, { color: '#8a6a2e' })}>Sponsors</div></div>}
+            {!nshHides('donors') && !nshHides('sponsors') && <span aria-hidden="true" style={{ width: 1, height: 58, background: '#c9aa71', transform: 'rotate(20deg)', alignSelf: 'center', flexShrink: 0, margin: '0 4px' }} />}
+            {!nshHides('sponsors') && <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{num(sponsorCount)}</div><div style={Object.assign({}, cap, { color: '#8a6a2e' })}>Sponsors</div></div>}
           </div>
           </div>
         </div>
