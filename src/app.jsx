@@ -20522,9 +20522,9 @@ function AdminView({ navigate }) {
         {visibleSections.map(function(sec) {
           return (
             <div key={sec.title} style={{ background: '#fff', border: '1px solid #e8e1d4', borderRadius: 18, overflow: 'hidden', boxShadow: '0 1px 3px rgba(60,45,20,0.04)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '20px 24px', background: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[0] }}>
-                <span style={{ color: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[1], display: 'flex' }}>{big(sectionIcons[sec.title] || docIcon, 26)}</span>
-                <span style={{ fontSize: 21, fontWeight: 600, color: '#2d2a26' }}>{sec.title}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 20px', background: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[0] }}>
+                <span style={{ color: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[1], display: 'flex' }}>{big(sectionIcons[sec.title] || docIcon, 19)}</span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: '#2d2a26' }}>{sec.title}</span>
               </div>
               <div style={{ padding: '8px 0 12px' }}>
               {sec.items.map(function(tool) {
