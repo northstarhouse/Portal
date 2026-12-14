@@ -9271,6 +9271,18 @@ function AttachmentLinks({ items }) {
 
 // Files attached to one goal in a quarterly review. They upload straight to Google Drive
 // (folder "Quarterly Report Attachments", same shared drive as the other uploads); the review keeps the links.
+// A one-line box that grows taller as the person types (so nothing is hidden), instead of scrolling sideways.
+function AutoGrowTextarea({ value, onChange, style, placeholder }) {
+  var ref = React.useRef(null);
+  var fit = function() { var el = ref.current; if (!el) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+  React.useLayoutEffect(fit, [value]);
+  React.useEffect(function() {
+    window.addEventListener('resize', fit);
+    return function() { window.removeEventListener('resize', fit); };
+  }, []);
+  return <textarea ref={ref} rows={1} value={value} onChange={onChange} placeholder={placeholder} style={Object.assign({}, style, { display: 'block', resize: 'none', overflow: 'hidden', lineHeight: 1.45 })} />;
+}
+
 function GoalAttachments({ list, onChange, fileTag }) {
   var { useState, useRef } = React;
   var [busy, setBusy] = useState(false);
@@ -9659,7 +9671,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                     </div>
                     <div>
                       <label style={lbl}>Progress Summary</label>
-                      <input value={form[summaryKey]} onChange={function(e) { var v = e.target.value; setForm(function(f) { var p = {}; p[summaryKey] = v; return Object.assign({}, f, p); }); }} style={inpStyle} placeholder="Brief update on this goal..." />
+                      <AutoGrowTextarea value={form[summaryKey]} onChange={function(e) { var v = e.target.value; setForm(function(f) { var p = {}; p[summaryKey] = v; return Object.assign({}, f, p); }); }} style={inpStyle} placeholder="Brief update on this goal..." />
                     </div>
                   </div>
                   <GoalAttachments list={(form.goal_attachments || {})[keys[0]]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (i + 1)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m[keys[0]] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
@@ -9686,7 +9698,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                   </div>
                   <div>
                     <label style={lbl}>Progress Summary</label>
-                    <input value={form.extra_goals_summary[i] || ''} onChange={function(e) { setArrayAt('extra_goals_summary', i, e.target.value); }} style={inpStyle} placeholder="Brief update on this goal..." />
+                    <AutoGrowTextarea value={form.extra_goals_summary[i] || ''} onChange={function(e) { setArrayAt('extra_goals_summary', i, e.target.value); }} style={inpStyle} placeholder="Brief update on this goal..." />
                   </div>
                 </div>
                 <GoalAttachments list={(form.goal_attachments || {})['extra_' + i]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (4 + i)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m['extra_' + i] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
