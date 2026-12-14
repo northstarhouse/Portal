@@ -1387,7 +1387,8 @@ function HomeView({ navigate }) {
   }, []);
   return (
     <div>
-      <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px' }}>
+      {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'fixed', right: 26, bottom: 12, width: 'min(360px, 25vw)', opacity: 0.6, pointerEvents: 'none', zIndex: 0 }} />}
+      <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px', position: 'relative', zIndex: 1 }}>
         <HomeHeader navigate={navigate} isMobile={isMobile} />
         <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
         {(function() {
@@ -1410,7 +1411,7 @@ function HomeView({ navigate }) {
           );
         })()}
       </div>
-      <div style={{ maxWidth: 'none' }}>
+      <div style={{ maxWidth: 'none', position: 'relative', zIndex: 1 }}>
 
 
       {(function() {
@@ -1697,12 +1698,6 @@ function HomeView({ navigate }) {
         </div>
 
       </div>
-
-      {!isMobile && (
-        <div aria-hidden="true" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8, pointerEvents: 'none' }}>
-          <img src="assets/house-sketch.jpg" alt="" style={{ width: 560, maxWidth: '60%', opacity: 0.5, mixBlendMode: 'multiply', WebkitMaskImage: 'radial-gradient(ellipse 78% 82% at 72% 62%, #000 38%, transparent 100%)', maskImage: 'radial-gradient(ellipse 78% 82% at 72% 62%, #000 38%, transparent 100%)' }} />
-        </div>
-      )}
 
       </div>
     </div>
