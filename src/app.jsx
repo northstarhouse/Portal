@@ -1139,7 +1139,7 @@ function HomeHeader({ navigate, isMobile }) {
       {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 8 }} />}
       <div style={{ position: 'relative', zIndex: 1, flex: isMobile ? '1 1 100%' : '0 0 auto', minWidth: 0 }}>
         <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#5c3d1e', marginBottom: 5 }}>Quick View</div>
-        <div style={isMobile ? { display: 'flex', flexWrap: 'wrap', gap: 6 } : { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6, width: 'fit-content' }}>
+        <div style={isMobile ? { display: 'flex', flexWrap: 'wrap', gap: 6 } : { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, width: 'fit-content' }}>
           {items.map(function(id) {
             return (
               <button key={id} onClick={function() { navigate(id); }} style={tile}>
