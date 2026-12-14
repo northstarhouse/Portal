@@ -1130,11 +1130,13 @@ function HomeHeader({ navigate, isMobile }) {
   var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 84, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 12, padding: '11px 12px', cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
   return (
     <div style={{ background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', border: '0.5px solid #e8dcc6', borderRadius: 18, padding: isMobile ? '16px 16px' : '16px 24px', marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 18, flexWrap: 'wrap' }}>
-      <div style={{ minWidth: 0 }}>
+      {!isMobile && <div role="img" aria-label="North Star House" style={{ width: 172, height: 38, flexShrink: 0, background: '#a98a55', WebkitMaskImage: 'url(assets/logo.png)', maskImage: 'url(assets/logo.png)', WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'left center', maskPosition: 'left center' }} />}
+      {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 54, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0 }} />}
+      <div style={{ minWidth: 0, flex: isMobile ? '1 1 100%' : '1 1 auto' }}>
         <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 400, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first && <em style={{ fontStyle: 'italic' }}>{first}</em>}</div>
         <div style={{ fontSize: 11.5, letterSpacing: 2, textTransform: 'uppercase', color: '#8a8070', marginTop: 5 }}>Operations Dashboard · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
-      <div>
+      <div style={{ flex: '1 1 100%' }}>
         <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#5c3d1e', marginBottom: 6 }}>Quick View</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {items.map(function(id) {
@@ -1161,25 +1163,25 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   var showVol = !nshHides('volunteers');
   if (!showImpact && !showVol) return null;
   var num = function(v, opts) { return v === null || v === undefined ? '...' : Number(v).toLocaleString('en-US', opts || { maximumFractionDigits: 1 }); };
-  var big = { fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 700, lineHeight: 1.1 };
+  var big = { fontFamily: serif, fontSize: isMobile ? 26 : 28, fontWeight: 700, lineHeight: 1.1 };
   var cap = { fontSize: 10.5, letterSpacing: 1.4, textTransform: 'uppercase', marginTop: 5 };
-  var stat = function(value, label, onClick) { return <div onClick={onClick} style={{ textAlign: 'center', cursor: onClick ? 'pointer' : 'default', padding: '0 14px', flex: '1 1 110px' }}><div style={Object.assign({}, big, { color: '#2c2418' })}>{value}</div><div style={Object.assign({}, cap, { color: '#7a705f' })}>{label}</div></div>; };
+  var stat = function(value, label, onClick) { return <div onClick={onClick} style={{ textAlign: 'center', cursor: onClick ? 'pointer' : 'default', padding: '0 8px', flex: '1 1 80px' }}><div style={Object.assign({}, big, { color: '#2c2418' })}>{value}</div><div style={Object.assign({}, cap, { color: '#7a705f' })}>{label}</div></div>; };
   var head = function(icon, text, light) { return <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12, fontWeight: 700, letterSpacing: 2.5, textTransform: 'uppercase', color: light ? '#f3e7cf' : '#5c3d1e', marginBottom: 14 }}>{icon}{text}<span style={{ flex: 1, height: 1, background: light ? 'rgba(243,231,207,0.45)' : '#d9c8a6' }} /></div>; };
   var heart = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>;
   var people = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
   return (
     <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 18, display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', overflow: 'hidden', marginBottom: 24, boxShadow: '0 1px 4px rgba(60,45,20,0.05)' }}>
       {showImpact && (
-        <div style={{ background: 'linear-gradient(135deg, #8a6d3b 0%, #6b5230 100%)', color: '#fff', padding: isMobile ? '18px 20px' : '20px 52px 20px 24px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
+        <div style={{ background: isMobile ? 'linear-gradient(135deg, #8a6d3b 0%, #6b5230 100%)' : 'linear-gradient(90deg, rgba(107,82,48,0.1) 0%, rgba(107,82,48,0.5) 16%, rgba(107,82,48,0.92) 38%, #6b5230 56%), url(assets/header-house.jpg) left 28% / cover no-repeat', color: '#fff', padding: isMobile ? '18px 20px' : '20px 52px 20px 120px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
           {head(heart, 'Our Impact', true)}
-          <div style={{ display: 'flex', gap: 28, alignItems: 'flex-start' }}>
-            {!nshHides('donors') && <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 28 : 36 })}>{donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Total Donations</div></div>}
-            {!nshHides('sponsors') && <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer', borderLeft: nshHides('donors') ? 'none' : '1px solid rgba(243,231,207,0.45)', paddingLeft: nshHides('donors') ? 0 : 24 }}><div style={Object.assign({}, big, { fontSize: isMobile ? 28 : 36 })}>{num(sponsorCount)}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Sponsors</div></div>}
+          <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
+            {!nshHides('donors') && <div onClick={function() { navigate('donors'); }} style={{ cursor: 'pointer' }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Total Donations</div></div>}
+            {!nshHides('sponsors') && <div onClick={function() { navigate('sponsors'); }} style={{ cursor: 'pointer', borderLeft: nshHides('donors') ? 'none' : '1px solid rgba(243,231,207,0.45)', paddingLeft: nshHides('donors') ? 0 : 24 }}><div style={Object.assign({}, big, { fontSize: isMobile ? 26 : 30 })}>{num(sponsorCount)}</div><div style={Object.assign({}, cap, { color: '#f3e7cf' })}>Sponsors</div></div>}
           </div>
         </div>
       )}
       {showVol && (
-        <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '18px 16px' : '20px 24px 20px 40px' }}>
+        <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '18px 16px' : '20px 20px 20px 34px' }}>
           {head(people, 'Volunteer Engagement', false)}
           <div style={{ display: 'flex', flexWrap: 'wrap', rowGap: 14 }}>
             {stat(num(activeVols), 'Active Volunteers', function() { navigate('volunteers'); })}
