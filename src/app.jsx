@@ -830,7 +830,7 @@ var MobileCtx = React.createContext(false);
 
 var NAV_ICONS = {
   'submit-reimbursement': '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 6v2m0 8v2"/>',
-  whm: '<circle cx="12" cy="8" r="5"/><line x1="12" y1="13" x2="12" y2="22"/><line x1="8.5" y1="18" x2="15.5" y2="18"/>',
+  whm: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   quarterly: '<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/>',
   volunteers: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -15655,6 +15655,7 @@ function IdeasView() {
   var [loading, setLoading] = useState(true);
   var [selected, setSelected] = useState(null);
   var [mainTab, setMainTab] = useState('initiatives');
+  var [ideaQuery, setIdeaQuery] = useState('');
   var [filterStatus, setFilterStatus] = useState('Active');
   var [showAdd, setShowAdd] = useState(false);
   var [editing, setEditing] = useState(false);
@@ -15733,8 +15734,8 @@ function IdeasView() {
         logActivity('New idea submitted: ' + payload.title + (payload.submitted_by ? ' (by ' + payload.submitted_by + ')' : ''), 'idea_submitted');
         setForm(emptyForm); setShowAdd(false);
         var newStatus = payload.status;
-        setMainTab(['Active','On Hold','Completed','Inactive'].includes(newStatus) ? 'initiatives' : 'ideas');
-        setFilterStatus(newStatus || 'Active');
+        setMainTab(newStatus === 'Exploring' ? 'ideas' : newStatus === 'Completed' ? 'completed' : 'initiatives');
+        setFilterStatus(newStatus === 'Exploring' || newStatus === 'Completed' ? 'All' : (newStatus || 'Active'));
         loadIdeas(function(allRows) {
           var match = allRows.find(function(x) { return rows && rows[0] ? x.id === rows[0].id : x.title === payload.title; });
           if (match) setSelected(match);
@@ -15759,7 +15760,7 @@ function IdeasView() {
       setSelected(updated);
       setEditing(false);
       var newStatus = editForm.status;
-      setMainTab(['Active', 'On Hold', 'Completed', 'Inactive'].includes(newStatus) ? 'initiatives' : 'ideas');
+      setMainTab(newStatus === 'Exploring' ? 'ideas' : newStatus === 'Completed' ? 'completed' : 'initiatives');
       setFilterStatus('All');
     }).catch(function() { setEditSaving(false); alert('Failed to save: network error.'); });
   }
@@ -15833,73 +15834,125 @@ function IdeasView() {
 
   function fmtMoney(n) { return '$' + parseFloat(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-  var INITIATIVES_STATUSES = ['Active', 'On Hold', 'Completed', 'Inactive'];
+  var INITIATIVES_STATUSES = ['Active', 'On Hold', 'Inactive'];
   var IDEA_STATUSES = ['Exploring'];
-  var tabStatuses = mainTab === 'initiatives' ? INITIATIVES_STATUSES : IDEA_STATUSES;
+  var COMPLETED_STATUSES = ['Completed'];
+  var tabStatuses = mainTab === 'initiatives' ? INITIATIVES_STATUSES : mainTab === 'completed' ? COMPLETED_STATUSES : IDEA_STATUSES;
+  function tabFor(status) { return status === 'Exploring' ? 'ideas' : status === 'Completed' ? 'completed' : 'initiatives'; }
+  var needle = ideaQuery.trim().toLowerCase();
   var filtered = ideas.filter(function(i) {
     if (!tabStatuses.includes(i.status)) return false;
-    return filterStatus === 'All' || i.status === filterStatus;
+    if (mainTab === 'initiatives' && filterStatus !== 'All' && i.status !== filterStatus) return false;
+    return !needle || JSON.stringify([i.title, i.notes, i.submitted_by]).toLowerCase().indexOf(needle) !== -1;
   });
+  var nTotal = ideas.filter(function(i) { return i.status !== 'Exploring'; }).length;
+  var nActive = ideas.filter(function(i) { return i.status === 'Active'; }).length;
+  var nHold = ideas.filter(function(i) { return i.status === 'On Hold'; }).length;
+  var nDone = ideas.filter(function(i) { return i.status === 'Completed'; }).length;
+
+  // A small picture for each card, chosen from what the idea is about; the header colour comes from its position.
+  var IDEA_ICONS = {
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    cold: '<line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="4.9" y2="19.1"/>',
+    garden: '<path d="M12 22V11"/><path d="M12 11C12 6 8 3 3 3c0 5 3 8 9 8z"/><path d="M12 14c0-4 3-7 9-7 0 5-3 7-9 7z"/>',
+    hat: '<path d="M3 17c0-5 4-9 9-9s9 4 9 9z"/><path d="M2 17h20v2H2z"/>',
+    people: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    art: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 1 0 0 20 2 2 0 0 0 2-2c0-.6-.3-1.1-.6-1.5a2 2 0 0 1 1.5-3.5H18a4 4 0 0 0 4-4C22 6 17.5 2 12 2z"/>',
+    money: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    house: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    idea: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
+  };
+  function ideaIconKey(i) {
+    var t = (String(i.title || '') + ' ' + String(i.notes || '').slice(0, 200)).toLowerCase();
+    if (/music|concert|band|guitar|song/.test(t)) return 'music';
+    if (/air conditioning|\bac\b|cooling|hvac|heating/.test(t)) return 'cold';
+    if (/garden|landscap|grounds|walkway|planting|tree|flower/.test(t)) return 'garden';
+    if (/\bhat|merch|shirt|apparel/.test(t)) return 'hat';
+    if (/volunteer|panel|outing|community|partnership|committee/.test(t)) return 'people';
+    if (/art|artist|residency|gallery|paint/.test(t)) return 'art';
+    if (/fund|grant|donat|\$|rate|license|fee|budget/.test(t)) return 'money';
+    if (/rental|venue|building|remodel|renovat|room/.test(t)) return 'house';
+    return 'idea';
+  }
+  var IDEA_TINTS = [['#f4ead6', '#ecdcba'], ['#e8eee4', '#d6e2cf'], ['#f1e4de', '#e6cfc4'], ['#e7ebf1', '#d3dbe6'], ['#efe6f0', '#e0d0e3']];
+  var goBack = function() { setSelected(null); setEditing(false); };
+  var tabBtn = function(id, label) {
+    var isOn = mainTab === id;
+    return <button key={id} onClick={function() { setMainTab(id); setFilterStatus(id === 'initiatives' ? 'Active' : 'All'); setSelected(null); }}
+      style={{ padding: '9px 26px', fontSize: 14, fontWeight: isOn ? 700 : 500, color: isOn ? '#fff' : '#5a5246', background: isOn ? gold : 'transparent', border: 'none', borderRadius: '10px 10px 0 0', cursor: 'pointer' }}>{label}</button>;
+  };
+  var tile = function(icon, n, label, onClick) {
+    return <div onClick={onClick} style={{ cursor: 'pointer', background: '#f6eee2', border: '0.5px solid #ead9bd', borderRadius: 12, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 14 }}>
+      <span style={{ color: gold, display: 'flex' }}><svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: icon }} /></span>
+      <div><div style={{ fontSize: 24, fontWeight: 700, color: '#2c2418', lineHeight: 1.1, fontFamily: "'Cardo', Georgia, serif" }}>{n}</div><div style={{ fontSize: 13, color: '#6f685c' }}>{label}</div></div>
+    </div>;
+  };
 
   return (
     <div>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 20, borderBottom: '1px solid #e8e0d5' }}>
-        <div style={{ display: 'flex', gap: 0 }}>
-          {[{ id: 'initiatives', label: 'Active Initiatives' }, { id: 'ideas', label: 'Idea Stage' }].map(function(t) {
-            var isOn = mainTab === t.id;
-            return (
-              <button key={t.id} onClick={function() { setMainTab(t.id); setFilterStatus('All'); setSelected(null); }}
-                style={{ padding: '8px 20px', fontSize: 13, fontWeight: isOn ? 700 : 400, color: isOn ? gold : '#aaa', background: 'none', border: 'none', borderBottom: '2px solid ' + (isOn ? gold : 'transparent'), cursor: 'pointer', marginBottom: -1 }}>
-                {t.label}
-              </button>
-            );
-          })}
+      <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 18, borderBottom: '1.5px solid ' + gold }}>
+        <div style={{ display: 'flex', gap: 4 }}>
+          {tabBtn('initiatives', 'Active Initiatives')}{tabBtn('ideas', 'Idea Stage')}{tabBtn('completed', 'Completed')}
         </div>
-        <button onClick={function() { setShowAdd(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 500, cursor: 'pointer', marginBottom: 8 }}>+ New Idea</button>
+        <button onClick={function() { setShowAdd(true); }} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, padding: '7px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', marginBottom: 8 }}>+ New Idea</button>
       </div>
-      {mainTab === 'initiatives' && (
-        <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
-          {['Active', 'On Hold', 'Completed', 'All'].map(function(s) {
-            var sc = STATUS_COLORS[s] || { bg: '#f5f0ea', color: '#888' };
+
+      {!selected && <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
+        {tile(IDEA_ICONS.idea, nTotal, 'Total Initiatives', function() { setMainTab('initiatives'); setFilterStatus('All'); })}
+        {tile('<path d="M12 22V11"/><path d="M12 11C12 6 8 3 3 3c0 5 3 8 9 8z"/><path d="M12 14c0-4 3-7 9-7 0 5-3 7-9 7z"/>', nActive, 'Active', function() { setMainTab('initiatives'); setFilterStatus('Active'); })}
+        {tile('<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22"/><path d="M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/>', nHold, 'On Hold', function() { setMainTab('initiatives'); setFilterStatus('On Hold'); })}
+        {tile('<circle cx="12" cy="12" r="10"/><polyline points="8 12 11 15 16 9"/>', nDone, 'Completed', function() { setMainTab('completed'); setFilterStatus('All'); })}
+      </div>}
+
+      {!selected && <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
+        <input value={ideaQuery} onChange={function(e) { setIdeaQuery(e.target.value); }} placeholder="Search initiatives…" style={{ flex: '1 1 260px', maxWidth: 420, padding: '10px 14px', border: '0.5px solid #e0d8cc', borderRadius: 10, fontSize: 14, background: '#fff', boxSizing: 'border-box' }} />
+        {mainTab === 'initiatives' && (nHold > 0 || ideas.some(function(i) { return i.status === 'Inactive'; })) && <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13, color: '#6f685c' }}>Show:</span>
+          {['Active', 'On Hold', 'Inactive', 'All'].map(function(s) {
             var isOn = filterStatus === s;
-            return (
-              <button key={s} onClick={function() { setFilterStatus(s); setSelected(null); }}
-                style={{ fontSize: 11, fontWeight: isOn ? 700 : 400, padding: '3px 12px', borderRadius: 20, border: '0.5px solid ' + (isOn ? sc.color : '#e0d8cc'), background: isOn ? sc.bg : '#fff', color: isOn ? sc.color : '#999', cursor: 'pointer' }}>
-                {s}
-              </button>
-            );
+            return <button key={s} onClick={function() { setFilterStatus(s); }} style={{ fontSize: 12, fontWeight: isOn ? 700 : 500, padding: '4px 12px', borderRadius: 20, border: '0.5px solid ' + (isOn ? gold : '#e0d8cc'), background: isOn ? '#f6eee2' : '#fff', color: isOn ? gold : '#8a8070', cursor: 'pointer' }}>{s}</button>;
           })}
-        </div>
-      )}
+        </div>}
+      </div>}
 
       {loading ? (
         <div style={{ textAlign: 'center', padding: 40, color: '#aaa', fontSize: 13 }}>Loading…</div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: selected && !isMobile ? '240px 1fr' : '1fr', gap: 16, alignItems: 'start' }}>
-          <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, overflow: 'hidden' }}>
-            <div style={{ padding: '10px 14px', borderBottom: '0.5px solid #f0ece6', background: '#fdfcfb' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.8 }}>{filtered.length} idea{filtered.length !== 1 ? 's' : ''}</div>
-            </div>
-            {filtered.length === 0
-              ? <div style={{ padding: '20px 14px', fontSize: 12, color: '#ccc', textAlign: 'center' }}>No ideas yet.</div>
-              : filtered.map(function(idea) {
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 16, alignItems: 'start' }}>
+          {!selected && (filtered.length === 0
+            ? <div style={{ padding: '30px 14px', fontSize: 14, color: '#aaa', textAlign: 'center', background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 14 }}>{needle ? 'Nothing matches that search.' : mainTab === 'ideas' ? 'No ideas yet.' : mainTab === 'completed' ? 'Nothing completed yet.' : 'No initiatives here yet.'}</div>
+            : <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 16 }}>
+                {filtered.map(function(idea, n) {
                   var sc = STATUS_COLORS[idea.status] || { bg: '#f5f5f5', color: '#888' };
-                  var isSel = selected && selected.id === idea.id;
+                  var tint = IDEA_TINTS[n % IDEA_TINTS.length];
+                  var blurb = String(idea.notes || '').replace(/\s+/g, ' ').trim();
+                  if (blurb.length > 110) blurb = blurb.slice(0, 107).replace(/\s+\S*$/, '') + '…';
                   return (
-                    <div key={idea.id} onClick={function() { setSelected(isSel ? null : idea); setEditing(false); }}
-                      style={{ padding: '10px 14px', borderBottom: '0.5px solid #f5f1eb', cursor: 'pointer', background: isSel ? sc.bg : '#fff', borderLeft: '3px solid ' + (isSel ? sc.color : 'transparent'), transition: 'all 0.12s' }}
-                      onMouseEnter={function(e) { if (!isSel) e.currentTarget.style.background = '#faf8f5'; }}
-                      onMouseLeave={function(e) { if (!isSel) e.currentTarget.style.background = '#fff'; }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a', marginBottom: 4 }}>{idea.title}</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span style={{ fontSize: 10, fontWeight: 700, background: sc.bg, color: sc.color, border: '0.5px solid ' + sc.color + '44', borderRadius: 10, padding: '1px 7px' }}>{idea.status}</span>
-                        {idea.submitted_by && <span style={{ fontSize: 11, color: '#aaa' }}>{idea.submitted_by}</span>}
+                    <div key={idea.id} onClick={function() { setSelected(idea); setEditing(false); }}
+                      style={{ cursor: 'pointer', background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 4px rgba(60,45,20,0.06)', transition: 'box-shadow 0.15s, transform 0.15s' }}
+                      onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 6px 16px rgba(60,45,20,0.14)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
+                      onMouseLeave={function(e) { e.currentTarget.style.boxShadow = '0 1px 4px rgba(60,45,20,0.06)'; e.currentTarget.style.transform = 'none'; }}>
+                      <div style={{ height: 78, background: 'linear-gradient(135deg, ' + tint[0] + ', ' + tint[1] + ')', position: 'relative' }}>
+                        <span style={{ position: 'absolute', left: 14, bottom: -18, width: 44, height: 44, borderRadius: '50%', background: '#fff', border: '0.5px solid #e6dfd3', boxShadow: '0 1px 4px rgba(60,45,20,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: gold }}>
+                          <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: IDEA_ICONS[ideaIconKey(idea)] }} />
+                        </span>
+                      </div>
+                      <div style={{ padding: '26px 16px 14px' }}>
+                        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, fontWeight: 700, color: '#2c2418', lineHeight: 1.25, marginBottom: 4 }}>{idea.title}</div>
+                        <div style={{ fontSize: 13, color: '#6f685c', lineHeight: 1.45, minHeight: 38 }}>{blurb || ' '}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
+                          <span style={{ fontSize: 11.5, fontWeight: 700, background: sc.bg, color: sc.color, borderRadius: 12, padding: '3px 12px' }}>{idea.status}</span>
+                          {idea.submitted_by && <span style={{ fontSize: 12.5, color: '#6f685c', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{idea.submitted_by}</span>}
+                          <span style={{ marginLeft: 'auto', color: '#b8aa90', fontSize: 18 }}>›</span>
+                        </div>
                       </div>
                     </div>
                   );
-                })
-            }
-          </div>
+                })}
+              </div>
+          )}
+
+          {selected && <div><button onClick={goBack} style={{ background: 'none', border: 'none', color: gold, fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: '0 0 10px' }}>← Back to {mainTab === 'ideas' ? 'ideas' : mainTab === 'completed' ? 'completed' : 'initiatives'}</button></div>}
 
           {selected && (function() {
             var sc = STATUS_COLORS[selected.status] || { bg: '#f5f5f5', color: '#888' };
