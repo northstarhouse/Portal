@@ -1215,7 +1215,7 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   });
   var serif = "'Cardo', Georgia, serif";
   var num = function(v, opts) { return v === null || v === undefined ? '...' : Number(v).toLocaleString('en-US', opts || { maximumFractionDigits: 1 }); };
-  var ico = function(inner) { return <svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: inner }} />; };
+  var ico = function(inner) { return <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: inner }} />; };
   var ICONS = {
     stack: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
     heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
@@ -1240,16 +1240,16 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   var cols = nItems;
   if (stripW > 0 && !isMobile) {
     cols = 1;
-    for (var d = nItems; d >= 1; d--) { if (nItems % d === 0 && (stripW - 48) / d >= 235) { cols = d; break; } }
+    for (var d = nItems; d >= 1; d--) { if (nItems % d === 0 && (stripW - 48) / d >= 205) { cols = d; break; } }
   } else if (isMobile) { cols = 2; }
   return (
-    <div ref={stripRef} style={{ background: '#fff', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '4px 14px' : '3px 24px', display: 'grid', gridTemplateColumns: 'repeat(' + cols + ', minmax(0, 1fr))', alignItems: 'center', rowGap: 0 }}>
+    <div ref={stripRef} style={{ background: '#fff', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '2px 14px' : '2px 24px', display: 'grid', gridTemplateColumns: 'repeat(' + cols + ', minmax(0, 1fr))', alignItems: 'center', rowGap: 0 }}>
       {items.map(function(it, n) {
         return (
-          <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '12px 8px' : '14px 10px', justifyContent: 'center', minWidth: 0, borderLeft: (!isMobile && n % cols !== 0) ? '1px solid #e2d3b4' : 'none', borderTop: n >= cols ? '1px solid #e2d3b4' : 'none' }}>
+          <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '7px 8px' : '7px 10px', justifyContent: 'center', minWidth: 0, borderLeft: (!isMobile && n % cols !== 0) ? '1px solid #e2d3b4' : 'none', borderTop: n >= cols ? '1px solid #e2d3b4' : 'none' }}>
             <span style={{ color: '#8a6a2e', display: 'flex', flexShrink: 0 }}>{ico(ICONS[it.icon])}</span>
-            <span style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', fontWeight: 600, color: '#4a3a22', whiteSpace: 'nowrap' }}>{it.label}</span>
-            <span style={{ fontFamily: serif, fontSize: 18, fontWeight: 700, color: '#1f180d', whiteSpace: 'nowrap' }}>{it.value}</span>
+            <span style={{ fontSize: 9, letterSpacing: 1.1, textTransform: 'uppercase', fontWeight: 600, color: '#4a3a22', whiteSpace: 'nowrap' }}>{it.label}</span>
+            <span style={{ fontFamily: serif, fontSize: 15, fontWeight: 700, color: '#1f180d', whiteSpace: 'nowrap' }}>{it.value}</span>
           </div>
         );
       })}
