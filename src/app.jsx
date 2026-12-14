@@ -79,7 +79,24 @@ function whoIsSignedIn() {
     return first;
   }).catch(function() { return ''; });
 }
-const venueAgreementApi = createAgreementApi({baseUrl:SUPABASE_URL,apiKey:SUPABASE_KEY,staffToken:function(){try{return localStorage.getItem(APP_TOKEN_KEY);}catch(e){return null;}}});
+// Full name of whoever is signed in ("Haley Wright"), for stamping Activity Log entries with who did it.
+// Falls back to the first name, then to '' when it can't tell.
+var _whoFullCache = null;
+function whoNameForLog() {
+  if (_whoFullCache) return Promise.resolve(_whoFullCache);
+  var email = '';
+  try { email = localStorage.getItem('nsh-app-email') || ''; } catch (e) {}
+  if (!email) return Promise.resolve('');
+  return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent('First Name,Last Name') + '&Email=ilike.' + encodeURIComponent(email) + '&limit=1', {
+    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+  }).then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) {
+    var v = rows && rows[0] || {};
+    var full = ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).replace(/\s+/g, ' ').trim();
+    if (full) _whoFullCache = full;
+    return full;
+  }).catch(function() { return ''; });
+}
+const venueAgreementApi = createAgreementApi({baseUrl:SUPABASE_URL,apiKey:SUPABASE_KEY,staffToken:function(){try{return localStorage.getItem(APP_TOKEN_KEY);}catch(e){return null;}},actorName:whoNameForLog});
 
 (function installFetchGate() {
   if (window.__nshFetchGated) return;
@@ -308,11 +325,16 @@ window.__nshClearCache = clearCache;
 // Volunteer Hub) are handled by a Postgres trigger in Supabase — see
 // supabase/migrations_manual/add_activity_log_ntfy_push.sql — not from here,
 // so that externally-inserted rows are covered too.
+// Each entry is stamped with who was signed in (volunteer_name), and the Activity Log shows it as "by Name".
 function logActivity(description, action) {
-  fetch(SUPABASE_URL + '/rest/v1/activity_log', {
-    method: 'POST',
-    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ description: description, action: action })
+  whoNameForLog().catch(function() { return ''; }).then(function(who) {
+    var row = { description: description, action: action };
+    if (who) row.volunteer_name = who;
+    return fetch(SUPABASE_URL + '/rest/v1/activity_log', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(row)
+    });
   }).catch(function() {});
 }
 
@@ -19722,6 +19744,7 @@ function ActivityLogView({ navigate }) {
                                 tagStyle && <span onClick={function() { setEditingTagId(a.id); }} title="Click to change tag" style={{ fontSize: 10, fontWeight: 700, background: tagStyle.bg, color: tagStyle.color, borderRadius: 10, padding: '2px 8px', flexShrink: 0, cursor: 'pointer' }}>{a.tag}</span>
                               )}
                               <span>{boldBeforeColon(a.description)}</span>
+                              {a.volunteer_name && !/^a portal user$/i.test(a.volunteer_name) && <span style={{ fontSize: 11, color: '#9a8f7c', whiteSpace: 'nowrap' }}>· by {String(a.volunteer_name).replace(/\s+/g, ' ').trim()}</span>}
                               {a.action === 'form_submission' && a.detail && a.detail.response_id && (a.detail.form_id === PRE_BOOKING_FORM_ID || a.detail.form_id === PRE_BOOKING_FORM_ID_EVENT) && (
                                 <a onClick={function() { window.__nshOpenClient = a.detail.response_id; try { sessionStorage.setItem('nsh-venue-tab', 'clients'); } catch (e) {} navigate('venue'); }} style={{ color: gold, textDecoration: 'underline', cursor: 'pointer', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>View client ↗</a>
                               )}

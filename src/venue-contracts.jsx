@@ -1,7 +1,7 @@
 import { contractTerms } from './venue-contract-terms.js';
 import { formatVenueCode } from './venue-code.js';
 import { agreementTerms, weddingAgreementTerms, upgradeWeddingTerms } from './venue-agreement-template.js';
-export function createAgreementApi({baseUrl,apiKey,staffToken}) {
+export function createAgreementApi({baseUrl,apiKey,staffToken,actorName}) {
   return async function(action,data={},pdf=false){
     const token=staffToken?.();
     const response=await fetch(baseUrl+'/functions/v1/venue-agreements',{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+apiKey,'Content-Type':'application/json',...(token?{'x-app-token':token}:{})},body:JSON.stringify({action,...data})});
@@ -10,7 +10,8 @@ export function createAgreementApi({baseUrl,apiKey,staffToken}) {
     // Sending and countersigning go in the Activity Log; the database ties each line to whoever is signed in
     // (Tools > Activity log). Best effort: a logging failure never affects the contract.
     const what=action==='issue'?'Sent contract':action==='countersign'?'Signed contract (venue countersignature)':null;
-    if(what)fetch(baseUrl+'/rest/v1/activity_log',{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+apiKey,'Content-Type':'application/json',Prefer:'return=minimal',...(token?{'x-app-token':token}:{})},body:JSON.stringify({action:action==='issue'?'contract_issued':'contract_countersigned',tag:'Venue',description:what+': '+String(result?.version?.title||'agreement').replace(/ — Rental Agreement$/,'')})}).catch(()=>{});
+    // volunteer_name is who was signed in, so the Activity Log can say who sent or countersigned it.
+    if(what)Promise.resolve(actorName?actorName():'').catch(()=>'').then(who=>fetch(baseUrl+'/rest/v1/activity_log',{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+apiKey,'Content-Type':'application/json',Prefer:'return=minimal',...(token?{'x-app-token':token}:{})},body:JSON.stringify({action:action==='issue'?'contract_issued':'contract_countersigned',tag:'Venue',description:what+': '+String(result?.version?.title||'agreement').replace(/ — Rental Agreement$/,''),...(who?{volunteer_name:who}:{})})})).catch(()=>{}).catch(()=>{});
     return result;
   };
 }
