@@ -1166,7 +1166,7 @@ function HomeHeader({ navigate, isMobile }) {
 function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, activeVols, volHoursMonth, volHoursYear, boardYear }) {
   var serif = "'Cardo', Georgia, serif";
   var num = function(v, opts) { return v === null || v === undefined ? '...' : Number(v).toLocaleString('en-US', opts || { maximumFractionDigits: 1 }); };
-  var ico = function(inner) { return <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: inner }} />; };
+  var ico = function(inner) { return <svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: inner }} />; };
   var ICONS = {
     stack: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
     heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
@@ -1177,27 +1177,24 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   };
   var money = donationTotal === null ? '...' : '$' + donationTotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var items = [];
-  if (!nshHides('donors')) items.push({ icon: 'stack', label: 'Total Donations', value: money, go: 'donors' });
+  if (!nshHides('donors')) items.push({ icon: 'stack', label: 'Donations', value: money, go: 'donors' });
   if (!nshHides('sponsors')) items.push({ icon: 'heart', label: 'Sponsors', value: num(sponsorCount), go: 'sponsors' });
   if (!nshHides('volunteers')) {
     items.push({ icon: 'people', label: 'Volunteers', value: num(activeVols), go: 'volunteers' });
-    items.push({ icon: 'clock', label: 'Hours This Month', value: num(volHoursMonth) });
-    items.push({ icon: 'calendar', label: 'Hours This Year', value: num(volHoursYear) });
+    items.push({ icon: 'clock', label: 'Hours · Month', value: num(volHoursMonth) });
+    items.push({ icon: 'calendar', label: 'Hours · Year', value: num(volHoursYear) });
     items.push({ icon: 'bars', label: 'Board Hours', value: num(boardYear) });
   }
   if (!items.length) return null;
   return (
-    <div style={{ background: 'linear-gradient(180deg, #fff 0%, #fbf8f2 100%)', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '12px 14px' : '16px 32px', display: 'flex', flexWrap: isMobile ? 'wrap' : 'nowrap', alignItems: 'center', justifyContent: isMobile ? 'flex-start' : 'space-between', gap: isMobile ? 12 : 0 }}>
+    <div style={{ background: 'linear-gradient(180deg, #fff 0%, #fbf8f2 100%)', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '12px 14px' : '14px 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: isMobile ? 'flex-start' : 'space-around', rowGap: 10 }}>
       {items.map(function(it, n) {
         return (
-          <React.Fragment key={it.label}>
-            {n > 0 && !isMobile && <span aria-hidden="true" style={{ width: 1, height: 30, background: '#e2d3b4', flexShrink: 0 }} />}
-            <div onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '0 8px' : '0 10px', flex: isMobile ? '1 1 45%' : '0 1 auto', minWidth: 0 }}>
-              <span style={{ color: '#8a6a2e', display: 'flex', flexShrink: 0 }}>{ico(ICONS[it.icon])}</span>
-              <span style={{ fontSize: 10.5, letterSpacing: 1.6, textTransform: 'uppercase', color: '#6f5b3a', whiteSpace: 'nowrap' }}>{it.label}</span>
-              <span style={{ fontFamily: serif, fontSize: 19, fontWeight: 400, color: '#2c2418', whiteSpace: 'nowrap' }}>{it.value}</span>
-            </div>
-          </React.Fragment>
+          <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '0 8px' : '2px 14px', flex: isMobile ? '1 1 45%' : '0 1 auto', minWidth: 0, borderLeft: (n > 0 && !isMobile) ? '1px solid #e2d3b4' : 'none' }}>
+            <span style={{ color: '#8a6a2e', display: 'flex', flexShrink: 0 }}>{ico(ICONS[it.icon])}</span>
+            <span style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', color: '#6f5b3a', whiteSpace: 'nowrap' }}>{it.label}</span>
+            <span style={{ fontFamily: serif, fontSize: 18, fontWeight: 400, color: '#2c2418', whiteSpace: 'nowrap' }}>{it.value}</span>
+          </div>
         );
       })}
     </div>
