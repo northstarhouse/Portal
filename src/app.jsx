@@ -1129,15 +1129,16 @@ function HomeHeader({ navigate, isMobile }) {
   var first = String(NSH_ME_NAME || '').split(' ')[0];
   first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
   var serif = "'Cardo', Georgia, serif";
-  var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
+  var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: 'rgba(255,255,255,0.86)', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
   return (
-    <div style={{ background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-      <div style={{ minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
+    <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
+      {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'absolute', top: 0, right: 0, height: '100%', width: 'auto', maxWidth: '62%', objectFit: 'cover', objectPosition: 'right center', opacity: 0.5, pointerEvents: 'none', zIndex: 0, WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, #000 40%)', maskImage: 'linear-gradient(90deg, transparent 0%, #000 40%)' }} />}
+      <div style={{ position: 'relative', zIndex: 1, minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
         <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 400, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first}</div>
         <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Leadership Portal · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
       {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 'auto' }} />}
-      <div style={{ flex: isMobile ? '1 1 100%' : '1 1 0', minWidth: 0 }}>
+      <div style={{ position: 'relative', zIndex: 1, flex: isMobile ? '1 1 100%' : '1 1 0', minWidth: 0 }}>
         <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: '#5c3d1e', marginBottom: 5 }}>Quick View</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           {items.map(function(id) {
@@ -1387,7 +1388,6 @@ function HomeView({ navigate }) {
   }, []);
   return (
     <div>
-      {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'fixed', right: 26, bottom: 12, width: 'min(360px, 25vw)', opacity: 0.6, pointerEvents: 'none', zIndex: 0 }} />}
       <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px', position: 'relative', zIndex: 1 }}>
         <HomeHeader navigate={navigate} isMobile={isMobile} />
         <HomeStatsBand isMobile={isMobile} navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
