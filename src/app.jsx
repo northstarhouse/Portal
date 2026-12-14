@@ -15662,6 +15662,7 @@ function IdeasView({ navigate }) {
   var [selected, setSelected] = useState(null);
   var [mainTab, setMainTab] = useState('initiatives');
   var [ideaQuery, setIdeaQuery] = useState('');
+  var [detailTab, setDetailTab] = useState('discussion');
   var [filterStatus, setFilterStatus] = useState('Active');
   var [showAdd, setShowAdd] = useState(false);
   var [editing, setEditing] = useState(false);
@@ -15897,7 +15898,7 @@ function IdeasView({ navigate }) {
 
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'minmax(0, 1fr) 240px', gap: 24, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: (isMobile || selected) ? '1fr' : 'minmax(0, 1fr) 240px', gap: 24, alignItems: 'start' }}>
       <div style={{ minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 18, borderBottom: '1.5px solid ' + accent }}>
         <div style={{ display: 'flex', gap: 4 }}>
@@ -15966,49 +15967,74 @@ function IdeasView({ navigate }) {
             var budgetTotal = budgetItems.reduce(function(s, b) { return s + (parseFloat(b.amount) || 0); }, 0);
             return (
               <div>
-                <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, overflow: 'hidden', marginBottom: 16 }}>
-                  <div style={{ background: sc.bg, padding: '16px 20px', borderBottom: '0.5px solid ' + sc.color + '33', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 17, fontWeight: 700, color: '#2a2a2a', marginBottom: 6 }}>{selected.title}</div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, background: '#fff', color: sc.color, border: '0.5px solid ' + sc.color + '66', borderRadius: 10, padding: '2px 8px' }}>{selected.status}</span>
-                        {selected.submitted_by && <span style={{ fontSize: 12, color: '#888' }}>by {selected.submitted_by}</span>}
+                <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 16, padding: isMobile ? '18px 16px' : '26px 30px', marginBottom: 16 }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: isMobile ? 14 : 24, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
+                    <div style={{ width: isMobile ? 72 : 104, height: isMobile ? 72 : 104, borderRadius: 22, background: '#f7efe0', color: gold, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg width={isMobile ? 40 : 58} height={isMobile ? 40 : 58} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: IDEA_ICONS[ideaIconKey(selected)] || IDEA_ICONS.idea }} />
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: isMobile ? 24 : 32, fontWeight: 700, color: '#2c2418', lineHeight: 1.15 }}>{selected.title}</div>
+                      {selected.notes && <div style={{ fontSize: 15, color: '#6f685c', marginTop: 6, lineHeight: 1.5 }}>{String(selected.notes).split('\n')[0].slice(0, 160)}</div>}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, background: sc.bg, color: sc.color, borderRadius: 14, padding: '3px 14px' }}>{selected.status}</span>
+                        {selected.status === 'Active' && selected.budget && (
+                          <span style={{ fontSize: 13, fontWeight: 700, color: budgetTotal > parseFloat(selected.budget) ? '#c62828' : '#2e7d32' }}>{fmtMoney(parseFloat(selected.budget) - budgetTotal)} remaining</span>
+                        )}
                       </div>
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-                      {selected.status === 'Active' && selected.budget && (
-                        <div style={{ textAlign: 'right' }}>
-                          <div style={{ fontSize: 13, fontWeight: 700, color: budgetTotal > parseFloat(selected.budget) ? '#c62828' : '#2e7d32' }}>{fmtMoney(parseFloat(selected.budget) - budgetTotal)} remaining</div>
-                        </div>
-                      )}
-                      <button onClick={function() { setEditing(true); setEditForm({ title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' }); }}
-                        style={{ background: '#fff', border: '0.5px solid ' + sc.color + '66', borderRadius: 7, padding: '5px 12px', fontSize: 12, color: sc.color, cursor: 'pointer', fontWeight: 500 }}>Edit</button>
-                    </div>
+                    <button onClick={function() { setEditing(true); setEditForm({ title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' }); }}
+                        style={{ background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '7px 18px', fontSize: 13, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600, flexShrink: 0 }}>Edit</button>
                   </div>
-                  <div style={{ padding: '16px 20px' }}>
-                    {selected.notes && (
-                      <div style={{ marginBottom: 16 }}>
-                        <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#888', fontWeight: 600, marginBottom: 6 }}>Notes</div>
-                        <div style={{ fontSize: 13, color: '#555', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{selected.notes}</div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: (isMobile || !(selected.blockers || selected.gaps)) ? '1fr' : 'minmax(0, 1fr) 340px', gap: 28, marginTop: 26, alignItems: 'start' }}>
+                    <div>
+                      <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 22, fontWeight: 700, color: '#2c2418', paddingBottom: 6, borderBottom: '2px solid ' + gold, marginBottom: 12, display: 'inline-block', minWidth: 160 }}>Overview</div>
+                      <div style={{ borderTop: '0.5px solid #e8e0d5', marginTop: -2 }} />
+                      {selected.notes
+                        ? <div style={{ fontSize: 15, color: '#3a3226', lineHeight: 1.7, whiteSpace: 'pre-wrap', marginTop: 12 }}>{selected.notes}</div>
+                        : <div style={{ fontSize: 14, color: '#aaa', fontStyle: 'italic', marginTop: 12 }}>No overview written yet.</div>}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 30, marginTop: 20, flexWrap: 'wrap' }}>
+                        {selected.submitted_by && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                            <span style={{ color: gold, display: 'flex' }}><svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>' }} /></span>
+                            <div><div style={{ fontSize: 12, color: '#6f685c' }}>Initiative Lead</div><div style={{ fontSize: 15, fontWeight: 700, color: '#2c2418' }}>{selected.submitted_by}</div></div>
+                          </div>
+                        )}
+                        {selected.budget && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 12, paddingLeft: selected.submitted_by && !isMobile ? 30 : 0, borderLeft: selected.submitted_by && !isMobile ? '0.5px solid #e0d8cc' : 'none' }}>
+                            <span style={{ color: gold, display: 'flex' }}><svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: IDEA_ICONS.money }} /></span>
+                            <div><div style={{ fontSize: 12, color: '#6f685c' }}>Budget</div><div style={{ fontSize: 15, fontWeight: 700, color: '#2c2418' }}>{fmtMoney(parseFloat(selected.budget))}</div></div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {(selected.blockers || selected.gaps) && (
+                      <div style={{ background: '#fbf5ea', border: '0.5px solid #ecdcc3', borderRadius: 14, padding: '16px 20px' }}>
+                        {selected.blockers && (
+                          <div style={{ marginBottom: selected.gaps ? 14 : 0 }}>
+                            <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418', paddingBottom: 6, borderBottom: '2px solid ' + gold, marginBottom: 8 }}>Blockers</div>
+                            <div style={{ fontSize: 14, color: '#3a3226', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{selected.blockers}</div>
+                          </div>
+                        )}
+                        {selected.gaps && (
+                          <div>
+                            <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418', paddingBottom: 6, borderBottom: '2px solid ' + gold, marginBottom: 8 }}>Gaps</div>
+                            <div style={{ fontSize: 14, color: '#3a3226', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{selected.gaps}</div>
+                          </div>
+                        )}
                       </div>
                     )}
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                      {selected.blockers && (
-                        <div>
-                          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#b45309', fontWeight: 600, marginBottom: 6 }}>Blockers</div>
-                          <div style={{ fontSize: 13, color: '#555', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{selected.blockers}</div>
-                        </div>
-                      )}
-                      {selected.gaps && (
-                        <div>
-                          <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#1565c0', fontWeight: 600, marginBottom: 6 }}>Gaps</div>
-                          <div style={{ fontSize: 13, color: '#555', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{selected.gaps}</div>
-                        </div>
-                      )}
-                    </div>
-                    <IdeaUpdatesSection ideaId={selected.id} />
-                    <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />
                   </div>
+
+                  <div style={{ display: 'flex', gap: 6, marginTop: 28, borderBottom: '1px solid #e8e0d5' }}>
+                    {[['discussion', 'Discussion'], ['updates', 'Updates']].map(function(t) {
+                      var on = detailTab === t[0];
+                      return <button key={t[0]} onClick={function() { setDetailTab(t[0]); }} style={{ padding: '10px 26px', fontSize: 14, fontWeight: on ? 700 : 500, color: on ? '#2c2418' : '#6f685c', background: on ? '#f7efe0' : 'transparent', border: 'none', borderBottom: '2px solid ' + (on ? gold : 'transparent'), borderRadius: '8px 8px 0 0', cursor: 'pointer', marginBottom: -1 }}>{t[1]}</button>;
+                    })}
+                  </div>
+                  {detailTab === 'updates'
+                    ? <IdeaUpdatesSection ideaId={selected.id} />
+                    : <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />}
                 </div>
 
                 {selected.status === 'Active' && (
@@ -16172,7 +16198,7 @@ function IdeasView({ navigate }) {
         </div>
       )}
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div style={{ display: selected ? 'none' : 'flex', flexDirection: 'column', gap: 14 }}>
         <button onClick={function() { setShowAdd(true); }} style={{ background: accent, color: '#fff', border: 'none', borderRadius: 10, padding: '13px 18px', fontSize: 15, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(120,90,40,0.28)', fontFamily: 'inherit' }}>+ Add New Idea</button>
         <div style={{ background: '#f8f1e6', border: '0.5px solid #ecdcc3', borderRadius: 14, padding: '16px 18px' }}>
           <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: '#2c2418', marginBottom: 6 }}>Quick Links</div>
