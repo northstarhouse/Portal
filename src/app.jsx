@@ -1171,9 +1171,7 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   return (
     <div style={{ background: '#fff', borderBottom: '0.5px solid #e6dfd3', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', overflow: 'hidden' }}>
       {showImpact && (
-        <div style={{ position: 'relative', background: 'linear-gradient(100deg, #4a3a2c 0%, #2e251c 100%)', color: '#fff', textShadow: '0 1px 8px rgba(0,0,0,0.45)', padding: isMobile ? '18px 20px' : '20px 60px 20px 200px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
-          {!isMobile && <div aria-hidden="true" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundImage: 'url(assets/header-house.jpg)', backgroundSize: 'cover', backgroundPosition: '24% 64%', filter: 'saturate(1.1) contrast(1.06)', WebkitMaskImage: 'linear-gradient(90deg, #000 0%, rgba(0,0,0,0.95) 12%, rgba(0,0,0,0.78) 22%, rgba(0,0,0,0.52) 33%, rgba(0,0,0,0.28) 44%, rgba(0,0,0,0.1) 55%, rgba(0,0,0,0) 66%)', maskImage: 'linear-gradient(90deg, #000 0%, rgba(0,0,0,0.95) 12%, rgba(0,0,0,0.78) 22%, rgba(0,0,0,0.52) 33%, rgba(0,0,0,0.28) 44%, rgba(0,0,0,0.1) 55%, rgba(0,0,0,0) 66%)' }} />}
-          {!isMobile && <div aria-hidden="true" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, background: 'linear-gradient(180deg, rgba(20,14,8,0.32) 0%, rgba(20,14,8,0) 38%, rgba(20,14,8,0) 62%, rgba(20,14,8,0.3) 100%)' }} />}
+        <div style={{ position: 'relative', background: 'linear-gradient(100deg, #4a3a2c 0%, #2e251c 100%)', color: '#fff', textShadow: '0 1px 8px rgba(0,0,0,0.45)', padding: isMobile ? '18px 20px' : '20px 60px 20px 32px', flex: isMobile ? 'none' : '0 0 auto', clipPath: isMobile ? 'none' : 'polygon(0 0, 100% 0, calc(100% - 34px) 100%, 0 100%)', marginRight: isMobile ? 0 : -10 }}>
           <div style={{ position: 'relative', zIndex: 1 }}>
           {head(heart, 'Our Impact', true)}
           <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
