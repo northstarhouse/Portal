@@ -17967,9 +17967,9 @@ function InfoReplyBox({ init, onSend, onCancel }) {
 
 // Comments and questions on one form submission, from any leader signed in to the Portal. Each shows the writer's first name;
 // only the writer can delete their own; anyone can mark a question answered. Rows come from SuFormResponses (loaded once per form).
-function ResponseComments({ r, form, all, setAll }) {
+function ResponseComments({ r, form, all, setAll, panel }) {
   var mine = (all || []).filter(function(c) { return c.response_id === String(r.id); });
-  var [open, setOpen] = useState(false);
+  var [open, setOpen] = useState(!!panel);
   var [text, setText] = useState('');
   var [kind, setKind] = useState('comment');
   var [me, setMe] = useState('');
@@ -18023,13 +18023,13 @@ function ResponseComments({ r, form, all, setAll }) {
   function when(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
   var chip = function(k, label) { return <button onClick={function() { setKind(k); }} style={{ background: kind === k ? gold : '#fff', color: kind === k ? '#fff' : gold, border: '0.5px solid ' + gold, borderRadius: 7, padding: '3px 11px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>{label}</button>; };
   return (
-    <div style={{ marginTop: 10 }}>
-      <button onClick={function() { setOpen(!open); }} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12, fontWeight: 700, color: gold }}>
-        {open ? '▾' : '▸'} Comments &amp; questions{mine.length ? ' · ' + mine.length : ''}
+    <div style={panel ? { background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '16px 20px', marginBottom: 14 } : { marginTop: 10 }}>
+      <button onClick={function() { if (!panel) setOpen(!open); }} style={{ background: 'none', border: 'none', padding: 0, cursor: panel ? 'default' : 'pointer', fontSize: panel ? 13 : 12, fontWeight: 700, color: gold }}>
+        {panel ? '' : (open ? '▾ ' : '▸ ')}Comments &amp; questions{mine.length ? ' · ' + mine.length : ''}
         {openQs > 0 && <span style={{ marginLeft: 8, background: '#fdf3e3', color: '#a15c00', border: '1px solid #f0d9a8', borderRadius: 10, padding: '1px 8px', fontSize: 11 }}>{openQs} unanswered</span>}
       </button>
       {open && (
-        <div style={{ marginTop: 8, background: '#faf8f5', border: '1px solid #e8e0d5', borderRadius: 10, padding: '10px 12px' }}>
+        <div style={panel ? { marginTop: 10 } : { marginTop: 8, background: '#faf8f5', border: '1px solid #e8e0d5', borderRadius: 10, padding: '10px 12px' }}>
           {mine.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic', marginBottom: 8 }}>Nothing yet. Leave a comment or ask the team a question.</div>}
           {mine.length > 0 && <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
             {mine.map(function(c) {
@@ -18851,13 +18851,14 @@ function SuFormResponses({ form, onlyId, panel }) {
                   </div>
                 );
               })()}
-              <div style={panel ? { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '14px 18px', marginBottom: 14 } : { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+              <div style={panel ? { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 14, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '16px 20px', marginBottom: 14 } : { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+                {panel && <style>{'.nsh-actions button{padding:8px 16px !important;font-size:12.5px !important;border-radius:999px !important;transition:filter .15s}.nsh-actions button:not(:disabled):hover{filter:brightness(.95)}'}</style>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: handlingId === r.id ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
+                  <label style={Object.assign({ display: 'flex', alignItems: 'center', gap: 6, cursor: handlingId === r.id ? 'default' : 'pointer', whiteSpace: 'nowrap' }, panel ? { gap: 8, padding: '7px 14px', borderRadius: 999, border: '1px solid ' + (r.status === 'handled' ? '#cfe0c6' : '#e6dfd3'), background: r.status === 'handled' ? '#eef5ea' : '#faf8f4' } : {})}>
                     <input type="checkbox" title="Mark as handled" checked={r.status === 'handled'} disabled={handlingId === r.id}
                       onChange={function() { toggleHandled(r); }}
-                      style={{ width: 14, height: 14, accentColor: '#2e7d32', cursor: handlingId === r.id ? 'default' : 'pointer', opacity: handlingId === r.id ? 0.5 : 1 }} />
-                    <span style={{ fontSize: 11, color: r.status === 'handled' ? '#2e7d32' : '#bbb', fontWeight: r.status === 'handled' ? 600 : 400 }}>{r.status === 'handled' ? 'Handled' : 'Mark handled'}</span>
+                      style={{ width: panel ? 16 : 14, height: panel ? 16 : 14, accentColor: '#2e7d32', cursor: handlingId === r.id ? 'default' : 'pointer', opacity: handlingId === r.id ? 0.5 : 1 }} />
+                    <span style={{ fontSize: panel ? 13 : 11, color: r.status === 'handled' ? '#2e7d32' : (panel ? '#8a8070' : '#bbb'), fontWeight: r.status === 'handled' ? 600 : (panel ? 500 : 400) }}>{r.status === 'handled' ? 'Handled' : 'Mark handled'}</span>
                   </label>
                   {!panel && <div style={{ fontSize: 11, color: '#bbb' }}>{new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>}
                   {!panel && !/newsletter/i.test(form.title || '') && <button onClick={function() { setDrawerId(r.id); }} title="Open this submission in a side panel with comments and questions" style={{ background: '#fff', color: gold, border: '0.5px solid ' + gold, borderRadius: 7, padding: '2px 10px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Open ↗{(function() { var n = respComments.filter(function(c) { return c.response_id === String(r.id); }).length; return n ? ' · ' + n + ' 💬' : ''; })()}</button>}
@@ -18868,7 +18869,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                     return <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 12, background: c.bg, color: c.color }}>{r.tour_status}</span>;
                   })()}
                 </div>
-                <div style={{ display: 'flex', gap: panel ? 8 : 6, flexShrink: panel ? 1 : 0, alignItems: 'center', flexWrap: panel ? 'wrap' : 'nowrap' }}>
+                <div className={panel ? 'nsh-actions' : undefined} style={{ display: 'flex', gap: panel ? 10 : 6, flexShrink: panel ? 1 : 0, alignItems: 'center', flexWrap: panel ? 'wrap' : 'nowrap', width: panel ? '100%' : undefined, borderTop: panel ? '1px solid #f0eadf' : undefined, paddingTop: panel ? 14 : undefined }}>
                   {form.id === DOCENT_TOUR_FORM_ID && (
                     <React.Fragment>
                       <button onClick={function() { startVenueReply(r); }} disabled={venueReplied[r.id]}
@@ -18944,6 +18945,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                   </button>
                 </div>
               </div>
+              {panel && !/newsletter/i.test(form.title || '') && <ResponseComments panel r={r} form={form} all={respComments} setAll={setRespComments} />}
 
               {(form.id === MAIN_CONTACT_FORM_ID || form.id === WHM_FORM_ID) && infoReply && infoReply.id === r.id && (
                 <InfoReplyBox key={r.id} init={infoReply} onSend={function(vals) { sendInfoReply(r, vals); }} onCancel={function() { setInfoReply(null); }} />
@@ -19114,7 +19116,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                   </button>
                 </div>
               </div>}
-              {!/newsletter/i.test(form.title || '') && <ResponseComments r={r} form={form} all={respComments} setAll={setRespComments} />}
+              {!panel && !/newsletter/i.test(form.title || '') && <ResponseComments r={r} form={form} all={respComments} setAll={setRespComments} />}
             </div>
           );
         })}
