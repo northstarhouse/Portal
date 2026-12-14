@@ -1132,7 +1132,7 @@ function HomeHeader({ navigate, isMobile }) {
   var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: 'rgba(255,255,255,0.86)', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
   return (
     <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-      {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'absolute', bottom: 0, right: 16, height: '84%', width: 'auto', maxWidth: '52%', objectFit: 'contain', objectPosition: 'right bottom', opacity: 0.5, pointerEvents: 'none', zIndex: 0, WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, #000 40%)', maskImage: 'linear-gradient(90deg, transparent 0%, #000 40%)' }} />}
+      {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'absolute', bottom: 0, right: 16, height: '84%', width: 'auto', maxWidth: '52%', objectFit: 'contain', objectPosition: 'right bottom', opacity: 0.5, pointerEvents: 'none', zIndex: 0, WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.1) 14%, rgba(0,0,0,0.38) 34%, rgba(0,0,0,0.75) 58%, #000 80%)', maskImage: 'linear-gradient(90deg, transparent 0%, rgba(0,0,0,0.1) 14%, rgba(0,0,0,0.38) 34%, rgba(0,0,0,0.75) 58%, #000 80%)' }} />}
       <div style={{ position: 'relative', zIndex: 1, minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
         <div style={{ fontFamily: serif, fontSize: isMobile ? 26 : 32, fontWeight: 400, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first}</div>
         <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Leadership Portal · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
@@ -1179,7 +1179,7 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
   return (
     <div style={{ background: '#fff', borderBottom: '0.5px solid #e6dfd3', display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: 'stretch', overflow: 'hidden' }}>
       {showImpact && (
-        <div style={{ position: 'relative', background: '#fff', color: '#8a6a2e', border: '1px solid #c9aa71', borderRadius: 10, padding: isMobile ? '16px 18px' : '16px 36px 16px 26px', flex: isMobile ? 'none' : '0 0 auto', margin: isMobile ? '14px 16px 0' : '14px 0 14px 32px', alignSelf: isMobile ? 'stretch' : 'center' }}>
+        <div style={{ position: 'relative', background: '#fff', color: '#8a6a2e', padding: isMobile ? '18px 16px 4px' : '20px 36px 20px 32px', flex: isMobile ? 'none' : '0 0 auto' }}>
           <div style={{ position: 'relative', zIndex: 1 }}>
           {head(heart, 'Our Impact', true)}
           <div style={{ display: 'flex', gap: 22, alignItems: 'flex-start' }}>
@@ -1190,6 +1190,7 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
           </div>
         </div>
       )}
+      {!isMobile && showImpact && showVol && <span aria-hidden="true" style={{ width: 1, alignSelf: 'stretch', flexShrink: 0, margin: '14px 0', background: 'linear-gradient(180deg, transparent 0%, #c9aa71 18%, #c9aa71 82%, transparent 100%)' }} />}
       {showVol && (
         <div style={{ flex: 1, minWidth: 0, padding: isMobile ? '18px 16px' : '20px 32px 20px 40px' }}>
           {head(people, 'Volunteer Engagement', false)}
