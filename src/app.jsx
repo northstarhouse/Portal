@@ -1125,6 +1125,18 @@ function SideCard({ title, icon, onSeeAll, actions, style, forceOpen, hide, chil
 // The Overview page header: "Welcome back, Haley", and Quick View tiles to the right. The tiles are the pages chosen for this person
 // (Admin > Personalized Views > Homepage shortcuts), plus the Volunteer Hub. Nothing is chosen until someone assigns them.
 function HomeHeader({ navigate, navigateOp, isMobile }) {
+  // When the header is too narrow to hold the greeting and a few tile columns side by side, stack the tiles underneath.
+  var hdrRef = React.useRef(null);
+  var [hdrW, setHdrW] = React.useState(0);
+  React.useEffect(function() {
+    var el = hdrRef.current;
+    if (!el) return;
+    setHdrW(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') { var f = function() { setHdrW(el.clientWidth); }; window.addEventListener('resize', f); return function() { window.removeEventListener('resize', f); }; }
+    var ro = new ResizeObserver(function() { setHdrW(el.clientWidth); });
+    ro.observe(el);
+    return function() { ro.disconnect(); };
+  });
   // Areas this person leads (matched by lead email or lead name) come first in Quick View.
   var [leadAreas, setLeadAreas] = React.useState([]);
   var meEmail = '';
@@ -1148,16 +1160,17 @@ function HomeHeader({ navigate, navigateOp, isMobile }) {
   first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
   var serif = "'Cardo', Georgia, serif";
   var tile = { display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, minWidth: 66, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 9, padding: '7px 10px', cursor: 'pointer', fontSize: 11, fontWeight: 600, color: '#3a3226', boxShadow: '0 1px 3px rgba(60,45,20,0.06)', fontFamily: 'inherit', textDecoration: 'none' };
+  var stacked = isMobile || (hdrW > 0 && hdrW < 860);
   return (
-    <div style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px 14px 40px', display: 'flex', alignItems: 'center', gap: isMobile ? 14 : 22, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-      <div style={{ position: 'relative', zIndex: 1, minWidth: 0, flex: isMobile ? '1 1 100%' : '0 0 auto' }}>
+    <div ref={hdrRef} style={{ position: 'relative', overflow: 'hidden', background: 'linear-gradient(135deg, #fffdf9 0%, #f8f1e5 100%)', borderBottom: '0.5px solid #e8dcc6', padding: isMobile ? '16px 16px' : '14px 32px 14px 40px', display: 'flex', alignItems: stacked ? 'flex-start' : 'center', gap: stacked ? 14 : 22, flexWrap: stacked ? 'wrap' : 'nowrap' }}>
+      <div style={{ position: 'relative', zIndex: 1, minWidth: 0, flex: stacked ? '1 1 100%' : '0 0 auto' }}>
         <div style={{ fontFamily: serif, fontSize: isMobile ? 22 : 26, fontWeight: 700, color: '#2c2418', lineHeight: 1.15 }}>Welcome back{first ? ', ' : ''}{first}</div>
         <div style={{ fontSize: 11, letterSpacing: 1.8, textTransform: 'uppercase', color: '#8a8070', marginTop: 5, whiteSpace: 'nowrap' }}>Leadership Portal · {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</div>
       </div>
-      {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 8 }} />}
-      <div style={{ position: 'relative', zIndex: 1, flex: isMobile ? '1 1 100%' : '0 0 auto', minWidth: 0 }}>
+      {!stacked && <div style={{ width: 1, alignSelf: 'stretch', minHeight: 50, background: 'linear-gradient(180deg, transparent, #c9aa71 20%, #c9aa71 80%, transparent)', flexShrink: 0, marginLeft: 8 }} />}
+      <div style={{ position: 'relative', zIndex: 1, flex: stacked ? '1 1 100%' : '1 1 0', minWidth: 0, maxWidth: stacked ? 'none' : 860 }}>
         <div style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', color: '#6f5b3a', marginBottom: 5 }}>Quick View</div>
-        <div style={isMobile ? { display: 'flex', flexWrap: 'wrap', gap: 6 } : { display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6, width: 'fit-content' }}>
+        <div style={isMobile ? { display: 'flex', flexWrap: 'wrap', gap: 6 } : { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 6 }}>
           {!nshHides('operational') && navigateOp && leadAreas.map(function(area) {
             return (
               <button key={'area_' + area} onClick={function() { navigateOp(area); }} style={tile}>
@@ -1189,6 +1202,17 @@ function HomeHeader({ navigate, navigateOp, isMobile }) {
 // The headline numbers as one thin strip: icon, small-caps label and value, with thin dividers between.
 // Donations and sponsors, and the volunteer numbers, are left out for people who have those sections hidden.
 function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, activeVols, volHoursMonth, volHoursYear, boardYear }) {
+  var stripRef = React.useRef(null);
+  var [stripW, setStripW] = React.useState(0);
+  React.useEffect(function() {
+    var el = stripRef.current;
+    if (!el) return;
+    setStripW(el.clientWidth);
+    if (typeof ResizeObserver === 'undefined') { var f = function() { setStripW(el.clientWidth); }; window.addEventListener('resize', f); return function() { window.removeEventListener('resize', f); }; }
+    var ro = new ResizeObserver(function() { setStripW(el.clientWidth); });
+    ro.observe(el);
+    return function() { ro.disconnect(); };
+  });
   var serif = "'Cardo', Georgia, serif";
   var num = function(v, opts) { return v === null || v === undefined ? '...' : Number(v).toLocaleString('en-US', opts || { maximumFractionDigits: 1 }); };
   var ico = function(inner) { return <svg width={19} height={19} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: inner }} />; };
@@ -1211,11 +1235,18 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
     items.push({ icon: 'bars', label: 'Board Hours', value: num(boardYear) });
   }
   if (!items.length) return null;
+  // Largest even split of the stats (6 -> 6, 3, 2, 1) whose cells are still wide enough to hold a stat.
+  var nItems = items.length;
+  var cols = nItems;
+  if (stripW > 0 && !isMobile) {
+    cols = 1;
+    for (var d = nItems; d >= 1; d--) { if (nItems % d === 0 && (stripW - 48) / d >= 235) { cols = d; break; } }
+  } else if (isMobile) { cols = 2; }
   return (
-    <div style={{ background: '#fff', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '12px 14px' : '14px 24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: isMobile ? 'flex-start' : 'space-around', rowGap: 10 }}>
+    <div ref={stripRef} style={{ background: '#fff', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '12px 14px' : '14px 24px', display: 'grid', gridTemplateColumns: 'repeat(' + cols + ', minmax(0, 1fr))', alignItems: 'center', rowGap: 12 }}>
       {items.map(function(it, n) {
         return (
-          <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '0 8px' : '2px 14px', flex: isMobile ? '1 1 45%' : '0 1 auto', minWidth: 0, borderLeft: (n > 0 && !isMobile) ? '1px solid #e2d3b4' : 'none' }}>
+          <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '0 8px' : '2px 10px', justifyContent: 'center', minWidth: 0, borderLeft: (!isMobile && n % cols !== 0) ? '1px solid #e2d3b4' : 'none' }}>
             <span style={{ color: '#8a6a2e', display: 'flex', flexShrink: 0 }}>{ico(ICONS[it.icon])}</span>
             <span style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', fontWeight: 600, color: '#4a3a22', whiteSpace: 'nowrap' }}>{it.label}</span>
             <span style={{ fontFamily: serif, fontSize: 18, fontWeight: 700, color: '#1f180d', whiteSpace: 'nowrap' }}>{it.value}</span>
