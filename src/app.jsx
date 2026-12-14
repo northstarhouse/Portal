@@ -1243,10 +1243,10 @@ function HomeStatsBand({ isMobile, navigate, donationTotal, sponsorCount, active
     for (var d = nItems; d >= 1; d--) { if (nItems % d === 0 && (stripW - 48) / d >= 235) { cols = d; break; } }
   } else if (isMobile) { cols = 2; }
   return (
-    <div ref={stripRef} style={{ background: '#fff', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '12px 14px' : '14px 24px', display: 'grid', gridTemplateColumns: 'repeat(' + cols + ', minmax(0, 1fr))', alignItems: 'center', rowGap: 0 }}>
+    <div ref={stripRef} style={{ background: '#fff', borderTop: '1px solid transparent', borderImage: 'linear-gradient(90deg, transparent 0%, #c9aa71 25%, #c9aa71 75%, transparent 100%) 1', borderBottom: '0.5px solid #e6dfd3', padding: isMobile ? '4px 14px' : '3px 24px', display: 'grid', gridTemplateColumns: 'repeat(' + cols + ', minmax(0, 1fr))', alignItems: 'center', rowGap: 0 }}>
       {items.map(function(it, n) {
         return (
-          <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '8px 8px' : '9px 10px', justifyContent: 'center', minWidth: 0, borderLeft: (!isMobile && n % cols !== 0) ? '1px solid #e2d3b4' : 'none', borderTop: n >= cols ? '1px solid #e2d3b4' : 'none' }}>
+          <div key={it.label} onClick={it.go ? function() { navigate(it.go); } : undefined} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: it.go ? 'pointer' : 'default', padding: isMobile ? '12px 8px' : '14px 10px', justifyContent: 'center', minWidth: 0, borderLeft: (!isMobile && n % cols !== 0) ? '1px solid #e2d3b4' : 'none', borderTop: n >= cols ? '1px solid #e2d3b4' : 'none' }}>
             <span style={{ color: '#8a6a2e', display: 'flex', flexShrink: 0 }}>{ico(ICONS[it.icon])}</span>
             <span style={{ fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', fontWeight: 600, color: '#4a3a22', whiteSpace: 'nowrap' }}>{it.label}</span>
             <span style={{ fontFamily: serif, fontSize: 18, fontWeight: 700, color: '#1f180d', whiteSpace: 'nowrap' }}>{it.value}</span>
