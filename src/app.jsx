@@ -8677,6 +8677,7 @@ function BoardSlidesModal({ onClose }) {
                       {entry.status && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: stColor || '#888', background: '#f5f0ea', padding: '1px 7px', borderRadius: 20 }}>{entry.status}</span>}
                     </div>
                     {entry.summary && <div style={{ fontSize: 12, color: '#666', marginLeft: 16, marginTop: 2 }}>{entry.summary}</div>}
+                    <div style={{ marginLeft: 16 }}><AttachmentLinks items={entry.attachments} /></div>
                   </div>
                 );
               })}
@@ -9050,16 +9051,28 @@ function goalEntries(g, u) {
   ['1','2','3'].forEach(function(n) {
     var text = g['goal_' + n];
     if (!text) return;
-    out.push({ text: text, status: u['goal_' + n + '_status'] || g['goal_' + n + '_status'], summary: u['goal_' + n + '_summary'] || g['goal_' + n + '_summary'] });
+    out.push({ text: text, status: u['goal_' + n + '_status'] || g['goal_' + n + '_status'], summary: u['goal_' + n + '_summary'] || g['goal_' + n + '_summary'], attachments: (u.goal_attachments || {})['goal_' + n] || [] });
   });
   var extra = Array.isArray(g.extra_goals) ? g.extra_goals : [];
   extra.forEach(function(text, i) {
     if (!text) return;
     var status = (Array.isArray(u.extra_goals_status) && u.extra_goals_status[i]) || (Array.isArray(g.extra_goals_status) && g.extra_goals_status[i]);
     var summary = (Array.isArray(u.extra_goals_summary) && u.extra_goals_summary[i]) || (Array.isArray(g.extra_goals_summary) && g.extra_goals_summary[i]);
-    out.push({ text: text, status: status, summary: summary, extraIndex: i });
+    out.push({ text: text, status: status, summary: summary, extraIndex: i, attachments: (u.goal_attachments || {})['extra_' + i] || [] });
   });
   return out;
+}
+
+// Read-only links to the files attached to a goal, shown wherever a submitted review is displayed.
+function AttachmentLinks({ items }) {
+  if (!Array.isArray(items) || !items.length) return null;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginTop: 5 }}>
+      {items.map(function(it, n) {
+        return <a key={it.url + n} href={it.url} target="_blank" rel="noopener noreferrer" title={it.name} onClick={function(e) { e.stopPropagation(); }} style={{ display: 'inline-block', maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', background: '#faf6ee', border: '0.5px solid #e2d3b4', borderRadius: 12, padding: '2px 9px', fontSize: 11, color: '#6f5b3a', textDecoration: 'none' }}>📎 {it.name}</a>;
+      })}
+    </div>
+  );
 }
 
 // Files attached to one goal in a quarterly review. They upload straight to Google Drive
@@ -10463,6 +10476,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                                 <div style={{ flex: 1 }}>
                                   <div style={{ fontSize: 11, color: '#999', marginBottom: 2 }}>Goal {i+1} — <span style={{ color: '#555', fontWeight: 600 }}>{entry.text}</span></div>
                                   {entry.summary && <div style={{ fontSize: 12, color: '#555', lineHeight: 1.5, marginTop: 3 }}>{entry.summary}</div>}
+                                  <AttachmentLinks items={entry.attachments} />
                                 </div>
                                 {sc && <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 20, background: '#fff', color: sc.color, flexShrink: 0 }}>{entry.status}</span>}
                               </div>
@@ -12624,6 +12638,7 @@ function QuarterWorkspaceView({ navigate }) {
                         <div style={{ fontSize: 10, color: '#999', marginBottom: 2 }}>Goal {idx + 1}</div>
                         <div style={{ fontSize: 12, color: '#2a2a2a', lineHeight: 1.5 }}>{entry.text}</div>
                         {entry.summary && <div style={{ fontSize: 11, color: '#555', lineHeight: 1.5, marginTop: 3 }}>{entry.summary}</div>}
+                        <AttachmentLinks items={entry.attachments} />
                       </div>
                       {sc && <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 20, background: '#fff', color: sc.color, flexShrink: 0, whiteSpace: 'nowrap' }}>{entry.status}</span>}
                     </div>
