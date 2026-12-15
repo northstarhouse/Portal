@@ -8894,7 +8894,7 @@ function BoardSlidesModal({ onClose }) {
                       <span style={{ fontWeight: 700 }}>Goal {i + 1}:</span> {entry.text}
                       {entry.status && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: stColor || '#888', background: '#f5f0ea', padding: '1px 7px', borderRadius: 20 }}>{entry.status}</span>}
                     </div>
-                    {entry.summary && <div style={{ fontSize: 12, color: '#666', marginLeft: 16, marginTop: 2 }}>{entry.summary}</div>}
+                    {entry.summary ? <div style={{ fontSize: 12, color: '#666', marginLeft: 16, marginTop: 2 }}>{entry.summary}</div> : <div style={{ fontSize: 12, color: '#a08f73', fontStyle: 'italic', marginLeft: 16, marginTop: 2 }}>Not turned in</div>}
                     <div style={{ marginLeft: 16 }}><AttachmentLinks items={entry.attachments} /></div>
                   </div>
                 );
@@ -9695,7 +9695,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                     </div>
                     <div>
                       <label style={lbl}>Progress Summary</label>
-                      <AutoGrowTextarea value={form[summaryKey]} onChange={function(e) { var v = e.target.value; setForm(function(f) { var p = {}; p[summaryKey] = v; return Object.assign({}, f, p); }); }} style={inpStyle} placeholder="Brief update on this goal..." />
+                      <AutoGrowTextarea value={form[summaryKey]} onChange={function(e) { var v = e.target.value; setForm(function(f) { var p = {}; p[summaryKey] = v; return Object.assign({}, f, p); }); }} style={inpStyle} placeholder="Not turned in" />
                     </div>
                   </div>
                   <GoalAttachments list={(form.goal_attachments || {})[keys[0]]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (i + 1)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m[keys[0]] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
@@ -9722,7 +9722,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                   </div>
                   <div>
                     <label style={lbl}>Progress Summary</label>
-                    <AutoGrowTextarea value={form.extra_goals_summary[i] || ''} onChange={function(e) { setArrayAt('extra_goals_summary', i, e.target.value); }} style={inpStyle} placeholder="Brief update on this goal..." />
+                    <AutoGrowTextarea value={form.extra_goals_summary[i] || ''} onChange={function(e) { setArrayAt('extra_goals_summary', i, e.target.value); }} style={inpStyle} placeholder="Not turned in" />
                   </div>
                 </div>
                 <GoalAttachments list={(form.goal_attachments || {})['extra_' + i]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (4 + i)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m['extra_' + i] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
@@ -10705,7 +10705,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                                 <div style={{ flex: 1 }}>
                                   <div style={{ fontSize: 11, color: '#999', marginBottom: 2 }}>Goal {i+1} — <span style={{ color: '#555', fontWeight: 600 }}>{entry.text}</span></div>
-                                  {entry.summary && <div style={{ fontSize: 12, color: '#555', lineHeight: 1.5, marginTop: 3 }}>{entry.summary}</div>}
+                                  {entry.summary ? <div style={{ fontSize: 12, color: '#555', lineHeight: 1.5, marginTop: 3 }}>{entry.summary}</div> : <div style={{ fontSize: 12, color: '#a08f73', fontStyle: 'italic', lineHeight: 1.5, marginTop: 3 }}>Not turned in</div>}
                                   <AttachmentLinks items={entry.attachments} />
                                 </div>
                                 {sc && <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 20, background: '#fff', color: sc.color, flexShrink: 0 }}>{entry.status}</span>}
@@ -12867,7 +12867,7 @@ function QuarterWorkspaceView({ navigate }) {
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: 10, color: '#999', marginBottom: 2 }}>Goal {idx + 1}</div>
                         <div style={{ fontSize: 12, color: '#2a2a2a', lineHeight: 1.5 }}>{entry.text}</div>
-                        {entry.summary && <div style={{ fontSize: 11, color: '#555', lineHeight: 1.5, marginTop: 3 }}>{entry.summary}</div>}
+                        {entry.summary ? <div style={{ fontSize: 11, color: '#555', lineHeight: 1.5, marginTop: 3 }}>{entry.summary}</div> : <div style={{ fontSize: 11, color: '#a08f73', fontStyle: 'italic', lineHeight: 1.5, marginTop: 3 }}>Not turned in</div>}
                         <AttachmentLinks items={entry.attachments} />
                       </div>
                       {sc && <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 20, background: '#fff', color: sc.color, flexShrink: 0, whiteSpace: 'nowrap' }}>{entry.status}</span>}
@@ -13540,7 +13540,7 @@ function ReviewsView({ navigate }) {
                     <div style={vVal}>{entry.text}</div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                       <div><span style={vLbl}>Status</span><div style={vVal}>{entry.status || '—'}</div></div>
-                      <div><span style={vLbl}>Summary</span><div style={vVal}>{entry.summary || '—'}</div></div>
+                      <div><span style={vLbl}>Summary</span><div style={vVal}>{entry.summary || <span style={{ color: '#a08f73', fontStyle: 'italic' }}>Not turned in</span>}</div></div>
                     </div>
                   </div>
                 );
