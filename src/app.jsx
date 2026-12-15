@@ -10350,7 +10350,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
   var [todoEditTimeVal, setTodoEditTimeVal] = useState('');
   var [todoEditingHoursId, setTodoEditingHoursId] = useState(null);
   var [todoEditHoursVal, setTodoEditHoursVal] = useState('');
-  var emptySponsorForm = { 'Business Name': '', 'Main Contact': '', 'Phone Number': '', 'Email Address': '', 'Mailing Address': '', 'Area Supported': area, 'Date Recieved': '', 'NSH Contact': '' };
+  var emptySponsorForm = { 'Business Name': '', 'Main Contact': '', 'Phone Number': '', 'Email Address': '', 'Mailing Address': '', 'Area Supported': area, 'NSH Contact': '' };
   var [sponsorForm, setSponsorForm] = useState(emptySponsorForm);
   var [sponsorSaving, setSponsorSaving] = useState(false);
   var [sponsorSaved, setSponsorSaved] = useState(false);
@@ -11119,7 +11119,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                 </div>
                 <button onClick={function() { setShowSponsorForm(false); }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#bbb' }}>×</button>
               </div>
-              {sponsorSaved && <div style={{ background: '#e8f5e9', color: '#2e7d32', borderRadius: 8, padding: '10px 14px', fontSize: 13, fontWeight: 500, marginBottom: 16 }}>Submitted successfully — sponsor added to the list.</div>}
+              {sponsorSaved && <div style={{ background: '#e8f5e9', color: '#2e7d32', borderRadius: 8, padding: '10px 14px', fontSize: 13, fontWeight: 500, marginBottom: 16 }}>Submitted successfully — sponsor added to the list. Open them on the Sponsors page to add their gift.</div>}
               <form onSubmit={handleSubmit}>
                 <div style={grp}><label style={lb}>Sponsor Name *</label><input required name="Business Name" value={sponsorForm['Business Name']} onChange={fc} style={fi} /></div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
@@ -11136,10 +11136,8 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                     {areaOptions.map(function(a) { return <option key={a} value={a}>{a}</option>; })}
                   </select>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 14 }}>
-                  <div><label style={lb}>Date Received</label><input name="Date Recieved" type="date" value={sponsorForm['Date Recieved']} onChange={fc} style={fi} /></div>
-                  <div><label style={lb}>NSH Contact</label><input name="NSH Contact" value={sponsorForm['NSH Contact']} onChange={fc} style={fi} /></div>
-                </div>
+                <div style={grp}><label style={lb}>NSH Contact</label><input name="NSH Contact" value={sponsorForm['NSH Contact']} onChange={fc} style={fi} /></div>
+                <div style={{ fontSize: 12, color: '#888', marginBottom: 14 }}>The gift is added after the sponsor is created: open the sponsor on the Sponsors page and use "+ Add a contribution".</div>
                 <button type="submit" disabled={sponsorSaving} style={{ width: '100%', background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '11px', fontSize: 13, fontWeight: 600, cursor: sponsorSaving ? 'not-allowed' : 'pointer', opacity: sponsorSaving ? 0.7 : 1 }}>{sponsorSaving ? 'Submitting…' : 'Submit Sponsorship'}</button>
               </form>
             </div>
@@ -11717,6 +11715,10 @@ function SponsorsView() {
   var [selected, setSelected] = useState(null);
   var [acks, setAcks] = useState([]);
   var [allAcks, setAllAcks] = useState([]); // every thank-you logged, for the Master Checklist
+  var [fillText, setFillText] = useState(''); // a pasted reply, to autofill the open sponsor's missing details
+  var [fillMsg, setFillMsg] = useState('');
+  var [fillSaving, setFillSaving] = useState(false);
+  var [missingCopied, setMissingCopied] = useState(false);
   var [ackForm, setAckForm] = useState({ date: new Date().toISOString().slice(0,10), method: '', notes: '' });
   var [ackSaving, setAckSaving] = useState(false);
   var [logoUploading, setLogoUploading] = useState(false);
@@ -11802,6 +11804,7 @@ function SponsorsView() {
     });
   }, [selected]);
 
+  useEffect(function() { setFillText(''); setFillMsg(''); setMissingCopied(false); }, [selected && selected.id]);
   useEffect(function() {
     if (tab !== 'checklist') return;
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsor Acknowledgments') + '?select=sponsor_id,date&limit=5000', {
@@ -12360,6 +12363,7 @@ function SponsorsView() {
         setShowAdd(false);
         setAddForm(emptyAddForm);
         setSelected(newSponsor);
+        setShowInkindForm(true); // the gift is added after the sponsor exists, so the contribution form opens straight away
       }).catch(function(err) { alert('Error adding sponsor: ' + err.message); setAddSaving(false); });
   }
 
@@ -12426,6 +12430,77 @@ function SponsorsView() {
     return allInKind.some(function(e) { return e.sponsor_id === s.id && sponsorYearOf(e) === yearFilter; });
   }) : [];
   var visibleSponsors = tab === 'potential' ? potentialSponsors : listedSponsors;
+  // ---- Copy missing info, then paste the reply back to autofill ----
+  var FILL_FIELDS = [
+    { key: 'Main Contact', label: 'Main contact', aliases: ['main contact', 'contact', 'contact name', 'contact person', 'name'] },
+    { key: 'Email Address', label: 'Email', aliases: ['email', 'e-mail', 'email address'] },
+    { key: 'Phone Number', label: 'Phone', aliases: ['phone', 'phone number', 'telephone', 'tel', 'mobile', 'cell'] },
+    { key: 'Mailing Address', label: 'Mailing address', multi: ', ', aliases: ['mailing address', 'address', 'street address'] },
+    { key: 'website', label: 'Website', aliases: ['website', 'web site', 'web', 'url', 'site', 'web address'] },
+    { key: 'overview', label: 'Overview', multi: ' ', aliases: ['overview', 'about', 'about us', 'description', 'bio', 'blurb'] }
+  ];
+  // What this sponsor still lacks. Website and overview only count for levels that get a website feature.
+  function fillMissingFor(sp) {
+    var ents = sponsorEntries(sp.id), ly = levelYearOf(ents);
+    var tier = getTier(yearTotal(ents, ly), ly);
+    var needsWeb = !!tier && tier.benefits.some(function(b) { return /Website & newsletter feature/i.test(b); });
+    return FILL_FIELDS.filter(function(fl) {
+      if ((fl.key === 'website' || fl.key === 'overview') && !needsWeb) return false;
+      return !String(sp[fl.key] || '').trim();
+    });
+  }
+  function missingInfoText(sp) {
+    return 'North Star House sponsor details for ' + sp['Business Name'] + '\nPlease fill in each line and send it back:\n\n' +
+      fillMissingFor(sp).map(function(fl) { return fl.label + ': '; }).join('\n') + '\n';
+  }
+  // "Label: value" lines in, fields out. A line with no label carries on the field above it (address, overview).
+  function parseSponsorReply(text) {
+    var byAlias = {};
+    FILL_FIELDS.forEach(function(fl) { fl.aliases.concat([fl.label.toLowerCase()]).forEach(function(a) { byAlias[a] = fl; }); });
+    var out = {}, order = [], cur = null;
+    String(text || '').split(/\r?\n/).forEach(function(line) {
+      var m = line.match(/^\s*([A-Za-z][A-Za-z \-]{0,24}?)\s*:\s*(.*)$/) || line.match(/^\s*([A-Za-z][A-Za-z ]{0,24}?)\s+[\u2013-]\s+(.*)$/);
+      var fl = m && byAlias[m[1].trim().toLowerCase()];
+      if (fl) { cur = fl; if (!(fl.key in out)) order.push(fl.key); out[fl.key] = m[2].trim(); return; }
+      if (cur && cur.multi && line.trim()) out[cur.key] = (out[cur.key] ? out[cur.key] + cur.multi : '') + line.trim();
+    });
+    return order.filter(function(k) { return out[k]; }).map(function(k) {
+      var fl = FILL_FIELDS.filter(function(x) { return x.key === k; })[0];
+      var v = out[k];
+      if (k === 'website' && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+      return { field: fl, value: v };
+    });
+  }
+  function copyMissingInfo(sp) {
+    var text = missingInfoText(sp);
+    var done = function() { setMissingCopied(true); setTimeout(function() { setMissingCopied(false); }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(function() { window.prompt('Copy this:', text); });
+    else window.prompt('Copy this:', text);
+  }
+  function applySponsorFill(items) {
+    var patch = {};
+    items.forEach(function(it) { if (it.status === 'fill') patch[it.field.key] = it.value; });
+    var n = Object.keys(patch).length;
+    if (!n || !selected) return;
+    var target = selected;
+    setFillSaving(true); setFillMsg('');
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?id=eq.' + target.id, {
+      method: 'PATCH',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch)
+    }).then(function(r) {
+      if (!r.ok) throw new Error('save');
+      var updated = Object.assign({}, target, patch);
+      setSelected(updated);
+      setSponsors(function(prev) { return prev.map(function(sp) { return sp.id === target.id ? updated : sp; }); });
+      clearCache('Sponsors');
+      syncSponsorToWebsite(updated);
+      setFillText('');
+      setFillMsg('Filled in ' + n + ' detail' + (n === 1 ? '' : 's') + '.');
+      setFillSaving(false);
+    }).catch(function() { setFillSaving(false); setFillMsg('Could not save. Please try again.'); });
+  }
+
   // ---- Master Checklist: everything each current sponsor still needs, in one place ----
   var [checklistOpenOnly, setChecklistOpenOnly] = useState(false);
   function openSponsorFromChecklist(sp) { setTab('sponsors'); setYearFilter('current'); selectSponsor(sp); }
@@ -12774,6 +12849,49 @@ function SponsorsView() {
                 <div style={{ fontSize: 12, color: '#555', lineHeight: 1.6 }}>{selected['overview']}</div>
               </div>
             )}
+            {(function() {
+              var miss = fillMissingFor(selected);
+              var items = fillText.trim() ? parseSponsorReply(fillText).map(function(it) {
+                var cur = String(selected[it.field.key] || '').trim();
+                var status = cur ? 'has' : (it.field.key === 'Email Address' && it.value.indexOf('@') < 0 ? 'bad' : 'fill');
+                return Object.assign({}, it, { status: status });
+              }) : [];
+              var fillCount = items.filter(function(it) { return it.status === 'fill'; }).length;
+              var smallBtn = { background: '#fff', border: '0.5px solid ' + gold, color: gold, borderRadius: 7, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
+              return (
+                <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 8, padding: '12px 14px', marginBottom: 18 }}>
+                  <div style={{ fontSize: 11, color: '#aaa', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>Missing info</div>
+                  {miss.length === 0
+                    ? <div style={{ fontSize: 12, color: '#2e7d32' }}>Nothing missing for this sponsor.</div>
+                    : <React.Fragment>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                          {miss.map(function(fl) { return <span key={fl.key} style={{ fontSize: 11.5, color: '#c0392b', background: '#fdecea', borderRadius: 10, padding: '2px 9px' }}>{fl.label}</span>; })}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+                          <button type="button" onClick={function() { copyMissingInfo(selected); }} style={smallBtn}>Copy missing info</button>
+                          {missingCopied && <span style={{ fontSize: 12, color: '#2e7d32' }}>Copied. Send it to them, then paste their reply below.</span>}
+                        </div>
+                        <textarea value={fillText} onChange={function(e) { setFillText(e.target.value); setFillMsg(''); }} rows={4} placeholder={'Paste their reply here, for example:\nEmail: name@business.com\nPhone: 530-555-0100'}
+                          style={{ width: '100%', boxSizing: 'border-box', border: '0.5px solid #e0d8cc', borderRadius: 7, padding: '8px 10px', fontSize: 12, fontFamily: 'system-ui, sans-serif', resize: 'vertical', background: '#fff' }} />
+                        {fillText.trim() && items.length === 0 && <div style={{ fontSize: 12, color: '#888', marginTop: 6 }}>No matching lines found. Each detail needs to start with its name and a colon, like "Email: ...".</div>}
+                        {items.length > 0 && (
+                          <div style={{ marginTop: 8 }}>
+                            {items.map(function(it) {
+                              var note = it.status === 'fill' ? 'will be filled in' : it.status === 'has' ? 'already has a value, left as is' : 'does not look like an email, skipped';
+                              var color = it.status === 'fill' ? '#2e7d32' : '#b45309';
+                              return <div key={it.field.key} style={{ fontSize: 12, marginBottom: 4, lineHeight: 1.5 }}><b>{it.field.label}:</b> <span style={{ color: '#444' }}>{it.value.length > 90 ? it.value.slice(0, 90) + '…' : it.value}</span> <span style={{ color: color }}>({note})</span></div>;
+                            })}
+                            <button type="button" disabled={fillSaving || fillCount === 0} onClick={function() { applySponsorFill(items); }}
+                              style={{ marginTop: 6, background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: fillSaving || fillCount === 0 ? 'not-allowed' : 'pointer', opacity: fillCount === 0 ? 0.5 : 1 }}>
+                              {fillSaving ? 'Saving…' : 'Autofill ' + fillCount + ' detail' + (fillCount === 1 ? '' : 's')}
+                            </button>
+                          </div>
+                        )}
+                      </React.Fragment>}
+                  {fillMsg && <div style={{ fontSize: 12, color: fillMsg.indexOf('Could not') === 0 ? '#c0392b' : '#2e7d32', marginTop: 8 }}>{fillMsg}</div>}
+                </div>
+              );
+            })()}
             {selected['Notes'] && (
               <div style={{ background: '#faf8f5', borderRadius: 8, padding: '10px 14px', marginBottom: 18 }}>
                 <div style={{ fontSize: 11, color: '#aaa', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 5 }}>Notes</div>
