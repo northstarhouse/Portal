@@ -9455,6 +9455,58 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
     });
   }, [area, quarter, year]);
 
+  // Goals carry over from one quarter to the next, so show what this area said about each one last quarter
+  // and start the status there (a saved review for this quarter still wins).
+  var [prevInfo, setPrevInfo] = useState(null);
+  useEffect(function() {
+    setPrevInfo(null);
+    if (!area) return;
+    var pq = quarter === 'Q1' ? 'Q4' : quarter === 'Q2' ? 'Q1' : quarter === 'Q3' ? 'Q2' : 'Q3';
+    var py = quarter === 'Q1' ? year - 1 : year;
+    var h = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+    var qs = '?area=eq.' + encodeURIComponent(area) + '&quarter=eq.' + pq + '&year=eq.' + py + '&select=*';
+    var dead = false;
+    Promise.all([
+      fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Quarter Goals') + qs + '&limit=1', { headers: h }).then(function(r) { return r.json(); }),
+      fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Quarterly Updates') + qs + '&order=date_submitted.desc&limit=1', { headers: h }).then(function(r) { return r.json(); })
+    ]).then(function(res) {
+      if (dead) return;
+      var g = (Array.isArray(res[0]) && res[0][0]) || null;
+      var u = (Array.isArray(res[1]) && res[1][0]) || null;
+      if (!g && !u) return;
+      var by = {};
+      goalEntries(g || u, u).forEach(function(e) { if (e.text) by[String(e.text).trim()] = { status: e.status, summary: e.summary }; });
+      setPrevInfo({ label: pq, by: by });
+    }).catch(function() {});
+    return function() { dead = true; };
+  }, [area, quarter, year]);
+  function prevFor(text) {
+    var pv = prevInfo && text ? prevInfo.by[String(text).trim()] : null;
+    return pv && ((pv.status && pv.status !== '-') || pv.summary) ? pv : null;
+  }
+  useEffect(function() {
+    if (!prevInfo || !currentGoals || existingReflection) return;
+    setForm(function(f) {
+      var patch = {}; var changed = false;
+      ['1', '2', '3'].forEach(function(n) {
+        var pv = prevFor(currentGoals['goal_' + n]);
+        if (pv && pv.status && pv.status !== '-' && !currentGoals['goal_' + n + '_status'] && (!f['goal_' + n + '_status'] || f['goal_' + n + '_status'] === '-')) { patch['goal_' + n + '_status'] = pv.status; changed = true; }
+      });
+      var es = (f.extra_goals_status || []).slice(); var ec = false;
+      (Array.isArray(currentGoals.extra_goals) ? currentGoals.extra_goals : []).forEach(function(tx, i) {
+        var pv = prevFor(tx);
+        if (pv && pv.status && pv.status !== '-' && !(currentGoals.extra_goals_status || [])[i] && (!es[i] || es[i] === '-')) { es[i] = pv.status; ec = true; }
+      });
+      if (!changed && !ec) return f;
+      return Object.assign({}, f, patch, ec ? { extra_goals_status: es } : {});
+    });
+  }, [prevInfo, currentGoals, existingReflection]);
+  function prevLine(text) {
+    var pv = prevFor(text);
+    if (!pv) return null;
+    return <div style={{ fontSize: 12, color: '#8a7d66', margin: '-4px 0 8px', lineHeight: 1.45 }}>{prevInfo.label} update: <strong style={{ fontWeight: 600 }}>{pv.status === '-' || !pv.status ? 'Not turned in' : pv.status}</strong>{pv.summary ? ' — ' + pv.summary : ''}</div>;
+  }
+
   function toggleCheck(field, val) {
     setForm(function(f) {
       var arr = f[field];
@@ -9686,6 +9738,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
               return (
                 <div key={keys[0]} style={{ borderBottom: i < 2 ? '0.5px solid #f0ece6' : 'none', paddingBottom: 14, marginBottom: i < 2 ? 14 : 0 }}>
                   <div style={{ fontSize: 14, color: '#2a2a2a', fontWeight: 500, marginBottom: 8 }}>{i+1}. {goalText}</div>
+                  {prevLine(goalText)}
                   <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 10 }}>
                     <div>
                       <label style={lbl}>Status</label>
@@ -9713,6 +9766,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
             return (
               <div key={'extra_' + i} style={{ borderTop: '0.5px solid #f0ece6', paddingTop: 14, marginTop: 14 }}>
                 <div style={{ fontSize: 14, color: '#2a2a2a', fontWeight: 500, marginBottom: 8 }}>{4 + i}. {goalText}</div>
+                {prevLine(goalText)}
                 <div style={{ display: 'grid', gridTemplateColumns: '160px 1fr', gap: 10 }}>
                   <div>
                     <label style={lbl}>Status</label>
