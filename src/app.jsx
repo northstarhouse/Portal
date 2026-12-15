@@ -6867,6 +6867,9 @@ function DonorsView({ navigate }) {
 
           {/* Panel body */}
           <div style={{overflowY:'auto',flex:1,padding:'14px 24px 24px'}}>
+            {/* Contact and Address & Letter sit side by side with a line between */}
+            <div style={{display:'flex',flexWrap:'wrap',alignItems:'flex-start',marginBottom:6}}>
+            <div style={{flex:'1 1 170px',minWidth:0,paddingRight:18}}>
             {/* Contact */}
             <span style={sec}>Contact</span>
             <div style={{fontSize:12,lineHeight:1.7,marginBottom:8}}>
@@ -6876,6 +6879,8 @@ function DonorsView({ navigate }) {
               {donorMailingText(selected) && <div><span style={{color:'#777'}}>Mailing address </span><span style={{whiteSpace:'pre-line'}}>{donorMailingText(selected,'\n')}</span></div>}
             </div>
 
+            </div>
+            <div style={{flex:donorFieldsForm?'1 1 100%':'1 1 190px',minWidth:0,borderLeft:donorFieldsForm?'none':'1px solid #e8e0d5',paddingLeft:donorFieldsForm?0:18}}>
             {/* Letter greeting + structured mailing address, used for acknowledgment generation */}
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
               <span style={sec}>Address & Letter</span>
@@ -6913,6 +6918,8 @@ function DonorsView({ navigate }) {
                 )}
               </div>
             )}
+            </div>
+            </div>
 
             <div style={{display:'flex',justifyContent:'space-between',alignItems:'baseline',marginTop:6,marginBottom:12}}>
               <span style={{fontSize:13,fontWeight:700,textTransform:'uppercase',letterSpacing:1,color:'#a8a095'}}>Profile</span>
