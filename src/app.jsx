@@ -11750,6 +11750,7 @@ function SponsorsView() {
   var [ckSaving, setCkSaving] = useState(false);
   var [ckCopiedId, setCkCopiedId] = useState(null);
   var [ckCopySel, setCkCopySel] = useState('');
+  var [ckCopiedAll, setCkCopiedAll] = useState(false);
   var [ackForm, setAckForm] = useState({ date: new Date().toISOString().slice(0,10), method: '', notes: '' });
   var [ackSaving, setAckSaving] = useState(false);
   var [logoUploading, setLogoUploading] = useState(false);
@@ -12481,7 +12482,7 @@ function SponsorsView() {
     });
   }
   function missingInfoText(sp) {
-    return 'North Star House sponsor details for ' + sp['Business Name'] + '\nPlease fill in each line and send it back:\n\n' +
+    return 'North Star House sponsor details for ' + sp['Business Name'] + '\nPlease fill in each line below and send it back. Keep each answer together, with no blank lines inside it.\n\n' +
       fillMissingFor(sp).map(function(fl) { return fl.label + ': '; }).join('\n') + '\n';
   }
   // "Label: value" lines in, fields out. A line with no label carries on the field above it (address, overview).
@@ -12489,7 +12490,9 @@ function SponsorsView() {
     var byAlias = {};
     FILL_FIELDS.forEach(function(fl) { fl.aliases.concat([fl.label.toLowerCase()]).forEach(function(a) { byAlias[a] = fl; }); });
     var out = {}, order = [], cur = null;
-    String(text || '').split(/\r?\n/).forEach(function(line) {
+    String(text || '').split(/\r?\n/).forEach(function(raw) {
+      var line = raw.replace(/^[\s>]+/, ''); // a reply that quotes the request has > in front of each line
+      if (!line.trim() || /^[-=_*\s]{3,}$/.test(line)) { cur = null; return; } // a blank line or a divider ends the answer above it
       var m = line.match(/^\s*([A-Za-z][A-Za-z \-]{0,24}?)\s*:\s*(.*)$/) || line.match(/^\s*([A-Za-z][A-Za-z ]{0,24}?)\s+[\u2013-]\s+(.*)$/);
       var fl = m && byAlias[m[1].trim().toLowerCase()];
       if (fl) { cur = fl; if (!(fl.key in out)) order.push(fl.key); out[fl.key] = m[2].trim(); return; }
@@ -12535,6 +12538,12 @@ function SponsorsView() {
       var status = cur ? 'has' : (it.field.key === 'Email Address' && it.value.indexOf('@') < 0 ? 'bad' : 'fill');
       return Object.assign({}, it, { status: status });
     });
+  }
+  function copyAllMissing(list) {
+    var text = list.map(missingInfoText).join('\n\n----------------------------------------\n\n');
+    var done = function() { setCkCopiedAll(true); setTimeout(function() { setCkCopiedAll(false); }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(function() { window.prompt('Copy this:', text); });
+    else window.prompt('Copy this:', text);
   }
   function copyMissingFor(sp) {
     var text = missingInfoText(sp);
@@ -12618,12 +12627,39 @@ function SponsorsView() {
     };
     var normName = function(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
     var ckSponsors = model.map(function(m) { return m.s; });
-    var hdr = ckFillText.match(/sponsor details for[ \t]+(.+?)[ \t]*$/im);
-    var ckTarget = hdr ? (ckSponsors.filter(function(sp) { return normName(sp['Business Name']) === normName(hdr[1]); })[0] || null) : null;
-    var ckDetected = !!ckTarget;
-    if (!ckTarget && ckFillId) ckTarget = ckSponsors.filter(function(sp) { return String(sp.id) === String(ckFillId); })[0] || null;
-    var ckItems = fillItemsFor(ckTarget, ckFillText);
-    var ckFillCount = ckItems.filter(function(it) { return it.status === 'fill'; }).length;
+    var ckBlocks = [], ckCur = null;
+    ckFillText.split(/\r?\n/).forEach(function(line) {
+      var h = line.match(/sponsor details for[ \t]+(.+?)[ \t]*$/i);
+      if (h) { ckCur = { name: h[1], lines: [] }; ckBlocks.push(ckCur); }
+      else if (ckCur) ckCur.lines.push(line);
+    });
+    var ckDetected = ckBlocks.length > 0;
+    var ckGroups;
+    if (ckDetected) {
+      ckGroups = ckBlocks.map(function(b) {
+        var sp = ckSponsors.filter(function(x) { return normName(x['Business Name']) === normName(b.name); })[0] || null;
+        return { name: b.name, sp: sp, items: fillItemsFor(sp, b.lines.join('\n')) };
+      });
+    } else {
+      var one = ckFillId ? (ckSponsors.filter(function(x) { return String(x.id) === String(ckFillId); })[0] || null) : null;
+      ckGroups = ckFillText.trim() ? [{ name: one ? one['Business Name'] : '', sp: one, items: fillItemsFor(one, ckFillText) }] : [];
+    }
+    var ckFillCount = ckGroups.reduce(function(n, g) { return n + g.items.filter(function(it) { return it.status === 'fill'; }).length; }, 0);
+    var ckFillSponsors = ckGroups.filter(function(g) { return g.items.some(function(it) { return it.status === 'fill'; }); }).length;
+    function runCkFill() {
+      var todo = ckGroups.filter(function(g) { return g.sp && g.items.some(function(it) { return it.status === 'fill'; }); });
+      setCkSaving(true); setCkMsg('');
+      var fails = 0;
+      (function next(i) {
+        if (i >= todo.length) {
+          setCkSaving(false);
+          if (fails) setCkMsg('Could not save ' + fails + ' of ' + todo.length + '. Please try again.');
+          else { setCkMsg('Filled in ' + ckFillCount + ' detail' + (ckFillCount === 1 ? '' : 's') + (todo.length > 1 ? ' across ' + todo.length + ' sponsors' : ' for ' + todo[0].sp['Business Name']) + '.'); setCkFillText(''); setCkFillId(''); }
+          return;
+        }
+        applySponsorFill(todo[i].items, todo[i].sp, function(ok) { if (!ok) fails++; next(i + 1); });
+      })(0);
+    }
     return (
       <div>
         <button type="button" onClick={function() { setTab('sponsors'); }} style={{ background: 'none', border: 'none', color: gold, fontSize: 12.5, cursor: 'pointer', padding: 0, marginBottom: 12 }}>&larr; Back to sponsors</button>
@@ -12675,33 +12711,41 @@ function SponsorsView() {
                 </select>
                 <button type="button" disabled={!pick} onClick={function() { copyMissingFor(pick); }} style={{ background: pick ? gold : '#e6dfd3', color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12.5, fontWeight: 600, cursor: pick ? 'pointer' : 'not-allowed' }}>{pick && ckCopiedId === pick.id ? 'Copied' : 'Copy'}</button>
                 {pick && ckCopiedId === pick.id && <span style={{ fontSize: 12, color: '#2e7d32' }}>Copied. Send it to them.</span>}
+                <span style={{ color: '#cfc8ba' }}>|</span>
+                <button type="button" disabled={askable.length === 0} onClick={function() { copyAllMissing(askable); }} title="One request for every sponsor that is missing something" style={{ background: '#fff', border: '1px solid ' + gold, color: ckCopiedAll ? '#2e7d32' : gold, borderRadius: 7, padding: '6px 14px', fontSize: 12.5, fontWeight: 600, cursor: askable.length ? 'pointer' : 'not-allowed' }}>{ckCopiedAll ? 'Copied' : 'Copy all (' + askable.length + ')'}</button>
               </div>
             );
           })()}
           <div style={{ fontSize: 12.5, fontWeight: 600, color: '#555', marginBottom: 4 }}>Their reply:</div>
           <textarea value={ckFillText} onChange={function(e) { setCkFillText(e.target.value); setCkMsg(''); }} rows={4} placeholder={'Paste their reply here, for example:\nEmail: name@business.com\nPhone: 530-555-0100'}
             style={{ width: '100%', boxSizing: 'border-box', border: '0.5px solid #e0d8cc', borderRadius: 7, padding: '8px 10px', fontSize: 12.5, fontFamily: 'system-ui, sans-serif', resize: 'vertical', background: '#fff' }} />
-          {ckFillText.trim() && (
+          {ckFillText.trim() && !ckDetected && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 4px', flexWrap: 'wrap' }}>
               <span style={{ fontSize: 12.5, color: '#555' }}>For:</span>
-              <select value={ckTarget ? String(ckTarget.id) : ''} disabled={ckDetected} onChange={function(e) { setCkFillId(e.target.value); }} style={{ padding: '5px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12.5, background: '#fff' }}>
+              <select value={ckFillId} onChange={function(e) { setCkFillId(e.target.value); }} style={{ padding: '5px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12.5, background: '#fff' }}>
                 <option value="">Choose a sponsor…</option>
                 {ckSponsors.map(function(sp) { return <option key={sp.id} value={String(sp.id)}>{sp['Business Name']}</option>; })}
               </select>
-              {ckDetected && <span style={{ fontSize: 11.5, color: '#2e7d32' }}>found from the first line</span>}
-              {!ckTarget && <span style={{ fontSize: 11.5, color: '#b45309' }}>pick who this reply is from</span>}
+              {!ckFillId && <span style={{ fontSize: 11.5, color: '#b45309' }}>pick who this reply is from</span>}
             </div>
           )}
-          {ckTarget && ckFillText.trim() && ckItems.length === 0 && <div style={{ fontSize: 12, color: '#888', marginTop: 6 }}>No matching lines found. Each detail needs to start with its name and a colon, like "Email: ...".</div>}
-          {ckItems.length > 0 && (
+          {ckGroups.length > 0 && (
             <div style={{ marginTop: 6 }}>
-              {ckItems.map(function(it) {
-                var note = it.status === 'fill' ? 'will be filled in' : it.status === 'has' ? 'already has a value, left as is' : 'does not look like an email, skipped';
-                return <div key={it.field.key} style={{ fontSize: 12.5, marginBottom: 4, lineHeight: 1.5 }}><b>{it.field.label}:</b> <span style={{ color: '#444' }}>{it.value.length > 90 ? it.value.slice(0, 90) + '…' : it.value}</span> <span style={{ color: it.status === 'fill' ? '#2e7d32' : '#b45309' }}>({note})</span></div>;
+              {ckGroups.map(function(g, gi) {
+                return (
+                  <div key={gi} style={{ marginBottom: 8 }}>
+                    {(ckDetected || g.name) && <div style={{ fontSize: 12.5, fontWeight: 700, color: g.sp ? '#2a2a2a' : '#c0392b', marginBottom: 2 }}>{g.sp ? g.sp['Business Name'] : g.name + ' (no sponsor with that name)'}</div>}
+                    {g.sp && g.items.length === 0 && <div style={{ fontSize: 12, color: '#888' }}>No matching lines found. Each detail needs to start with its name and a colon, like "Email: ...".</div>}
+                    {g.items.map(function(it) {
+                      var note = it.status === 'fill' ? 'will be filled in' : it.status === 'has' ? 'already has a value, left as is' : 'does not look like an email, skipped';
+                      return <div key={it.field.key} style={{ fontSize: 12.5, marginBottom: 3, lineHeight: 1.5 }}><b>{it.field.label}:</b> <span style={{ color: '#444' }}>{it.value.length > 90 ? it.value.slice(0, 90) + '…' : it.value}</span> <span style={{ color: it.status === 'fill' ? '#2e7d32' : '#b45309' }}>({note})</span></div>;
+                    })}
+                  </div>
+                );
               })}
-              <button type="button" disabled={ckSaving || ckFillCount === 0} onClick={function() { setCkSaving(true); setCkMsg(''); applySponsorFill(ckItems, ckTarget, function(ok, msg) { setCkSaving(false); setCkMsg(msg); if (ok) { setCkFillText(''); setCkFillId(''); } }); }}
-                style={{ marginTop: 6, background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12.5, fontWeight: 600, cursor: ckSaving || ckFillCount === 0 ? 'not-allowed' : 'pointer', opacity: ckFillCount === 0 ? 0.5 : 1 }}>
-                {ckSaving ? 'Saving…' : 'Autofill ' + ckFillCount + ' detail' + (ckFillCount === 1 ? '' : 's')}
+              <button type="button" disabled={ckSaving || ckFillCount === 0} onClick={runCkFill}
+                style={{ marginTop: 2, background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12.5, fontWeight: 600, cursor: ckSaving || ckFillCount === 0 ? 'not-allowed' : 'pointer', opacity: ckFillCount === 0 ? 0.5 : 1 }}>
+                {ckSaving ? 'Saving…' : 'Autofill ' + ckFillCount + ' detail' + (ckFillCount === 1 ? '' : 's') + (ckFillSponsors > 1 ? ' for ' + ckFillSponsors + ' sponsors' : '')}
               </button>
             </div>
           )}
