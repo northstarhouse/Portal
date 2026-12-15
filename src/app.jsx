@@ -11681,6 +11681,7 @@ function SponsorsView() {
   var [sponsors, setSponsors] = useState(null);
   var [selected, setSelected] = useState(null);
   var [acks, setAcks] = useState([]);
+  var [allAcks, setAllAcks] = useState([]); // every thank-you logged, for the Master Checklist
   var [ackForm, setAckForm] = useState({ date: new Date().toISOString().slice(0,10), method: '', notes: '' });
   var [ackSaving, setAckSaving] = useState(false);
   var [logoUploading, setLogoUploading] = useState(false);
@@ -11765,6 +11766,15 @@ function SponsorsView() {
       if (Array.isArray(rows)) setInkind(rows);
     });
   }, [selected]);
+
+  useEffect(function() {
+    if (tab !== 'checklist') return;
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsor Acknowledgments') + '?select=sponsor_id,date&limit=5000', {
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+    }).then(function(r) { return r.json(); }).then(function(rows) {
+      if (Array.isArray(rows)) setAllAcks(rows);
+    }).catch(function() {});
+  }, [tab]);
 
   // Other listings with the same business name (case/spacing ignored).
   function sponsorDuplicates(s) {
@@ -11904,11 +11914,14 @@ function SponsorsView() {
   // below them).
   function toggleBenefit(benefitText) {
     if (!selected) return;
-    var current = selected.benefits_checklist || {};
+    toggleBenefitFor(selected, benefitText);
+  }
+  function toggleBenefitFor(sp, benefitText) {
+    var current = sp.benefits_checklist || {};
     var next = Object.assign({}, current, { [benefitText]: !current[benefitText] });
-    setSponsors(function(prev) { return prev.map(function(s) { return s.id === selected.id ? Object.assign({}, s, { benefits_checklist: next }) : s; }); });
-    setSelected(function(prev) { return prev && prev.id === selected.id ? Object.assign({}, prev, { benefits_checklist: next }) : prev; });
-    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?id=eq.' + selected.id, {
+    setSponsors(function(prev) { return prev.map(function(s) { return s.id === sp.id ? Object.assign({}, s, { benefits_checklist: next }) : s; }); });
+    setSelected(function(prev) { return prev && prev.id === sp.id ? Object.assign({}, prev, { benefits_checklist: next }) : prev; });
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?id=eq.' + sp.id, {
       method: 'PATCH',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ benefits_checklist: next })
@@ -12378,6 +12391,155 @@ function SponsorsView() {
     return allInKind.some(function(e) { return e.sponsor_id === s.id && sponsorYearOf(e) === yearFilter; });
   }) : [];
   var visibleSponsors = tab === 'potential' ? potentialSponsors : listedSponsors;
+  // ---- Master Checklist: everything each current sponsor still needs, in one place ----
+  var [checklistOpenOnly, setChecklistOpenOnly] = useState(false);
+  function openSponsorFromChecklist(sp) { setTab('sponsors'); setYearFilter('current'); selectSponsor(sp); }
+  function renderChecklist() {
+    var THANKS = 'Thank you note sent';
+    if (sponsors === null) return <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>Loading…</div>;
+    var model = sponsors.filter(function(s) { return resolvedTab(s) === 'current'; }).map(function(s) {
+      var ents = sponsorEntries(s.id);
+      var ly = levelYearOf(ents);
+      var total = yearTotal(ents, ly);
+      var tier = getTier(total, ly);
+      var checks = s.benefits_checklist || {};
+      var firstGift = ents.filter(function(e) { return sponsorYearOf(e) === ly && e.date; }).map(function(e) { return e.date; }).sort()[0] || (ly + '-01-01');
+      var thanked = !!checks[THANKS] || allAcks.some(function(a) { return a.sponsor_id === s.id && a.date && a.date >= firstGift; });
+      var has = function(k) { return !!String(s[k] || '').trim(); };
+      var needsLogo = tier.benefits.some(function(b) { return /logo on website/i.test(b); });
+      var needsWeb = tier.benefits.some(function(b) { return /Website & newsletter feature/i.test(b); });
+      var info = [
+        { key: 'email', label: 'Email', ok: has('Email Address') },
+        { key: 'phone', label: 'Phone', ok: has('Phone Number') },
+        { key: 'addr', label: 'Address', ok: has('Mailing Address') },
+        { key: 'nsh', label: 'NSH contact', ok: has('NSH Contact') },
+        { key: 'logo', label: 'Logo', ok: has('logo_url'), na: !needsLogo },
+        { key: 'web', label: 'Website', ok: has('website'), na: !needsWeb },
+        { key: 'ovw', label: 'Overview', ok: has('overview'), na: !needsWeb },
+        { key: 'gift', label: 'Gift', ok: total > 0 }
+      ];
+      var benefits = tier.benefits.map(function(b) { return { text: b, done: b === THANKS ? thanked : !!checks[b] }; });
+      var openInfo = info.filter(function(i) { return !i.ok && !i.na; });
+      var openBen = benefits.filter(function(b) { return !b.done; });
+      return { s: s, ly: ly, total: total, tier: tier, info: info, benefits: benefits, openInfo: openInfo, openBen: openBen, open: openInfo.length + openBen.length, thanked: thanked };
+    });
+    model.sort(function(a, b) { return b.open - a.open || String(a.s['Business Name']).localeCompare(String(b.s['Business Name'])); });
+
+    // what to do next, grouped by the kind of job
+    var JOBS = [
+      { key: 'thanks', title: 'Send thank-you notes', kind: 'benefit', test: function(t) { return t === THANKS; } },
+      { key: 'gift', title: 'Record the gift', kind: 'info' },
+      { key: 'brick', title: 'Order and place personalized bricks', kind: 'benefit', test: function(t) { return /brick/i.test(t); } },
+      { key: 'tickets', title: 'Send complimentary event tickets', kind: 'benefit', test: function(t) { return /tickets/i.test(t); } },
+      { key: 'logoweb', title: 'Put logo and recognition on the website', kind: 'benefit', test: function(t) { return /logo on website|Sponsorship recognition/i.test(t); } },
+      { key: 'feature', title: 'Website and newsletter feature', kind: 'benefit', test: function(t) { return /Website & newsletter/i.test(t); } },
+      { key: 'public', title: 'Public thank-you on the website', kind: 'benefit', test: function(t) { return /Public thank-you/i.test(t); } },
+      { key: 'sots', title: 'Invite to State of the Star', kind: 'benefit', test: function(t) { return /State of the Star/i.test(t); } },
+      { key: 'presenting', title: 'Presenting sponsor extras', kind: 'benefit', test: function(t) { return /Presented by|Welcome remarks/i.test(t); } },
+      { key: 'email', title: 'Get an email address', kind: 'info' },
+      { key: 'phone', title: 'Get a phone number', kind: 'info' },
+      { key: 'addr', title: 'Get a mailing address', kind: 'info' },
+      { key: 'nsh', title: 'Assign an NSH contact', kind: 'info' },
+      { key: 'logo', title: 'Get a logo', kind: 'info' },
+      { key: 'web', title: 'Add a website link', kind: 'info' },
+      { key: 'ovw', title: 'Write an overview', kind: 'info' }
+    ];
+    JOBS.forEach(function(j) {
+      j.items = [];
+      model.forEach(function(m) {
+        if (j.kind === 'info') { if (m.openInfo.some(function(i) { return i.key === j.key; })) j.items.push({ m: m }); }
+        else m.openBen.forEach(function(b) { if (j.test(b.text)) j.items.push({ m: m, benefit: b.text }); });
+      });
+    });
+    var jobs = JOBS.filter(function(j) { return j.items.length > 0; });
+    var totalOpen = model.reduce(function(n, m) { return n + m.open; }, 0);
+    var complete = model.filter(function(m) { return m.open === 0; }).length;
+    var missingContact = model.filter(function(m) { return m.openInfo.some(function(i) { return i.key === 'email' || i.key === 'phone' || i.key === 'addr'; }); }).length;
+    var rows = checklistOpenOnly ? model.filter(function(m) { return m.open > 0; }) : model;
+    var th = { textAlign: 'center', fontSize: 10, color: '#877b68', textTransform: 'uppercase', letterSpacing: 0.5, padding: '8px 6px', borderBottom: '1px solid #e6dfd3', whiteSpace: 'nowrap' };
+    var td = { textAlign: 'center', padding: '9px 6px', borderBottom: '1px solid #f0ebe0', fontSize: 14 };
+    var mark = function(i, m) {
+      if (i.na) return <td key={i.key} style={Object.assign({}, td, { color: '#cfc8ba' })} title="Not part of this level">&ndash;</td>;
+      return i.ok
+        ? <td key={i.key} style={Object.assign({}, td, { color: '#2e7d32', fontWeight: 700 })} title="Done">&#10003;</td>
+        : <td key={i.key} onClick={function() { openSponsorFromChecklist(m.s); }} style={Object.assign({}, td, { color: '#c0392b', fontWeight: 700, cursor: 'pointer' })} title={'Missing: ' + i.label + ' (click to open the sponsor)'}>&#10007;</td>;
+    };
+    return (
+      <div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, marginBottom: 20 }}>
+          <StatCard label="Current sponsors" value={model.length} />
+          <StatCard label="All done" value={complete} sub={model.length ? Math.round(complete / model.length * 100) + '%' : ''} />
+          <StatCard label="Open to-dos" value={totalOpen} />
+          <StatCard label="Missing contact info" value={missingContact} sub={missingContact === 1 ? 'sponsor' : 'sponsors'} />
+        </div>
+
+        <div style={{ fontFamily: 'Cardo, serif', fontSize: 20, fontWeight: 700, color: gold, margin: '4px 0 4px' }}>What to do next</div>
+        <div style={{ fontSize: 12.5, color: '#888', marginBottom: 12 }}>Tick a box to mark it done. Click a sponsor's name to open them and fill in what's missing.</div>
+        {jobs.length === 0 && <div style={{ background: '#f0f7f1', border: '1px solid #bfe0c4', color: '#2e6b34', borderRadius: 10, padding: '14px 18px', fontSize: 13.5, marginBottom: 22 }}>All caught up. Every current sponsor has what they need.</div>}
+        {jobs.map(function(j) {
+          return (
+            <div key={j.key} style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, padding: '12px 16px', marginBottom: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a' }}>{j.title}</div>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', background: gold, borderRadius: 10, padding: '1px 8px' }}>{j.items.length}</span>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {j.items.map(function(it, idx) {
+                  return (
+                    <div key={it.m.s.id + '-' + idx} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#faf8f4', border: '1px solid #e8e0d5', borderRadius: 8, padding: '5px 10px' }}>
+                      {it.benefit && (it.benefit !== THANKS || !it.m.thanked) && <input type="checkbox" checked={false} onChange={function() { toggleBenefitFor(it.m.s, it.benefit); }} style={{ accentColor: gold, cursor: 'pointer' }} aria-label={'Mark done: ' + it.benefit + ' for ' + it.m.s['Business Name']} />}
+                      <span onClick={function() { openSponsorFromChecklist(it.m.s); }} style={{ fontSize: 13, color: '#2a2a2a', cursor: 'pointer', fontWeight: 600 }}>{it.m.s['Business Name']}</span>
+                      {it.benefit && j.key === 'presenting' && <span style={{ fontSize: 11, color: '#888' }}>{it.benefit}</span>}
+                      {it.benefit && j.key === 'brick' && <span style={{ fontSize: 11, color: '#888' }}>{it.m.ly} brick</span>}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '26px 0 8px' }}>
+          <div style={{ fontFamily: 'Cardo, serif', fontSize: 20, fontWeight: 700, color: gold }}>Master checklist</div>
+          <label style={{ fontSize: 12.5, color: '#555', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+            <input type="checkbox" checked={checklistOpenOnly} onChange={function(e) { setChecklistOpenOnly(e.target.checked); }} style={{ accentColor: gold }} />
+            Only sponsors with something open
+          </label>
+        </div>
+        <div style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 760 }}>
+            <thead><tr>
+              <th style={Object.assign({}, th, { textAlign: 'left', paddingLeft: 14 })}>Sponsor</th>
+              <th style={th}>Level</th>
+              {model.length > 0 && model[0].info.map(function(i) { return <th key={i.key} style={th}>{i.label}</th>; })}
+              <th style={th}>Thank-you</th>
+              <th style={th}>Benefits</th>
+              <th style={th}>Open</th>
+            </tr></thead>
+            <tbody>
+              {rows.length === 0 && <tr><td colSpan={13} style={{ padding: 18, textAlign: 'center', color: '#aaa', fontSize: 13 }}>Nothing open.</td></tr>}
+              {rows.map(function(m) {
+                var done = m.benefits.filter(function(b) { return b.done; }).length;
+                return (
+                  <tr key={m.s.id}>
+                    <td onClick={function() { openSponsorFromChecklist(m.s); }} style={Object.assign({}, td, { textAlign: 'left', paddingLeft: 14, fontWeight: 600, color: '#2a2a2a', cursor: 'pointer', minWidth: 170 })}>{m.s['Business Name']}</td>
+                    <td style={td}><span style={{ fontSize: 10.5, fontWeight: 600, color: m.tier.color, background: m.tier.bg, border: '1px solid ' + m.tier.border, borderRadius: 6, padding: '3px 8px', whiteSpace: 'nowrap' }}>{m.ly + ' ' + m.tier.name.replace('Friend of the North Star House', 'Friend')}</span></td>
+                    {m.info.map(function(i) { return mark(i, m); })}
+                    {m.thanked
+                      ? <td style={Object.assign({}, td, { color: '#2e7d32', fontWeight: 700 })} title="Thank-you sent">&#10003;</td>
+                      : <td onClick={function() { toggleBenefitFor(m.s, THANKS); }} style={Object.assign({}, td, { color: '#c0392b', fontWeight: 700, cursor: 'pointer' })} title="Not sent yet. Click to mark it sent.">&#10007;</td>}
+                    <td style={Object.assign({}, td, { fontWeight: 600, color: done === m.benefits.length ? '#2e7d32' : '#555' })}>{done}/{m.benefits.length}</td>
+                    <td style={Object.assign({}, td, { fontWeight: 700, color: m.open ? '#c0392b' : '#2e7d32' })}>{m.open || '\u2713'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div style={{ fontSize: 11.5, color: '#999', marginTop: 8 }}>&#10003; done &nbsp; &#10007; missing &nbsp; &ndash; not part of that sponsor's level. Logo and website items only apply to levels that include them.</div>
+      </div>
+    );
+  }
   var yearLabel = yearFilter === 'current' ? 'Current sponsors' : yearFilter === 'all' ? 'All years' : yearFilter + ' sponsors';
 
   return (
@@ -12412,7 +12574,7 @@ function SponsorsView() {
       </div>
 
       <div style={{ display: 'flex', gap: 2, marginBottom: 16, background: '#f5f0ea', borderRadius: 10, padding: 4 }}>
-        {[['sponsors','Sponsors'],['potential','Potential'],['auction','Auction Items']].map(function(pair) {
+        {[['sponsors','Sponsors'],['potential','Potential'],['checklist','Master Checklist'],['auction','Auction Items']].map(function(pair) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
@@ -12424,7 +12586,7 @@ function SponsorsView() {
       </div>
 
       {/* Auction Items: in-kind items donated for auctions (src/auction-items.jsx) */}
-      {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} /> : <>
+      {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} /> : tab === 'checklist' ? renderChecklist() : <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {tab === 'sponsors' && (
