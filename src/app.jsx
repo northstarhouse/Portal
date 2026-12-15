@@ -13928,6 +13928,7 @@ function FinancialOverviewView({ navigate }) {
   var [ackOrders, setAckOrders] = useState({}); // website orders behind online donations: how the donor wants their thank-you / receipt
   var [donorsList, setDonorsList] = useState([]);
   var [expandedDonationType, setExpandedDonationType] = useState(null);
+  var [showAllThanks, setShowAllThanks] = useState(false);
   var [donTypeFilter, setDonTypeFilter] = useState('all');
   var [sponsors, setSponsors] = useState([]);
   var [budget, setBudget] = useState([]);
@@ -14340,6 +14341,29 @@ function FinancialOverviewView({ navigate }) {
             <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>Donations — {year}</div>
             <div style={{ fontSize: 22, fontWeight: 700, color: '#2e7d32', marginBottom: 12 }}>{money(stats.donationTotal + stats.donationBoxTotal)}</div>
             {stats.donationBoxTotal > 0 && <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '0.5px solid #f0ece6', fontSize: 12 }}><span style={{ color: '#555' }}>Donation Box (cash) <span style={{ color: '#aaa' }}>— log below</span></span><span style={{ fontWeight: 600, color: '#2a2a2a' }}>{money(stats.donationBoxTotal)}</span></div>}
+            {(function() {
+              var pend = donations.filter(function(d) { return inYear(d.date); }).map(function(d) { return { d: d, ty: thankYouFor(d) }; })
+                .filter(function(x) { return x.ty && !x.ty.done; })
+                .sort(function(a, b) { return (b.d.date || '').localeCompare(a.d.date || ''); });
+              if (!pend.length) return null;
+              var shown = showAllThanks ? pend : pend.slice(0, 6);
+              return (
+                <div style={{ border: '0.5px solid #e8dfc9', background: '#fdfaf2', borderRadius: 10, padding: '10px 14px', marginBottom: 14 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.8, textTransform: 'uppercase', color: '#7a5a1e', marginBottom: 6 }}>Thank-yous to send ({pend.length})</div>
+                  {shown.map(function(x, i) {
+                    return (
+                      <div key={x.d.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0', borderTop: i ? '0.5px solid #f0e9d8' : 'none', fontSize: 12, flexWrap: 'wrap' }}>
+                        <span style={{ width: 80, color: '#aaa', fontSize: 11 }}>{x.d.date || '—'}</span>
+                        <span style={{ width: 150, color: '#2a2a2a', fontWeight: 600 }}>{donorNameById[x.d.donor_id] || 'Unknown donor'}</span>
+                        <span style={{ width: 70, fontWeight: 600, color: '#2a2a2a' }}>{money(x.d.amount)}</span>
+                        <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20, background: '#fbf3e0', color: '#7a5a1e' }}>{x.ty.label === 'By email' ? '✉ ' : '✎ '}{x.ty.label}: <span style={{ color: x.ty.missing ? '#c0392b' : 'inherit', fontWeight: 500 }}>{x.ty.detail}</span></span>
+                      </div>
+                    );
+                  })}
+                  {pend.length > 6 && <button onClick={function() { setShowAllThanks(!showAllThanks); }} style={{ marginTop: 6, background: 'none', border: 'none', color: '#7a5a1e', fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: 0 }}>{showAllThanks ? 'Show fewer' : 'Show all ' + pend.length}</button>}
+                </div>
+              );
+            })()}
             {Object.keys(stats.donationsByType).length > 1 && (
               <div style={{ marginBottom: 10 }}>
                 <select value={donTypeFilter} onChange={function(e) { setDonTypeFilter(e.target.value); setExpandedDonationType(e.target.value === 'all' ? null : e.target.value); }} aria-label="Filter by type of donation" style={{ border: '0.5px solid #d8cfbf', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: '#4a3b24', background: '#fff' }}>
