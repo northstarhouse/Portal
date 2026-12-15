@@ -5280,7 +5280,40 @@ function ackLetterHtml(fileId) {
     });
 }
 
-function ackEmailShell(subject, noteText, letterHtml) {
+// The letter as full-width JPEG pages (the PDF drawn to a canvas), so the email shows it exactly as printed.
+function loadPdfJs() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise(function(resolve, reject) {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    sc.onload = function() { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; resolve(window.pdfjsLib); };
+    sc.onerror = function() { reject(new Error('Could not load the PDF viewer')); };
+    document.head.appendChild(sc);
+  });
+}
+function ackLetterJpegs(pdfBytes) {
+  return loadPdfJs().then(function(pdfjs) {
+    return pdfjs.getDocument({ data: new Uint8Array(pdfBytes.slice(0)) }).promise;
+  }).then(function(pdf) {
+    var out = [];
+    function next(i) {
+      if (i > pdf.numPages) return Promise.resolve(out);
+      return pdf.getPage(i).then(function(page) {
+        var vp1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 1400 / vp1.width });
+        var cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        var ctx = cv.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        return page.render({ canvasContext: ctx, viewport: vp }).promise.then(function() {
+          var cid = 'letter-page-' + (i - 1);
+          out.push({ filename: 'thank-you-letter-page-' + i + '.jpg', content: cv.toDataURL('image/jpeg', 0.88).split(',')[1], content_type: 'image/jpeg', content_id: cid });
+          return next(i + 1);
+        });
+      });
+    }
+    return next(1);
+  });
+}
+
+function ackEmailShell(subject, noteText, letterHtml, pageCount) {
   var esc = function(t) { return String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
   var note = esc(noteText).split(/\n{2,}/).filter(Boolean).map(function(par) { return '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#444;">' + par.replace(/\n/g, '<br>') + '</p>'; }).join('');
   return '<div style="background:#f7f3ec;padding:28px 14px;font-family:Helvetica,Arial,sans-serif;"><div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e8e0d5;">'
@@ -5288,7 +5321,7 @@ function ackEmailShell(subject, noteText, letterHtml) {
     + '<div style="height:4px;background:#886c44;"></div>'
     + '<div style="padding:26px 34px 8px;">' + note + '</div>'
     + '<div style="margin:6px 34px 0;border-top:1px solid #e8e0d5;"></div>'
-    + '<div style="padding:22px 34px 28px;">' + letterHtml + '</div>'
+    + (pageCount ? Array.apply(null, Array(pageCount)).map(function(_, i) { return '<img src="cid:letter-page-' + i + '" alt="Thank-you letter, page ' + (i + 1) + '" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0;">'; }).join('') : '<div style="padding:22px 34px 28px;">' + letterHtml + '</div>')
     + '<div style="background:#f7f3ec;padding:14px 34px;border-top:1px solid #e8e0d5;text-align:center;font-size:11px;color:#999;">North Star House</div></div></div>';
 }
 
@@ -5975,10 +6008,12 @@ function DonorsView({ navigate }) {
     if(!fid){setAckEmail(Object.assign({},f,{err:'No letter has been generated for this gift yet.'}));return;}
     if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test((f.to||'').trim())){setAckEmail(Object.assign({},f,{err:'Enter one valid email address.'}));return;}
     setAckEmail(Object.assign({},f,{busy:true,err:null}));
-    Promise.all([ackLetterHtml(fid),fetchPdfBytes(fid)]).then(function(r){
+    fetchPdfBytes(fid).then(function(bytes){
+      return ackLetterJpegs(bytes).then(function(pages){return {pages:pages,html:'',images:[],bytes:bytes};},function(){return ackLetterHtml(fid).then(function(h){return {pages:[],html:h.html,images:h.images,bytes:bytes};});});
+    }).then(function(r){
       return fetch(SUPABASE_URL+'/functions/v1/send-email',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
-        body:JSON.stringify({to:[f.to.trim()],subject:f.subject,body:f.note+'\n\n(Your letter is attached as a PDF.)',html:ackEmailShell(f.subject,f.note,r[0].html),sender:'North Star House',replyTo:'media@thenorthstarhouse.org',
-          attachments:r[0].images.concat([{filename:((don.date||'')+' - Thank You Letter.pdf').trim(),content:bytesToBase64(r[1]),content_type:'application/pdf'}])})});
+        body:JSON.stringify({to:[f.to.trim()],subject:f.subject,body:f.note+'\n\n(Your letter is attached as a PDF.)',html:ackEmailShell(f.subject,f.note,r.html,r.pages.length),sender:'North Star House',replyTo:'media@thenorthstarhouse.org',
+          attachments:r.pages.concat(r.images).concat([{filename:((don.date||'')+' - Thank You Letter.pdf').trim(),content:bytesToBase64(r.bytes),content_type:'application/pdf'}])})});
     }).then(function(res){
       if(!res.ok)throw new Error('The email service refused the message ('+res.status+')');
       var now=new Date().toISOString();
