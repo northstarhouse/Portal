@@ -5397,6 +5397,7 @@ function ackRequiredFields(type){
 }
 
 function DonorsView({ navigate }) {
+  const [ackOrders, setAckOrders] = useState({}); // website orders behind online gifts: how the donor asked to be thanked
   var THIS_YEAR = new Date().getFullYear();
   var DONATION_TYPES = ['Donation','Membership','Sponsorship','Tribute','Restricted','Membership, Donation','Brick Purchase','In-Kind Gift'];
   var PAYMENT_TYPES = ['Website','Check','Cash','Credit Card','ACH','Other'];
@@ -5539,6 +5540,13 @@ function DonorsView({ navigate }) {
       setDonors(built);
       setTagCatalog(allTags);
       setLoading(false);
+      (function(){
+        var ids=donationRows.map(function(x){return x.source_ticket_order_id;}).filter(Boolean);
+        var chunks=[];for(var i=0;i<ids.length;i+=40)chunks.push(ids.slice(i,i+40));
+        Promise.all(chunks.map(function(c){return fetch(SUPABASE_URL+'/rest/v1/ticket_orders?id=in.('+c.join(',')+')&select=id,buyer_email,answers',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}).catch(function(){return [];});})).then(function(parts){
+          var m={};parts.forEach(function(rows){if(Array.isArray(rows))rows.forEach(function(o){m[o.id]=o;});});setAckOrders(m);
+        });
+      })();
       if(window.__nshOpenDonorId){
         var match=built.find(function(d){return d.id===window.__nshOpenDonorId;});
         window.__nshOpenDonorId=null;
@@ -6840,6 +6848,16 @@ function DonorsView({ navigate }) {
                     {grp.dons.slice().sort(function(a,b){return b.date>a.date?1:-1;}).map(function(don,i){
                       var tc=NSH_TYPE_COLORS[don.type]||{bg:'#f3f3f3',color:'#555'};
                       var acked=don.acknowledged===true||String(don.acknowledged).toUpperCase()==='TRUE';
+                      var tyO=don.source_ticket_order_id?ackOrders[don.source_ticket_order_id]:null, tyA=(tyO&&tyO.answers)||{};
+                      var tyM=String(tyA.receipt_method||don.preferred_ack_method||'').toLowerCase();
+                      var tyChip=null;
+                      if(tyM==='mail'){
+                        var tyAddr=[[tyA.mail_line1,tyA.mail_line2].filter(Boolean).join(', '),[tyA.mail_city,[tyA.mail_state,tyA.mail_zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ')||[selected.mailing_address_line1,selected.mailing_address_line2,selected.mailing_city,selected.mailing_state,selected.mailing_zip].filter(Boolean).join(', ');
+                        tyChip={label:'Thank-you by mail',detail:tyAddr||'no address given',missing:!tyAddr};
+                      }else if(tyM){
+                        var tyEm=(tyO&&tyO.buyer_email)||selected.email||'';
+                        tyChip={label:'Thank-you by email',detail:tyEm||'no email on file',missing:!tyEm};
+                      }
                       var isEditing=editDon&&editDon.id===don.id;
                       return (
                         <div key={don.id||i} style={{borderBottom:i<grp.dons.length-1?'0.5px solid #f0ebe2':'none',background:'#fff'}}>
@@ -6925,6 +6943,7 @@ function DonorsView({ navigate }) {
                                   <span style={{fontSize:12,color:'#888'}}>{fmtDate(don.date)}</span>
                                   <span style={{fontSize:12,fontWeight:600,color:'#2a2a2a'}}>{fmtAmtFull(don.amount)}</span>
                                   <span style={{fontSize:11,padding:'2px 7px',borderRadius:20,background:acked?'#e8f5e9':'#fff8e1',color:acked?'#2e7d32':'#8a6200',fontWeight:500}}>{acked?'Thanked':'Pending'}</span>
+                                  {tyChip && <span title={tyChip.label+': '+tyChip.detail} style={{fontSize:11,padding:'2px 8px',borderRadius:20,background:'#fbf3e0',color:'#7a5a1e',fontWeight:600}}>{tyChip.label==='Thank-you by email'?'✉ ':'✎ '}{tyChip.label}: <span style={{color:tyChip.missing?'#c0392b':'inherit',fontWeight:500}}>{tyChip.detail}</span></span>}
                                   {don.acknowledgment_status && don.acknowledgment_status!=='ready_to_generate' && don.acknowledgment_status!=='mailed' && <span style={{fontSize:11,padding:'2px 7px',borderRadius:20,fontWeight:500,...(ACK_STATUS_PILLS[don.acknowledgment_status]||{background:'#f3f4f6',color:'#6b7280'})}}>{ACK_STATUS_LABELS[don.acknowledgment_status]||don.acknowledgment_status}</span>}
                                 </div>
                                 <button onClick={function(e){e.stopPropagation();quickGenerate(don);}} title={don.letter_drive_url?'Regenerate acknowledgment':don.acknowledgment_type?'Write acknowledgment now, using the info already on file':'Set Acknowledgment Type, then generate'} style={{background:'none',border:'0.5px solid '+gold,color:gold,borderRadius:6,padding:'4px 7px',cursor:'pointer',flexShrink:0,display:'flex',alignItems:'center'}}>
