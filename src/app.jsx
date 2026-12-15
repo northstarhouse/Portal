@@ -12995,50 +12995,6 @@ function SponsorsView() {
                 <div style={{ fontSize: 12, color: '#555', lineHeight: 1.6 }}>{selected['overview']}</div>
               </div>
             )}
-            {(function() {
-              var miss = fillMissingFor(selected);
-              var items = fillText.trim() ? parseSponsorReply(fillText).map(function(it) {
-                var cur = String(selected[it.field.key] || '').trim();
-                var status = cur ? 'has' : (it.field.key === 'Email Address' && it.value.indexOf('@') < 0 ? 'bad' : 'fill');
-                return Object.assign({}, it, { status: status });
-              }) : [];
-              var fillCount = items.filter(function(it) { return it.status === 'fill'; }).length;
-              var smallBtn = { background: '#fff', border: '0.5px solid ' + gold, color: gold, borderRadius: 7, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
-              if (miss.length === 0) return null; // nothing missing: no card at all
-              return (
-                <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 8, padding: '12px 14px', marginBottom: 18 }}>
-                  <div style={{ fontSize: 11, color: '#aaa', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>Missing info</div>
-                  {miss.length === 0
-                    ? <div style={{ fontSize: 12, color: '#2e7d32' }}>Nothing missing for this sponsor.</div>
-                    : <React.Fragment>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                          {miss.map(function(fl) { return <span key={fl.key} style={{ fontSize: 11.5, color: '#c0392b', background: '#fdecea', borderRadius: 10, padding: '2px 9px' }}>{fl.label}</span>; })}
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                          <button type="button" onClick={function() { copyMissingInfo(selected); }} style={smallBtn}>Copy missing info</button>
-                          {missingCopied && <span style={{ fontSize: 12, color: '#2e7d32' }}>Copied. Send it to them, then paste their reply below.</span>}
-                        </div>
-                        <textarea value={fillText} onChange={function(e) { setFillText(e.target.value); setFillMsg(''); }} rows={4} placeholder={'Paste their reply here, for example:\nEmail: name@business.com\nPhone: 530-555-0100'}
-                          style={{ width: '100%', boxSizing: 'border-box', border: '0.5px solid #e0d8cc', borderRadius: 7, padding: '8px 10px', fontSize: 12, fontFamily: 'system-ui, sans-serif', resize: 'vertical', background: '#fff' }} />
-                        {fillText.trim() && items.length === 0 && <div style={{ fontSize: 12, color: '#888', marginTop: 6 }}>No matching lines found. Each detail needs to start with its name and a colon, like "Email: ...".</div>}
-                        {items.length > 0 && (
-                          <div style={{ marginTop: 8 }}>
-                            {items.map(function(it) {
-                              var note = it.status === 'fill' ? 'will be filled in' : it.status === 'has' ? 'already has a value, left as is' : 'does not look like an email, skipped';
-                              var color = it.status === 'fill' ? '#2e7d32' : '#b45309';
-                              return <div key={it.field.key} style={{ fontSize: 12, marginBottom: 4, lineHeight: 1.5 }}><b>{it.field.label}:</b> <span style={{ color: '#444' }}>{it.value.length > 90 ? it.value.slice(0, 90) + '…' : it.value}</span> <span style={{ color: color }}>({note})</span></div>;
-                            })}
-                            <button type="button" disabled={fillSaving || fillCount === 0} onClick={function() { setFillSaving(true); setFillMsg(''); applySponsorFill(items, selected, function(ok, msg) { setFillSaving(false); setFillMsg(msg); if (ok) setFillText(''); }); }}
-                              style={{ marginTop: 6, background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: fillSaving || fillCount === 0 ? 'not-allowed' : 'pointer', opacity: fillCount === 0 ? 0.5 : 1 }}>
-                              {fillSaving ? 'Saving…' : 'Autofill ' + fillCount + ' detail' + (fillCount === 1 ? '' : 's')}
-                            </button>
-                          </div>
-                        )}
-                      </React.Fragment>}
-                  {fillMsg && <div style={{ fontSize: 12, color: fillMsg.indexOf('Could not') === 0 ? '#c0392b' : '#2e7d32', marginTop: 8 }}>{fillMsg}</div>}
-                </div>
-              );
-            })()}
             {selected['Notes'] && (
               <div style={{ background: '#faf8f5', borderRadius: 8, padding: '10px 14px', marginBottom: 18 }}>
                 <div style={{ fontSize: 11, color: '#aaa', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 5 }}>Notes</div>
