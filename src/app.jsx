@@ -13004,6 +13004,7 @@ function SponsorsView() {
               }) : [];
               var fillCount = items.filter(function(it) { return it.status === 'fill'; }).length;
               var smallBtn = { background: '#fff', border: '0.5px solid ' + gold, color: gold, borderRadius: 7, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
+              if (miss.length === 0) return null; // nothing missing: no card at all
               return (
                 <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 8, padding: '12px 14px', marginBottom: 18 }}>
                   <div style={{ fontSize: 11, color: '#aaa', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 6 }}>Missing info</div>
