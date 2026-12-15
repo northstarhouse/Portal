@@ -11727,6 +11727,11 @@ function SponsorsView() {
   var [fillMsg, setFillMsg] = useState('');
   var [fillSaving, setFillSaving] = useState(false);
   var [missingCopied, setMissingCopied] = useState(false);
+  var [ckFillText, setCkFillText] = useState(''); // the Master Checklist's paste-a-reply box
+  var [ckFillId, setCkFillId] = useState('');
+  var [ckMsg, setCkMsg] = useState('');
+  var [ckSaving, setCkSaving] = useState(false);
+  var [ckCopiedId, setCkCopiedId] = useState(null);
   var [ackForm, setAckForm] = useState({ date: new Date().toISOString().slice(0,10), method: '', notes: '' });
   var [ackSaving, setAckSaving] = useState(false);
   var [logoUploading, setLogoUploading] = useState(false);
@@ -12485,28 +12490,39 @@ function SponsorsView() {
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(function() { window.prompt('Copy this:', text); });
     else window.prompt('Copy this:', text);
   }
-  function applySponsorFill(items) {
+  function applySponsorFill(items, sp, onDone) {
     var patch = {};
     items.forEach(function(it) { if (it.status === 'fill') patch[it.field.key] = it.value; });
     var n = Object.keys(patch).length;
-    if (!n || !selected) return;
-    var target = selected;
-    setFillSaving(true); setFillMsg('');
-    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?id=eq.' + target.id, {
+    if (!n || !sp) return;
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?id=eq.' + sp.id, {
       method: 'PATCH',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(patch)
     }).then(function(r) {
       if (!r.ok) throw new Error('save');
-      var updated = Object.assign({}, target, patch);
-      setSelected(updated);
-      setSponsors(function(prev) { return prev.map(function(sp) { return sp.id === target.id ? updated : sp; }); });
+      var updated = Object.assign({}, sp, patch);
+      setSelected(function(prev) { return prev && prev.id === sp.id ? updated : prev; });
+      setSponsors(function(prev) { return prev.map(function(x) { return x.id === sp.id ? updated : x; }); });
       clearCache('Sponsors');
       syncSponsorToWebsite(updated);
-      setFillText('');
-      setFillMsg('Filled in ' + n + ' detail' + (n === 1 ? '' : 's') + '.');
-      setFillSaving(false);
-    }).catch(function() { setFillSaving(false); setFillMsg('Could not save. Please try again.'); });
+      onDone(true, 'Filled in ' + n + ' detail' + (n === 1 ? '' : 's') + (sp['Business Name'] ? ' for ' + sp['Business Name'] : '') + '.');
+    }).catch(function() { onDone(false, 'Could not save. Please try again.'); });
+  }
+  // The same read of a reply, with what would happen to each detail for this sponsor.
+  function fillItemsFor(sp, text) {
+    if (!sp || !String(text || '').trim()) return [];
+    return parseSponsorReply(text).map(function(it) {
+      var cur = String(sp[it.field.key] || '').trim();
+      var status = cur ? 'has' : (it.field.key === 'Email Address' && it.value.indexOf('@') < 0 ? 'bad' : 'fill');
+      return Object.assign({}, it, { status: status });
+    });
+  }
+  function copyMissingFor(sp) {
+    var text = missingInfoText(sp);
+    var done = function() { setCkCopiedId(sp.id); setTimeout(function() { setCkCopiedId(null); }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(function() { window.prompt('Copy this:', text); });
+    else window.prompt('Copy this:', text);
   }
 
   // ---- Master Checklist: everything each current sponsor still needs, in one place ----
@@ -12582,8 +12598,17 @@ function SponsorsView() {
         ? <td key={i.key} style={Object.assign({}, td, { color: '#2e7d32', fontWeight: 700 })} title="Done">&#10003;</td>
         : <td key={i.key} onClick={function() { openSponsorFromChecklist(m.s); }} style={Object.assign({}, td, { color: '#c0392b', fontWeight: 700, cursor: 'pointer' })} title={'Missing: ' + i.label + ' (click to open the sponsor)'}>&#10007;</td>;
     };
+    var normName = function(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    var ckSponsors = model.map(function(m) { return m.s; });
+    var hdr = ckFillText.match(/sponsor details for[ \t]+(.+?)[ \t]*$/im);
+    var ckTarget = hdr ? (ckSponsors.filter(function(sp) { return normName(sp['Business Name']) === normName(hdr[1]); })[0] || null) : null;
+    var ckDetected = !!ckTarget;
+    if (!ckTarget && ckFillId) ckTarget = ckSponsors.filter(function(sp) { return String(sp.id) === String(ckFillId); })[0] || null;
+    var ckItems = fillItemsFor(ckTarget, ckFillText);
+    var ckFillCount = ckItems.filter(function(it) { return it.status === 'fill'; }).length;
     return (
       <div>
+        <button type="button" onClick={function() { setTab('sponsors'); }} style={{ background: 'none', border: 'none', color: gold, fontSize: 12.5, cursor: 'pointer', padding: 0, marginBottom: 12 }}>&larr; Back to sponsors</button>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12, marginBottom: 20 }}>
           <StatCard label="Current sponsors" value={model.length} />
           <StatCard label="All done" value={complete} sub={model.length ? Math.round(complete / model.length * 100) + '%' : ''} />
@@ -12617,6 +12642,38 @@ function SponsorsView() {
           );
         })}
 
+        <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 16px', margin: '24px 0 0' }}>
+          <div style={{ fontFamily: 'Cardo, serif', fontSize: 18, fontWeight: 700, color: gold, marginBottom: 4 }}>Paste a reply to autofill</div>
+          <div style={{ fontSize: 12.5, color: '#888', marginBottom: 10 }}>Use "Copy" in the Ask column below to copy what a sponsor is missing. When they reply, paste it here. Their name is read from the first line.</div>
+          <textarea value={ckFillText} onChange={function(e) { setCkFillText(e.target.value); setCkMsg(''); }} rows={4} placeholder={'Paste their reply here, for example:\nEmail: name@business.com\nPhone: 530-555-0100'}
+            style={{ width: '100%', boxSizing: 'border-box', border: '0.5px solid #e0d8cc', borderRadius: 7, padding: '8px 10px', fontSize: 12.5, fontFamily: 'system-ui, sans-serif', resize: 'vertical', background: '#fff' }} />
+          {ckFillText.trim() && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0 4px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12.5, color: '#555' }}>For:</span>
+              <select value={ckTarget ? String(ckTarget.id) : ''} disabled={ckDetected} onChange={function(e) { setCkFillId(e.target.value); }} style={{ padding: '5px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12.5, background: '#fff' }}>
+                <option value="">Choose a sponsor…</option>
+                {ckSponsors.map(function(sp) { return <option key={sp.id} value={String(sp.id)}>{sp['Business Name']}</option>; })}
+              </select>
+              {ckDetected && <span style={{ fontSize: 11.5, color: '#2e7d32' }}>found from the first line</span>}
+              {!ckTarget && <span style={{ fontSize: 11.5, color: '#b45309' }}>pick who this reply is from</span>}
+            </div>
+          )}
+          {ckTarget && ckFillText.trim() && ckItems.length === 0 && <div style={{ fontSize: 12, color: '#888', marginTop: 6 }}>No matching lines found. Each detail needs to start with its name and a colon, like "Email: ...".</div>}
+          {ckItems.length > 0 && (
+            <div style={{ marginTop: 6 }}>
+              {ckItems.map(function(it) {
+                var note = it.status === 'fill' ? 'will be filled in' : it.status === 'has' ? 'already has a value, left as is' : 'does not look like an email, skipped';
+                return <div key={it.field.key} style={{ fontSize: 12.5, marginBottom: 4, lineHeight: 1.5 }}><b>{it.field.label}:</b> <span style={{ color: '#444' }}>{it.value.length > 90 ? it.value.slice(0, 90) + '…' : it.value}</span> <span style={{ color: it.status === 'fill' ? '#2e7d32' : '#b45309' }}>({note})</span></div>;
+              })}
+              <button type="button" disabled={ckSaving || ckFillCount === 0} onClick={function() { setCkSaving(true); setCkMsg(''); applySponsorFill(ckItems, ckTarget, function(ok, msg) { setCkSaving(false); setCkMsg(msg); if (ok) { setCkFillText(''); setCkFillId(''); } }); }}
+                style={{ marginTop: 6, background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12.5, fontWeight: 600, cursor: ckSaving || ckFillCount === 0 ? 'not-allowed' : 'pointer', opacity: ckFillCount === 0 ? 0.5 : 1 }}>
+                {ckSaving ? 'Saving…' : 'Autofill ' + ckFillCount + ' detail' + (ckFillCount === 1 ? '' : 's')}
+              </button>
+            </div>
+          )}
+          {ckMsg && <div style={{ fontSize: 12.5, color: ckMsg.indexOf('Could not') === 0 ? '#c0392b' : '#2e7d32', marginTop: 8 }}>{ckMsg}</div>}
+        </div>
+
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', margin: '26px 0 8px' }}>
           <div style={{ fontFamily: 'Cardo, serif', fontSize: 20, fontWeight: 700, color: gold }}>Master checklist</div>
           <label style={{ fontSize: 12.5, color: '#555', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
@@ -12633,9 +12690,10 @@ function SponsorsView() {
               <th style={th}>Thank-you</th>
               <th style={th}>Benefits</th>
               <th style={th}>Open</th>
+              <th style={th}>Ask</th>
             </tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={13} style={{ padding: 18, textAlign: 'center', color: '#aaa', fontSize: 13 }}>Nothing open.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={14} style={{ padding: 18, textAlign: 'center', color: '#aaa', fontSize: 13 }}>Nothing open.</td></tr>}
               {rows.map(function(m) {
                 var done = m.benefits.filter(function(b) { return b.done; }).length;
                 return (
@@ -12648,6 +12706,7 @@ function SponsorsView() {
                       : <td onClick={function() { toggleBenefitFor(m.s, THANKS); }} style={Object.assign({}, td, { color: '#c0392b', fontWeight: 700, cursor: 'pointer' })} title="Not sent yet. Click to mark it sent.">&#10007;</td>}
                     <td style={Object.assign({}, td, { fontWeight: 600, color: done === m.benefits.length ? '#2e7d32' : '#555' })}>{done}/{m.benefits.length}</td>
                     <td style={Object.assign({}, td, { fontWeight: 700, color: m.open ? '#c0392b' : '#2e7d32' })}>{m.open || '\u2713'}</td>
+                    <td style={td}>{fillMissingFor(m.s).length > 0 ? <button type="button" onClick={function() { copyMissingFor(m.s); }} title="Copy what this sponsor is missing, to send them" style={{ background: '#fff', border: '0.5px solid ' + gold, color: ckCopiedId === m.s.id ? '#2e7d32' : gold, borderRadius: 6, padding: '3px 9px', fontSize: 11, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{ckCopiedId === m.s.id ? 'Copied' : 'Copy'}</button> : <span style={{ color: '#cfc8ba' }}>&ndash;</span>}</td>
                   </tr>
                 );
               })}
@@ -12692,7 +12751,7 @@ function SponsorsView() {
       </div>
 
       <div style={{ display: 'flex', gap: 2, marginBottom: 16, background: '#f5f0ea', borderRadius: 10, padding: 4 }}>
-        {[['sponsors','Sponsors'],['potential','Potential'],['checklist','Master Checklist'],['auction','Auction Items']].map(function(pair) {
+        {[['sponsors','Sponsors'],['potential','Potential'],['auction','Auction Items']].map(function(pair) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
@@ -12716,6 +12775,7 @@ function SponsorsView() {
             </select>
           )}
           <div style={{ fontSize: 13, color: '#aaa' }}>{sponsors !== null ? visibleSponsors.length + ' sponsor' + (visibleSponsors.length !== 1 ? 's' : '') : ''}</div>
+          <button type="button" onClick={function() { setTab('checklist'); setSelected(null); }} style={{ background: 'none', border: '0.5px solid #d8cdb9', borderRadius: 6, padding: '4px 10px', fontSize: 11.5, color: gold, cursor: 'pointer' }}>Master checklist</button>
         </div>
         <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>+ Add New Sponsor</button>
       </div>
@@ -12889,7 +12949,7 @@ function SponsorsView() {
                               var color = it.status === 'fill' ? '#2e7d32' : '#b45309';
                               return <div key={it.field.key} style={{ fontSize: 12, marginBottom: 4, lineHeight: 1.5 }}><b>{it.field.label}:</b> <span style={{ color: '#444' }}>{it.value.length > 90 ? it.value.slice(0, 90) + '…' : it.value}</span> <span style={{ color: color }}>({note})</span></div>;
                             })}
-                            <button type="button" disabled={fillSaving || fillCount === 0} onClick={function() { applySponsorFill(items); }}
+                            <button type="button" disabled={fillSaving || fillCount === 0} onClick={function() { setFillSaving(true); setFillMsg(''); applySponsorFill(items, selected, function(ok, msg) { setFillSaving(false); setFillMsg(msg); if (ok) setFillText(''); }); }}
                               style={{ marginTop: 6, background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12, fontWeight: 600, cursor: fillSaving || fillCount === 0 ? 'not-allowed' : 'pointer', opacity: fillCount === 0 ? 0.5 : 1 }}>
                               {fillSaving ? 'Saving…' : 'Autofill ' + fillCount + ' detail' + (fillCount === 1 ? '' : 's')}
                             </button>
