@@ -6497,9 +6497,11 @@ function DonorsView({ navigate }) {
   }
   var NSH_CONTACTS=['Kaelen','Haley','Derek','Phred'];
   // One click-to-edit field. heading=true gives it a section-sized title (notes, also supports).
-  function inlineRow(field,label,kind,placeholder,heading){
+  function inlineRow(field,label,kind,placeholder,heading,hideEmpty){
     var cur=selected[field]||'';
     var editing=inlineField===field;
+    // Empty and not being edited: show only a small add link until someone writes something.
+    if(hideEmpty&&!cur&&!editing)return <div key={field} style={{margin:'14px 0 4px'}}><span onClick={function(){setInlineValue('');setInlineField(field);}} style={{fontSize:12,color:'#b5a185',cursor:'pointer'}}>+ Add donor notes</span></div>;
     var title=heading
       ? <div style={{fontSize:12,fontWeight:700,textTransform:'uppercase',letterSpacing:1,color:'#a8a095',margin:'22px 0 6px'}}>{label}</div>
       : <div style={{fontSize:11,textTransform:'uppercase',letterSpacing:0.6,color:'#a8a095',marginBottom:2}}>{label}</div>;
@@ -6918,7 +6920,7 @@ function DonorsView({ navigate }) {
             {inlineRow('background','Background','text')}
             {inlineRow('first_connected','What ties them to North Star House','text')}
             {inlineRow('nsh_contact','Main NSH contact','select')}
-            {inlineRow('donor_notes','More donor notes','text','Add notes about this donor…',true)}
+            {inlineRow('donor_notes','More donor notes','text','Add notes about this donor…',true,true)}
             {inlineRow('also_supports','Also supports','text','Other organizations or causes this donor supports…',true)}
             <div style={{height:14}} />
 
