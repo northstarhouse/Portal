@@ -6501,6 +6501,7 @@ function DonorsView({ navigate }) {
     var cur=selected[field]||'';
     var editing=inlineField===field;
     // Empty and not being edited: show only a small add link until someone writes something.
+    if(hideEmpty==='quiet'&&!cur&&!editing)return null;
     if(hideEmpty&&!cur&&!editing)return <div key={field} style={{margin:'14px 0 4px'}}><span onClick={function(){setInlineValue('');setInlineField(field);}} style={{fontSize:12,color:'#b5a185',cursor:'pointer'}}>+ Add donor notes</span></div>;
     var title=heading
       ? <div style={{fontSize:12,fontWeight:700,textTransform:'uppercase',letterSpacing:1,color:'#a8a095',margin:'22px 0 6px'}}>{label}</div>
@@ -6917,11 +6918,16 @@ function DonorsView({ navigate }) {
               <span style={{fontSize:11,fontStyle:'italic',color:'#c9c2b6'}}>Click any field to edit</span>
             </div>
             {inlineRow('email','Email','line')}
-            {inlineRow('background','Background','text')}
-            {inlineRow('first_connected','What ties them to North Star House','text')}
-            {inlineRow('nsh_contact','Main NSH contact','select')}
+            {inlineRow('background','Background','text',null,false,'quiet')}
+            {inlineRow('first_connected','What ties them to North Star House','text',null,false,'quiet')}
+            {inlineRow('nsh_contact','Main NSH contact','select',null,false,'quiet')}
             {inlineRow('donor_notes','More donor notes','text','Add notes about this donor…',true,true)}
-            {inlineRow('also_supports','Also supports','text','Other organizations or causes this donor supports…',true)}
+            {inlineRow('also_supports','Also supports','text','Other organizations or causes this donor supports…',true,'quiet')}
+            {(function(){
+              var adds=[['background','Background'],['first_connected','Tie to North Star House'],['nsh_contact','NSH contact'],['also_supports','Also supports']].filter(function(f){return !selected[f[0]]&&inlineField!==f[0];});
+              if(!adds.length)return null;
+              return <div style={{display:'flex',flexWrap:'wrap',gap:'4px 14px',margin:'12px 0 4px'}}>{adds.map(function(f){return <span key={f[0]} onClick={function(){setInlineValue('');setInlineField(f[0]);}} style={{fontSize:12,color:'#b5a185',cursor:'pointer'}}>+ Add {f[1].toLowerCase()}</span>;})}</div>;
+            })()}
             <div style={{height:14}} />
 
             <div style={{fontSize:11,color:'#777',marginBottom:4}}>Tags</div>
