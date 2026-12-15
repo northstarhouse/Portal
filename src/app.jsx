@@ -6924,9 +6924,9 @@ function DonorsView({ navigate }) {
             {inlineRow('donor_notes','More donor notes','text','Add notes about this donor…',true,true)}
             {inlineRow('also_supports','Also supports','text','Other organizations or causes this donor supports…',true,'quiet')}
             {(function(){
-              var adds=[['background','Background'],['first_connected','Tie to North Star House'],['nsh_contact','NSH contact'],['also_supports','Also supports']].filter(function(f){return !selected[f[0]]&&inlineField!==f[0];});
+              var adds=[['background','background'],['first_connected','tie to North Star House'],['nsh_contact','NSH contact'],['also_supports','also supports']].filter(function(f){return !selected[f[0]]&&inlineField!==f[0];});
               if(!adds.length)return null;
-              return <div style={{display:'flex',flexWrap:'wrap',gap:'4px 14px',margin:'12px 0 4px'}}>{adds.map(function(f){return <span key={f[0]} onClick={function(){setInlineValue('');setInlineField(f[0]);}} style={{fontSize:12,color:'#b5a185',cursor:'pointer'}}>+ Add {f[1].toLowerCase()}</span>;})}</div>;
+              return <div style={{display:'flex',flexWrap:'wrap',gap:'4px 14px',margin:'12px 0 4px'}}>{adds.map(function(f){return <span key={f[0]} onClick={function(){setInlineValue('');setInlineField(f[0]);}} style={{fontSize:12,color:'#b5a185',cursor:'pointer'}}>+ Add {f[1]}</span>;})}</div>;
             })()}
             <div style={{height:14}} />
 
