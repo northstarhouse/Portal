@@ -8892,7 +8892,7 @@ function BoardSlidesModal({ onClose }) {
                   <div key={i} style={{ marginBottom: 10 }}>
                     <div style={{ fontSize: 13, lineHeight: 1.6, color: '#2a2a2a' }}>
                       <span style={{ fontWeight: 700 }}>Goal {i + 1}:</span> {entry.text}
-                      {entry.status && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: stColor || '#888', background: '#f5f0ea', padding: '1px 7px', borderRadius: 20 }}>{entry.status}</span>}
+                      {entry.status && entry.status !== '-' && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: stColor || '#888', background: '#f5f0ea', padding: '1px 7px', borderRadius: 20 }}>{entry.status}</span>}
                     </div>
                     {entry.summary ? <div style={{ fontSize: 12, color: '#666', marginLeft: 16, marginTop: 2 }}>{entry.summary}</div> : <div style={{ fontSize: 12, color: '#a08f73', fontStyle: 'italic', marginLeft: 16, marginTop: 2 }}>Not turned in</div>}
                     <div style={{ marginLeft: 16 }}><AttachmentLinks items={entry.attachments} /></div>
@@ -9373,7 +9373,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
   var [quarter, setQuarter] = useState(cq);
   var [year, setYear] = useState(cy);
   var [currentGoals, setCurrentGoals] = useState(null);
-  var emptyForm = { goal_attachments: {}, what_went_well: '', goal_1_status: 'On Track', goal_1_summary: '', goal_2_status: 'On Track', goal_2_summary: '', goal_3_status: 'On Track', goal_3_summary: '', challenges: [], challenges_details: '', support_needed: [], support_details: '', other_notes: '', next_focus: '', goal_1: '', goal_2: '', goal_3: '', extra_goals: [], extra_goals_status: [], extra_goals_summary: [] };
+  var emptyForm = { goal_attachments: {}, what_went_well: '', goal_1_status: '-', goal_1_summary: '', goal_2_status: '-', goal_2_summary: '', goal_3_status: '-', goal_3_summary: '', challenges: [], challenges_details: '', support_needed: [], support_details: '', other_notes: '', next_focus: '', goal_1: '', goal_2: '', goal_3: '', extra_goals: [], extra_goals_status: [], extra_goals_summary: [] };
   var [form, setForm] = useState(emptyForm);
   var [saving, setSaving] = useState(false);
   var [saved, setSaved] = useState(false);
@@ -9408,11 +9408,11 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
         setForm(function(f) {
           return Object.assign({}, f, {
             what_went_well: r.successes || '',
-            goal_1_status: r.goal_1_status || 'On Track',
+            goal_1_status: r.goal_1_status || '-',
             goal_1_summary: r.goal_1_summary || '',
-            goal_2_status: r.goal_2_status || 'On Track',
+            goal_2_status: r.goal_2_status || '-',
             goal_2_summary: r.goal_2_summary || '',
-            goal_3_status: r.goal_3_status || 'On Track',
+            goal_3_status: r.goal_3_status || '-',
             goal_3_summary: r.goal_3_summary || '',
             challenges: r.challenges || [],
             challenges_details: r.challenges_details || '',
@@ -9441,11 +9441,11 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
         setCurrentGoals(rows[0]);
         setForm(function(f) {
           return Object.assign({}, f, {
-            goal_1_status: rows[0].goal_1_status || 'On Track',
+            goal_1_status: rows[0].goal_1_status || '-',
             goal_1_summary: rows[0].goal_1_summary || '',
-            goal_2_status: rows[0].goal_2_status || 'On Track',
+            goal_2_status: rows[0].goal_2_status || '-',
             goal_2_summary: rows[0].goal_2_summary || '',
-            goal_3_status: rows[0].goal_3_status || 'On Track',
+            goal_3_status: rows[0].goal_3_status || '-',
             goal_3_summary: rows[0].goal_3_summary || '',
             extra_goals_status: rows[0].extra_goals_status || [],
             extra_goals_summary: rows[0].extra_goals_summary || []
@@ -9682,7 +9682,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
               if (!goalText) return null;
               var statusKey = keys[1]; var summaryKey = keys[2];
               var statusColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' } };
-              var sc = statusColors[form[statusKey]] || statusColors['On Track'];
+              var sc = statusColors[form[statusKey]] || { bg: '#fff', color: '#777' };
               return (
                 <div key={keys[0]} style={{ borderBottom: i < 2 ? '0.5px solid #f0ece6' : 'none', paddingBottom: 14, marginBottom: i < 2 ? 14 : 0 }}>
                   <div style={{ fontSize: 14, color: '#2a2a2a', fontWeight: 500, marginBottom: 8 }}>{i+1}. {goalText}</div>
@@ -9690,7 +9690,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                     <div>
                       <label style={lbl}>Status</label>
                       <select value={form[statusKey]} onChange={function(e) { var v = e.target.value; setForm(function(f) { var p = {}; p[statusKey] = v; return Object.assign({}, f, p); }); }} style={Object.assign({}, inpStyle, { background: sc.bg, color: sc.color, fontWeight: 600 })}>
-                        <option>On Track</option><option>Behind</option><option>At Risk</option><option>Complete</option>
+                        <option value="-">-</option><option>On Track</option><option>Behind</option><option>At Risk</option><option>Complete</option>
                       </select>
                     </div>
                     <div>
@@ -9708,8 +9708,8 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
           {currentGoals && Array.isArray(currentGoals.extra_goals) && currentGoals.extra_goals.map(function(goalText, i) {
             if (!goalText) return null;
             var statusColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' } };
-            var st = form.extra_goals_status[i] || 'On Track';
-            var sc = statusColors[st] || statusColors['On Track'];
+            var st = form.extra_goals_status[i] || '-';
+            var sc = statusColors[st] || { bg: '#fff', color: '#777' };
             return (
               <div key={'extra_' + i} style={{ borderTop: '0.5px solid #f0ece6', paddingTop: 14, marginTop: 14 }}>
                 <div style={{ fontSize: 14, color: '#2a2a2a', fontWeight: 500, marginBottom: 8 }}>{4 + i}. {goalText}</div>
@@ -9717,7 +9717,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                   <div>
                     <label style={lbl}>Status</label>
                     <select value={st} onChange={function(e) { setArrayAt('extra_goals_status', i, e.target.value); }} style={Object.assign({}, inpStyle, { background: sc.bg, color: sc.color, fontWeight: 600 })}>
-                      <option>On Track</option><option>Behind</option><option>At Risk</option><option>Complete</option>
+                      <option value="-">-</option><option>On Track</option><option>Behind</option><option>At Risk</option><option>Complete</option>
                     </select>
                   </div>
                   <div>
@@ -13125,7 +13125,7 @@ function ReviewsView({ navigate }) {
           html += label('Goal ' + (i + 1));
           html += '<div style="margin-bottom:4px">' + field(entry.text, 1) + '</div>';
           html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">';
-          html += '<div>' + label('Status') + field(entry.status, 1) + '</div>';
+          html += '<div>' + label('Status') + field(entry.status === '-' ? '' : entry.status, 1) + '</div>';
           html += '<div>' + label('Summary') + field(entry.summary, 1) + '</div>';
           html += '</div>';
         });
@@ -13539,7 +13539,7 @@ function ReviewsView({ navigate }) {
                     <span style={vLbl}>Goal {i + 1}</span>
                     <div style={vVal}>{entry.text}</div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                      <div><span style={vLbl}>Status</span><div style={vVal}>{entry.status || '—'}</div></div>
+                      <div><span style={vLbl}>Status</span><div style={vVal}>{entry.status && entry.status !== '-' ? entry.status : '—'}</div></div>
                       <div><span style={vLbl}>Summary</span><div style={vVal}>{entry.summary || <span style={{ color: '#a08f73', fontStyle: 'italic' }}>Not turned in</span>}</div></div>
                     </div>
                   </div>
