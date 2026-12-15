@@ -1352,7 +1352,7 @@ export function ClientStats({ clients, allClients, onClose }) {
       const forms = (await get('nsh_forms?select=id,title')).filter(f => /inquiry/i.test(f.title || ''));
       const byId = {}; forms.forEach(f => { byId[f.id] = f.title; });
       const inq = forms.length ? await get('nsh_form_responses?select=form_id,created_at&order=created_at.desc&limit=5000&form_id=in.(' + forms.map(f => f.id).join(',') + ')') : [];
-      const tours = await get('estate_tours?select=status,date,toured_at&limit=5000');
+      const tours = await get('estate_tours?select=status,date,toured_at,guide_name&limit=5000');
       if (!off) setExtra({ byId, inq: Array.isArray(inq) ? inq : [], tours: Array.isArray(tours) ? tours : [] });
     })();
     return () => { off = true; };
@@ -1436,6 +1436,28 @@ export function ClientStats({ clients, allClients, onClose }) {
             {tile(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#886c44" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m10 13 4 4m0-4-4 4"/></svg>, 'Cancelled', tourCount(t => t.status === 'cancelled'))}
             {tile(<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#886c44" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="m9 15 2.5 2.5L16 13"/></svg>, 'Events Booked', booked, true)}
           </div>
+          {(() => {
+            // Tours given, by coordinator and month: a booked tour counts once it has been marked toured or its date has passed.
+            const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+            const who = g => { const n = String(g || '').trim(); return !n || /^default$/i.test(n) ? 'Unassigned' : n; };
+            const done = extra.tours.filter(t => t.status === 'booked' && t.date && toured(t));
+            const byMonth = {}, totals = {};
+            done.forEach(t => { const m = t.date.slice(0, 7), g = who(t.guide_name); (byMonth[m] = byMonth[m] || {})[g] = (byMonth[m][g] || 0) + 1; totals[g] = (totals[g] || 0) + 1; });
+            const names = Object.keys(totals).sort((a, b) => (a === 'Unassigned') - (b === 'Unassigned') || totals[b] - totals[a] || a.localeCompare(b));
+            const months = Object.keys(byMonth).sort().reverse();
+            if (!months.length) return null;
+            const cell = { ...td, textAlign: 'center' };
+            return <div style={{ marginTop: 26 }}>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#7a7368', marginBottom: 6 }}>Tours given by coordinator, each month</div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
+                <thead><tr><th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Month</th>{names.map(n => <th key={n} style={{ ...th, textAlign: 'center' }}>{n}</th>)}<th style={{ ...th, textAlign: 'center' }}>Total</th></tr></thead>
+                <tbody>
+                  {months.map(m => <tr key={m}><td style={{ ...td, paddingLeft: 0, fontWeight: 600 }}>{MON[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</td>{names.map(n => <td key={n} style={cell}>{byMonth[m][n] || <span style={{ color: '#b8b0a0' }}>0</span>}</td>)}<td style={{ ...cell, fontWeight: 700 }}>{names.reduce((a, n) => a + (byMonth[m][n] || 0), 0)}</td></tr>)}
+                  <tr><td style={{ ...td, paddingLeft: 0, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>All time</td>{names.map(n => <td key={n} style={{ ...cell, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{totals[n]}</td>)}<td style={{ ...cell, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{done.length}</td></tr>
+                </tbody>
+              </table>
+            </div>;
+          })()}
         </>;
       })()}
       </div>
