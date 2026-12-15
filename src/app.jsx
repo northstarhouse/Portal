@@ -5499,6 +5499,7 @@ function DonorsView({ navigate }) {
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selectedIds, setSelectedIds] = useState({});
+  const [moreInfoFor, setMoreInfoFor] = useState(null); // donor id whose "Add more donor info" drop-down is open (closed by default)
   const [inlineField, setInlineField] = useState(null); // donor field being edited in place (Profile section)
   const [inlineValue, setInlineValue] = useState('');
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -6918,15 +6919,24 @@ function DonorsView({ navigate }) {
               <span style={{fontSize:11,fontStyle:'italic',color:'#c9c2b6'}}>Click any field to edit</span>
             </div>
             {inlineRow('email','Email','line')}
-            {inlineRow('background','Background','text',null,false,'quiet')}
-            {inlineRow('first_connected','What ties them to North Star House','text',null,false,'quiet')}
-            {inlineRow('nsh_contact','Main NSH contact','select',null,false,'quiet')}
-            {inlineRow('donor_notes','More donor notes','text','Add notes about this donor…',true,true)}
-            {inlineRow('also_supports','Also supports','text','Other organizations or causes this donor supports…',true,'quiet')}
             {(function(){
-              var adds=[['background','background'],['first_connected','tie to North Star House'],['nsh_contact','NSH contact'],['also_supports','also supports']].filter(function(f){return !selected[f[0]]&&inlineField!==f[0];});
-              if(!adds.length)return null;
-              return <div style={{display:'flex',flexWrap:'wrap',gap:'4px 14px',margin:'12px 0 4px'}}>{adds.map(function(f){return <span key={f[0]} onClick={function(){setInlineValue('');setInlineField(f[0]);}} style={{fontSize:12,color:'#b5a185',cursor:'pointer'}}>+ Add {f[1]}</span>;})}</div>;
+              var F=[['background','Background','text',null,false],['first_connected','What ties them to North Star House','text',null,false],['nsh_contact','Main NSH contact','select',null,false],['donor_notes','More donor notes','text','Add notes about this donor…',true],['also_supports','Also supports','text','Other organizations or causes this donor supports…',true]];
+              var open=moreInfoFor===selected.id;
+              var filled=F.filter(function(f){return selected[f[0]]||(inlineField===f[0]&&!open);});
+              var empty=F.filter(function(f){return !selected[f[0]]&&!(inlineField===f[0]&&!open);});
+              return (
+                <div>
+                  {filled.map(function(f){return inlineRow(f[0],f[1],f[2],f[3],f[4]);})}
+                  {empty.length>0 && (
+                    <div style={{margin:'14px 0 4px'}}>
+                      <div onClick={function(){setMoreInfoFor(open?null:selected.id);}} style={{display:'inline-flex',alignItems:'center',gap:6,cursor:'pointer',fontSize:12,fontWeight:600,color:'#b5a185'}}>
+                        <span style={{fontSize:9,display:'inline-block',transform:open?'rotate(90deg)':'none',transition:'transform 0.1s'}}>▶</span>Add more donor info
+                      </div>
+                      {open && <div style={{marginTop:10,paddingLeft:12,borderLeft:'2px solid #efe7d6'}}>{empty.map(function(f){return inlineRow(f[0],f[1],f[2],f[3],false);})}</div>}
+                    </div>
+                  )}
+                </div>
+              );
             })()}
             <div style={{height:14}} />
 
