@@ -5238,6 +5238,60 @@ function downloadSinglePdf(fileId, filename) {
   return fetchPdfBytes(fileId).then(function(bytes) { downloadBlob(bytes, filename); });
 }
 
+function bytesToBase64(bytes) {
+  var u = new Uint8Array(bytes), bin = '';
+  for (var i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+// The acknowledgment letter (a Google Doc) as email-ready HTML: Drive exports it, then every style is copied onto the elements
+// themselves, because mail apps ignore the stylesheet a Doc export relies on.
+function ackLetterHtml(fileId) {
+  return fetch(SUPABASE_URL + '/functions/v1/generate-acknowledgment?exportFileId=' + encodeURIComponent(fileId) + '&mime=text%2Fhtml', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+    .then(function(r) { if (!r.ok) throw new Error('Could not read the letter from Drive'); return r.text(); })
+    .then(function(html) {
+      return new Promise(function(resolve, reject) {
+        var fr = document.createElement('iframe');
+        fr.style.cssText = 'position:fixed;left:-9999px;top:0;width:640px;height:900px;border:0;visibility:hidden';
+        fr.onload = function() {
+          try {
+            var doc = fr.contentDocument, win = fr.contentWindow, images = [];
+            var props = ['font-family', 'font-size', 'font-weight', 'font-style', 'color', 'text-align', 'text-decoration', 'line-height', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'padding-top', 'padding-bottom', 'padding-left', 'padding-right', 'background-color', 'text-indent', 'vertical-align'];
+            Array.prototype.slice.call(doc.body.querySelectorAll('*')).forEach(function(el) {
+              if (/^(STYLE|SCRIPT|LINK|META)$/.test(el.tagName)) { el.parentNode.removeChild(el); return; }
+              var cs = win.getComputedStyle(el), css = '', oldStyle = el.getAttribute('style') || '';
+              props.forEach(function(pr) { var v = cs.getPropertyValue(pr); if (v && v !== 'normal' && v !== 'rgba(0, 0, 0, 0)' && v !== '0px') css += pr + ':' + v + ';'; });
+              if (el.tagName === 'IMG') {
+                css += 'max-width:100%;height:auto;' + oldStyle;
+                var m = /^data:([^;]+);base64,(.*)$/i.exec(el.getAttribute('src') || '');
+                if (m) { var cid = 'letter-img-' + images.length; images.push({ filename: cid + '.' + (m[1].split('/')[1] || 'jpg').replace('jpeg', 'jpg'), content: m[2], content_type: m[1], content_id: cid }); el.setAttribute('src', 'cid:' + cid); }
+              }
+              el.setAttribute('style', css);
+              el.removeAttribute('class'); el.removeAttribute('id');
+            });
+            var out = doc.body.innerHTML;
+            document.body.removeChild(fr);
+            resolve({ html: out, images: images });
+          } catch (e) { document.body.removeChild(fr); reject(e); }
+        };
+        fr.srcdoc = html;
+        document.body.appendChild(fr);
+      });
+    });
+}
+
+function ackEmailShell(subject, noteText, letterHtml) {
+  var esc = function(t) { return String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
+  var note = esc(noteText).split(/\n{2,}/).filter(Boolean).map(function(par) { return '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#444;">' + par.replace(/\n/g, '<br>') + '</p>'; }).join('');
+  return '<div style="background:#f7f3ec;padding:28px 14px;font-family:Helvetica,Arial,sans-serif;"><div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e8e0d5;">'
+    + '<div style="background:#6b5232;padding:20px;text-align:center;"><img src="https://northstarhouse.github.io/venue/assets/logo.png" alt="North Star House" width="160" style="display:block;margin:0 auto;max-width:160px;height:auto;"></div>'
+    + '<div style="height:4px;background:#886c44;"></div>'
+    + '<div style="padding:26px 34px 8px;">' + note + '</div>'
+    + '<div style="margin:6px 34px 0;border-top:1px solid #e8e0d5;"></div>'
+    + '<div style="padding:22px 34px 28px;">' + letterHtml + '</div>'
+    + '<div style="background:#f7f3ec;padding:14px 34px;border-top:1px solid #e8e0d5;text-align:center;font-size:11px;color:#999;">North Star House</div></div></div>';
+}
+
 function mergePdfsAndDownload(fileIds, filename) {
   return PDFLib.PDFDocument.create().then(function(merged) {
     function next(i) {
@@ -5460,6 +5514,7 @@ function DonorsView({ navigate }) {
   const [ackRecovering, setAckRecovering] = useState(false);
   const [ackError, setAckError] = useState(null);
   const [ackResult, setAckResult] = useState(null);
+  const [ackEmail, setAckEmail] = useState(null); // {to, subject, note, busy, err, done}
   const [volunteerOptions, setVolunteerOptions] = useState([]);
   const [volLinkQuery, setVolLinkQuery] = useState('');
   const [showVolLinkDrop, setShowVolLinkDrop] = useState(false);
@@ -5904,7 +5959,38 @@ function DonorsView({ navigate }) {
       });
   }
 
-  function closeAckFlow(){setAckStep(null);setAckDonation(null);setAckResult(null);setAckError(null);}
+  function closeAckFlow(){setAckStep(null);setAckDonation(null);setAckResult(null);setAckError(null);setAckEmail(null);}
+
+  // Email the thank-you letter: its text in the body AND the letter attached as a PDF.
+  function openEmailLetter(don){
+    var o=don.source_ticket_order_id?ackOrders[don.source_ticket_order_id]:null;
+    var to=(o&&o.buyer_email)||(selected&&selected.email)||'';
+    var nm=(selected&&(selected.informal_first_name||selected.formal_name))||'';
+    setAckEmail({to:to,subject:'Thank you from North Star House',note:'Dear '+(nm||'friend')+',\n\nThank you so much for your generous gift to North Star House. Your acknowledgment letter is below, and a PDF copy is attached for your records.\n\nWith gratitude,\nNorth Star House',busy:false,err:null,done:false});
+    setAckStep('email-letter');
+  }
+  function sendAckEmail(){
+    var don=ackDonation,f=ackEmail;if(!don||!f||f.busy)return;
+    var fid=don.letter_drive_file_id||(ackResult&&ackResult.letterFileId);
+    if(!fid){setAckEmail(Object.assign({},f,{err:'No letter has been generated for this gift yet.'}));return;}
+    if(!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test((f.to||'').trim())){setAckEmail(Object.assign({},f,{err:'Enter one valid email address.'}));return;}
+    setAckEmail(Object.assign({},f,{busy:true,err:null}));
+    Promise.all([ackLetterHtml(fid),fetchPdfBytes(fid)]).then(function(r){
+      return fetch(SUPABASE_URL+'/functions/v1/send-email',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
+        body:JSON.stringify({to:[f.to.trim()],subject:f.subject,body:f.note+'\n\n(Your letter is attached as a PDF.)',html:ackEmailShell(f.subject,f.note,r[0].html),sender:'North Star House',replyTo:'media@thenorthstarhouse.org',
+          attachments:r[0].images.concat([{filename:((don.date||'')+' - Thank You Letter.pdf').trim(),content:bytesToBase64(r[1]),content_type:'application/pdf'}])})});
+    }).then(function(res){
+      if(!res.ok)throw new Error('The email service refused the message ('+res.status+')');
+      var now=new Date().toISOString();
+      return fetch(SUPABASE_URL+'/rest/v1/donations?id=eq.'+don.id,{method:'PATCH',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({acknowledgment_status:'email_sent',acknowledged:true,date_mailed:now})})
+        .then(function(r){return r.json();}).then(function(rows){
+          var updated=Array.isArray(rows)?rows[0]:rows;
+          if(selected&&updated)updateDonorInState(selected.id,function(d){return{donations:d.donations.map(function(x){return x.id===don.id?Object.assign({},x,updated):x;})};});
+          logActivity('Thank-you letter emailed to '+f.to.trim()+(selected?' ('+selected.formal_name+')':''),'thank_you_emailed');
+          setAckEmail(Object.assign({},f,{busy:false,err:null,done:true}));
+        });
+    }).catch(function(e){setAckEmail(Object.assign({},f,{busy:false,err:(e&&e.message)||'Could not send.'}));});
+  }
 
   function markAckStatus(don,status){
     var now=new Date().toISOString();
@@ -7268,6 +7354,7 @@ function DonorsView({ navigate }) {
                   {ackDonation.letter_drive_file_id && <button onClick={function(){var key='letter-'+ackDonation.id;setDownloadingDocKey(key);downloadSinglePdf(ackDonation.letter_drive_file_id,(ackDonation.date||'')+' - Letter.pdf').then(function(){setDownloadingDocKey(null);}).catch(function(){setDownloadingDocKey(null);});}} disabled={downloadingDocKey==='letter-'+ackDonation.id} style={{width:'100%',padding:10,background:'#f5f0ea',border:'none',borderRadius:8,fontSize:12,color:'#444',cursor:'pointer',fontWeight:500}}>{downloadingDocKey==='letter-'+ackDonation.id?'Downloading…':'Download Letter PDF'}</button>}
                   {ackDonation.envelope_drive_file_id && <button onClick={function(){var key='envelope-'+ackDonation.id;setDownloadingDocKey(key);downloadSinglePdf(ackDonation.envelope_drive_file_id,(ackDonation.date||'')+' - Envelope.pdf').then(function(){setDownloadingDocKey(null);}).catch(function(){setDownloadingDocKey(null);});}} disabled={downloadingDocKey==='envelope-'+ackDonation.id} style={{width:'100%',padding:10,background:'#f5f0ea',border:'none',borderRadius:8,fontSize:12,color:'#444',cursor:'pointer',fontWeight:500}}>{downloadingDocKey==='envelope-'+ackDonation.id?'Downloading…':'Download Envelope PDF'}</button>}
                   {(ackDonation.acknowledgment_status==='generated'||ackDonation.acknowledgment_status==='printed') && <button onClick={function(){markAckStatus(ackDonation,'printed_mailed');closeAckFlow();}} style={{width:'100%',padding:10,background:'#f5f0ea',border:'none',borderRadius:8,fontSize:12,color:'#444',cursor:'pointer',fontWeight:500}}>Mark Printed & Mailed</button>}
+                  {ackDonation.letter_drive_file_id && <button onClick={function(){openEmailLetter(ackDonation);}} style={{width:'100%',padding:10,background:'#fff',border:'0.5px solid '+gold,borderRadius:8,fontSize:12,color:'#7a5a1e',cursor:'pointer',fontWeight:600}}>✉ Email letter to donor</button>}
                   <button onClick={function(){prepareReview(ackDonation);}} style={{width:'100%',padding:10,background:'#f5f0ea',border:'none',borderRadius:8,fontSize:12,color:'#444',cursor:'pointer',fontWeight:500}}>Create New Version</button>
                   <button onClick={closeAckFlow} style={{width:'100%',padding:10,background:'none',border:'none',fontSize:12,color:'#999',cursor:'pointer'}}>Cancel</button>
                 </div>
@@ -7303,6 +7390,33 @@ function DonorsView({ navigate }) {
               </div>
             )}
 
+            {ackStep==='email-letter' && ackEmail && (
+              <div>
+                <div style={{fontSize:17,fontWeight:600,marginBottom:4}}>Email thank-you letter</div>
+                <div style={{fontSize:12,color:'#888',marginBottom:12}}>The letter goes in the body of the email, and a PDF copy is attached.</div>
+                {ackEmail.done ? (
+                  <div>
+                    <div style={{fontSize:13,color:'#166534',background:'#dcfce7',borderRadius:8,padding:'10px 12px',marginBottom:14}}>Sent to {ackEmail.to}. The gift is marked as thanked.</div>
+                    <button onClick={closeAckFlow} style={{width:'100%',padding:10,background:gold,color:'#fff',border:'none',borderRadius:8,fontSize:12,fontWeight:500,cursor:'pointer'}}>Done</button>
+                  </div>
+                ) : (
+                  <div>
+                    <label style={lStyle}>To</label>
+                    <input value={ackEmail.to} onChange={function(e){setAckEmail(Object.assign({},ackEmail,{to:e.target.value}));}} style={{width:'100%',boxSizing:'border-box',padding:'8px 10px',border:'0.5px solid #ddd',borderRadius:8,fontSize:13,margin:'4px 0 10px'}} />
+                    <label style={lStyle}>Subject</label>
+                    <input value={ackEmail.subject} onChange={function(e){setAckEmail(Object.assign({},ackEmail,{subject:e.target.value}));}} style={{width:'100%',boxSizing:'border-box',padding:'8px 10px',border:'0.5px solid #ddd',borderRadius:8,fontSize:13,margin:'4px 0 10px'}} />
+                    <label style={lStyle}>Note above the letter</label>
+                    <textarea value={ackEmail.note} onChange={function(e){setAckEmail(Object.assign({},ackEmail,{note:e.target.value}));}} rows={7} style={{width:'100%',boxSizing:'border-box',padding:'8px 10px',border:'0.5px solid #ddd',borderRadius:8,fontSize:13,margin:'4px 0 10px',fontFamily:'inherit',resize:'vertical'}} />
+                    {ackEmail.err && <div style={{fontSize:12,color:'#c0392b',background:'#fee2e2',borderRadius:8,padding:'8px 10px',marginBottom:10}}>{ackEmail.err}</div>}
+                    <div style={{display:'flex',gap:8}}>
+                      <button onClick={sendAckEmail} disabled={ackEmail.busy} style={{flex:1,padding:10,background:gold,color:'#fff',border:'none',borderRadius:8,fontSize:12,fontWeight:600,cursor:ackEmail.busy?'default':'pointer',opacity:ackEmail.busy?0.6:1}}>{ackEmail.busy?'Sending...':'Send email'}</button>
+                      <button onClick={closeAckFlow} style={{padding:'10px 16px',background:'#f5f0ea',border:'none',borderRadius:8,fontSize:12,color:'#444',cursor:'pointer'}}>Cancel</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {ackStep==='generating' && (
               <div style={{textAlign:'center',padding:'20px 0'}}>
                 <div style={{fontSize:14,color:'#666'}}>{ackRecovering?'Connection dropped — checking whether it finished anyway…':'Generating documents…'}</div>
@@ -7324,6 +7438,7 @@ function DonorsView({ navigate }) {
                     {ackResult.letterFileId && <button onClick={function(){downloadSinglePdf(ackResult.letterFileId,ackResult.letterName+'.pdf');}} style={{flex:1,padding:8,background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:8,fontSize:11,color:'#666',cursor:'pointer'}}>↓ Letter PDF</button>}
                     {ackResult.envelopeFileId && <button onClick={function(){downloadSinglePdf(ackResult.envelopeFileId,ackResult.envelopeName+'.pdf');}} style={{flex:1,padding:8,background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:8,fontSize:11,color:'#666',cursor:'pointer'}}>↓ Envelope PDF</button>}
                   </div>
+                  {ackResult.letterFileId && <button onClick={function(){openEmailLetter(ackDonation);}} style={{width:'100%',padding:9,background:'#fff',border:'0.5px solid '+gold,borderRadius:8,fontSize:12,color:'#7a5a1e',cursor:'pointer',fontWeight:600}}>✉ Email letter to donor</button>}
                   <button onClick={closeAckFlow} style={{width:'100%',padding:9,background:'none',border:'none',fontSize:12,color:'#999',cursor:'pointer'}}>Return to Contribution</button>
                 </div>
               </div>
