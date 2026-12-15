@@ -9733,7 +9733,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
               var goalText = currentGoals[keys[0]];
               if (!goalText) return null;
               var statusKey = keys[1]; var summaryKey = keys[2];
-              var statusColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' } };
+              var statusColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' }, '-': { bg: '#fdecea', color: '#c62828' } };
               var sc = statusColors[form[statusKey]] || { bg: '#fff', color: '#777' };
               return (
                 <div key={keys[0]} style={{ borderBottom: i < 2 ? '0.5px solid #f0ece6' : 'none', paddingBottom: 14, marginBottom: i < 2 ? 14 : 0 }}>
@@ -9743,7 +9743,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                     <div>
                       <label style={lbl}>Status</label>
                       <select value={form[statusKey]} onChange={function(e) { var v = e.target.value; setForm(function(f) { var p = {}; p[statusKey] = v; return Object.assign({}, f, p); }); }} style={Object.assign({}, inpStyle, { background: sc.bg, color: sc.color, fontWeight: 600 })}>
-                        <option value="-">-</option><option>On Track</option><option>Behind</option><option>At Risk</option><option>Complete</option>
+                        <option value="-">N/S</option><option>On Track</option><option>Behind</option><option>At Risk</option><option>Complete</option>
                       </select>
                     </div>
                     <div>
@@ -9760,7 +9760,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
           )}
           {currentGoals && Array.isArray(currentGoals.extra_goals) && currentGoals.extra_goals.map(function(goalText, i) {
             if (!goalText) return null;
-            var statusColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' } };
+            var statusColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' }, '-': { bg: '#fdecea', color: '#c62828' } };
             var st = form.extra_goals_status[i] || '-';
             var sc = statusColors[st] || { bg: '#fff', color: '#777' };
             return (
@@ -9771,7 +9771,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                   <div>
                     <label style={lbl}>Status</label>
                     <select value={st} onChange={function(e) { setArrayAt('extra_goals_status', i, e.target.value); }} style={Object.assign({}, inpStyle, { background: sc.bg, color: sc.color, fontWeight: 600 })}>
-                      <option value="-">-</option><option>On Track</option><option>Behind</option><option>At Risk</option><option>Complete</option>
+                      <option value="-">N/S</option><option>On Track</option><option>Behind</option><option>At Risk</option><option>Complete</option>
                     </select>
                   </div>
                   <div>
