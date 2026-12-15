@@ -11732,6 +11732,7 @@ function SponsorsView() {
   var [ckMsg, setCkMsg] = useState('');
   var [ckSaving, setCkSaving] = useState(false);
   var [ckCopiedId, setCkCopiedId] = useState(null);
+  var [ckCopySel, setCkCopySel] = useState('');
   var [ackForm, setAckForm] = useState({ date: new Date().toISOString().slice(0,10), method: '', notes: '' });
   var [ackSaving, setAckSaving] = useState(false);
   var [logoUploading, setLogoUploading] = useState(false);
@@ -12644,7 +12645,23 @@ function SponsorsView() {
 
         <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 16px', margin: '24px 0 0' }}>
           <div style={{ fontFamily: 'Cardo, serif', fontSize: 18, fontWeight: 700, color: gold, marginBottom: 4 }}>Paste a reply to autofill</div>
-          <div style={{ fontSize: 12.5, color: '#888', marginBottom: 10 }}>Use "Copy" in the Ask column below to copy what a sponsor is missing. When they reply, paste it here. Their name is read from the first line.</div>
+          <div style={{ fontSize: 12.5, color: '#888', marginBottom: 10 }}>Copy what a sponsor is missing and send it to them. When they reply, paste it below. Their name is read from the first line.</div>
+          {(function() {
+            var askable = ckSponsors.filter(function(sp) { return fillMissingFor(sp).length > 0; }).sort(function(a, b) { return String(a['Business Name']).localeCompare(String(b['Business Name'])); });
+            var pick = askable.filter(function(sp) { return String(sp.id) === String(ckCopySel); })[0] || null;
+            return (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: '#555' }}>Copy missing info for:</span>
+                <select value={ckCopySel} onChange={function(e) { setCkCopySel(e.target.value); }} style={{ padding: '6px 8px', border: '0.5px solid #e0d8cc', borderRadius: 6, fontSize: 12.5, background: '#fff', minWidth: 220 }}>
+                  <option value="">Choose a sponsor…</option>
+                  {askable.map(function(sp) { return <option key={sp.id} value={String(sp.id)}>{sp['Business Name']}</option>; })}
+                </select>
+                <button type="button" disabled={!pick} onClick={function() { copyMissingFor(pick); }} style={{ background: pick ? gold : '#e6dfd3', color: '#fff', border: 'none', borderRadius: 7, padding: '7px 16px', fontSize: 12.5, fontWeight: 600, cursor: pick ? 'pointer' : 'not-allowed' }}>{pick && ckCopiedId === pick.id ? 'Copied' : 'Copy'}</button>
+                {pick && ckCopiedId === pick.id && <span style={{ fontSize: 12, color: '#2e7d32' }}>Copied. Send it to them.</span>}
+              </div>
+            );
+          })()}
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: '#555', marginBottom: 4 }}>Their reply:</div>
           <textarea value={ckFillText} onChange={function(e) { setCkFillText(e.target.value); setCkMsg(''); }} rows={4} placeholder={'Paste their reply here, for example:\nEmail: name@business.com\nPhone: 530-555-0100'}
             style={{ width: '100%', boxSizing: 'border-box', border: '0.5px solid #e0d8cc', borderRadius: 7, padding: '8px 10px', fontSize: 12.5, fontFamily: 'system-ui, sans-serif', resize: 'vertical', background: '#fff' }} />
           {ckFillText.trim() && (
