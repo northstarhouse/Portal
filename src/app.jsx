@@ -13925,6 +13925,7 @@ function FinancialOverviewView({ navigate }) {
   var [reconciling, setReconciling] = useState(false);
   var [loading, setLoading] = useState(true);
   var [donations, setDonations] = useState([]);
+  var [ackOrders, setAckOrders] = useState({}); // website orders behind online donations: how the donor wants their thank-you / receipt
   var [donorsList, setDonorsList] = useState([]);
   var [expandedDonationType, setExpandedDonationType] = useState(null);
   var [donTypeFilter, setDonTypeFilter] = useState('all');
@@ -13949,8 +13950,8 @@ function FinancialOverviewView({ navigate }) {
     var hdrs = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
     setLoading(true);
     Promise.all([
-      fetchAllPages(SUPABASE_URL + '/rest/v1/donations?select=amount,date,type,donor_id,payment_type,acknowledged,donation_notes,sponsor_inkind_id,linked_rental_id', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/donors?select=id,formal_name', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/donations?select=id,amount,date,type,donor_id,payment_type,acknowledged,acknowledgment_status,preferred_ack_method,source_ticket_order_id,donation_notes,sponsor_inkind_id,linked_rental_id', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/donors?select=id,formal_name,email,mailing_address_line1,mailing_address_line2,mailing_city,mailing_state,mailing_zip', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?select=*', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Earnings') + '?select=area,event,earning_source,amount,date', hdrs),
@@ -13961,7 +13962,16 @@ function FinancialOverviewView({ navigate }) {
       fetchAllPages(SUPABASE_URL + '/rest/v1/op_budget_held?select=id', hdrs).catch(function() { return []; })
     ]).then(function(res) {
       var heldIds = {}; (Array.isArray(res[8]) ? res[8] : []).forEach(function(h) { heldIds[h.id] = true; });
-      setDonations(res[0]); setDonorsList(res[1]); setSponsors(res[2]); setBudget((res[3] || []).filter(function(b) { return !heldIds[b.id]; }));
+      setDonations(res[0]); setDonorsList(res[1]);
+      (function() {
+        var ids = (res[0] || []).map(function(d) { return d.source_ticket_order_id; }).filter(Boolean);
+        for (var i = 0; i < ids.length; i += 40) {
+          fetch(SUPABASE_URL + '/rest/v1/ticket_orders?id=in.(' + ids.slice(i, i + 40).join(',') + ')&select=id,buyer_email,answers', { headers: hdrs })
+            .then(function(r) { return r.ok ? r.json() : []; })
+            .then(function(os) { setAckOrders(function(cur) { var n = Object.assign({}, cur); (Array.isArray(os) ? os : []).forEach(function(o) { n[o.id] = o; }); return n; }); })
+            .catch(function() {});
+        }
+      })(); setSponsors(res[2]); setBudget((res[3] || []).filter(function(b) { return !heldIds[b.id]; }));
       setEarnings(res[4]); setCashLog(res[5]); setRentals(res[6]);
       setSponsorInKindEntries(res[7]);
       setLoading(false);
@@ -14182,6 +14192,25 @@ function FinancialOverviewView({ navigate }) {
   var cardValue = { fontSize: 19, fontWeight: 700, marginTop: 5 };
   var yearOptions = [thisYear];
 
+  // How each donor wants their thank-you / receipt (their choice on the website, else what is on their donor record).
+  var donorFullById = {}; (donorsList || []).forEach(function(x) { donorFullById[x.id] = x; });
+  function thankYouFor(d) {
+    var o = d.source_ticket_order_id ? ackOrders[d.source_ticket_order_id] : null;
+    var a = (o && o.answers) || {};
+    var dn = donorFullById[d.donor_id] || {};
+    var m = String(a.receipt_method || d.preferred_ack_method || '').toLowerCase();
+    var done = !!d.acknowledged || ['printed', 'mailed', 'email_sent', 'not_required'].indexOf(d.acknowledgment_status) >= 0;
+    if (!m) return null;
+    if (m === 'mail') {
+      var line = [a.mail_line1, a.mail_line2].filter(Boolean).join(', ');
+      var city = [a.mail_city, [a.mail_state, a.mail_zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      var addr = [line, city].filter(Boolean).join(', ') || [dn.mailing_address_line1, dn.mailing_address_line2, dn.mailing_city, dn.mailing_state, dn.mailing_zip].filter(Boolean).join(', ');
+      return { label: 'By mail', detail: addr || 'no address given', missing: !addr, done: done };
+    }
+    var em = (o && o.buyer_email) || dn.email || '';
+    return { label: 'By email', detail: em || 'no email on file', missing: !em, done: done };
+  }
+
   var TABS = [
     { id: 'all', label: 'All Money' },
     { id: 'donations', label: 'Donations' },
@@ -14343,6 +14372,7 @@ function FinancialOverviewView({ navigate }) {
                             <span style={{ width: 150, color: '#2a2a2a' }}>{donorNameById[d.donor_id] || 'Unknown donor'}</span>
                             {t === 'Sponsorship' && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 20, background: '#f6ecd4', color: '#7a5a1e', flexShrink: 0 }}>Sponsor</span>}
                             {d.payment_type && <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: '#eef2f7', color: '#3a5068', flexShrink: 0 }}>{d.payment_type}</span>}
+                            {(function() { var ty = thankYouFor(d); if (!ty) return null; return <span title={'Thank-you: ' + ty.label + ' — ' + ty.detail} style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: ty.done ? '#e8f3e8' : '#fbf3e0', color: ty.done ? '#2e7d32' : '#7a5a1e', flexShrink: 0, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ty.done ? '✓ ' : '✉ '}{ty.label}: <span style={{ color: ty.missing ? '#c0392b' : 'inherit', fontWeight: 500 }}>{ty.detail}</span></span>; })()}
                             <span style={{ flex: 1, color: '#888', fontSize: 11 }}>{d.donation_notes || ''}</span>
                             <span style={{ fontWeight: 600, color: '#2a2a2a' }}>{money(d.amount)}</span>
                           </div>
