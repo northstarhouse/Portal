@@ -8877,7 +8877,7 @@ function BoardSlidesModal({ onClose }) {
     var primaryFocus = (isEditing ? editForm.primary_focus_override : (bd.primary_focus_override || '')) || g.primary_focus || '';
     var boardNotes = isEditing ? editForm.board_notes : (bd.board_notes || '');
     var goals = goalEntries(g, u);
-    var stColors = { 'On Track': '#2e7d32', 'Behind': '#c07040', 'Complete': '#2e7d32', 'At Risk': '#c62828' };
+    var stColors = { 'On Track': '#2e7d32', 'Behind': '#c07040', 'Complete': '#2e7d32', 'At Risk': '#c62828', '-': '#8a7d66' };
     return (
       <div style={slideCardStyle}>
         <div style={{ display: 'flex' }}>
@@ -8892,7 +8892,7 @@ function BoardSlidesModal({ onClose }) {
                   <div key={i} style={{ marginBottom: 10 }}>
                     <div style={{ fontSize: 13, lineHeight: 1.6, color: '#2a2a2a' }}>
                       <span style={{ fontWeight: 700 }}>Goal {i + 1}:</span> {entry.text}
-                      {entry.status && entry.status !== '-' && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: stColor || '#888', background: '#f5f0ea', padding: '1px 7px', borderRadius: 20 }}>{entry.status}</span>}
+                      {entry.status && <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, color: stColor || '#888', background: '#f5f0ea', padding: '1px 7px', borderRadius: 20 }}>{entry.status === '-' ? 'Not turned in' : entry.status}</span>}
                     </div>
                     {entry.summary ? <div style={{ fontSize: 12, color: '#666', marginLeft: 16, marginTop: 2 }}>{entry.summary}</div> : <div style={{ fontSize: 12, color: '#a08f73', fontStyle: 'italic', marginLeft: 16, marginTop: 2 }}>Not turned in</div>}
                     <div style={{ marginLeft: 16 }}><AttachmentLinks items={entry.attachments} /></div>
@@ -9269,14 +9269,14 @@ function goalEntries(g, u) {
   ['1','2','3'].forEach(function(n) {
     var text = g['goal_' + n];
     if (!text) return;
-    out.push({ text: text, status: u['goal_' + n + '_status'] || g['goal_' + n + '_status'], summary: u['goal_' + n + '_summary'] || g['goal_' + n + '_summary'], attachments: (u.goal_attachments || {})['goal_' + n] || [] });
+    out.push({ text: text, status: u['goal_' + n + '_status'] || g['goal_' + n + '_status'], summary: (u['goal_' + n + '_status'] || g['goal_' + n + '_status']) === '-' ? '' : (u['goal_' + n + '_summary'] || g['goal_' + n + '_summary']), attachments: (u.goal_attachments || {})['goal_' + n] || [] });
   });
   var extra = Array.isArray(g.extra_goals) ? g.extra_goals : [];
   extra.forEach(function(text, i) {
     if (!text) return;
     var status = (Array.isArray(u.extra_goals_status) && u.extra_goals_status[i]) || (Array.isArray(g.extra_goals_status) && g.extra_goals_status[i]);
     var summary = (Array.isArray(u.extra_goals_summary) && u.extra_goals_summary[i]) || (Array.isArray(g.extra_goals_summary) && g.extra_goals_summary[i]);
-    out.push({ text: text, status: status, summary: summary, extraIndex: i, attachments: (u.goal_attachments || {})['extra_' + i] || [] });
+    out.push({ text: text, status: status, summary: status === '-' ? '' : summary, extraIndex: i, attachments: (u.goal_attachments || {})['extra_' + i] || [] });
   });
   return out;
 }
@@ -9615,7 +9615,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
         if (!String(form.what_went_well || '').trim()) items.push({ text: 'Describe what went well this quarter' });
         if (currentGoals) {
           ['goal_1', 'goal_2', 'goal_3'].forEach(function(k, i) {
-            if (currentGoals[k] && !String(form['goal_' + (i + 1) + '_summary'] || '').trim()) items.push({ text: 'Add a progress summary for goal ' + (i + 1) });
+            if (currentGoals[k] && form['goal_' + (i + 1) + '_status'] !== '-' && !String(form['goal_' + (i + 1) + '_summary'] || '').trim()) items.push({ text: 'Add a progress summary for goal ' + (i + 1) });
           });
         }
         if (!carryGoalsForward) {
@@ -10636,7 +10636,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 280px', gap: 16, marginBottom: 20 }}>
         {/* Goals card — full card flip */}
         {(function() {
-          var stColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' } };
+          var stColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' }, '-': { bg: '#f3efe8', color: '#8a7d66' } };
           var frontCard = (
             <div style={{ background: '#fff', borderRadius: 12, padding: '18px 24px', border: '0.5px solid #e8e0d5' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
@@ -10664,7 +10664,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                               <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, color: '#888', fontWeight: 600 }}>Goal {i+1}</span>
                               <div style={{ fontSize: 13, color: '#2a2a2a', marginTop: 2, lineHeight: 1.5 }}>{entry.text}</div>
                             </div>
-                            {sc && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: sc.bg, color: sc.color, flexShrink: 0 }}>{entry.status}</span>}
+                            {sc && <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: sc.bg, color: sc.color, flexShrink: 0 }}>{entry.status === '-' ? 'Not turned in' : entry.status}</span>}
                           </div>
                         </div>
                       );
@@ -10708,7 +10708,7 @@ function OperationalView({ opArea, navigateToQuarterly, navigate }) {
                                   {entry.summary ? <div style={{ fontSize: 12, color: '#555', lineHeight: 1.5, marginTop: 3 }}>{entry.summary}</div> : <div style={{ fontSize: 12, color: '#a08f73', fontStyle: 'italic', lineHeight: 1.5, marginTop: 3 }}>Not turned in</div>}
                                   <AttachmentLinks items={entry.attachments} />
                                 </div>
-                                {sc && <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 20, background: '#fff', color: sc.color, flexShrink: 0 }}>{entry.status}</span>}
+                                {sc && <span style={{ fontSize: 11, fontWeight: 600, padding: '1px 7px', borderRadius: 20, background: '#fff', color: sc.color, flexShrink: 0 }}>{entry.status === '-' ? 'Not turned in' : entry.status}</span>}
                               </div>
                             </div>
                           );
@@ -12859,7 +12859,7 @@ function QuarterWorkspaceView({ navigate }) {
               <div style={secHd}>Quarterly Goals</div>
               {g.primary_focus && <div style={{ marginBottom: 6 }}><div style={{ fontSize: 10, color: '#aaa', marginBottom: 2 }}>Primary Focus</div><div style={{ fontSize: 12, color: '#2a2a2a', lineHeight: 1.5 }}>{g.primary_focus}</div></div>}
               {goalEntries(g, u).map(function(entry, idx) {
-                var stColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' } };
+                var stColors = { 'On Track': { bg: '#eaf3ea', color: '#3a7d3a' }, 'Behind': { bg: '#fff3e0', color: '#c07040' }, 'Complete': { bg: '#e8f5e9', color: '#2e7d32' }, 'At Risk': { bg: '#fdecea', color: '#c62828' }, '-': { bg: '#f3efe8', color: '#8a7d66' } };
                 var sc = entry.status && stColors[entry.status] ? stColors[entry.status] : null;
                 return (
                   <div key={idx} style={{ marginBottom: 6, background: sc ? sc.bg : '#faf8f5', borderRadius: 7, padding: '7px 10px', border: '0.5px solid ' + (sc ? sc.color + '33' : '#e8e0d5') }}>
@@ -12870,7 +12870,7 @@ function QuarterWorkspaceView({ navigate }) {
                         {entry.summary ? <div style={{ fontSize: 11, color: '#555', lineHeight: 1.5, marginTop: 3 }}>{entry.summary}</div> : <div style={{ fontSize: 11, color: '#a08f73', fontStyle: 'italic', lineHeight: 1.5, marginTop: 3 }}>Not turned in</div>}
                         <AttachmentLinks items={entry.attachments} />
                       </div>
-                      {sc && <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 20, background: '#fff', color: sc.color, flexShrink: 0, whiteSpace: 'nowrap' }}>{entry.status}</span>}
+                      {sc && <span style={{ fontSize: 10, fontWeight: 600, padding: '1px 7px', borderRadius: 20, background: '#fff', color: sc.color, flexShrink: 0, whiteSpace: 'nowrap' }}>{entry.status === '-' ? 'Not turned in' : entry.status}</span>}
                     </div>
                   </div>
                 );
@@ -13125,7 +13125,7 @@ function ReviewsView({ navigate }) {
           html += label('Goal ' + (i + 1));
           html += '<div style="margin-bottom:4px">' + field(entry.text, 1) + '</div>';
           html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">';
-          html += '<div>' + label('Status') + field(entry.status === '-' ? '' : entry.status, 1) + '</div>';
+          html += '<div>' + label('Status') + field(entry.status === '-' ? 'Not turned in' : entry.status, 1) + '</div>';
           html += '<div>' + label('Summary') + field(entry.summary, 1) + '</div>';
           html += '</div>';
         });
@@ -13539,7 +13539,7 @@ function ReviewsView({ navigate }) {
                     <span style={vLbl}>Goal {i + 1}</span>
                     <div style={vVal}>{entry.text}</div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                      <div><span style={vLbl}>Status</span><div style={vVal}>{entry.status && entry.status !== '-' ? entry.status : '—'}</div></div>
+                      <div><span style={vLbl}>Status</span><div style={vVal}>{entry.status === '-' ? 'Not turned in' : (entry.status || '—')}</div></div>
                       <div><span style={vLbl}>Summary</span><div style={vVal}>{entry.summary || <span style={{ color: '#a08f73', fontStyle: 'italic' }}>Not turned in</span>}</div></div>
                     </div>
                   </div>
