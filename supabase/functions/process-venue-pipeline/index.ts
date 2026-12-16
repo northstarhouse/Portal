@@ -482,7 +482,9 @@ Deno.serve(async (req) => {
         const unsigned = (signers || []).filter((x: any) => x.role !== 'venue' && x.status !== 'signed' && x.email);
         const tpl = paid ? templates.agreement_signature_reminder : templates.agreement_expiry_reminder;
         if (unsigned.length && tpl) {
-          const inq = (await rest(`venue_inquiries?select=event_date,name&limit=1&prebooking_form_response_id=eq.${v.response_id}`))?.[0];
+          const inq = (await rest(`venue_inquiries?select=event_date,name,event_type&limit=1&prebooking_form_response_id=eq.${v.response_id}`))?.[0];
+          // The paid-booking note talks about "your wedding date": never send it to any other kind of event.
+          if (paid && inq?.event_type !== 'Wedding') continue;
           const code = venueCode(inq?.event_date);
           const expires = fmtDate(v.expires_at);
           const expiresShort = new Date(v.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: TZ });
@@ -518,7 +520,7 @@ Deno.serve(async (req) => {
     const in60Days = new Date(now.getTime() + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const todayStr = now.toISOString().slice(0, 10);
     // Clients booked in the Portal stay at "Booking"; they count as booked once their agreement is fully signed.
-    const candidates = await rest(`venue_inquiries?select=*&status=in.(Booked,Booking)&questionnaire_sent_at=is.null&event_date=lte.${in60Days}&event_date=gte.${todayStr}&email=not.is.null`);
+    const candidates = await rest(`venue_inquiries?select=*&status=in.(Booked,Booking)&questionnaire_sent_at=is.null&event_type=eq.Wedding&event_date=lte.${in60Days}&event_date=gte.${todayStr}&email=not.is.null`);
     const bookingIds = candidates.filter((r: any) => r.status === 'Booking' && r.prebooking_form_response_id).map((r: any) => r.prebooking_form_response_id);
     const signed = new Set<string>(bookingIds.length ? (await rest(`venue_agreement_versions?select=response_id&status=eq.completed&response_id=in.(${bookingIds.join(',')})`)).map((v: any) => v.response_id) : []);
     const rows = candidates.filter((r: any) => r.status === 'Booked' || signed.has(r.prebooking_form_response_id));
@@ -541,7 +543,7 @@ Deno.serve(async (req) => {
     const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const todayStr = now.toISOString().slice(0, 10);
     const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = await rest(`venue_inquiries?select=*&status=eq.${encodeURIComponent('Questionnaire Sent')}&questionnaire_form_response_id=is.null&questionnaire_reminder_2_sent_at=is.null&questionnaire_sent_at=lte.${encodeURIComponent(weekAgo)}&event_date=lte.${in30Days}&event_date=gte.${todayStr}&email=not.is.null`);
+    const rows = await rest(`venue_inquiries?select=*&status=eq.${encodeURIComponent('Questionnaire Sent')}&questionnaire_form_response_id=is.null&questionnaire_reminder_2_sent_at=is.null&questionnaire_sent_at=lte.${encodeURIComponent(weekAgo)}&event_type=eq.Wedding&event_date=lte.${in30Days}&event_date=gte.${todayStr}&email=not.is.null`);
     for (const inq of rows) {
       try {
         const code = venueCode(inq.event_date);
@@ -568,9 +570,10 @@ Deno.serve(async (req) => {
   } catch (e) { console.error('step10 query failed', e); }
 
   // ── Step 11: 7 days after Completed -> Final Feedback Questionnaire ──
+  // WEDDINGS ONLY: the email is worded for a wedding ("How Was Your Wedding Day?"). A private event, a blank or any other type never gets it automatically.
   try {
     const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = await rest(`venue_inquiries?select=*&status=eq.Completed&completed_at=lte.${encodeURIComponent(cutoff)}&feedback_sent_at=is.null&email=not.is.null`);
+    const rows = await rest(`venue_inquiries?select=*&status=eq.Completed&completed_at=lte.${encodeURIComponent(cutoff)}&feedback_sent_at=is.null&event_type=eq.Wedding&email=not.is.null`);
     for (const inq of rows) {
       try {
         await sendTemplated(templates.final_feedback_request, inq.email,
