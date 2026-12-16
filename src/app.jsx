@@ -6716,7 +6716,7 @@ function DonorsView({ navigate }) {
                               <td style={{padding:'8px 12px',fontWeight:600,color:'#2a2a2a'}}>{r.donor.formal_name}</td>
                               <td style={{padding:'8px 12px',color:'#666'}}>{r.don.type||'—'}</td>
                               <td style={{padding:'8px 12px',textAlign:'right',fontWeight:600,whiteSpace:'nowrap'}}>{fmtAmtFull(r.don.amount)}</td>
-                              <td style={{padding:'8px 12px',color:'#999',maxWidth:260,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{(r.don.donation_notes||'').replace('From Salesforce export: ','')}</td>
+                              <td style={{padding:'8px 12px',color:'#8a7e6b',maxWidth:340,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{(function(){var d=r.don,bits=[];if(d.memorial_recipient)bits.push('In memory of '+d.memorial_recipient);if(d.honoree_name)bits.push('In honor of '+d.honoree_name);if(/restricted/i.test(d.type||'')||d.event_name)bits.push('Restricted'+(d.event_name?': '+d.event_name:''));var n=(d.donation_notes||'').replace('From Salesforce export: ','');if(n)bits.push(n);return bits.join(' · ');})()}</td>
                             </tr>
                           );
                         }));
