@@ -6996,11 +6996,12 @@ function DonorsView({ navigate }) {
                       var acked=don.acknowledged===true||String(don.acknowledged).toUpperCase()==='TRUE';
                       var tyO=don.source_ticket_order_id?ackOrders[don.source_ticket_order_id]:null, tyA=(tyO&&tyO.answers)||{};
                       var tyM=String(tyA.receipt_method||don.preferred_ack_method||'').toLowerCase();
+                      if(tyM!=='mail'&&tyM!=='email') tyM=''; // only a real choice (the website's receipt option); old values like PrintedLetter are not a choice
                       var tyChip=null;
                       if(tyM==='mail'){
                         var tyAddr=[[tyA.mail_line1,tyA.mail_line2].filter(Boolean).join(', '),[tyA.mail_city,[tyA.mail_state,tyA.mail_zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ')||[selected.mailing_address_line1,selected.mailing_address_line2,selected.mailing_city,selected.mailing_state,selected.mailing_zip].filter(Boolean).join(', ');
                         tyChip={label:'Thank-you by mail',detail:tyAddr||'no address given',missing:!tyAddr};
-                      }else if(tyM){
+                      }else if(tyM==='email'){
                         var tyEm=(tyO&&tyO.buyer_email)||selected.email||'';
                         tyChip={label:'Thank-you by email',detail:tyEm||'no email on file',missing:!tyEm};
                       }
@@ -14752,6 +14753,7 @@ function FinancialOverviewView({ navigate }) {
     var a = (o && o.answers) || {};
     var dn = donorFullById[d.donor_id] || {};
     var m = String(a.receipt_method || d.preferred_ack_method || '').toLowerCase();
+    if (m !== 'mail' && m !== 'email') m = ''; // only what the donor actually chose
     var done = !!d.acknowledged || ['printed', 'mailed', 'email_sent', 'not_required'].indexOf(d.acknowledgment_status) >= 0;
     if (!m) return null;
     if (m === 'mail') {
