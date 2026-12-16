@@ -2855,12 +2855,12 @@ function DayOfTab({ ev, onUpdate, volunteers }) {
   );
 }
 
-function AfterTab({ ev, onUpdate }) {
+function AfterNotesBlock({ ev, onUpdate }) {
   const [notes, setNotes] = useState(ev.afterNotes);
   const [editing, setEditing] = useState(false);
 
   function save() {
-    onUpdate(e => ({ ...e, afterNotes: notes }));
+    onUpdate(e => ({ ...e, afterNotes: { ...notes, receipt: e.afterNotes && e.afterNotes.receipt } }));
     setEditing(false);
   }
   function cancel() {
@@ -2922,6 +2922,110 @@ function AfterTab({ ev, onUpdate }) {
         <button className="btn-gold" onClick={save}>Save</button>
         <button className="btn-ghost" onClick={cancel}>Cancel</button>
       </div>
+    </div>
+  );
+}
+
+// Paste a shopping list or receipt (Item / Qty / Unit cost / Total, tab-separated like a copy from a store order) and it
+// becomes a tidy list with a running total, saved with the event's after-notes.
+const cashNum = (x) => { const n = parseFloat(String(x == null ? '' : x).replace(/[$,\s]/g, '')); return isNaN(n) ? null : n; };
+function parseShoppingList(text) {
+  const items = []; let pastedTotal = null;
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.replace(/\s+$/, '');
+    if (!line.trim()) return;
+    let cells = line.split('\t').map(c => c.trim());
+    if (cells.length < 3) {
+      const m = line.trim().match(/^(.*?)\s+(\d+(?:\.\d+)?)\s+\$?([\d,]+(?:\.\d+)?)\s+\$?([\d,]+(?:\.\d+)?)$/);
+      cells = m ? [m[1], m[2], m[3], m[4]] : [line.trim()];
+    }
+    const name = cells[0] || '';
+    if (/^item$/i.test(name) && /qty|cost|total/i.test(cells.slice(1).join(' '))) return; // the header row
+    if (/^(grand\s+)?total\b/i.test(name)) { const t = cashNum(cells[cells.length - 1]); if (t != null) pastedTotal = t; return; }
+    const nums = cells.slice(1).map(cashNum).filter(n => n != null);
+    if (!name || !nums.length) return;
+    const qty = nums.length >= 2 ? nums[0] : 1;
+    const total = nums[nums.length - 1];
+    const unit = nums.length >= 3 ? nums[1] : (qty ? Math.round((total / qty) * 100) / 100 : total);
+    items.push({ item: name, qty, unit, total });
+  });
+  return { items, pastedTotal };
+}
+const cash = (n) => '$' + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function ShoppingReceipt({ ev, onUpdate }) {
+  const r = (ev.afterNotes && ev.afterNotes.receipt) || { items: [] };
+  const items = r.items || [];
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  const sum = Math.round(items.reduce((a, x) => a + (x.total || 0), 0) * 100) / 100;
+
+  function setReceipt(next) { onUpdate(e => ({ ...e, afterNotes: { ...(e.afterNotes || {}), receipt: next } })); }
+  function add() {
+    const p = parseShoppingList(text);
+    if (!p.items.length) { setMsg("Couldn't find any items. Paste rows with an item name, quantity, unit cost and total."); return; }
+    setReceipt({ items: items.concat(p.items), pastedTotal: p.pastedTotal != null ? p.pastedTotal : (r.pastedTotal != null ? r.pastedTotal : null) });
+    setText(''); setMsg(''); setOpen(false);
+  }
+  function removeAt(i) { setReceipt({ ...r, items: items.filter((_, j) => j !== i) }); }
+  function clearAll() { if (window.confirm('Clear the whole shopping list for this event?')) setReceipt({ items: [] }); }
+
+  const th = { textAlign: 'left', fontSize: 11, color: 'var(--muted)', fontWeight: 600, padding: '4px 8px', borderBottom: '1px solid var(--border, #e8e0d5)' };
+  const td = { fontSize: 13, padding: '5px 8px', borderBottom: '1px solid var(--border, #f0ece6)' };
+  return (
+    <div style={{ marginTop: 22, paddingTop: 16, borderTop: '1px solid var(--border, #e8e0d5)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif" }}>Shopping List / Receipt</div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {items.length > 0 && <button className="btn-ghost" style={{ fontSize: 12 }} onClick={clearAll}>Clear</button>}
+          <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => { setOpen(!open); setMsg(''); }}>{open ? 'Cancel' : (items.length ? 'Paste more' : 'Paste list')}</button>
+        </div>
+      </div>
+      {open && (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 6 }}>Paste the list straight from the store: Item, Qty, Unit Cost, Total (the header and TOTAL rows are fine).</div>
+          <textarea className="input" rows={8} style={{ resize: 'vertical', fontFamily: 'inherit' }} value={text} onChange={e => setText(e.target.value)} placeholder={'Item\tQty.\tUnit Cost\tTotal\nCranberries\t2\t$2.29\t$4.58'} />
+          {msg && <div style={{ fontSize: 12, color: '#b3261e', marginTop: 6 }}>{msg}</div>}
+          <div style={{ marginTop: 8 }}><button className="btn-gold" onClick={add}>Add items</button></div>
+        </div>
+      )}
+      {items.length === 0 ? (
+        !open && <div style={{ fontSize: 13, color: 'var(--muted)' }}>Nothing pasted yet. Click Paste list to add what was bought for this event.</div>
+      ) : (
+        <div>
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr><th style={th}>Item</th><th style={{ ...th, textAlign: 'right' }}>Qty</th><th style={{ ...th, textAlign: 'right' }}>Unit cost</th><th style={{ ...th, textAlign: 'right' }}>Total</th><th style={th}></th></tr></thead>
+            <tbody>
+              {items.map((x, i) => (
+                <tr key={i}>
+                  <td style={td}>{x.item}</td>
+                  <td style={{ ...td, textAlign: 'right' }}>{x.qty}</td>
+                  <td style={{ ...td, textAlign: 'right' }}>{cash(x.unit)}</td>
+                  <td style={{ ...td, textAlign: 'right', fontWeight: 600 }}>{cash(x.total)}</td>
+                  <td style={{ ...td, textAlign: 'right', width: 24 }}><button onClick={() => removeAt(i)} title="Remove this line" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 15, lineHeight: 1 }}>×</button></td>
+                </tr>
+              ))}
+              <tr>
+                <td style={{ ...td, fontWeight: 700, borderBottom: 'none' }} colSpan={3}>Total <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 12 }}>· {items.length} line{items.length === 1 ? '' : 's'}</span></td>
+                <td style={{ ...td, textAlign: 'right', fontWeight: 700, borderBottom: 'none' }}>{cash(sum)}</td><td style={{ ...td, borderBottom: 'none' }}></td>
+              </tr>
+            </tbody>
+          </table>
+          {r.pastedTotal != null && Math.abs(r.pastedTotal - sum) > 0.005 && (
+            <div style={{ fontSize: 12, color: '#8a5a00', marginTop: 8 }}>The pasted list said {cash(r.pastedTotal)}, but these lines add up to {cash(sum)}. Check that nothing was missed or removed.</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AfterTab({ ev, onUpdate }) {
+  return (
+    <div>
+      <AfterNotesBlock ev={ev} onUpdate={onUpdate} />
+      <ShoppingReceipt ev={ev} onUpdate={onUpdate} />
     </div>
   );
 }
