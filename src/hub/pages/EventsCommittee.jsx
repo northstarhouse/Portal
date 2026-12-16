@@ -474,6 +474,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   const [expandedSection, setExpandedSection] = useState(null);
   // Planning sections read as a finished sheet until someone presses Edit; shift sign-ups still work either way.
   const [planEditing, setPlanEditing] = useState(false);
+  const [secEditing, setSecEditing] = useState({}); // which opened planning sections have their own Edit switched on
   const flyerInputRef = useRef(null);
 
   useEffect(() => {
@@ -779,6 +780,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
         </div>
         {PLANNING_SECTIONS.map((s, i) => {
           const isOpen = expandedSection === s.key;
+          const editHere = planEditing || !!secEditing[s.key];
           return (
             <div key={s.key} id={'ec-sec-' + s.key} style={{ scrollMarginTop: 80, borderBottom: i < PLANNING_SECTIONS.length - 1 || isOpen ? '0.5px solid var(--border-light)' : 'none' }}>
               <div onClick={() => setExpandedSection(isOpen ? null : s.key)}
@@ -791,7 +793,13 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                 <span style={{ color: 'var(--muted)', flexShrink: 0, transform: isOpen ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}>&rsaquo;</span>
               </div>
               {isOpen && (
-                <div className={planEditing ? '' : 'sheet-readonly planning-final' + (s.key === 'checklist' ? ' checklist-final' : '')} style={{ padding: '4px 16px 18px' }}>
+                <div className={editHere ? '' : 'sheet-readonly planning-final' + (s.key === 'checklist' ? ' checklist-final' : '')} style={{ padding: '4px 16px 18px' }}>
+                  {s.key !== 'after' && !planEditing && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, padding: '6px 0 4px' }}>
+                      {secEditing[s.key] && <span style={{ fontSize: 11, color: 'var(--muted)' }}>Changes save automatically</span>}
+                      <button className={secEditing[s.key] ? 'btn-gold' : 'btn-ghost'} style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setSecEditing(m => ({ ...m, [s.key]: !m[s.key] }))}>{secEditing[s.key] ? 'Done' : 'Edit'}</button>
+                    </div>
+                  )}
                   {s.key === 'preplanning' && <PreplanningTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} onRsvpChange={setRsvpOnly} />}
                   {s.key === 'attendance' && <AttendanceTab ev={ev} volunteers={volunteers} />}
                   {s.key === 'committeenotes' && <CommitteeNotes ev={ev} onUpdate={onUpdate} />}
@@ -799,7 +807,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                   {s.key === 'sponsoritems' && <SponsorItems ev={ev} />}
                   {s.key === 'checklist' && <ChecklistTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} showMarketing={!marketingNA} />}
                   {s.key === 'budget' && <FinancialsTab ev={ev} />}
-                  {s.key === 'dayof' && (planEditing ? <DayOfTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} /> : <DayOfView ev={ev} onUpdate={onUpdate} volunteers={volunteers} />)}
+                  {s.key === 'dayof' && (editHere ? <DayOfTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} /> : <DayOfView ev={ev} onUpdate={onUpdate} volunteers={volunteers} />)}
                   {s.key === 'after' && (
                     <div>
                       <AfterTab ev={ev} onUpdate={onUpdate} />
@@ -810,7 +818,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                   {s.key === 'marketing' && marketingNA ? (
                     <div style={{ fontSize: 13, color: 'var(--muted)' }}>Marked not applicable. Untick the box below to plan marketing for this event.</div>
                   ) : (s.key === 'marketing') && (
-                    <AreasTab event={ev} session={session} volunteer={volunteer} initialArea={s.area} alwaysEdit={planEditing} editing={planEditing} />
+                    <AreasTab event={ev} session={session} volunteer={volunteer} initialArea={s.area} alwaysEdit={editHere} editing={editHere} />
                   )}
                   {s.key === 'marketing' && (
                     <label className="edit-only" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 13, margin: '14px 0 4px', cursor: 'pointer' }}>
