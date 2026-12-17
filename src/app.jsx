@@ -6706,13 +6706,13 @@ function DonorsView({ navigate }) {
                 <div style={{overflowX:'auto'}}>
                   <table style={{width:'100%',borderCollapse:'collapse',fontSize:12}}>
                     <thead><tr style={{borderBottom:'0.5px solid #e0d8cc',background:'#faf8f4'}}>
-                      <th style={th}>Date</th><th style={th}>Donor</th><th style={th}>Type</th><th style={Object.assign({},th,{textAlign:'right'})}>Amount</th><th style={th}>Notes</th>
+                      <th style={th}>Date</th><th style={th}>Donor</th><th style={th}>Type</th><th style={Object.assign({},th,{textAlign:'right'})}>Amount</th><th style={th}>Notes</th><th style={th}></th>
                     </tr></thead>
                     <tbody>
                       {groups.map(function(g){
                         return [
                           <tr key={'h'+g.year} style={{background:'#f6f1e7'}}>
-                            <td colSpan={5} style={{padding:'9px 12px',fontSize:13,fontWeight:700,color:gold}}>{g.year} <span style={{fontWeight:500,color:'#8a7e6b',fontSize:12}}> · {g.rows.length} gift{g.rows.length===1?'':'s'} · {fmtAmtFull(g.total)}</span></td>
+                            <td colSpan={6} style={{padding:'9px 12px',fontSize:13,fontWeight:700,color:gold}}>{g.year} <span style={{fontWeight:500,color:'#8a7e6b',fontSize:12}}> · {g.rows.length} gift{g.rows.length===1?'':'s'} · {fmtAmtFull(g.total)}</span></td>
                           </tr>
                         ].concat(g.rows.map(function(r){
                           return (
@@ -6721,7 +6721,8 @@ function DonorsView({ navigate }) {
                               <td style={{padding:'8px 12px',fontWeight:600,color:'#2a2a2a'}}>{r.donor.formal_name}</td>
                               <td style={{padding:'8px 12px',color:'#666'}}>{r.don.type||'—'}</td>
                               <td style={{padding:'8px 12px',textAlign:'right',fontWeight:600,whiteSpace:'nowrap'}}>{fmtAmtFull(r.don.amount)}</td>
-                              <td style={{padding:'8px 12px',color:'#8a7e6b',maxWidth:340,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{(function(){var d=r.don,bits=[];if(d.memorial_recipient)bits.push('In memory of '+d.memorial_recipient);if(d.honoree_name)bits.push('In honor of '+d.honoree_name);if(/restricted/i.test(d.type||'')||d.event_name)bits.push('Restricted'+(d.event_name?': '+d.event_name:''));var n=(d.donation_notes||'').replace('From Salesforce export: ','');if(n)bits.push(n);return bits.join(' · ');})()}</td>
+                              <td style={{padding:'8px 12px',color:'#8a7e6b',maxWidth:340,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{(function(){var d=r.don,bits=[];if(d.memorial_recipient)bits.push('In memory of '+d.memorial_recipient);if(d.honoree_name)bits.push('In honor of '+d.honoree_name);if(/restricted/i.test(d.type||'')||d.event_name)bits.push('Restricted'+(d.event_name?': '+d.event_name:''));var n=(d.donation_notes||'').replace('From Salesforce export: ','');if(n){bits=bits.filter(function(b){return n.toLowerCase().indexOf(b.toLowerCase())===-1;});bits.push(n);}return bits.join(' · ');})()}</td>
+                              <td style={{padding:'8px 12px 8px 4px',width:22,textAlign:'center'}}>{(function(){var d=r.don;var thanked=d.acknowledged===true||String(d.acknowledged).toUpperCase()==='TRUE'||['printed','mailed','email_sent'].indexOf(d.acknowledgment_status)>=0;return thanked?<span title={d.acknowledgment_status==='email_sent'?'Thanked by email':'Thanked'} style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2e9e5b'}} />:null;})()}</td>
                             </tr>
                           );
                         }));
