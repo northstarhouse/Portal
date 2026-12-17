@@ -5461,7 +5461,7 @@ function ackTypesForDonationType(donationType, currentValue){
   if(currentValue&&list.indexOf(currentValue)===-1)list=list.concat([currentValue]);
   return list;
 }
-var ACK_STATUS_LABELS={not_required:'Not Required',needs_review:'Needs Review',ready_to_generate:'Ready to Generate',generated:'Generated',printed:'Printed',mailed:'Mailed',email_sent:'Email Sent',error:'Error'};
+var ACK_STATUS_LABELS={not_required:'Not Required',needs_review:'Needs Review',ready_to_generate:'Ready to Generate',generated:'Generated',printed:'Printed',mailed:'Mailed',email_sent:'Email Sent',done:'Done',error:'Error'};
 var ACK_STATUS_PILLS={
   not_required:{background:'#f3f4f6',color:'#6b7280'},
   needs_review:{background:'#fef9c3',color:'#713f12'},
@@ -5470,6 +5470,7 @@ var ACK_STATUS_PILLS={
   printed:{background:'#ede9fe',color:'#5b21b6'},
   mailed:{background:'#dcfce7',color:'#166534'},
   email_sent:{background:'#dcfce7',color:'#166534'},
+  done:{background:'#dcfce7',color:'#166534'},
   error:{background:'#fee2e2',color:'#7f1d1d'},
 };
 function ackRequiredFields(type){
@@ -6109,7 +6110,7 @@ function DonorsView({ navigate }) {
     if(extras.acknowledgment_type)Object.assign(patch,extras);
     if(editForm.type==='Tribute'&&extras.memorial_recipient)patch.honoree_name=null;
     if(editForm.type==='Tribute'&&extras.honoree_name)patch.memorial_recipient=null;
-    var lockedStatuses=['generated','printed','mailed','email_sent'];
+    var lockedStatuses=['generated','printed','mailed','email_sent','done'];
     if(editForm.acknowledgment_type&&lockedStatuses.indexOf(editForm.acknowledgment_status)===-1){
       var missingField=ackRequiredFields(patch.acknowledgment_type||editForm.acknowledgment_type).some(function(f){return !patch[f]&&!editForm[f];});
       patch.acknowledgment_status=missingField?'needs_review':'ready_to_generate';
@@ -6722,7 +6723,7 @@ function DonorsView({ navigate }) {
                               <td style={{padding:'8px 12px',color:'#666'}}>{r.don.type||'—'}</td>
                               <td style={{padding:'8px 12px',textAlign:'right',fontWeight:600,whiteSpace:'nowrap'}}>{fmtAmtFull(r.don.amount)}</td>
                               <td style={{padding:'8px 12px',color:'#8a7e6b',maxWidth:340,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{(function(){var d=r.don,bits=[];if(d.memorial_recipient)bits.push('In memory of '+d.memorial_recipient);if(d.honoree_name)bits.push('In honor of '+d.honoree_name);if(/restricted/i.test(d.type||'')||d.event_name)bits.push('Restricted'+(d.event_name?': '+d.event_name:''));var n=(d.donation_notes||'').replace('From Salesforce export: ','');if(n){bits=bits.filter(function(b){return n.toLowerCase().indexOf(b.toLowerCase())===-1;});bits.push(n);}return bits.join(' · ');})()}</td>
-                              <td style={{padding:'8px 12px 8px 4px',width:22,textAlign:'center'}}>{(function(){var d=r.don;var thanked=d.acknowledged===true||String(d.acknowledged).toUpperCase()==='TRUE'||['printed','mailed','email_sent'].indexOf(d.acknowledgment_status)>=0;return thanked?<span title={d.acknowledgment_status==='email_sent'?'Thanked by email':'Thanked'} style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2e9e5b'}} />:null;})()}</td>
+                              <td style={{padding:'8px 12px 8px 4px',width:22,textAlign:'center'}}>{(function(){var d=r.don;var thanked=d.acknowledged===true||String(d.acknowledged).toUpperCase()==='TRUE'||['printed','mailed','email_sent','done'].indexOf(d.acknowledgment_status)>=0;return thanked?<span title={d.acknowledgment_status==='email_sent'?'Thanked by email':'Thanked'} style={{display:'inline-block',width:10,height:10,borderRadius:'50%',background:'#2e9e5b'}} />:null;})()}</td>
                             </tr>
                           );
                         }));
@@ -14818,7 +14819,7 @@ function FinancialOverviewView({ navigate }) {
     if (m !== 'mail' && m !== 'email') m = ''; // only what the donor actually chose
     // gave an email but no mailing address anywhere: they can only have chosen email
     if (!m && ((o && o.buyer_email) || dn.email) && !(dn.mailing_address_line1 || dn.address || a.mail_line1)) m = 'email';
-    var done = !!d.acknowledged || ['printed', 'mailed', 'email_sent', 'not_required'].indexOf(d.acknowledgment_status) >= 0;
+    var done = !!d.acknowledged || ['printed', 'mailed', 'email_sent', 'done', 'not_required'].indexOf(d.acknowledgment_status) >= 0;
     if (!m) return null;
     if (m === 'mail') {
       var line = [a.mail_line1, a.mail_line2].filter(Boolean).join(', ');
@@ -21455,7 +21456,7 @@ function AcknowledgmentsQueueView({ navigate }) {
       // Gifts that were never given an acknowledgment type (website donations, bricks, checks) still need thanking, so they belong here too.
       fetch(SUPABASE_URL+'/rest/v1/donations?select=*&acknowledgment_type=is.null&acknowledged=eq.false&amount=gt.50&acknowledgment_status=not.in.(printed,mailed,not_required)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}),
       // This year's gifts that already have their thank-you, shown greyed out so the list reads as the whole year.
-      fetch(SUPABASE_URL+'/rest/v1/donations?select=*&date=gte.'+new Date().getFullYear()+'-01-01&amount=gt.50&or=(acknowledgment_status.in.(printed,mailed,not_required,email_sent),acknowledged.eq.true)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}).catch(function(){return [];}),
+      fetch(SUPABASE_URL+'/rest/v1/donations?select=*&date=gte.'+new Date().getFullYear()+'-01-01&amount=gt.50&or=(acknowledgment_status.in.(printed,mailed,not_required,email_sent,done),acknowledged.eq.true)&order=date.desc',{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}}).then(function(r){return r.json();}).catch(function(){return [];}),
     ]).then(function(results){
       var typed=Array.isArray(results[0])?results[0]:[];
       var untyped=(Array.isArray(results[2])?results[2]:[]).map(function(d){
@@ -21485,7 +21486,7 @@ function AcknowledgmentsQueueView({ navigate }) {
   useEffect(function(){load();}, []);
 
   // Already thanked: printed, mailed or emailed (or not needed). Shown greyed out.
-  function isSent(r){return !!r._sent||['printed','mailed','email_sent','not_required'].indexOf(r.acknowledgment_status)>=0;}
+  function isSent(r){return !!r._sent||['printed','mailed','email_sent','done','not_required'].indexOf(r.acknowledgment_status)>=0;}
   var availableTypes=(function(){var t={};(rows||[]).forEach(function(r){if(r.acknowledgment_type)t[r.acknowledgment_type]=true;});return Object.keys(t).sort();})();
 
   var filtered=(rows||[]).filter(function(r){
@@ -21635,6 +21636,7 @@ function AcknowledgmentsQueueView({ navigate }) {
     var now=new Date().toISOString();
     var patch=status==='printed'?{acknowledgment_status:'printed',date_printed:now}
       :status==='emailed'?{acknowledgment_status:'email_sent',date_mailed:now,acknowledged:true}
+      :status==='done'?{acknowledgment_status:'done',acknowledged:true}
       :status==='printed_mailed'?{acknowledgment_status:'mailed',date_printed:now,date_mailed:now,acknowledged:true}
       :{acknowledgment_status:'mailed',date_mailed:now,acknowledged:true};
     fetch(SUPABASE_URL+'/rest/v1/donations?id=in.('+ids.join(',')+')',{method:'PATCH',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(patch)})
@@ -21679,6 +21681,7 @@ function AcknowledgmentsQueueView({ navigate }) {
           <button onClick={function(){downloadSelectedMerged('envelope_drive_file_id','Envelopes');}} disabled={!!downloading} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid '+gold,color:gold,borderRadius:6,fontSize:12,fontWeight:500,cursor:'pointer',opacity:downloading?0.7:1}}>{downloading==='Envelopes'?'Building PDF…':'↓ Download Envelopes as One PDF'}</button>
           <button onClick={function(){markSelected('printed_mailed');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:6,fontSize:12,color:'#444',cursor:'pointer'}}>Mark Selected as Printed & Mailed</button>
           <button onClick={function(){markSelected('emailed');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #166534',borderRadius:6,fontSize:12,color:'#166534',cursor:'pointer'}}>✉ Mark Selected as Emailed</button>
+          <button onClick={function(){markSelected('done');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #166534',borderRadius:6,fontSize:12,color:'#166534',cursor:'pointer'}}>✓ Mark Selected as Done</button>
         </div>
       )}
       {genProgress && <div style={{fontSize:12,color:'#888',marginBottom:10}}>Generating {genProgress.i}/{genProgress.total} — {genProgress.name}…</div>}
