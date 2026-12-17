@@ -7002,6 +7002,8 @@ function DonorsView({ navigate }) {
                       var tyO=don.source_ticket_order_id?ackOrders[don.source_ticket_order_id]:null, tyA=(tyO&&tyO.answers)||{};
                       var tyM=String(tyA.receipt_method||don.preferred_ack_method||'').toLowerCase();
                       if(tyM!=='mail'&&tyM!=='email') tyM=''; // only a real choice (the website's receipt option); old values like PrintedLetter are not a choice
+                      // gave an email but no mailing address anywhere: they can only have chosen email
+                      if(!tyM&&((tyO&&tyO.buyer_email)||selected.email)&&!(selected.mailing_address_line1||selected.address||tyA.mail_line1)) tyM='email';
                       var tyChip=null;
                       if(tyM==='mail'){
                         var tyAddr=[[tyA.mail_line1,tyA.mail_line2].filter(Boolean).join(', '),[tyA.mail_city,[tyA.mail_state,tyA.mail_zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ')||[selected.mailing_address_line1,selected.mailing_address_line2,selected.mailing_city,selected.mailing_state,selected.mailing_zip].filter(Boolean).join(', ');
@@ -14564,7 +14566,7 @@ function FinancialOverviewView({ navigate }) {
     setLoading(true);
     Promise.all([
       fetchAllPages(SUPABASE_URL + '/rest/v1/donations?select=id,amount,date,type,donor_id,payment_type,acknowledged,acknowledgment_status,preferred_ack_method,source_ticket_order_id,donation_notes,sponsor_inkind_id,linked_rental_id', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/donors?select=id,formal_name,email,mailing_address_line1,mailing_address_line2,mailing_city,mailing_state,mailing_zip', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/donors?select=id,formal_name,email,mailing_address_line1,mailing_address_line2,mailing_city,mailing_state,mailing_zip,address', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?select=*', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Earnings') + '?select=area,event,earning_source,amount,date', hdrs),
@@ -14813,6 +14815,8 @@ function FinancialOverviewView({ navigate }) {
     var dn = donorFullById[d.donor_id] || {};
     var m = String(a.receipt_method || d.preferred_ack_method || '').toLowerCase();
     if (m !== 'mail' && m !== 'email') m = ''; // only what the donor actually chose
+    // gave an email but no mailing address anywhere: they can only have chosen email
+    if (!m && ((o && o.buyer_email) || dn.email) && !(dn.mailing_address_line1 || dn.address || a.mail_line1)) m = 'email';
     var done = !!d.acknowledged || ['printed', 'mailed', 'email_sent', 'not_required'].indexOf(d.acknowledgment_status) >= 0;
     if (!m) return null;
     if (m === 'mail') {
@@ -21533,6 +21537,8 @@ function AcknowledgmentsQueueView({ navigate }) {
   function receiptCell(r){
     var a=(r._order&&r._order.answers)||{};
     var m=String(r.receipt_method||a.receipt_method||'').toLowerCase();
+    // gave an email but no mailing address anywhere: they can only have chosen email
+    if(!m&&((r._order&&r._order.buyer_email)||(r.donor&&r.donor.email))&&!((r.donor&&(r.donor.mailing_address_line1||r.donor.address))||a.mail_line1))m='email';
     if(!m)return <span style={{color:'#bbb',fontSize:11}} title="Not recorded: gifts made before the website saved this choice, or entered by hand">Not recorded</span>;
     var d=r.donor||{};
     if(m==='email'){
