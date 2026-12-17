@@ -19582,7 +19582,7 @@ function SuFormResponses({ form, onlyId, panel }) {
                       {(w.email || w.phone) && <div style={{ fontSize: 14.5, color: '#5a5246', marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: '2px 16px' }}>{w.email && <span>{w.email}</span>}{w.phone && <span>{w.phone}</span>}</div>}
                       <div style={{ fontSize: 12.5, color: '#a09580', marginTop: 4 }}>{'Received ' + new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
                     </div>
-                    <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 12px', borderRadius: 999, flexShrink: 0, background: r.status === 'handled' ? '#e8efe2' : '#f5ebd9', color: r.status === 'handled' ? '#4d6542' : '#8a6d3b' }}>{r.status === 'handled' ? 'Handled' : 'To review'}</span>
+                    {form.id !== WHM_FORM_ID && <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 12px', borderRadius: 999, flexShrink: 0, background: r.status === 'handled' ? '#e8efe2' : '#f5ebd9', color: r.status === 'handled' ? '#4d6542' : '#8a6d3b' }}>{r.status === 'handled' ? 'Handled' : 'To review'}</span>}
                   </div>
                 );
               })()}

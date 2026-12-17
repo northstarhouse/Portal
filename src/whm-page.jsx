@@ -106,7 +106,6 @@ export function WhmPage({ supabaseUrl, supabaseKey, navigate, Drawer }) {
                 <div style={{ fontSize: 11, marginTop: 5, color: st.count === st.total ? '#426b4a' : '#6f685c', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{st.label}</div>
                 {mine.length > 0 && <div style={{ fontSize: 11, color: openQ ? '#a15c00' : '#9a8f7c', fontWeight: 600 }}>{mine.length} comment{mine.length === 1 ? '' : 's'}{openQ ? ' · ' + openQ + ' unanswered' : ''}</div>}
               </div>
-              {!done && <span style={{ flex: '0 0 84px', textAlign: 'center', boxSizing: 'border-box', fontSize: 10, fontWeight: 700, letterSpacing: 0.6, textTransform: 'uppercase', color: '#a15c00', background: '#fbf1e2', borderRadius: 20, padding: '4px 10px', whiteSpace: 'nowrap' }}>To do</span>}
               <span style={{ color: '#c9b999', fontSize: 18 }}>›</span>
             </div>
           );
