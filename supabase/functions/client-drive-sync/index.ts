@@ -330,7 +330,9 @@ async function syncClient(pbId: string) {
   if (fb) await formDoc("Post-Event Feedback Form", FEEDBACK_FORM, fb.answers, fb.created_at);
 
   // 4. insurance: copy whatever the client uploaded (it is kept in the venue's other Drive folder)
-  if (!has("Insurance") && inq?.insurance_drive_url) {
+  // the copy keeps the client's own file name (e.g. "2026-12-19 - Name - Insurance.pdf"), so look for "insurance" anywhere in a name:
+  // checking only the start of the name never found it, and every sync copied the file in again
+  if (!have.some((f) => /insurance/i.test(f.name)) && inq?.insurance_drive_url) {
     const oldId = String(inq.insurance_drive_url).split("/").pop()!.split("?")[0];
     const files = (await listChildren(oldId)).filter((f) => f.mimeType !== "application/vnd.google-apps.folder");
     for (const f of files) {
