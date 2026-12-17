@@ -1,7 +1,7 @@
 // Generates a donor thank-you letter + envelope (.docx templates -> Google Drive)
 // for a single donations row, and writes status/links back onto that row.
 //
-// POST body: { donationId: number, overrides?: { greeting, mailingName, signerName, signerTitle, letterDate } }
+// POST body: { donationId: number, overrides?: { greeting, mailingName, signerName, signerTitle, letterDate, skipEnvelope } }
 // GET  ?exportFileId=<driveFileId>&mime=application/pdf  -> proxies a Drive export (used by the
 //      "Download as PDF" buttons, since the browser has no Drive credentials of its own)
 
@@ -428,7 +428,10 @@ async function generateInner(donationId: number, overrides: any) {
 
   const { vars, donorName, addressComplete, letterDate } = buildVariableMap(donation, donor, settings, overrides);
 
-  if (template.envelope_storage_path && !addressComplete) {
+  // skipEnvelope: letter only (e.g. a donor with no mailing address who is being thanked by email)
+  const useEnvelope = !!template.envelope_storage_path && overrides?.skipEnvelope !== true;
+
+  if (useEnvelope && !addressComplete) {
     throw new Error(
       "This donor does not have a complete mailing address. Add an address or choose to generate the letter without an envelope.",
     );
@@ -437,7 +440,7 @@ async function generateInner(donationId: number, overrides: any) {
   // Fetch templates and acquire the Drive token in parallel -- these are independent of each other.
   const [letterTemplateBytes, envelopeTemplateBytes, token] = await Promise.all([
     fetchStorageFile(template.letter_storage_path),
-    template.envelope_storage_path ? fetchStorageFile(template.envelope_storage_path) : Promise.resolve(null),
+    useEnvelope ? fetchStorageFile(template.envelope_storage_path) : Promise.resolve(null),
     getDriveAccessToken(),
   ]);
 

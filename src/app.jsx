@@ -5896,6 +5896,8 @@ function DonorsView({ navigate }) {
       signerName:don.signer_name||'',
       signerTitle:don.signer_title||'',
       letterDate:new Date().toISOString().slice(0,10),
+      // no complete mailing address: make the letter only (no envelope) so it can be emailed instead
+      skipEnvelope:!(donor.mailing_address_line1&&donor.mailing_city&&donor.mailing_state&&donor.mailing_zip),
     };
   }
 
@@ -7433,6 +7435,7 @@ function DonorsView({ navigate }) {
                   <div style={{marginTop:4,padding:'8px 10px',background:'#faf8f4',borderRadius:8,whiteSpace:'pre-line'}}>
                     {selected.mailing_address_line1 ? [selected.mailing_address_line1,selected.mailing_address_line2,[selected.mailing_city,selected.mailing_state,selected.mailing_zip].filter(Boolean).join(', ')].filter(Boolean).join('\n') : 'No structured address on file — letter only, no envelope.'}
                   </div>
+                  <label style={{display:'flex',alignItems:'center',gap:6,marginTop:8,fontSize:12,color:'#444',cursor:'pointer'}}><input type="checkbox" checked={!!ackOverrides.skipEnvelope} onChange={function(e){var v=e.target.checked;setAckOverrides(function(f){return Object.assign({},f,{skipEnvelope:v});});}} />Letter only, no envelope (to email it to the donor)</label>
                 </div>
                 <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:10}}>
                   <div><label style={lStyle}>Contribution Amount</label><div style={{marginTop:4,fontSize:13,fontWeight:600}}>{fmtAmtFull(ackDonation.amount)}</div></div>
@@ -7445,7 +7448,7 @@ function DonorsView({ navigate }) {
                 </div>
                 <div style={{fontSize:11,color:'#aaa',marginBottom:14}}>Drive destination: the "{ackOverrides.letterDate?new Date(ackOverrides.letterDate+'T12:00:00').toLocaleDateString('en-US',{month:'long',year:'numeric'}):''}" folder (shared with all other letters from that month)</div>
                 <div style={{display:'flex',gap:8}}>
-                  <button onClick={function(){runGenerate(ackDonation,ackOverrides);}} style={{flex:1,background:gold,color:'#fff',border:'none',borderRadius:8,padding:10,fontSize:12,fontWeight:500,cursor:'pointer'}}>Generate Letter and Envelope</button>
+                  <button onClick={function(){runGenerate(ackDonation,ackOverrides);}} style={{flex:1,background:gold,color:'#fff',border:'none',borderRadius:8,padding:10,fontSize:12,fontWeight:500,cursor:'pointer'}}>{ackOverrides.skipEnvelope?'Generate Letter (to email)':'Generate Letter and Envelope'}</button>
                   <button onClick={closeAckFlow} style={{padding:'10px 16px',background:'#f5f0ea',border:'none',borderRadius:8,fontSize:12,color:'#666',cursor:'pointer'}}>Cancel</button>
                 </div>
               </div>
@@ -7499,7 +7502,7 @@ function DonorsView({ navigate }) {
                     {ackResult.letterFileId && <button onClick={function(){downloadSinglePdf(ackResult.letterFileId,ackResult.letterName+'.pdf');}} style={{flex:1,padding:8,background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:8,fontSize:11,color:'#666',cursor:'pointer'}}>↓ Letter PDF</button>}
                     {ackResult.envelopeFileId && <button onClick={function(){downloadSinglePdf(ackResult.envelopeFileId,ackResult.envelopeName+'.pdf');}} style={{flex:1,padding:8,background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:8,fontSize:11,color:'#666',cursor:'pointer'}}>↓ Envelope PDF</button>}
                   </div>
-                  {ackResult.letterFileId && <button onClick={function(){openEmailLetter(ackDonation);}} style={{width:'100%',padding:9,background:'#fff',border:'0.5px solid '+gold,borderRadius:8,fontSize:12,color:'#7a5a1e',cursor:'pointer',fontWeight:600}}>✉ Email letter to donor</button>}
+                  {ackResult.letterFileId && <button onClick={function(){openEmailLetter(ackDonation);}} style={ackResult.envelopeUrl?{width:'100%',padding:9,background:'#fff',border:'0.5px solid '+gold,borderRadius:8,fontSize:12,color:'#7a5a1e',cursor:'pointer',fontWeight:600}:{width:'100%',padding:10,background:gold,border:'none',borderRadius:8,fontSize:12,color:'#fff',cursor:'pointer',fontWeight:600}}>✉ Email letter to donor</button>}
                   <button onClick={closeAckFlow} style={{width:'100%',padding:9,background:'none',border:'none',fontSize:12,color:'#999',cursor:'pointer'}}>Return to Contribution</button>
                 </div>
               </div>
