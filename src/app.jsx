@@ -5244,6 +5244,28 @@ function bytesToBase64(bytes) {
   return btoa(bin);
 }
 
+// Uploads one receipt/attachment to the Reimbursements folder in Drive (shared upload-receipt function); resolves to its link.
+function uploadReceiptToDrive(file) {
+  return new Promise(function(resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function() {
+      var now = new Date();
+      var ext = (file.name.split('.').pop() || 'bin');
+      var filename = (now.getMonth() + 1) + '.' + now.getDate() + '.' + now.getFullYear() + ' - Receipt - Portal-' + Math.random().toString(36).slice(2, 6) + '.' + ext;
+      fetch(SUPABASE_URL + '/functions/v1/upload-receipt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
+        body: JSON.stringify({ filename: filename, mimeType: file.type || 'application/octet-stream', base64: String(reader.result).split(',')[1] })
+      }).then(function(r) { return r.json(); }).then(function(d) {
+        if (!d.success) reject(new Error(d.error || 'Upload failed')); else resolve(d.url);
+      }).catch(reject);
+    };
+    reader.onerror = function() { reject(new Error('Could not read the file')); };
+    reader.readAsDataURL(file);
+  });
+}
+function receiptValue(urls) { return urls.length === 1 ? urls[0] : JSON.stringify(urls); }
+
 // The acknowledgment letter (a Google Doc) as email-ready HTML: Drive exports it, then every style is copied onto the elements
 // themselves, because mail apps ignore the stylesheet a Doc export relies on.
 function ackLetterHtml(fileId) {
@@ -15964,6 +15986,8 @@ function FinancialsView({ navigate }) {
   // area's own Budget list too, same as one added from Operational Areas.
   var [showAddReim, setShowAddReim] = useState(false);
   var [addReimSaving, setAddReimSaving] = useState(false);
+  var [addReimFiles, setAddReimFiles] = useState([]);
+  var [attachingId, setAttachingId] = useState(null);
   var todayStr = new Date().toISOString().slice(0, 10);
   var emptyReimForm = { area: OPERATIONAL_AREAS[0], type: 'Purchase', description: '', amount: '', date: todayStr, purchased_by: '', volunteer_name: '', event_name: '' };
   var [addReimForm, setAddReimForm] = useState(emptyReimForm);
@@ -15998,14 +16022,59 @@ function FinancialsView({ navigate }) {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
       body: JSON.stringify(payload)
     }).then(function(r) { return r.json(); }).then(function(rows) {
-      setAddReimSaving(false);
-      if (rows && rows.code) { alert('Add failed: ' + (rows.message || rows.hint || rows.code)); return; }
-      clearCache('Op Budget');
-      setAddReimForm(Object.assign({}, emptyReimForm, { area: addReimForm.area }));
-      setShowAddReim(false);
-      loadReimbursements();
-      loadNotifyQueue();
+      if (rows && rows.code) { setAddReimSaving(false); alert('Add failed: ' + (rows.message || rows.hint || rows.code)); return; }
+      var created = Array.isArray(rows) ? rows[0] : null;
+      var files = addReimFiles;
+      var attach = (created && files.length)
+        ? Promise.all(files.map(uploadReceiptToDrive)).then(function(urls) {
+            return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?id=eq.' + created.id, {
+              method: 'PATCH',
+              headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ receipt_url: receiptValue(urls) })
+            });
+          }).catch(function(err) { alert('The reimbursement was added, but the attachment did not upload: ' + (err.message || err) + '. Use "+ Add attachment" on its row to try again.'); })
+        : Promise.resolve();
+      attach.then(function() {
+        setAddReimSaving(false);
+        clearCache('Op Budget');
+        setAddReimForm(Object.assign({}, emptyReimForm, { area: addReimForm.area }));
+        setAddReimFiles([]);
+        setShowAddReim(false);
+        loadReimbursements();
+        loadNotifyQueue();
+      });
     });
+  }
+
+  // Adds more files to a reimbursement that is already in the list (any status).
+  function attachToReimbursement(b, e) {
+    var picked = Array.prototype.slice.call(e.target.files || []);
+    e.target.value = '';
+    if (!picked.length) return;
+    setAttachingId(b.id);
+    Promise.all(picked.map(uploadReceiptToDrive)).then(function(urls) {
+      var all = reimReceipts(b.receipt_url).concat(urls);
+      return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?id=eq.' + b.id, {
+        method: 'PATCH',
+        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({ receipt_url: receiptValue(all) })
+      });
+    }).then(function(r) { return r.json(); }).then(function(rows) {
+      setAttachingId(null);
+      if (rows && rows.code) { alert('Could not save the attachment: ' + (rows.message || rows.code)); return; }
+      clearCache('Op Budget');
+      var updated = rows && rows[0];
+      if (updated) setItems(function(prev) { return prev.map(function(x) { return x.id === b.id ? updated : x; }); });
+    }).catch(function(err) { setAttachingId(null); alert('Could not add the attachment: ' + (err.message || err)); });
+  }
+
+  function attachButton(b) {
+    return (
+      <label style={{ fontSize: 11, color: gold, fontWeight: 600, cursor: attachingId === b.id ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
+        {attachingId === b.id ? 'Uploading…' : '+ Add attachment'}
+        <input type="file" multiple disabled={attachingId === b.id} onChange={function(e) { attachToReimbursement(b, e); }} style={{ display: 'none' }} />
+      </label>
+    );
   }
 
   // Board notification: reimbursement requests that haven't been announced to the board yet. (Other purchases are no longer
@@ -16280,6 +16349,11 @@ function FinancialsView({ navigate }) {
                 {sel === 'Other' && <input value={cur} onChange={function(e) { var v = e.target.value; setAddReimForm(function(f) { return Object.assign({}, f, { purchased_by: v }); }); }} placeholder="Who made the purchase?" style={Object.assign({}, box, { marginTop: 6 })} />}
               </div>;
             })()}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, border: '1px dashed ' + gold, borderRadius: 8, padding: '9px 12px', fontSize: 12, color: '#886c44', cursor: 'pointer', background: '#fdfaf4' }}>
+              <input type="file" multiple onChange={function(e) { setAddReimFiles(Array.prototype.slice.call(e.target.files || [])); }} style={{ display: 'none' }} />
+              <span style={{ fontWeight: 600 }}>{addReimFiles.length ? addReimFiles.length + ' file' + (addReimFiles.length !== 1 ? 's' : '') + ' selected — click to change' : '+ Attach receipts or files (optional)'}</span>
+              {addReimFiles.length > 0 && <span style={{ color: '#888' }}>{addReimFiles.map(function(f) { return f.name; }).join(', ')}</span>}
+            </label>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="submit" disabled={addReimSaving} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 13, fontWeight: 500, cursor: 'pointer', opacity: addReimSaving ? 0.7 : 1 }}>{addReimSaving ? 'Saving…' : 'Add'}</button>
             </div>
@@ -16335,8 +16409,10 @@ function FinancialsView({ navigate }) {
                           <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{b.date || ''}</div>
                         </div>
                         <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a', flexShrink: 0 }}>{fmt(parseFloat(b.amount) || 0)}</div>
+                        {attachButton(b)}
+                        {reimReceipts(b.receipt_url).slice(1).map(function(url, i) { return <a key={i} href={url} target="_blank" title={'View attachment ' + (i + 2)} style={{ color: gold, fontSize: 11, flexShrink: 0 }}>#{i + 2}</a>; })}
                         {b.receipt_url && (
-                          <a href={b.receipt_url} target="_blank" title="View receipt" style={{ color: gold, textDecoration: 'none', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                          <a href={reimReceipts(b.receipt_url)[0]} target="_blank" title="View receipt" style={{ color: gold, textDecoration: 'none', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
                           </a>
                         )}
@@ -16367,13 +16443,12 @@ function FinancialsView({ navigate }) {
                           {b.reviewer_notes && (b.status === 'More Information Needed' || b.status === 'Denied') && (
                             <div style={{ fontSize: 11, color: statusColor, marginTop: 4 }}><strong>Note sent:</strong> {b.reviewer_notes}</div>
                           )}
-                          {receipts.length > 0 && (
-                            <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-                              {receipts.map(function(url, i) {
-                                return <a key={i} href={url} target="_blank" style={{ fontSize: 11, color: gold }}>Receipt{receipts.length > 1 ? ' ' + (i + 1) : ''}</a>;
-                              })}
-                            </div>
-                          )}
+                          <div style={{ display: 'flex', gap: 10, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                            {receipts.map(function(url, i) {
+                              return <a key={i} href={url} target="_blank" style={{ fontSize: 11, color: gold }}>Receipt{receipts.length > 1 ? ' ' + (i + 1) : ''}</a>;
+                            })}
+                            {attachButton(b)}
+                          </div>
                         </div>
                         <div style={{ textAlign: 'right', flexShrink: 0 }}>
                           <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a' }}>{fmt(parseFloat(b.amount) || 0)}</div>
