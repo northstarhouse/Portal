@@ -13872,8 +13872,8 @@ function ReviewsView({ navigate }) {
       var nextGoalsMap = {};
       nextGoals.forEach(function(g) { nextGoalsMap[g.area] = g; });
 
-      var line = '<hr style="border:none;border-top:1px solid #ccc;margin:14px 0">';
-      var label = function(t) { return '<div style="font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#888;font-weight:600;margin-bottom:6px;margin-top:16px">' + t + '</div>'; };
+      var line = '<div style="height:8px"></div>';
+      var label = function(t) { return '<div style="font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:#8a6a2e;font-weight:700;margin-bottom:6px;margin-top:14px">' + t + '</div>'; };
       var field = function(val, lines) {
         lines = lines || 1;
         if (val) return '<div style="font-size:13px;color:#222;line-height:1.6;margin-bottom:4px">' + val.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>') + '</div>';
@@ -13902,30 +13902,32 @@ function ReviewsView({ navigate }) {
         var u = updatesMap[area];
         var ng = nextGoalsMap[area] || {};
         var pageBreak = idx > 0 ? 'page-break-before:always;' : '';
-        var html = '<div style="' + pageBreak + 'padding:32px 40px;font-family:Georgia,serif;max-width:700px;margin:0 auto">';
+        var html = '<div style="' + pageBreak + 'padding:32px 40px;font-family:Cardo,Georgia,serif;max-width:700px;margin:0 auto">';
+        html += '<div style="text-align:center;font-size:26px;font-weight:700;color:#8a6a2e">North Star House</div>';
+        html += '<div style="text-align:center;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#555;border-bottom:4px double #c9aa71;padding-bottom:8px;margin-bottom:14px">Quarterly Review Packet</div>';
         html += '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">';
-        html += '<div style="font-size:22px;font-weight:700;color:#2a2a2a">' + area + '</div>';
-        html += '<div style="font-size:13px;color:#888">' + quarter + ' ' + year + '</div>';
-        html += '</div>' + line;
+        html += '<div style="font-size:28px;font-weight:700;color:#111">' + area + '</div>';
+        html += '<div style="font-size:14px;color:#8a6a2e">' + quarter + ' ' + year + '</div>';
+        html += '</div>';
 
         // Goals
-        html += '<div style="font-size:14px;font-weight:700;color:#2a2a2a;margin-bottom:2px">Quarterly Goals</div>';
+        html += '<div style="font-size:15px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8a6a2e;border-bottom:1.5px solid #c9aa71;padding-bottom:3px;margin:22px 0 4px">Quarterly Goals</div>';
         if (g.primary_focus || !u) {
           html += label('Primary Focus') + field(g.primary_focus, 1);
         }
         goalEntries(g, u).forEach(function(entry, i) {
-          html += label('Goal ' + (i + 1));
-          html += '<div style="margin-bottom:4px">' + field(entry.text, 1) + '</div>';
-          html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">';
-          html += '<div>' + label('Status') + field(entry.status === '-' ? 'Not turned in' : entry.status, 1) + '</div>';
-          html += '<div>' + label('Summary') + field(entry.summary, 1) + '</div>';
+          var stTxt = entry.status ? (entry.status === '-' ? 'Not turned in' : entry.status) : '';
+          html += '<div style="border:1px solid #c9aa71;border-left:5px solid #c9aa71;padding:9px 12px;margin:10px 0;page-break-inside:avoid">';
+          html += '<div style="font-size:10px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:#8a6a2e">Goal ' + (i + 1) + (stTxt ? '<span style="margin-left:12px;font-size:11px;letter-spacing:0;text-transform:none;color:' + (entry.status === 'At Risk' || entry.status === '-' ? '#b3261e' : entry.status === 'Behind' ? '#c07040' : '#2e7d32') + '">' + stTxt + '</span>' : '') + '</div>';
+          html += '<div style="font-size:13px;color:#222;line-height:1.55;margin-top:3px">' + String(entry.text || '').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>') + '</div>';
+          html += entry.summary ? '<div style="font-size:12.5px;color:#444;line-height:1.55;margin-top:4px">' + String(entry.summary).replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>') + '</div>' : (entry.status === '-' ? '' : '<div style="border-bottom:1px solid #bbb;height:22px;margin-top:4px"></div>');
           html += '</div>';
         });
 
         html += line;
 
         // Reflection
-        html += '<div style="font-size:14px;font-weight:700;color:#2a2a2a;margin-bottom:2px">Quarterly Reflection</div>';
+        html += '<div style="font-size:15px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8a6a2e;border-bottom:1.5px solid #c9aa71;padding-bottom:3px;margin:22px 0 4px">Quarterly Reflection</div>';
         if (u) {
           html += label('What Went Well') + field(u.what_went_well || u.successes, 2);
           html += label('Challenges') + checkboxList(['Capacity or volunteer limitations','Budget or funding constraints','Scheduling or timing issues','Cross-area coordination gaps','External factors','Other'], u.challenges);
@@ -13946,16 +13948,16 @@ function ReviewsView({ navigate }) {
         html += line;
 
         // Next Quarter Goals
-        html += '<div style="font-size:14px;font-weight:700;color:#2a2a2a;margin-bottom:2px">Next Quarter Goals (' + nqLabel + ')</div>';
+        html += '<div style="font-size:15px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8a6a2e;border-bottom:1.5px solid #c9aa71;padding-bottom:3px;margin:22px 0 4px">Next Quarter Goals (' + nqLabel + ')</div>';
         var ngExtra = Array.isArray(ng.extra_goals) ? ng.extra_goals.filter(Boolean) : [];
         if (ng.primary_focus || ng.goal_1 || ng.goal_2 || ng.goal_3 || ngExtra.length) {
           if (ng.primary_focus) html += label('Primary Focus') + field(ng.primary_focus, 1);
           ['1','2','3'].forEach(function(n) {
             var gval = ng['goal_' + n];
-            if (gval) { html += label('Goal ' + n) + field(gval, 1); }
+            if (gval) { html += '<div style="border:1px solid #c9aa71;border-left:5px solid #c9aa71;padding:9px 12px;margin:10px 0;page-break-inside:avoid"><div style="font-size:10px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:#8a6a2e">Goal ' + n + '</div><div style="font-size:13px;color:#222;line-height:1.55;margin-top:3px">' + String(gval).replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>') + '</div></div>'; }
             else { html += label('Goal ' + n) + field(null, 1); }
           });
-          ngExtra.forEach(function(gval, i) { html += label('Goal ' + (4 + i)) + field(gval, 1); });
+          ngExtra.forEach(function(gval, i) { html += '<div style="border:1px solid #c9aa71;border-left:5px solid #c9aa71;padding:9px 12px;margin:10px 0;page-break-inside:avoid"><div style="font-size:10px;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;color:#8a6a2e">Goal ' + (4 + i) + '</div><div style="font-size:13px;color:#222;line-height:1.55;margin-top:3px">' + String(gval).replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>') + '</div></div>'; });
         } else {
           html += '<div style="font-size:12px;color:#aaa;font-style:italic;margin-bottom:8px">No goals submitted yet for ' + nqLabel + '.</div>';
           html += label('Primary Focus') + field(null, 1);
@@ -13965,7 +13967,7 @@ function ReviewsView({ navigate }) {
         html += line;
 
         // Co-Champion Review (blank)
-        html += '<div style="font-size:14px;font-weight:700;color:#2a2a2a;margin-bottom:2px">Co-Champion Review</div>';
+        html += '<div style="font-size:15px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#8a6a2e;border-bottom:1.5px solid #c9aa71;padding-bottom:3px;margin:22px 0 4px">Co-Champion Review</div>';
         html += label('Review Status');
         html += radio(['On track', 'Minor adjustments needed', 'Off track - intervention required'], null);
         html += label('Discussion Focus') + '<div style="font-size:11px;color:#aaa;margin-bottom:6px">What should the board focus on during discussion regarding this area?</div>' + field(null, 3);
@@ -13980,12 +13982,12 @@ function ReviewsView({ navigate }) {
         return html;
       });
 
-      var doc = '<!DOCTYPE html><html><head><title>NSH ' + quarter + ' ' + year + ' Review Packet</title><style>@media print{body{margin:0}}</style></head><body>' + pages.join('') + '</body></html>';
+      var doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>NSH ' + quarter + ' ' + year + ' Review Packet</title><link href="https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet"><style>@page{margin:0.5in}body{font-family:Cardo,Georgia,serif;margin:0;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}@media print{body{margin:0}}</style></head><body>' + pages.join('') + '</body></html>';
       var w = window.open('', '_blank');
       w.document.write(doc);
       w.document.close();
       w.focus();
-      setTimeout(function() { w.print(); }, 400);
+      setTimeout(function() { w.print(); }, 1200); // a moment for the Cardo font to load
       setPrinting(false);
       setPrintQ(null);
     });
