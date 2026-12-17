@@ -30871,7 +30871,7 @@ const views = {
   announcements: AnnouncementsView,
 };
 
-var CONSTRUCTION_PROJECTS = ['North Terrace', 'Mudroom', 'Main Stairway', 'Library'];
+var CONSTRUCTION_PROJECTS = ['North Terrace', 'Mudroom', 'Main Stairway', 'Library', 'Ladder Room'];
 var OPERATIONAL_AREAS = ['Construction','Grounds','Interiors','Docents','Fundraising','Events','Marketing','Venue'];
 // Areas a cash box entry can be assigned to: the operational areas plus Creative Rentals, Donations, Book Sales, Volunteer Lunches, House Maintenance and Other.
 var CASH_AREAS = OPERATIONAL_AREAS.concat(['Creative Rentals', 'Donations', 'Book Sales', 'Volunteer Lunches', 'House Maintenance', 'Other']);
