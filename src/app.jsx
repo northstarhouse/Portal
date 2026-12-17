@@ -13535,27 +13535,30 @@ function QuarterWorkspaceView({ navigate }) {
   function areaReportHtml(area, g, u, ng, nq) {
     var esc = function(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); };
     var joinList = function(v) { return Array.isArray(v) ? v.filter(Boolean).join(', ') : (v || ''); };
-    var stColor = { 'On Track': '#3a7d3a', 'Behind': '#c07040', 'Complete': '#2e7d32', 'At Risk': '#b3261e', '-': '#b3261e' };
-    var head = function(t) { return '<p style="margin:18px 0 6px;font-family:Georgia,serif;font-size:11pt;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#886c44;border-bottom:1.5pt solid #b5a185;padding-bottom:3px">' + esc(t) + '</p>'; };
-    var lab = function(t, v) { return v ? '<p style="margin:0 0 7px"><span style="font-family:Arial,sans-serif;font-size:8pt;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#8a7d68">' + esc(t) + '</span><br><span style="font-family:Arial,sans-serif;font-size:10.5pt;color:#222">' + esc(v) + '</span></p>' : ''; };
+    var F = "font-family:Cardo,Georgia,serif;";
+    var GOLD = '#c9aa71', GOLD_D = '#8a6a2e';
+    var stColor = { 'On Track': '#2e7d32', 'Behind': '#c07040', 'Complete': '#2e7d32', 'At Risk': '#b3261e', '-': '#b3261e' };
+    var head = function(t) { return '<p style="margin:20px 0 8px;' + F + 'font-size:12pt;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:' + GOLD_D + ';border-bottom:1.5pt solid ' + GOLD + ';padding-bottom:3px">' + esc(t) + '</p>'; };
+    var lab = function(t, v) { return v ? '<p style="margin:0 0 8px"><span style="' + F + 'font-size:9pt;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:' + GOLD_D + '">' + esc(t) + '</span><br><span style="' + F + 'font-size:11.5pt;color:#222">' + esc(v) + '</span></p>' : ''; };
     var box = function(label, text, status, summary, atts) {
       var st = status ? (status === '-' ? 'Not turned in' : status) : '';
-      return '<table width="100%" cellspacing="0" cellpadding="8" style="border:1pt solid #d9cdb4;background:#fbf8f1;margin:0 0 8px"><tr><td>' +
-        '<span style="font-family:Arial,sans-serif;font-size:8pt;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#8a7d68">' + esc(label) + '</span>' +
-        (st ? '<span style="font-family:Arial,sans-serif;font-size:9pt;font-weight:bold;color:' + (stColor[status] || '#886c44') + '">&nbsp;&nbsp;&nbsp;' + esc(st) + '</span>' : '') +
-        '<br><span style="font-family:Arial,sans-serif;font-size:10.5pt;color:#222">' + esc(text) + '</span>' +
-        (summary ? '<br><span style="font-family:Arial,sans-serif;font-size:10pt;color:#555">' + esc(summary) + '</span>' : '') +
-        ((atts || []).length ? '<br><span style="font-family:Arial,sans-serif;font-size:9pt;color:#886c44">Attachments: ' + atts.map(function(a) { return esc(a.name || 'file'); }).join(', ') + '</span>' : '') +
+      return '<table width="100%" cellspacing="0" cellpadding="9" style="border:1pt solid ' + GOLD + ';border-left:4pt solid ' + GOLD + ';background:#ffffff;margin:0 0 9px"><tr><td>' +
+        '<span style="' + F + 'font-size:9pt;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:' + GOLD_D + '">' + esc(label) + '</span>' +
+        (st ? '<span style="' + F + 'font-size:10pt;font-weight:bold;color:' + (stColor[status] || GOLD_D) + '">&nbsp;&nbsp;&nbsp;' + esc(st) + '</span>' : '') +
+        '<br><span style="' + F + 'font-size:11.5pt;color:#222">' + esc(text) + '</span>' +
+        (summary ? '<br><span style="' + F + 'font-size:11pt;color:#444">' + esc(summary) + '</span>' : '') +
+        ((atts || []).length ? '<br><span style="' + F + 'font-size:9.5pt;color:' + GOLD_D + '">Attachments: ' + atts.map(function(a) { return esc(a.name || 'file'); }).join(', ') + '</span>' : '') +
         '</td></tr></table>';
     };
-    var h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(area + ' ' + wsQ + ' ' + year + ' Quarterly Report') + '</title></head><body style="font-family:Arial,sans-serif">';
-    h += '<table width="100%" cellspacing="0" cellpadding="10" style="background:#2a2420"><tr><td align="center"><span style="font-family:Georgia,serif;font-size:20pt;font-weight:bold;color:#e0cfa6">North Star House</span><br><span style="font-family:Arial,sans-serif;font-size:9pt;letter-spacing:2px;text-transform:uppercase;color:#c9aa71">Quarterly Report</span></td></tr></table>';
-    h += '<p style="margin:14px 0 2px;font-family:Georgia,serif;font-size:22pt;font-weight:bold;color:#2a2420">' + esc(area) + '</p>';
-    h += '<p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:11pt;color:#886c44">' + esc(wsQ + ' ' + year) + (u && u.date_submitted ? ' &middot; Submitted ' + esc(String(u.date_submitted).slice(0, 10)) : '') + '</p>';
+    var h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(area + ' ' + wsQ + ' ' + year + ' Quarterly Report') + '</title></head><body style="' + F + '">';
+    h += '<p style="margin:0;text-align:center;' + F + 'font-size:24pt;font-weight:bold;color:' + GOLD_D + '">North Star House</p>';
+    h += '<p style="margin:0 0 4px;text-align:center;' + F + 'font-size:10pt;letter-spacing:3px;text-transform:uppercase;color:#555;border-bottom:3pt double ' + GOLD + ';padding-bottom:8px">Quarterly Report</p>';
+    h += '<p style="margin:16px 0 2px;' + F + 'font-size:24pt;font-weight:bold;color:#111">' + esc(area) + '</p>';
+    h += '<p style="margin:0 0 8px;' + F + 'font-size:12pt;color:' + GOLD_D + '">' + esc(wsQ + ' ' + year) + (u && u.date_submitted ? ' &middot; Submitted ' + esc(String(u.date_submitted).slice(0, 10)) : '') + '</p>';
     if (g.primary_focus) h += lab('Primary focus', g.primary_focus);
     h += head('Goals');
     var entries = goalEntries(g, u);
-    if (!entries.length) h += '<p style="font-family:Arial,sans-serif;font-size:10pt;color:#999"><i>No goals submitted.</i></p>';
+    if (!entries.length) h += '<p style="' + F + 'font-size:11pt;color:#777"><i>No goals submitted.</i></p>';
     entries.forEach(function(e, i) { h += box('Goal ' + (i + 1), e.text, e.status, e.summary || (e.status === '-' ? '' : 'No progress summary'), e.attachments); });
     h += head('Quarterly reflection');
     h += lab('What went well', u.what_went_well || u.successes) + lab('Challenges', joinList(u.challenges)) + lab('Support needed', joinList(u.support_needed)) + lab('Other notes', u.other_notes) + lab('Next quarter focus', u.next_focus);
@@ -13564,7 +13567,7 @@ function QuarterWorkspaceView({ navigate }) {
     if (ng && (ng.primary_focus || ngEntries.length)) {
       if (ng.primary_focus) h += lab('Primary focus', ng.primary_focus);
       ngEntries.forEach(function(e, i) { h += box('Goal ' + (i + 1), e.text, '', '', null); });
-    } else h += '<p style="font-family:Arial,sans-serif;font-size:10pt;color:#999"><i>Not set yet.</i></p>';
+    } else h += '<p style="' + F + 'font-size:11pt;color:#777"><i>Not set yet.</i></p>';
     h += '</body></html>';
     return h;
   }
