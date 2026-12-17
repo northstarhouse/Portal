@@ -16307,9 +16307,16 @@ function FinancialsView({ navigate }) {
   };
 
   function updateReimbursementStatus(id, status, reviewerNotes) {
+    var who = (reviewerName || '').trim();
+    if (!who && status === 'Approved') {
+      // so the row can say "Approved by <name>": ask once, then remember it on this device
+      who = (window.prompt('Your name (shown as "Approved by ...")') || '').trim();
+      if (!who) return;
+      setReviewerName(who);
+    }
     setMarkingId(id);
-    try { localStorage.setItem('nsh-reviewer-name', reviewerName || ''); } catch (e) {}
-    var payload = { status: status, reviewed_at: new Date().toISOString(), reviewed_by: reviewerName || null };
+    try { localStorage.setItem('nsh-reviewer-name', who); } catch (e) {}
+    var payload = { status: status, reviewed_at: new Date().toISOString(), reviewed_by: who || null };
     if (reviewerNotes !== undefined) payload.reviewer_notes = reviewerNotes || null;
     if (status === 'Paid' || status === 'Denied') payload.needs_reimbursement = false;
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?id=eq.' + id, {
