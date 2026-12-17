@@ -13443,6 +13443,8 @@ function QuarterWorkspaceView({ navigate }) {
   var [notes, setNotes] = useS({});
   var [loading, setLoading] = useS(true);
   var [saving, setSaving] = useS({});
+  var [pdfBusy, setPdfBusy] = useS(false);
+  var [pdfMsg, setPdfMsg] = useS('');
   var hdrs = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
 
   useE(function() {
@@ -13526,6 +13528,85 @@ function QuarterWorkspaceView({ navigate }) {
       setTimeout(function() { w.print(); }, 400);
       });
     }, 700);
+  }
+
+  // One branded PDF per area that has submitted its review: goals with status and progress, the reflection, and next quarter's goals.
+  // Each is saved to the "Meeting & Board Reports" Drive folder for the current month and listed on the Board Agenda page under that area's bucket.
+  function areaReportHtml(area, g, u, ng, nq) {
+    var esc = function(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); };
+    var joinList = function(v) { return Array.isArray(v) ? v.filter(Boolean).join(', ') : (v || ''); };
+    var stColor = { 'On Track': '#3a7d3a', 'Behind': '#c07040', 'Complete': '#2e7d32', 'At Risk': '#b3261e', '-': '#b3261e' };
+    var head = function(t) { return '<p style="margin:18px 0 6px;font-family:Georgia,serif;font-size:11pt;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#886c44;border-bottom:1.5pt solid #b5a185;padding-bottom:3px">' + esc(t) + '</p>'; };
+    var lab = function(t, v) { return v ? '<p style="margin:0 0 7px"><span style="font-family:Arial,sans-serif;font-size:8pt;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#8a7d68">' + esc(t) + '</span><br><span style="font-family:Arial,sans-serif;font-size:10.5pt;color:#222">' + esc(v) + '</span></p>' : ''; };
+    var box = function(label, text, status, summary, atts) {
+      var st = status ? (status === '-' ? 'Not turned in' : status) : '';
+      return '<table width="100%" cellspacing="0" cellpadding="8" style="border:1pt solid #d9cdb4;background:#fbf8f1;margin:0 0 8px"><tr><td>' +
+        '<span style="font-family:Arial,sans-serif;font-size:8pt;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#8a7d68">' + esc(label) + '</span>' +
+        (st ? '<span style="font-family:Arial,sans-serif;font-size:9pt;font-weight:bold;color:' + (stColor[status] || '#886c44') + '">&nbsp;&nbsp;&nbsp;' + esc(st) + '</span>' : '') +
+        '<br><span style="font-family:Arial,sans-serif;font-size:10.5pt;color:#222">' + esc(text) + '</span>' +
+        (summary ? '<br><span style="font-family:Arial,sans-serif;font-size:10pt;color:#555">' + esc(summary) + '</span>' : '') +
+        ((atts || []).length ? '<br><span style="font-family:Arial,sans-serif;font-size:9pt;color:#886c44">Attachments: ' + atts.map(function(a) { return esc(a.name || 'file'); }).join(', ') + '</span>' : '') +
+        '</td></tr></table>';
+    };
+    var h = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + esc(area + ' ' + wsQ + ' ' + year + ' Quarterly Report') + '</title></head><body style="font-family:Arial,sans-serif">';
+    h += '<table width="100%" cellspacing="0" cellpadding="10" style="background:#2a2420"><tr><td align="center"><span style="font-family:Georgia,serif;font-size:20pt;font-weight:bold;color:#e0cfa6">North Star House</span><br><span style="font-family:Arial,sans-serif;font-size:9pt;letter-spacing:2px;text-transform:uppercase;color:#c9aa71">Quarterly Report</span></td></tr></table>';
+    h += '<p style="margin:14px 0 2px;font-family:Georgia,serif;font-size:22pt;font-weight:bold;color:#2a2420">' + esc(area) + '</p>';
+    h += '<p style="margin:0 0 6px;font-family:Arial,sans-serif;font-size:11pt;color:#886c44">' + esc(wsQ + ' ' + year) + (u && u.date_submitted ? ' &middot; Submitted ' + esc(String(u.date_submitted).slice(0, 10)) : '') + '</p>';
+    if (g.primary_focus) h += lab('Primary focus', g.primary_focus);
+    h += head('Goals');
+    var entries = goalEntries(g, u);
+    if (!entries.length) h += '<p style="font-family:Arial,sans-serif;font-size:10pt;color:#999"><i>No goals submitted.</i></p>';
+    entries.forEach(function(e, i) { h += box('Goal ' + (i + 1), e.text, e.status, e.summary || (e.status === '-' ? '' : 'No progress summary'), e.attachments); });
+    h += head('Quarterly reflection');
+    h += lab('What went well', u.what_went_well || u.successes) + lab('Challenges', joinList(u.challenges)) + lab('Support needed', joinList(u.support_needed)) + lab('Other notes', u.other_notes) + lab('Next quarter focus', u.next_focus);
+    h += head('Next quarter goals (' + nq.q + ' ' + nq.yr + ')');
+    var ngEntries = ng ? goalEntries(ng, null) : [];
+    if (ng && (ng.primary_focus || ngEntries.length)) {
+      if (ng.primary_focus) h += lab('Primary focus', ng.primary_focus);
+      ngEntries.forEach(function(e, i) { h += box('Goal ' + (i + 1), e.text, '', '', null); });
+    } else h += '<p style="font-family:Arial,sans-serif;font-size:10pt;color:#999"><i>Not set yet.</i></p>';
+    h += '</body></html>';
+    return h;
+  }
+  function createAreaPdfs() {
+    var areas = OPERATIONAL_AREAS.filter(function(a) { return updates[a]; });
+    if (!areas.length) { alert('No area has submitted a ' + wsQ + ' ' + year + ' review yet.'); return; }
+    var d = new Date();
+    var monthKey = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    var monthLbl = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    if (!window.confirm('Create a PDF for each area that submitted ' + wsQ + ' ' + year + ' (' + areas.length + ': ' + areas.join(', ') + ') and file them on the Board Agenda page under ' + monthLbl + '? A PDF made earlier for the same area this month is replaced.')) return;
+    setPdfBusy(true); setPdfMsg('Preparing…');
+    var nq = nextQ(wsQ, year);
+    var jh = Object.assign({}, hdrs, { 'Content-Type': 'application/json' });
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Quarter Goals') + '?quarter=eq.' + encodeURIComponent(nq.q) + '&year=eq.' + nq.yr + '&select=*', { headers: hdrs }).then(function(r) { return r.json(); }).catch(function() { return []; }).then(function(nrows) {
+      var nextGoals = {}; (Array.isArray(nrows) ? nrows : []).forEach(function(x) { nextGoals[x.area] = x; });
+      var done = [], failed = [];
+      return areas.reduce(function(prev, area, i) {
+        return prev.then(function() {
+          setPdfMsg('Creating ' + area + ' (' + (i + 1) + ' of ' + areas.length + ')…');
+          var html = areaReportHtml(area, goals[area] || {}, updates[area], nextGoals[area], nq);
+          var title = area + ' ' + wsQ + ' ' + year + ' Quarterly Report';
+          var stamp = monthKey + '-' + String(d.getDate()).padStart(2, '0');
+          var b64 = btoa(unescape(encodeURIComponent(html)));
+          return fetch(SUPABASE_URL + '/functions/v1/upload-meeting-report', { method: 'POST', headers: jh, body: JSON.stringify({ filename: stamp + ' - ' + title + '.html', mimeType: 'text/html', base64: b64, monthLabel: monthLbl }) })
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+              if (!res.success) throw new Error(res.error || 'upload failed');
+              var meetingDate = monthKey + '-01';
+              return fetch(SUPABASE_URL + '/rest/v1/meeting_board_reports?title=eq.' + encodeURIComponent(title) + '&meeting_date=eq.' + meetingDate + '&select=id', { headers: hdrs }).then(function(r) { return r.json(); }).then(function(ex) {
+                var cat = QUARTERLY_AREA_TO_BOARD_BUCKET[area] || 'Custom';
+                if (Array.isArray(ex) && ex.length) return fetch(SUPABASE_URL + '/rest/v1/meeting_board_reports?id=eq.' + ex[0].id, { method: 'PATCH', headers: Object.assign({}, jh, { Prefer: 'return=minimal' }), body: JSON.stringify({ url: res.url, category: cat }) });
+                return fetch(SUPABASE_URL + '/rest/v1/meeting_board_reports', { method: 'POST', headers: Object.assign({}, jh, { Prefer: 'return=minimal' }), body: JSON.stringify({ title: title, meeting_date: meetingDate, url: res.url, category: cat, notes: null }) });
+              });
+            })
+            .then(function() { done.push(area); })
+            .catch(function(ex) { failed.push(area + ' (' + ((ex && ex.message) || 'error') + ')'); });
+        });
+      }, Promise.resolve()).then(function() {
+        setPdfBusy(false);
+        setPdfMsg('Filed ' + done.length + ' on the Board Agenda page under ' + monthLbl + (failed.length ? '. Failed: ' + failed.join('; ') : '.'));
+      });
+    }).catch(function() { setPdfBusy(false); setPdfMsg('Something went wrong creating the PDFs.'); });
   }
 
   var noteHd = { fontSize: 10, fontWeight: 700, color: gold, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
@@ -13673,11 +13754,15 @@ function QuarterWorkspaceView({ navigate }) {
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <div style={{ fontSize: 11, color: '#aaa' }}>{wsQ} {year} — Notes auto-save when you leave each field.</div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <button onClick={savePdf} disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: '#fff', background: gold, border: 'none', borderRadius: 7, padding: '6px 14px', cursor: loading ? 'default' : 'pointer', opacity: loading ? 0.5 : 1 }}>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Save as PDF
         </button>
+        <button onClick={createAreaPdfs} disabled={loading || pdfBusy} title="Make one branded PDF for each area that submitted, and file them on the Board Agenda page" style={{ fontSize: 12, fontWeight: 600, color: gold, background: '#fff', border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', cursor: (loading || pdfBusy) ? 'default' : 'pointer', opacity: (loading || pdfBusy) ? 0.6 : 1 }}>{pdfBusy ? 'Creating…' : 'Create area PDFs for Board Agenda'}</button>
+        </div>
       </div>
+      {pdfMsg && <div style={{ fontSize: 12, color: '#6f5b3a', background: '#faf6ee', border: '0.5px solid #e2d3b4', borderRadius: 8, padding: '8px 12px', marginBottom: 12 }}>{pdfMsg}</div>}
       {loading
         ? <div style={{ padding: 32, textAlign: 'center', color: '#bbb', fontSize: 13 }}>Loading…</div>
         : OPERATIONAL_AREAS.map(function(area) { return React.createElement(AreaCard, { key: area, area: area }); })

@@ -200,10 +200,18 @@ async function convertWordToPdf(filename: string, bytes: Uint8Array, mimeType: s
     if (!exportRes.ok) throw new Error(`Doc->PDF export failed for ${filename}: ${exportRes.status} ${await exportRes.text()}`);
     return new Uint8Array(await exportRes.arrayBuffer());
   } finally {
-    await fetch(`https://www.googleapis.com/drive/v3/files/${tempDocId}?supportsAllDrives=true`, {
+    // Permanent delete is sometimes refused on the shared drive; fall back to trashing so the temp Doc never lingers.
+    const del = await fetch(`https://www.googleapis.com/drive/v3/files/${tempDocId}?supportsAllDrives=true`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` },
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!del || !del.ok) {
+      await fetch(`https://www.googleapis.com/drive/v3/files/${tempDocId}?supportsAllDrives=true`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ trashed: true }),
+      }).catch(() => {});
+    }
   }
 }
 
@@ -243,9 +251,11 @@ Deno.serve(async (req) => {
     let finalFilename = filename;
     let finalMimeType = mimeType;
     const isWordDoc = WORD_MIME_TYPES.has(mimeType) || /\.docx?$/i.test(filename);
-    if (isWordDoc) {
-      bytes = await convertWordToPdf(filename, bytes, mimeType, folderId, token);
-      finalFilename = filename.replace(/\.docx?$/i, "") + ".pdf";
+    // HTML (e.g. the quarterly area reports) is converted the same way: import as a temp Google Doc, export PDF.
+    const isHtml = mimeType === "text/html" || /\.html?$/i.test(filename);
+    if (isWordDoc || isHtml) {
+      bytes = await convertWordToPdf(filename, bytes, isHtml ? "text/html" : mimeType, folderId, token);
+      finalFilename = filename.replace(/\.(docx?|html?)$/i, "") + ".pdf";
       finalMimeType = "application/pdf";
     }
 
