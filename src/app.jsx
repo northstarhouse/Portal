@@ -13440,6 +13440,9 @@ function QuarterWorkspaceView({ navigate }) {
   function savePdf() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // let a note being typed save first
     setTimeout(function() {
+      var nq = nextQ(wsQ, year); // the goals set for the following quarter (after Q4 that is Q1 of next year)
+      fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Quarter Goals') + '?quarter=eq.' + encodeURIComponent(nq.q) + '&year=eq.' + nq.yr + '&select=*', { headers: hdrs }).then(function(r) { return r.json(); }).catch(function() { return []; }).then(function(nrows) {
+      var nextGoals = {}; (Array.isArray(nrows) ? nrows : []).forEach(function(x) { nextGoals[x.area] = x; });
       var esc = function(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); };
       var joinList = function(v) { return Array.isArray(v) ? v.filter(Boolean).join(', ') : (v || ''); };
       var stColor = { 'On Track': '#3a7d3a', 'Behind': '#c07040', 'Complete': '#2e7d32', 'At Risk': '#b3261e' };
@@ -13460,6 +13463,10 @@ function QuarterWorkspaceView({ navigate }) {
         if (u) {
           h += block('What went well', u.what_went_well || u.successes) + block('Challenges', joinList(u.challenges)) + block('Support needed', joinList(u.support_needed)) + block('Other notes', u.other_notes) + block('Next quarter focus', u.next_focus);
         }
+        var ng = nextGoals[area];
+        var ngEntries = ng ? goalEntries(ng, null) : [];
+        h += '<div style="margin-top:12px;break-inside:avoid"><div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#886c44;border-bottom:1px solid #e6dfd2;padding-bottom:3px;margin-bottom:6px">Next quarter goals (' + nq.q + ' ' + nq.yr + ')</div>' +
+          (ng && (ng.primary_focus || ngEntries.length) ? (ng.primary_focus ? block('Primary focus', ng.primary_focus) : '') + ngEntries.map(function(e, i) { return '<div style="font-size:12.5px;line-height:1.5;color:#222;margin:0 0 4px"><span style="font-weight:700;color:#8a7d68">' + (i + 1) + '.</span> ' + esc(e.text) + '</div>'; }).join('') : '<div style="font-size:12px;color:#a08f73;font-style:italic">Not set yet.</div>') + '</div>';
         if (n.goals_notes || n.reflection_notes || n.next_quarter_notes) {
           h += '<div style="margin-top:10px;padding:8px 10px;background:#faf6ec;border-left:3px solid #b5a185">' + block('Board notes: goals', n.goals_notes) + block('Board notes: reflection', n.reflection_notes) + block('Board notes: next quarter', n.next_quarter_notes) + '</div>';
         }
@@ -13473,6 +13480,7 @@ function QuarterWorkspaceView({ navigate }) {
       w.document.close();
       w.focus();
       setTimeout(function() { w.print(); }, 400);
+      });
     }, 700);
   }
 
