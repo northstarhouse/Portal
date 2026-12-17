@@ -19589,12 +19589,14 @@ function SuFormResponses({ form, onlyId, panel }) {
               <div style={panel ? { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 14, background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, padding: '16px 20px', marginBottom: 14 } : { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
                 {panel && <style>{'.nsh-actions button{padding:8px 16px !important;font-size:12.5px !important;border-radius:999px !important;transition:filter .15s}.nsh-actions button:not(:disabled):hover{filter:brightness(.95)}'}</style>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {form.id !== WHM_FORM_ID && (
                   <label style={Object.assign({ display: 'flex', alignItems: 'center', gap: 6, cursor: handlingId === r.id ? 'default' : 'pointer', whiteSpace: 'nowrap' }, panel ? { gap: 8, padding: '7px 14px', borderRadius: 999, border: '1px solid ' + (r.status === 'handled' ? '#cfe0c6' : '#e6dfd3'), background: r.status === 'handled' ? '#eef5ea' : '#faf8f4' } : {})}>
                     <input type="checkbox" title="Mark as handled" checked={r.status === 'handled'} disabled={handlingId === r.id}
                       onChange={function() { toggleHandled(r); }}
                       style={{ width: panel ? 16 : 14, height: panel ? 16 : 14, accentColor: '#2e7d32', cursor: handlingId === r.id ? 'default' : 'pointer', opacity: handlingId === r.id ? 0.5 : 1 }} />
                     <span style={{ fontSize: panel ? 13 : 11, color: r.status === 'handled' ? '#2e7d32' : (panel ? '#8a8070' : '#bbb'), fontWeight: r.status === 'handled' ? 600 : (panel ? 500 : 400) }}>{r.status === 'handled' ? 'Handled' : 'Mark handled'}</span>
                   </label>
+                  )}
                   {!panel && <div style={{ fontSize: 11, color: '#bbb' }}>{new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>}
                   {!panel && !/newsletter/i.test(form.title || '') && <button onClick={function() { setDrawerId(r.id); }} title="Open this submission in a side panel with comments and questions" style={{ background: '#fff', color: gold, border: '0.5px solid ' + gold, borderRadius: 7, padding: '2px 10px', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Open ↗{(function() { var n = respComments.filter(function(c) { return c.response_id === String(r.id); }).length; return n ? ' · ' + n + ' 💬' : ''; })()}</button>}
                   {form.id === DOCENT_TOUR_FORM_ID && r.tour_status && (function() {
