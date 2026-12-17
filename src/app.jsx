@@ -29291,7 +29291,35 @@ function MeetingBoardReportsView({ navigate }) {
     }).catch(function(err) { setOpeningPacket(null); alert('Could not build the packet: ' + err.message); });
   }
 
+  // "Open" on one uploaded file: shows it in the same in-app viewer as the full packet instead of sending
+  // staff to Drive. No monthLabel is sent, so nothing is saved back to Drive. File types the viewer cannot
+  // turn into a PDF (Word files etc.) fall back to opening in Drive.
+  var openFileSeq = React.useRef(0);
+  function handleOpenFile(rep) {
+    var fid = driveFileIdFromUrl(rep.url);
+    if (!fid) { window.open(rep.url, '_blank'); return; }
+    var seq = ++openFileSeq.current;
+    setPacketModal({ title: rep.title || 'Document', loading: true, driveUrl: rep.url });
+    fetch(SUPABASE_URL + '/functions/v1/merge-meeting-packet', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ files: [{ fileId: fid, title: rep.title || 'Document', category: rep.category || 'Other' }] })
+    }).then(function(r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    }).then(function(blob) {
+      if (seq !== openFileSeq.current) return;
+      var blobUrl = URL.createObjectURL(blob);
+      setPacketModal({ title: rep.title || 'Document', blobUrl: blobUrl, driveUrl: rep.url });
+    }).catch(function() {
+      if (seq !== openFileSeq.current) return;
+      setPacketModal(null);
+      window.open(rep.url, '_blank');
+    });
+  }
+
   function closePacketModal() {
+    openFileSeq.current++;
     setPacketModal(function(prev) { if (prev && prev.blobUrl) URL.revokeObjectURL(prev.blobUrl); return null; });
   }
 
@@ -29347,7 +29375,7 @@ function MeetingBoardReportsView({ navigate }) {
                           {rep.review_status === 'Accepted' && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#2e7d32' }}>✓ Accepted</span>}
                           {rep.review_status === 'Denied' && <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, color: '#a04545' }}>✕ Denied</span>}
                         </div>
-                        {rep.url && <a href={rep.url} target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '4px 10px', fontSize: 11, fontWeight: 600, textDecoration: 'none', flexShrink: 0 }}>Open</a>}
+                        {rep.url && <button onClick={function() { handleOpenFile(rep); }} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '4px 10px', fontSize: 11, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}>Open</button>}
                         {cat === 'Submitted for Review' && (
                           <React.Fragment>
                             <button onClick={function() { handleReviewAction(rep, 'accept'); }} disabled={busyReview} title="Accept" style={{ background: 'none', border: '1px solid #2e7d32', color: '#2e7d32', borderRadius: 7, padding: '4px 9px', fontSize: 11, fontWeight: 600, cursor: busyReview ? 'default' : 'pointer', opacity: busyReview ? 0.5 : 1, flexShrink: 0 }}>Accept</button>
@@ -29403,7 +29431,7 @@ function MeetingBoardReportsView({ navigate }) {
                       <div style={{ fontSize: 13, color: '#2a2a2a' }}>{rep.title}</div>
                       {rep.notes && <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>{rep.notes}</div>}
                     </div>
-                    {rep.url && <a href={rep.url} target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, textDecoration: 'none', flexShrink: 0 }}>Open</a>}
+                    {rep.url && <button onClick={function() { handleOpenFile(rep); }} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}>Open</button>}
                     <button onClick={function() { handleDelete(rep.id); }} disabled={deletingId === rep.id} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 11, flexShrink: 0 }}>
                       {deletingId === rep.id ? 'Deleting…' : 'Delete'}
                     </button>
@@ -29571,14 +29599,14 @@ function MeetingBoardReportsView({ navigate }) {
         <div onClick={closePacketModal} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000, padding: isMobile ? 0 : 24 }}>
           <div onClick={function(e) { e.stopPropagation(); }} style={{ background: '#fff', borderRadius: isMobile ? 0 : 12, width: '100%', maxWidth: 900, height: isMobile ? '100%' : '92vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <div style={{ padding: '12px 18px', borderBottom: '0.5px solid #e8e0d5', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>Board Agenda — {monthLabel(packetModal.monthKey)} — Full Packet</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>{packetModal.title ? packetModal.title : 'Board Agenda — ' + monthLabel(packetModal.monthKey) + ' — Full Packet'}</div>
               <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
-                {packetModal.driveUrl && <a href={packetModal.driveUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: '#886c44', textDecoration: 'underline' }}>Saved to Drive</a>}
-                <a href={packetModal.blobUrl} download={monthLabel(packetModal.monthKey) + ' - Full Packet.pdf'} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>Download PDF</a>
+                {packetModal.driveUrl && <a href={packetModal.driveUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: 11, color: '#886c44', textDecoration: 'underline' }}>{packetModal.title ? 'Open in Drive' : 'Saved to Drive'}</a>}
+                {packetModal.blobUrl && <a href={packetModal.blobUrl} download={packetModal.title ? packetModal.title.replace(/\.pdf$/i, '') + '.pdf' : monthLabel(packetModal.monthKey) + ' - Full Packet.pdf'} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '7px 14px', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>Download PDF</a>}
                 <button onClick={closePacketModal} style={{ background: 'none', border: '1px solid #e0d8cc', borderRadius: 7, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: '#666' }}>Close</button>
               </div>
             </div>
-            <iframe src={packetModal.blobUrl} title="Full Packet" style={{ flex: 1, border: 'none', width: '100%' }} />
+            {packetModal.blobUrl ? <iframe src={packetModal.blobUrl} title="Full Packet" style={{ flex: 1, border: 'none', width: '100%' }} /> : <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999', fontSize: 13 }}>Opening…</div>}
           </div>
         </div>
       )}
