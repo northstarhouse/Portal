@@ -103,7 +103,10 @@ function ReimbursementForm({ vol, session, events, editing, onDone, onCancel }) 
       }
 
       if (files.length && row) {
-        const receiptVal = await uploadReceiptFiles(files, vol.id);
+        // add to what is already attached instead of replacing it
+        const newUrls = parseReceipts(await uploadReceiptFiles(files, vol.id));
+        const allUrls = parseReceipts((row && row.receipt_url) || (editing && editing.receipt_url)).concat(newUrls);
+        const receiptVal = allUrls.length === 1 ? allUrls[0] : JSON.stringify(allUrls);
         const res2 = await updateReimbursement(row.id, { receipt_url: receiptVal });
         if (!res2.error && res2.row) row = res2.row;
       }
@@ -206,8 +209,8 @@ function ReimbursementForm({ vol, session, events, editing, onDone, onCancel }) 
       )}
 
       <div style={{ marginBottom: 10 }}>
-        <div className="label">Receipts</div>
-        <input ref={fileInputRef} type="file" accept="image/*,application/pdf" multiple
+        <div className="label">Receipts &amp; Attachments</div>
+        <input ref={fileInputRef} type="file" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.heic" multiple
           onChange={e => setFiles(Array.from(e.target.files || []))} style={{ display: 'none' }} />
         <button type="button" onClick={() => fileInputRef.current?.click()} style={{
           width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
@@ -219,11 +222,11 @@ function ReimbursementForm({ vol, session, events, editing, onDone, onCancel }) 
             <polyline points="17 8 12 3 7 8" />
             <line x1="12" y1="3" x2="12" y2="15" />
           </svg>
-          {files.length > 0 ? `${files.length} file${files.length !== 1 ? 's' : ''} selected — tap to change` : 'Tap to Upload Receipt Photos or Files'}
+          {files.length > 0 ? `${files.length} file${files.length !== 1 ? 's' : ''} selected — tap to change` : 'Tap to Upload Receipts or Attachments'}
         </button>
         {editing?.receipt_url && files.length === 0 && (
           <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 6 }}>
-            {parseReceipts(editing.receipt_url).length} receipt(s) already attached. Choosing new files will add more.
+            {parseReceipts(editing.receipt_url).length} file(s) already attached. Choosing new files will add more.
           </div>
         )}
       </div>
@@ -249,10 +252,31 @@ function ReimbursementForm({ vol, session, events, editing, onDone, onCancel }) 
   );
 }
 
-function ReimbursementRow({ item, onEdit, onWithdraw }) {
+function ReimbursementRow({ item, vol, onEdit, onWithdraw, onChanged }) {
   const receipts = parseReceipts(item.receipt_url);
   const canEdit = item.status === 'Draft' || item.status === 'More Information Needed';
   const canDelete = item.status !== 'Paid';
+  const canAttach = item.status !== 'Paid';
+  const attachRef = useRef(null);
+  const [adding, setAdding] = useState(false);
+
+  // Adds more files to a request that is already submitted (without opening the edit form).
+  async function handleAttach(e) {
+    const picked = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!picked.length) return;
+    setAdding(true);
+    try {
+      const urls = parseReceipts(await uploadReceiptFiles(picked, vol.id));
+      const all = receipts.concat(urls);
+      const res = await updateReimbursement(item.id, { receipt_url: all.length === 1 ? all[0] : JSON.stringify(all) });
+      if (res.error) throw new Error(res.error);
+      if (onChanged) onChanged();
+    } catch (err) {
+      alert('Could not add the attachment: ' + (err.message || err));
+    }
+    setAdding(false);
+  }
 
   return (
     <div className="card" style={{ marginBottom: 10 }}>
@@ -272,7 +296,7 @@ function ReimbursementRow({ item, onEdit, onWithdraw }) {
         {item.type === 'In-Kind' && <span className="badge" style={{ background: '#f0ebe2', color: 'var(--gold)' }}>In-Kind Donation</span>}
         <StatusBadge status={item.status} />
         {receipts.length > 0 && (
-          <span style={{ fontSize: 11, color: 'var(--muted)' }}>{receipts.length} receipt{receipts.length !== 1 ? 's' : ''}</span>
+          <span style={{ fontSize: 11, color: 'var(--muted)' }}>{receipts.length} attachment{receipts.length !== 1 ? 's' : ''}</span>
         )}
       </div>
 
@@ -291,11 +315,17 @@ function ReimbursementRow({ item, onEdit, onWithdraw }) {
         </div>
       )}
 
-      {(canEdit || canDelete || receipts.length > 0) && (
-        <div style={{ display: 'flex', gap: 14, marginTop: 10 }}>
+      {(canEdit || canDelete || canAttach || receipts.length > 0) && (
+        <div style={{ display: 'flex', gap: 14, marginTop: 10, flexWrap: 'wrap' }}>
           {receipts.map((url, i) => (
-            <a key={i} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: 'var(--gold)' }}>View receipt{receipts.length > 1 ? ` ${i + 1}` : ''}</a>
+            <a key={i} href={url} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: 'var(--gold)' }}>View attachment{receipts.length > 1 ? ` ${i + 1}` : ''}</a>
           ))}
+          {canAttach && (
+            <>
+              <input ref={attachRef} type="file" multiple accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.heic" onChange={handleAttach} style={{ display: 'none' }} />
+              <button onClick={() => attachRef.current?.click()} disabled={adding} style={{ background: 'none', border: 'none', color: 'var(--gold)', fontSize: 11, cursor: adding ? 'default' : 'pointer', padding: 0, fontWeight: 600 }}>{adding ? 'Uploading…' : '+ Add attachment'}</button>
+            </>
+          )}
           {canEdit && <button onClick={() => onEdit(item)} style={{ background: 'none', border: 'none', color: 'var(--gold)', fontSize: 11, cursor: 'pointer', padding: 0 }}>Edit</button>}
           {canDelete && <button onClick={() => onWithdraw(item)} style={{ background: 'none', border: 'none', color: '#c0392b', fontSize: 11, cursor: 'pointer', padding: 0 }}>Delete</button>}
         </div>
@@ -413,7 +443,7 @@ export default function Reimbursements() {
           </div>
         ) : (
           items.map(item => (
-            <ReimbursementRow key={item.id} item={item} onEdit={handleEdit} onWithdraw={handleWithdraw} />
+            <ReimbursementRow key={item.id} item={item} vol={volunteer} onEdit={handleEdit} onWithdraw={handleWithdraw} onChanged={load} />
           ))
         )}
       </div>
