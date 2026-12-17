@@ -21625,6 +21625,7 @@ function AcknowledgmentsQueueView({ navigate }) {
     if(ids.length===0)return;
     var now=new Date().toISOString();
     var patch=status==='printed'?{acknowledgment_status:'printed',date_printed:now}
+      :status==='emailed'?{acknowledgment_status:'email_sent',date_mailed:now,acknowledged:true}
       :status==='printed_mailed'?{acknowledgment_status:'mailed',date_printed:now,date_mailed:now,acknowledged:true}
       :{acknowledgment_status:'mailed',date_mailed:now,acknowledged:true};
     fetch(SUPABASE_URL+'/rest/v1/donations?id=in.('+ids.join(',')+')',{method:'PATCH',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(patch)})
@@ -21668,6 +21669,7 @@ function AcknowledgmentsQueueView({ navigate }) {
           <button onClick={function(){downloadSelectedMerged('letter_drive_file_id','Letters');}} disabled={!!downloading} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid '+gold,color:gold,borderRadius:6,fontSize:12,fontWeight:500,cursor:'pointer',opacity:downloading?0.7:1}}>{downloading==='Letters'?'Building PDF…':'↓ Download Letters as One PDF'}</button>
           <button onClick={function(){downloadSelectedMerged('envelope_drive_file_id','Envelopes');}} disabled={!!downloading} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid '+gold,color:gold,borderRadius:6,fontSize:12,fontWeight:500,cursor:'pointer',opacity:downloading?0.7:1}}>{downloading==='Envelopes'?'Building PDF…':'↓ Download Envelopes as One PDF'}</button>
           <button onClick={function(){markSelected('printed_mailed');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:6,fontSize:12,color:'#444',cursor:'pointer'}}>Mark Selected as Printed & Mailed</button>
+          <button onClick={function(){markSelected('emailed');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #166534',borderRadius:6,fontSize:12,color:'#166534',cursor:'pointer'}}>✉ Mark Selected as Emailed</button>
         </div>
       )}
       {genProgress && <div style={{fontSize:12,color:'#888',marginBottom:10}}>Generating {genProgress.i}/{genProgress.total} — {genProgress.name}…</div>}
@@ -21698,13 +21700,13 @@ function AcknowledgmentsQueueView({ navigate }) {
               {filtered.map(function(r){
                 var hasAddr=!!(r.donor&&r.donor.mailing_address_line1);
                 return (
-                  <tr key={r.id} style={{borderTop:'0.5px solid #f0ebe2',background:isSent(r)?'#faf8f4':'#fff',opacity:isSent(r)?0.55:1}}>
+                  <tr key={r.id} style={{borderTop:'0.5px solid #f0ebe2',background:isSent(r)?'#faf8f4':'#fff',opacity:r.acknowledgment_status==='email_sent'?0.9:isSent(r)?0.55:1}}>
                     <td style={{padding:'8px 10px'}}><input type="checkbox" checked={!!selectedIds[r.id]} onChange={function(){toggleOne(r.id);}} /></td>
                     <td style={{padding:'8px 10px',fontWeight:500}}>{r.donor?r.donor.formal_name:'Unknown donor'}</td>
                     <td style={{padding:'8px 10px'}}>{typeCell(r)}</td>
                     <td style={{padding:'8px 10px'}}>{fmtAmt(r.amount)}</td>
                     <td style={{padding:'8px 10px',color:'#888'}}>{fmtDate(r.date)}</td>
-                    <td style={{padding:'8px 10px'}}><span style={{fontSize:11,padding:'2px 7px',borderRadius:20,fontWeight:500,...(ACK_STATUS_PILLS[r.acknowledgment_status]||{background:'#f3f4f6',color:'#6b7280'})}}>{ACK_STATUS_LABELS[r.acknowledgment_status]||r.acknowledgment_status}</span></td>
+                    <td style={{padding:'8px 10px'}}><span style={{fontSize:11,padding:'2px 7px',borderRadius:20,fontWeight:500,...(ACK_STATUS_PILLS[r.acknowledgment_status]||{background:'#f3f4f6',color:'#6b7280'})}}>{r.acknowledgment_status==='email_sent'?'✉ Emailed'+(r.date_mailed?' · '+fmtDate(r.date_mailed):''):(ACK_STATUS_LABELS[r.acknowledgment_status]||r.acknowledgment_status)}</span></td>
                     <td style={{padding:'8px 10px',color:hasAddr?'#2e7d32':'#c0392b'}}>{hasAddr?'On file':'Missing'}</td>
                     <td style={{padding:'8px 10px',maxWidth:200}}>{receiptCell(r)}</td>
                     <td style={{padding:'8px 10px'}}>
