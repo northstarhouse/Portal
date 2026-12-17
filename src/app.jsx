@@ -16416,15 +16416,14 @@ function FinancialsView({ navigate }) {
                             </div>
                           )}
                           <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{b.date || ''}</div>
+                          <div style={{ display: 'flex', gap: 10, marginTop: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                            {reimReceipts(b.receipt_url).map(function(url, i, arr) {
+                              return <a key={i} href={url} target="_blank" style={{ fontSize: 11, color: gold }}>Receipt{arr.length > 1 ? ' ' + (i + 1) : ''}</a>;
+                            })}
+                            {attachButton(b)}
+                          </div>
                         </div>
                         <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a', flexShrink: 0 }}>{fmt(parseFloat(b.amount) || 0)}</div>
-                        {attachButton(b)}
-                        {reimReceipts(b.receipt_url).slice(1).map(function(url, i) { return <a key={i} href={url} target="_blank" title={'View attachment ' + (i + 2)} style={{ color: gold, fontSize: 11, flexShrink: 0 }}>#{i + 2}</a>; })}
-                        {b.receipt_url && (
-                          <a href={reimReceipts(b.receipt_url)[0]} target="_blank" title="View receipt" style={{ color: gold, textDecoration: 'none', flexShrink: 0, display: 'flex', alignItems: 'center' }}>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-                          </a>
-                        )}
                         <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: isMarking ? 'default' : 'pointer', flexShrink: 0 }}>
                           <input type="checkbox" checked={false} disabled={isMarking} onChange={function() { markReimbursed(b.id); }} style={{ accentColor: '#059669', width: 14, height: 14 }} />
                           <span style={{ fontSize: 11, color: '#059669', fontWeight: 500 }}>{isMarking ? '…' : 'Reimbursed'}</span>
@@ -16462,6 +16461,10 @@ function FinancialsView({ navigate }) {
                         <div style={{ textAlign: 'right', flexShrink: 0 }}>
                           <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2a2a' }}>{fmt(parseFloat(b.amount) || 0)}</div>
                           <div style={{ fontSize: 10, fontWeight: 600, color: statusColor, marginTop: 4, textTransform: 'uppercase', letterSpacing: 0.4 }}>{b.status || 'Submitted'}</div>
+                          <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5, marginTop: 8, cursor: isMarking ? 'default' : 'pointer' }}>
+                            <input type="checkbox" checked={false} disabled={isMarking} onChange={function() { updateReimbursementStatus(b.id, 'Paid', ''); }} style={{ accentColor: '#059669', width: 14, height: 14 }} />
+                            <span style={{ fontSize: 11, color: '#059669', fontWeight: 500 }}>{isMarking ? '…' : 'Reimbursed'}</span>
+                          </label>
                         </div>
                       </div>
 
