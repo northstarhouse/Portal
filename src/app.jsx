@@ -5946,6 +5946,7 @@ function DonorsView({ navigate }) {
   }
 
   function prepareReview(don){
+    if(don.type==='Sponsorship'&&don.acknowledgment_type!=='Sponsorship'){don=Object.assign({},don,{acknowledgment_type:'Sponsorship'});setAckDonation(don);}
     setAckOverrides(computeDefaultOverrides(selected,don));
     setAckStep('review');
   }
@@ -5980,6 +5981,8 @@ function DonorsView({ navigate }) {
   }
 
   function runGenerate(don,overrides){
+    // a sponsorship gift always gets the sponsorship letter
+    if(don.type==='Sponsorship'&&don.acknowledgment_type!=='Sponsorship')don=Object.assign({},don,{acknowledgment_type:'Sponsorship'});
     setAckDonation(don);setAckOverrides(overrides);
     setAckStep('generating');setAckGenerating(true);setAckError(null);setAckRecovering(false);
     var donationId=don.id,previousVersion=don.document_version||0;

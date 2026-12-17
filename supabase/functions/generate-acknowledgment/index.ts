@@ -415,6 +415,12 @@ async function generateInner(donationId: number, overrides: any) {
   const donor = donorRows[0];
   if (!donor) throw new Error(`Donor ${donation.donor_id} not found for donation ${donationId}`);
 
+  // A sponsorship gift always gets the Sponsorship letter, whatever Acknowledgment Type was picked or defaulted.
+  if (donation.type === "Sponsorship" && donation.acknowledgment_type !== "Sponsorship") {
+    donation.acknowledgment_type = "Sponsorship";
+    await sbPatch(`donations?id=eq.${donationId}`, { acknowledgment_type: "Sponsorship" });
+  }
+
   if (!donation.acknowledgment_type) throw new Error("Acknowledgment Type is required before generating documents");
   if (donation.amount == null && !donation.in_kind_description) {
     throw new Error("A contribution amount or in-kind description is required");
