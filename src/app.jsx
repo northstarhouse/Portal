@@ -16579,7 +16579,7 @@ function FinancialsView({ navigate }) {
                           </>
                         )}
                         {b.status === 'Approved' && (
-                          <button disabled={isMarking} onClick={function() { updateReimbursementStatus(b.id, 'Paid', ''); }} style={{ fontSize: 11, background: '#e3f6ec', color: '#15803d', border: 'none', borderRadius: 6, padding: '4px 10px', cursor: 'pointer' }}>{isMarking ? 'Saving…' : 'Mark Paid'}</button>
+                          <span style={{ fontSize: 11, background: '#e3f6ec', color: '#15803d', borderRadius: 6, padding: '4px 10px' }}>{b.reviewed_by ? 'Approved by ' + b.reviewed_by : 'Approved'}</span>
                         )}
                         {b.status === 'More Information Needed' && (
                           <div style={{ fontSize: 11, color: '#c2410c' }}>Waiting on volunteer to resubmit.</div>
