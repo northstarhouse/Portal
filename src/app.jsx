@@ -21574,12 +21574,14 @@ function AcknowledgmentsQueueView({ navigate }) {
     },3000);
   }
 
-  function generateSelected(){
-    var targets=selectedRows.filter(function(r){return r.donor&&(r.acknowledgment_type||r._guessType);});
-    var noType=selectedRows.filter(function(r){return !r.acknowledgment_type&&!r._guessType;}).length;
+  function generateSelected(only){
+    var src=Array.isArray(only)?only:selectedRows;
+    var targets=src.filter(function(r){return r.donor&&(r.acknowledgment_type||r._guessType);});
+    var noType=src.filter(function(r){return !r.acknowledgment_type&&!r._guessType;}).length;
     if(noType)window.alert(noType+' selected gift(s) have no acknowledgment type yet (for example Tribute: memorial or honorary?). Open the donor, pick the type, then come back. They were skipped.');
     if(targets.length===0)return;
-    if(!window.confirm('Generate letters/envelopes for '+targets.length+' selected contribution(s)? Existing documents (if any) will be replaced.'))return;
+    if(Array.isArray(only)){if(targets.some(function(r){return r.letter_drive_url;})&&!window.confirm('Generate a new letter for '+targets[0].donor.formal_name+'? The existing letter will be replaced.'))return;}
+    else if(!window.confirm('Generate letters/envelopes for '+targets.length+' selected contribution(s)? Existing documents (if any) will be replaced.'))return;
     setGenerating(true);setGenSummary(null);
     var ok=0,fail=0;
     function next(i){
@@ -21594,7 +21596,7 @@ function AcknowledgmentsQueueView({ navigate }) {
       // a gift with no type yet gets the usual one for its kind saved first, so the letter template can be chosen
       var typeSaved=r.acknowledgment_type?Promise.resolve():fetch(SUPABASE_URL+'/rest/v1/donations?id=eq.'+r.id,{method:'PATCH',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({acknowledgment_type:r._guessType,acknowledgment_status:'ready_to_generate'})});
       typeSaved.then(function(){return fetch(SUPABASE_URL+'/functions/v1/generate-acknowledgment',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
-        body:JSON.stringify({donationId:r.id,overrides:{}})});})
+        body:JSON.stringify({donationId:r.id,overrides:{skipEnvelope:!(r.donor.mailing_address_line1&&r.donor.mailing_city&&r.donor.mailing_state&&r.donor.mailing_zip)}})});})
         .then(function(res){return res.json();}).then(function(data){
           if(data.success)ok++;else fail++;
           next(i+1);
@@ -21716,6 +21718,7 @@ function AcknowledgmentsQueueView({ navigate }) {
                     <td style={{padding:'8px 10px',color:hasAddr?'#2e7d32':'#c0392b'}}>{hasAddr?'On file':'Missing'}</td>
                     <td style={{padding:'8px 10px',maxWidth:200}}>{receiptCell(r)}</td>
                     <td style={{padding:'8px 10px'}}>
+                      {(!r.letter_drive_url||r.acknowledgment_status==='ready_to_generate')&&r.donor&&(r.acknowledgment_type||r._guessType)&&<button onClick={function(){generateSelected([r]);}} disabled={generating} style={{display:'block',marginBottom:4,padding:'3px 10px',background:gold,color:'#fff',border:'none',borderRadius:6,fontSize:11,fontWeight:600,cursor:'pointer',opacity:generating?0.6:1}}>{r.letter_drive_url?'Regenerate':'Generate'}</button>}
                       {r.letter_drive_url ? <a href={r.letter_drive_url} target="_blank" rel="noreferrer" style={{fontSize:11,color:gold,marginRight:8}}>Letter</a> : <span style={{fontSize:11,color:'#bbb',marginRight:8}}>—</span>}
                       {r.envelope_drive_url ? <a href={r.envelope_drive_url} target="_blank" rel="noreferrer" style={{fontSize:11,color:gold}}>Envelope</a> : <span style={{fontSize:11,color:'#bbb'}}>—</span>}
                       {r.generation_error && <div style={{fontSize:10,color:'#c0392b',marginTop:2,maxWidth:220}} title={r.generation_error}>{r.generation_error}</div>}
