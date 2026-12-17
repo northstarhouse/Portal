@@ -13435,6 +13435,47 @@ function QuarterWorkspaceView({ navigate }) {
 
   var inpSt = { width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 12, background: '#fdfcfb', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', resize: 'vertical', lineHeight: 1.55 };
   var secHd = { fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 6 };
+  // Save as PDF: opens one clean, printable document of every area for this quarter (goals with their status and summary,
+  // the reflection, and the board notes written here) and brings up the print box. Choose "Save as PDF" as the destination.
+  function savePdf() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // let a note being typed save first
+    setTimeout(function() {
+      var esc = function(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); };
+      var joinList = function(v) { return Array.isArray(v) ? v.filter(Boolean).join(', ') : (v || ''); };
+      var stColor = { 'On Track': '#3a7d3a', 'Behind': '#c07040', 'Complete': '#2e7d32', 'At Risk': '#b3261e' };
+      var block = function(title, val) { return val ? '<div style="margin:0 0 7px"><div style="font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8a7d68;margin-bottom:2px">' + title + '</div><div style="font-size:12.5px;line-height:1.55;color:#222">' + esc(val) + '</div></div>' : ''; };
+      var pages = OPERATIONAL_AREAS.map(function(area) {
+        var g = goals[area] || {}, u = updates[area], n = notes[area] || {};
+        var h = '<div style="break-inside:avoid-page;margin:0 0 22px;padding:0 0 14px;border-bottom:1px solid #d9d0c0">';
+        h += '<div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #b5a185;padding-bottom:4px;margin-bottom:10px"><div style="font-family:Georgia,serif;font-size:18px;font-weight:700;color:#2a2420">' + esc(area) + '</div><div style="font-size:11px;color:#8a7d68">' + (u ? 'Reflection submitted' : 'No reflection submitted') + '</div></div>';
+        if (g.primary_focus) h += block('Primary focus', g.primary_focus);
+        var entries = goalEntries(g, u);
+        if (!entries.length) h += '<div style="font-size:12px;color:#999;font-style:italic;margin-bottom:8px">No goals submitted.</div>';
+        entries.forEach(function(e, i) {
+          var st = e.status ? (e.status === '-' ? 'Not turned in' : e.status) : '';
+          h += '<div style="margin:0 0 8px;padding:7px 10px;border:1px solid #e6dfd2;border-radius:6px;break-inside:avoid"><div style="display:flex;justify-content:space-between;gap:10px"><div style="font-size:10px;color:#8a7d68;font-weight:700;letter-spacing:1px">GOAL ' + (i + 1) + '</div>' + (st ? '<div style="font-size:11px;font-weight:700;color:' + (stColor[e.status] || '#8a7d68') + '">' + esc(st) + '</div>' : '') + '</div><div style="font-size:12.5px;line-height:1.5;color:#222;margin-top:2px">' + esc(e.text) + '</div>' +
+            (e.summary ? '<div style="font-size:12px;line-height:1.5;color:#555;margin-top:4px">' + esc(e.summary) + '</div>' : (e.status === '-' ? '' : '<div style="font-size:12px;color:#a08f73;font-style:italic;margin-top:4px">No progress summary</div>')) +
+            ((e.attachments || []).length ? '<div style="font-size:11px;color:#886c44;margin-top:4px">Attachments: ' + e.attachments.map(function(a) { return esc(a.name || 'file'); }).join(', ') + '</div>' : '') + '</div>';
+        });
+        if (u) {
+          h += block('What went well', u.what_went_well || u.successes) + block('Challenges', joinList(u.challenges)) + block('Support needed', joinList(u.support_needed)) + block('Other notes', u.other_notes) + block('Next quarter focus', u.next_focus);
+        }
+        if (n.goals_notes || n.reflection_notes || n.next_quarter_notes) {
+          h += '<div style="margin-top:10px;padding:8px 10px;background:#faf6ec;border-left:3px solid #b5a185">' + block('Board notes: goals', n.goals_notes) + block('Board notes: reflection', n.reflection_notes) + block('Board notes: next quarter', n.next_quarter_notes) + '</div>';
+        }
+        return h + '</div>';
+      }).join('');
+      var doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>North Star House ' + wsQ + ' ' + year + ' Quarterly Goals Review</title><style>@page{margin:0.6in}body{font-family:Helvetica,Arial,sans-serif;color:#222;margin:0 auto;padding:24px 32px;max-width:8in}@media print{body{padding:0}}</style></head><body>' +
+        '<div style="text-align:center;margin-bottom:20px"><div style="font-family:Georgia,serif;font-size:24px;font-weight:700;color:#2a2420">North Star House</div><div style="font-size:14px;letter-spacing:1.5px;text-transform:uppercase;color:#886c44;margin-top:2px">' + wsQ + ' ' + year + ' Quarterly Goals Review</div></div>' + pages + '</body></html>';
+      var w = window.open('', '_blank');
+      if (!w) { alert('Your browser blocked the pop-up. Allow pop-ups for this site, then try again.'); return; }
+      w.document.write(doc);
+      w.document.close();
+      w.focus();
+      setTimeout(function() { w.print(); }, 400);
+    }, 700);
+  }
+
   var noteHd = { fontSize: 10, fontWeight: 700, color: gold, textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
   var chip = function(text, bg, color) { return React.createElement('span', { style: { fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: bg, color: color } }, text); };
 
@@ -13580,6 +13621,10 @@ function QuarterWorkspaceView({ navigate }) {
       </div>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
         <div style={{ fontSize: 11, color: '#aaa' }}>{wsQ} {year} — Notes auto-save when you leave each field.</div>
+        <button onClick={savePdf} disabled={loading} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: '#fff', background: gold, border: 'none', borderRadius: 7, padding: '6px 14px', cursor: loading ? 'default' : 'pointer', opacity: loading ? 0.5 : 1 }}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Save as PDF
+        </button>
       </div>
       {loading
         ? <div style={{ padding: 32, textAlign: 'center', color: '#bbb', fontSize: 13 }}>Loading…</div>
