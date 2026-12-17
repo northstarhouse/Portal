@@ -183,6 +183,37 @@ async function driveUploadDocx(filename: string, bytes: Uint8Array, folderId: st
   return res.json() as Promise<{ id: string; webViewLink: string }>;
 }
 
+// Only the PDF is kept in Drive: the merged Word file is imported as a throw-away Google Doc, exported to PDF,
+// the PDF is uploaded, and the temporary Doc is deleted again.
+async function driveUploadPdfFromDocx(filename: string, docxBytes: Uint8Array, folderId: string, token: string) {
+  const temp = await driveUploadDocx(filename + " (temp)", docxBytes, folderId, token);
+  try {
+    const exp = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${temp.id}/export?mimeType=application/pdf&supportsAllDrives=true`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!exp.ok) throw new Error(`PDF export failed for ${filename}: ${exp.status} ${await exp.text()}`);
+    const pdfBytes = new Uint8Array(await exp.arrayBuffer());
+    const boundary = `nsh-${crypto.randomUUID()}`;
+    const encoder = new TextEncoder();
+    const metadata = { name: filename + ".pdf", parents: [folderId], mimeType: "application/pdf" };
+    const body = new Blob([
+      encoder.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`),
+      encoder.encode(`--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`),
+      pdfBytes,
+      encoder.encode(`\r\n--${boundary}--`),
+    ]);
+    const up = await fetch(
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,webViewLink",
+      { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` }, body },
+    );
+    if (!up.ok) throw new Error(`Drive PDF upload failed for ${filename}: ${up.status} ${await up.text()}`);
+    return (await up.json()) as { id: string; webViewLink: string };
+  } finally {
+    await driveDeleteFile(temp.id, token);
+  }
+}
+
 async function driveDeleteFile(fileId: string, token: string) {
   await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true`, {
     method: "DELETE",
@@ -471,8 +502,8 @@ async function generateInner(donationId: number, overrides: any) {
     // letterFile is already set and the catch block below can clean it up -- otherwise a
     // Promise.all rejection would leave letterFile null even though a file was really created.
     await Promise.all([
-      driveUploadDocx(letterName, letterMerge.bytes, folderId, token).then((f) => { letterFile = f; }),
-      envelopeMerge ? driveUploadDocx(envelopeName, envelopeMerge.bytes, folderId, token).then((f) => { envelopeFile = f; }) : Promise.resolve(),
+      driveUploadPdfFromDocx(letterName, letterMerge.bytes, folderId, token).then((f) => { letterFile = f; }),
+      envelopeMerge ? driveUploadPdfFromDocx(envelopeName, envelopeMerge.bytes, folderId, token).then((f) => { envelopeFile = f; }) : Promise.resolve(),
     ]);
 
     await sbPatch(`donations?id=eq.${donationId}`, {
@@ -513,6 +544,17 @@ async function fetchStorageFile(path: string): Promise<Uint8Array> {
 
 async function exportFile(fileId: string, mime: string) {
   const token = await getDriveAccessToken();
+  // Letters made since the PDF-only change are plain PDF files in Drive (not Google Docs): serve them as they are.
+  const metaRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true&fields=mimeType`, { headers: { Authorization: `Bearer ${token}` } });
+  if (metaRes.ok) {
+    const meta = await metaRes.json();
+    if (meta.mimeType === "application/pdf") {
+      if (mime !== "application/pdf") throw new Error("This letter is stored as a PDF only.");
+      const raw = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!raw.ok) throw new Error(`Drive download failed: ${raw.status} ${await raw.text()}`);
+      return raw;
+    }
+  }
   const res = await fetch(
     `https://www.googleapis.com/drive/v3/files/${fileId}/export?mimeType=${encodeURIComponent(mime)}&supportsAllDrives=true`,
     { headers: { Authorization: `Bearer ${token}` } },
@@ -641,7 +683,7 @@ Deno.serve(async (req) => {
       const { folderId, pathLabel } = await resolveDestinationFolder(settings, new Date(), token);
       lap("resolveFolder");
 
-      const uploaded = await driveUploadDocx("selfTestFull-" + Date.now() + ".docx", merged.bytes, folderId, token);
+      const uploaded = await driveUploadPdfFromDocx("selfTestFull-" + Date.now(), merged.bytes, folderId, token);
       lap("upload");
 
       await driveDeleteFile(uploaded.id, token);
