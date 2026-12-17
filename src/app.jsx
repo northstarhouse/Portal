@@ -21715,7 +21715,7 @@ function AcknowledgmentsQueueView({ navigate }) {
                     <td style={{padding:'8px 10px'}}>{typeCell(r)}</td>
                     <td style={{padding:'8px 10px'}}>{fmtAmt(r.amount)}</td>
                     <td style={{padding:'8px 10px',color:'#888'}}>{fmtDate(r.date)}</td>
-                    <td style={{padding:'8px 10px'}}><span style={{fontSize:11,padding:'2px 7px',borderRadius:20,fontWeight:500,...(ACK_STATUS_PILLS[r.acknowledgment_status]||{background:'#f3f4f6',color:'#6b7280'})}}>{r.acknowledgment_status==='email_sent'?'✉ Emailed'+(r.date_mailed?' · '+fmtDate(r.date_mailed):''):(ACK_STATUS_LABELS[r.acknowledgment_status]||r.acknowledgment_status)}</span></td>
+                    <td style={{padding:'8px 10px'}}><span style={{fontSize:11,padding:'2px 7px',borderRadius:20,fontWeight:500,...(ACK_STATUS_PILLS[r.acknowledgment_status]||{background:'#f3f4f6',color:'#6b7280'})}}>{r.acknowledgment_status==='email_sent'?'✉ Emailed'+(r.date_mailed?' · '+fmtDate(String(r.date_mailed).slice(0,10)):''):(ACK_STATUS_LABELS[r.acknowledgment_status]||r.acknowledgment_status)}</span></td>
                     <td style={{padding:'8px 10px',color:hasAddr?'#2e7d32':'#c0392b'}}>{hasAddr?'On file':'Missing'}</td>
                     <td style={{padding:'8px 10px',maxWidth:200}}>{receiptCell(r)}</td>
                     <td style={{padding:'8px 10px'}}>
