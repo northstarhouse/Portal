@@ -29053,7 +29053,7 @@ var MEETING_REPORT_CATEGORY_COLORS = {
   Events: { bg: '#e8f5e9', color: '#2e7d32' },
   Development: { bg: '#f3e5f5', color: '#6a1b9a' },
   Venue: { bg: '#fce4ec', color: '#ad1457' },
-  Marketing: { bg: '#f9fbe7', color: '#7a8a12' },
+  Marketing: { bg: '#ffebee', color: '#c62828' },
   Custom: { bg: '#fdf3d9', color: '#8a6d3b' },
   'Submitted for Review': { bg: '#e0f7fa', color: '#00838f' },
 };
