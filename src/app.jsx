@@ -9534,7 +9534,9 @@ function AutoGrowTextarea({ value, onChange, style, placeholder }) {
   return <textarea ref={ref} rows={1} value={value} onChange={onChange} placeholder={placeholder} style={Object.assign({}, style, { display: 'block', resize: 'none', overflow: 'hidden', lineHeight: 1.45 })} />;
 }
 
-function GoalAttachments({ list, onChange, fileTag }) {
+var QUARTERLY_AREA_TO_BOARD_BUCKET = { Construction: 'Construction', Grounds: 'Grounds', Interiors: 'Interiors', Docents: 'Docents', Fundraising: 'Development', Events: 'Events', Marketing: 'Marketing', Venue: 'Venue' };
+
+function GoalAttachments({ list, onChange, fileTag, area }) {
   var { useState, useRef } = React;
   var [busy, setBusy] = useState(false);
   var [err, setErr] = useState('');
@@ -9554,6 +9556,16 @@ function GoalAttachments({ list, onChange, fileTag }) {
           body: JSON.stringify({ filename: stamp + ' - ' + fileTag + ' - ' + file.name, mimeType: file.type || 'application/octet-stream', base64: base64 })
         }).then(function(r) { return r.json(); }).then(function(res) {
           if (!res.success) { reject(new Error(res.error || 'Upload failed')); return; }
+          // Also file it on the Board Agenda page, in this area's bucket for the current month
+          try {
+            var cat = QUARTERLY_AREA_TO_BOARD_BUCKET[area] || 'Custom';
+            var mk = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01';
+            fetch(SUPABASE_URL + '/rest/v1/meeting_board_reports', {
+              method: 'POST',
+              headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+              body: JSON.stringify({ title: stamp + ' - ' + fileTag + ' - ' + file.name, meeting_date: mk, url: res.url, category: cat, notes: null })
+            }).catch(function() {});
+          } catch (e2) {}
           resolve({ name: file.name, url: res.url });
         }).catch(reject);
       };
@@ -9978,7 +9990,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                       <AutoGrowTextarea value={form[summaryKey]} onChange={function(e) { var v = e.target.value; setForm(function(f) { var p = {}; p[summaryKey] = v; return Object.assign({}, f, p); }); }} style={inpStyle} placeholder="Not turned in" />
                     </div>
                   </div>
-                  <GoalAttachments list={(form.goal_attachments || {})[keys[0]]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (i + 1)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m[keys[0]] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
+                  <GoalAttachments area={area} list={(form.goal_attachments || {})[keys[0]]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (i + 1)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m[keys[0]] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
                 </div>
               );
             })
@@ -10006,7 +10018,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
                     <AutoGrowTextarea value={form.extra_goals_summary[i] || ''} onChange={function(e) { setArrayAt('extra_goals_summary', i, e.target.value); }} style={inpStyle} placeholder="Not turned in" />
                   </div>
                 </div>
-                <GoalAttachments list={(form.goal_attachments || {})['extra_' + i]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (4 + i)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m['extra_' + i] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
+                <GoalAttachments area={area} list={(form.goal_attachments || {})['extra_' + i]} fileTag={area + ' ' + quarter + ' ' + year + ' Goal ' + (4 + i)} onChange={function(nl) { setForm(function(f) { var m = Object.assign({}, f.goal_attachments || {}); m['extra_' + i] = nl; return Object.assign({}, f, { goal_attachments: m }); }); }} />
               </div>
             );
           })}
@@ -29128,7 +29140,7 @@ function AnnouncementsView({ navigate }) {
 }
 
 var MEETING_REPORTS_START_MONTH = '2026-08';
-var MEETING_REPORT_CATEGORIES = ['Agenda', 'Previous Minutes', 'Financials', 'Docents', 'Grounds', 'Interiors', 'Planning', 'Events', 'Development', 'Venue', 'Marketing', 'Custom', 'Submitted for Review'];
+var MEETING_REPORT_CATEGORIES = ['Agenda', 'Previous Minutes', 'Financials', 'Docents', 'Grounds', 'Interiors', 'Construction', 'Planning', 'Events', 'Development', 'Venue', 'Marketing', 'Custom', 'Submitted for Review'];
 var MEETING_REPORT_CATEGORY_COLORS = {
   Agenda: { bg: '#fff3e0', color: '#c46a1a' },
   'Previous Minutes': { bg: '#e0f2f1', color: '#00695c' },
@@ -29137,6 +29149,7 @@ var MEETING_REPORT_CATEGORY_COLORS = {
   Grounds: { bg: '#efebe9', color: '#5d4037' },
   Planning: { bg: '#e3f2fd', color: '#1565c0' },
   Interiors: { bg: '#fbf3e4', color: '#9a6a1f' },
+  Construction: { bg: '#e8eef5', color: '#35577d' },
   Events: { bg: '#e8f5e9', color: '#2e7d32' },
   Development: { bg: '#f3e5f5', color: '#6a1b9a' },
   Venue: { bg: '#fce4ec', color: '#ad1457' },
