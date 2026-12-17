@@ -16017,6 +16017,15 @@ function FinancialsView({ navigate }) {
       volunteer_name: addReimForm.purchased_by || null // the person who bought it is the person to reimburse
     };
     if (addReimForm.area === 'Events' || addReimForm.area === 'Construction') payload.event_name = addReimForm.event_name || null;
+    // Tie it to the volunteer's own account when they have one, so it shows and works exactly like one they submitted themselves
+    // (status tag, Approve / Request Info / Deny), not as a bare "Reimbursed" checkbox row.
+    var buyer = addReimForm.purchased_by && volList.find(function(v) { return ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).trim() === addReimForm.purchased_by; });
+    if (buyer && buyer.auth_user_id && payload.needs_reimbursement) {
+      payload.volunteer_auth_user_id = buyer.auth_user_id;
+      payload.volunteer_id = buyer.id;
+      payload.status = 'Submitted';
+      payload.submitted_at = new Date().toISOString();
+    }
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget'), {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -16102,7 +16111,7 @@ function FinancialsView({ navigate }) {
     loadReimbursements();
     loadNotifyQueue();
     loadEventNameOptions();
-    cachedSbFetch('2026 Volunteers', ['id', 'First Name', 'Last Name', 'Address', 'Status']).then(function(rows) {
+    cachedSbFetch('2026 Volunteers', ['id', 'First Name', 'Last Name', 'Address', 'Status', 'auth_user_id']).then(function(rows) {
       if (Array.isArray(rows)) setVolList(rows);
     });
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Ideas') + '?select=id,title,submitted_by', {
