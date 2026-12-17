@@ -332,7 +332,7 @@ async function syncClient(pbId: string) {
   // 4. insurance: copy whatever the client uploaded (it is kept in the venue's other Drive folder)
   // the copy keeps the client's own file name (e.g. "2026-12-19 - Name - Insurance.pdf"), so look for "insurance" anywhere in a name:
   // checking only the start of the name never found it, and every sync copied the file in again
-  if (!have.some((f) => /insurance/i.test(f.name)) && inq?.insurance_drive_url) {
+  if (!have.some((f) => /insurance/i.test(f.name)) && inq?.insurance_drive_url && !String(inq.insurance_drive_url).includes(folderId)) {
     const oldId = String(inq.insurance_drive_url).split("/").pop()!.split("?")[0];
     const files = (await listChildren(oldId)).filter((f) => f.mimeType !== "application/vnd.google-apps.folder");
     for (const f of files) {
@@ -475,6 +475,18 @@ async function emailPaperwork(fileName: string, data: string, client: string, da
   if (!r.ok) console.error("paperwork email failed", r.status, await r.text());
   return r.ok;
 }
+async function uploadInsurance(pbId: string, filename: string, mimeType: string, data: string) {
+  const raw = atob(data);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  const pb = (await rest(`nsh_form_responses?select=id,form_id,answers&id=eq.${pbId}`))?.[0];
+  if (!pb) throw new Error("Client not found.");
+  const inq = (await rest(`venue_inquiries?select=*&prebooking_form_response_id=eq.${pbId}&limit=1`))?.[0] || null;
+  const { folderId, folderUrl } = await clientFolder(pbId, pb.answers || {}, inq);
+  await uploadFile(clean(filename) || "Insurance", folderId, mimeType, bytes);
+  return { folder_url: folderUrl };
+}
+
 async function uploadSiteManagerPaperwork(pbId: string, filename: string, mimeType: string, data: string) {
   if (!PAPERWORK_TYPES.test(mimeType)) throw new Error("Upload a PDF, photo, Word or Excel file.");
   const raw = atob(data);
@@ -540,6 +552,18 @@ Deno.serve(async (req) => {
       const pbId = await resolvePrebookingId(id);
       if (!pbId) return json({ ok: true, skipped: "not tied to a client" });
       return json({ ok: true, ...(await invoiceOnly(pbId, body.replace === true)) });
+    }
+    if (body.action === "upload_insurance") {
+      // the client's insurance certificate goes straight into their own Drive folder (made now if it does not exist yet)
+      const id = String(body.response_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "response_id required" }, 400);
+      const pbId = await resolvePrebookingId(id);
+      if (!pbId) return json({ error: "Client not found." }, 404);
+      try {
+        return json({ ok: true, ...(await uploadInsurance(pbId, String(body.filename || ""), String(body.mime_type || ""), String(body.data || ""))) });
+      } catch (e: any) {
+        return json({ ok: false, error: e.message || String(e) }, 400);
+      }
     }
     if (body.action === "upload_site_manager") {
       const id = String(body.response_id || "");

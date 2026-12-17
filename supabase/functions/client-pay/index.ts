@@ -293,47 +293,15 @@ async function ppToken() {
 
 // ---------- Google Drive (same service account + Shared Drive as upload-receipt / upload-mail) ----------
 
-// Portal Backend Shared Drive root; each client gets a folder in Admin / Venue Clients named
-// "<event date> - <couple> - <event type>", and their insurance certificate lands inside it.
-const DRIVE_ROOT_FOLDER_ID = '1M4p35h-L_V0Ikgz2YNJh5eklp62Dp0wx';
-const b64url = (b: ArrayBuffer | Uint8Array) => { const a = b instanceof Uint8Array ? b : new Uint8Array(b); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-let driveToken: { token: string; exp: number } | null = null;
-
-async function driveAccessToken(): Promise<string> {
-  if (driveToken && driveToken.exp > Date.now() + 30_000) return driveToken.token;
-  const sa = JSON.parse(Deno.env.get('GOOGLE_SERVICE_ACCOUNT_KEY')!);
-  const now = Math.floor(Date.now() / 1000), enc = new TextEncoder();
-  const input = b64url(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))) + '.' + b64url(enc.encode(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/drive', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })));
-  const der = Uint8Array.from(atob(sa.private_key.replace(/-----(BEGIN|END) PRIVATE KEY-----/g, '').replace(/\s+/g, '')), c => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
-  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(input));
-  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') + '&assertion=' + input + '.' + b64url(sig) });
-  if (!r.ok) throw new Error('Google token exchange failed: ' + r.status);
-  const d = await r.json(); driveToken = { token: d.access_token, exp: Date.now() + d.expires_in * 1000 };
-  return driveToken.token;
-}
-
-async function driveFolder(name: string, parentId: string, token: string): Promise<string> {
-  const q = `name='${name.replace(/'/g, "\\'")}' and mimeType='application/vnd.google-apps.folder' and '${parentId}' in parents and trashed=false`;
-  const list = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=files(id)`, { headers: { Authorization: 'Bearer ' + token } });
-  if (!list.ok) throw new Error('Drive folder lookup failed: ' + list.status);
-  const found = await list.json(); if (found.files?.length) return found.files[0].id;
-  const made = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder', parents: [parentId] }) });
-  if (!made.ok) throw new Error('Drive folder create failed: ' + made.status);
-  return (await made.json()).id;
-}
-
-// Returns the link to the client's folder (not the file), so staff land on everything for that event.
-async function uploadInsuranceToDrive(folderName: string, filename: string, bytes: Uint8Array, mimeType: string): Promise<string> {
-  const token = await driveAccessToken();
-  const clientsFolder = await driveFolder('Venue Clients', await driveFolder('Admin', DRIVE_ROOT_FOLDER_ID, token), token);
-  const insuranceFolderId = await driveFolder(folderName, clientsFolder, token);
-  const boundary = 'nsh-' + crypto.randomUUID(), enc = new TextEncoder();
-  const body = new Blob([enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: filename, parents: [insuranceFolderId] })}\r\n`), enc.encode(`--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`), bytes, enc.encode(`\r\n--${boundary}--`)]);
-  const r = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': `multipart/related; boundary=${boundary}` }, body });
-  if (!r.ok) throw new Error('Drive upload failed: ' + r.status + ' ' + await r.text());
-  await r.json();
-  return `https://drive.google.com/drive/folders/${insuranceFolderId}`;
+// The client's insurance certificate is filed straight into their own client folder by the client-drive-sync function.
+async function uploadInsuranceToDrive(responseId: string, filename: string, base64: string, mimeType: string): Promise<string> {
+  const r = await fetch(`${URL_}/functions/v1/client-drive-sync`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: 'Bearer ' + KEY },
+    body: JSON.stringify({ action: 'upload_insurance', response_id: responseId, filename, mime_type: mimeType, data: base64 }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.ok || !d.folder_url) throw new Error('Drive upload failed: ' + r.status + ' ' + (d.error || ''));
+  return String(d.folder_url);
 }
 
 // Apply a payment to the unpaid schedule rows in order.
