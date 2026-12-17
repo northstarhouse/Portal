@@ -214,11 +214,20 @@ async function driveUploadPdfFromDocx(filename: string, docxBytes: Uint8Array, f
   }
 }
 
-async function driveDeleteFile(fileId: string, token: string) {
-  await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true`, {
+// Deletes a Drive file; if permanent delete is refused (the account may only be allowed to trash files in a shared drive),
+// falls back to moving it to the trash. Returns whether either worked.
+async function driveDeleteFile(fileId: string, token: string): Promise<boolean> {
+  const del = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
-  }).catch(() => {});
+  }).catch(() => null);
+  if (del && del.ok) return true;
+  const trash = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ trashed: true }),
+  }).catch(() => null);
+  return !!(trash && trash.ok);
 }
 
 // ---------- Docx template merge ----------
@@ -612,12 +621,8 @@ Deno.serve(async (req) => {
     if (req.method === "GET" && url.searchParams.get("selfTestDelete")) {
       const fileId = url.searchParams.get("selfTestDelete")!;
       const token = await getDriveAccessToken();
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const body = res.status === 204 ? "" : await res.text();
-      return json({ success: res.ok, status: res.status, body: body.slice(0, 500) });
+      const ok = await driveDeleteFile(fileId, token);
+      return json({ success: ok });
     }
 
     if (req.method === "GET" && url.searchParams.get("selfTestListChildren")) {
@@ -628,7 +633,7 @@ Deno.serve(async (req) => {
         { headers: { Authorization: `Bearer ${token}` } },
       );
       const body = await res.text();
-      return json({ success: res.ok, status: res.status, body: body.slice(0, 2000) });
+      return json({ success: res.ok, status: res.status, body: body.slice(0, 30000) });
     }
 
     if (req.method === "GET" && url.searchParams.get("selfTestWriteTo")) {
@@ -686,8 +691,8 @@ Deno.serve(async (req) => {
       const uploaded = await driveUploadPdfFromDocx("selfTestFull-" + Date.now(), merged.bytes, folderId, token);
       lap("upload");
 
-      await driveDeleteFile(uploaded.id, token);
-      lap("cleanupDelete");
+      const cleaned = await driveDeleteFile(uploaded.id, token);
+      lap("cleanupDelete" + (cleaned ? "" : "-FAILED"));
 
       return json({ success: true, pathLabel, totalMs: Date.now() - started, timings });
     }
