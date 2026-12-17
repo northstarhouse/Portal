@@ -29041,7 +29041,7 @@ function AnnouncementsView({ navigate }) {
 }
 
 var MEETING_REPORTS_START_MONTH = '2026-08';
-var MEETING_REPORT_CATEGORIES = ['Agenda', 'Previous Minutes', 'Financials', 'Docents', 'Grounds', 'Planning', 'Events', 'Development', 'Venue', 'Marketing', 'Custom', 'Submitted for Review'];
+var MEETING_REPORT_CATEGORIES = ['Agenda', 'Previous Minutes', 'Financials', 'Docents', 'Grounds', 'Interiors', 'Planning', 'Events', 'Development', 'Venue', 'Marketing', 'Custom', 'Submitted for Review'];
 var MEETING_REPORT_CATEGORY_COLORS = {
   Agenda: { bg: '#fff3e0', color: '#c46a1a' },
   'Previous Minutes': { bg: '#e0f2f1', color: '#00695c' },
@@ -29049,6 +29049,7 @@ var MEETING_REPORT_CATEGORY_COLORS = {
   Docents: { bg: '#fbe9e7', color: '#8d3d2b' },
   Grounds: { bg: '#efebe9', color: '#5d4037' },
   Planning: { bg: '#e3f2fd', color: '#1565c0' },
+  Interiors: { bg: '#fbf3e4', color: '#9a6a1f' },
   Events: { bg: '#e8f5e9', color: '#2e7d32' },
   Development: { bg: '#f3e5f5', color: '#6a1b9a' },
   Venue: { bg: '#fce4ec', color: '#ad1457' },
