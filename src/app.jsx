@@ -17215,7 +17215,39 @@ function IdeasView({ navigate }) {
 
                   <div style={{ display: 'grid', gridTemplateColumns: (isMobile || !(selected.blockers || selected.gaps)) ? '1fr' : 'minmax(0, 1fr) 340px', gap: 28, marginTop: 26, alignItems: 'start' }}>
                     <div>
-                      <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 22, fontWeight: 700, color: '#2c2418', paddingBottom: 6, borderBottom: '2px solid ' + gold, marginBottom: 12, display: 'inline-block', minWidth: 160 }}>Overview</div>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 22, fontWeight: 700, color: '#2c2418', paddingBottom: 6, borderBottom: '2px solid ' + gold, marginBottom: 12, display: 'inline-block', minWidth: 160 }}>Overview</div>
+                        <div style={{ display: 'flex', gap: 2 }}>
+                          <button title="Copy everything on this idea" aria-label="Copy everything on this idea" onClick={function() {
+                            var t = selected.title + '\nStatus: ' + selected.status + (selected.submitted_by ? '\nLead: ' + selected.submitted_by : '') + (selected.budget ? '\nBudget: ' + selected.budget : '') + '\n\nOverview\n' + (selected.notes || '') + (selected.blockers ? '\n\nBlockers\n' + selected.blockers : '') + (selected.gaps ? '\n\nGaps\n' + selected.gaps : '');
+                            if (navigator.clipboard) navigator.clipboard.writeText(t).then(function() { alert('Copied'); }, function() { alert('Could not copy'); });
+                          }} style={{ background: 'none', border: 'none', padding: 4, cursor: 'pointer', color: '#a08a5a', display: 'flex', borderRadius: 6 }}><svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>' }} /></button>
+                          <button title="Paste an idea from the clipboard (fills the edit form, nothing is saved until you press Save)" aria-label="Paste an idea from the clipboard (fills the edit form, nothing is saved until you press Save)" onClick={function() {
+                            if (!navigator.clipboard || !navigator.clipboard.readText) { alert('Paste is not available in this browser'); return; }
+                            navigator.clipboard.readText().then(function(txt) {
+                              txt = String(txt || '').replace(/\r\n/g, '\n').trim();
+                              if (!txt) { alert('Clipboard is empty'); return; }
+                              var f = { title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' };
+                              var secs = { overview: [], blockers: [], gaps: [] }, cur = null, head = [], any = false;
+                              txt.split('\n').forEach(function(line) {
+                                var m = line.trim().toLowerCase().replace(/[:\s]+$/, '');
+                                if (m === 'overview' || m === 'blockers' || m === 'gaps') { cur = m; any = true; return; }
+                                if (cur) secs[cur].push(line); else head.push(line);
+                              });
+                              if (!any) { f.notes = txt; }
+                              else {
+                                head.forEach(function(line, i) {
+                                  var kv = line.match(/^(status|lead|budget)\s*:\s*(.*)$/i);
+                                  if (kv) { var k = kv[1].toLowerCase(), v = kv[2].trim(); if (k === 'status' && v) f.status = v; else if (k === 'lead') f.submitted_by = v; else if (k === 'budget') f.budget = v.replace(/[$,]/g, ''); }
+                                  else if (i === 0 && line.trim()) f.title = line.trim();
+                                });
+                                f.notes = secs.overview.join('\n').trim(); f.blockers = secs.blockers.join('\n').trim(); f.gaps = secs.gaps.join('\n').trim();
+                              }
+                              setEditing(true); setEditForm(f);
+                            }, function() { alert('Could not read the clipboard. Allow clipboard access and try again.'); });
+                          }} style={{ background: 'none', border: 'none', padding: 4, cursor: 'pointer', color: '#a08a5a', display: 'flex', borderRadius: 6 }}><svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h6"/>' }} /></button>
+                        </div>
+                      </div>
                       <div style={{ borderTop: '0.5px solid #e8e0d5', marginTop: -2 }} />
                       {selected.notes
                         ? <div style={{ fontSize: 15, color: '#3a3226', lineHeight: 1.7, whiteSpace: 'pre-wrap', marginTop: 12 }}>{selected.notes}</div>
