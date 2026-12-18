@@ -6670,7 +6670,7 @@ function DonorsView({ navigate }) {
         {[['Total Raised',loading?'...':fmtAmtFull(totalRaised),SP_COINS,filters.year==='all'?'All years':filters.year+' YTD'],['Donors in View',loading?'...':filteredDonors.length,SP_PEOPLE,null],['Members',loading?'...':membersCount,SP_HEART,null],['Total Records',loading?'...':donors.length,SP_LAYERS,null]].map(function(t){
           return <div key={t[0]} style={{background:'#fff',border:'1px solid #ece4d6',borderRadius:12,padding:'9px 14px',display:'flex',alignItems:'center',gap:12,boxShadow:'0 1px 3px rgba(80,60,30,.05)'}}>
             <SpIcon d={t[2]} size={28} />
-            <div><div style={{fontFamily:DON_FONT,fontSize:12,color:'#555'}}>{t[0]}</div><div style={{fontFamily:DON_FONT,fontSize:21,fontWeight:600,color:'#2a2420',lineHeight:1.1}}>{t[1]}</div>{t[3]&&<div style={{fontSize:10,color:'#888'}}>{t[3]}</div>}</div>
+            <div><div style={{fontFamily:DON_FONT,fontSize:12,color:'#555'}}>{t[0]}</div><div style={{fontFamily:SP_SERIF,fontSize:22,fontWeight:700,color:'#2a2420',lineHeight:1.1}}>{t[1]}</div>{t[3]&&<div style={{fontSize:10,color:'#888'}}>{t[3]}</div>}</div>
           </div>;
         })}
       </div>
