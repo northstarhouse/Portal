@@ -16701,8 +16701,26 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
 // idea -- replaces the old single free-text "updates" column. Each entry has
 // its own Edit button (enters edit mode for just that entry, date + text
 // both editable) rather than everything being always-editable inline.
-function IdeaGiftsSection({ ideaId }) {
+function IdeaGiftsSection({ ideaId, title }) {
   var gold = '#c9aa71';
+  var [out, setOut] = useState([]);
+  var [outOpen, setOutOpen] = useState(false);
+  var [addOut, setAddOut] = useState(false);
+  var [of, setOf] = useState({ description: '', amount: '', date: new Date().toISOString().slice(0, 10) });
+  var [ofSaving, setOfSaving] = useState(false);
+  function loadOut() {
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?area=eq.' + encodeURIComponent(title) + '&select=id,description,amount,date,type&order=date.desc,id.desc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(d) { setOut(Array.isArray(d) ? d : []); }).catch(function() { setOut([]); });
+  }
+  useEffect(function() { loadOut(); setOutOpen(false); setAddOut(false); }, [ideaId, title]);
+  function saveOut(e) {
+    e.preventDefault();
+    if (!of.description.trim() || !of.amount || !of.date || ofSaving) return;
+    setOfSaving(true);
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget'), { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ area: title, description: of.description.trim(), amount: parseFloat(of.amount), date: of.date, type: 'Purchase', needs_reimbursement: false }) })
+      .then(function(r) { setOfSaving(false); if (!r.ok) { alert('Could not save the expense.'); return; } setOf({ description: '', amount: '', date: new Date().toISOString().slice(0, 10) }); setAddOut(false); loadOut(); })
+      .catch(function() { setOfSaving(false); alert('Could not save the expense.'); });
+  }
   var [rows, setRows] = useState(null);
   var [picking, setPicking] = useState(false);
   var [pick, setPick] = useState('');
@@ -16721,6 +16739,8 @@ function IdeaGiftsSection({ ideaId }) {
   var attached = rows.filter(function(r) { return String(r.idea_id) === String(ideaId); });
   var free = rows.filter(function(r) { return !r.idea_id; });
   var total = attached.reduce(function(a, r) { return a + (parseFloat(r.amount) || 0); }, 0);
+  var spent = out.reduce(function(a, r) { return a + (parseFloat(r.amount) || 0); }, 0);
+  var left = total - spent;
   function nm(r) { return (r.donors && r.donors.formal_name) || 'Donor'; }
   function lbl(r) { return nm(r) + ' · $' + (parseFloat(r.amount) || 0).toLocaleString() + ' · ' + (r.date || '') + (r.event_name ? ' · ' + r.event_name : ''); }
   return (
@@ -16750,6 +16770,41 @@ function IdeaGiftsSection({ ideaId }) {
           </div>
         );
       })}
+      {(attached.length > 0 || out.length > 0) && (
+        <div style={{ marginTop: 10, border: '0.5px solid #ecdcc3', borderRadius: 10, overflow: 'hidden' }}>
+          <button onClick={function() { setOutOpen(!outOpen); }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', background: '#fbf8f1', border: 'none', cursor: 'pointer', fontSize: 14, color: '#2c2418', textAlign: 'left' }}>
+            <span style={{ fontFamily: "'Cardo', Georgia, serif", fontWeight: 700, fontSize: 16 }}>Money Out</span>
+            <span style={{ color: '#c62828', fontWeight: 700 }}>${spent.toLocaleString()} spent</span>
+            {attached.length > 0 && <span style={{ color: left < 0 ? '#c62828' : '#2e7d32', fontWeight: 700, fontSize: 13 }}>${left.toLocaleString()} left of gifts</span>}
+            <span style={{ marginLeft: 'auto', color: '#a08a5a', fontSize: 12 }}>{outOpen ? '▲' : '▼'}</span>
+          </button>
+          {outOpen && (
+            <div style={{ padding: '8px 12px 12px', background: '#fff' }}>
+              {out.length === 0 && !addOut && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic', marginBottom: 6 }}>No money spent yet.</div>}
+              {out.map(function(r) {
+                return (
+                  <div key={r.id} style={{ display: 'flex', gap: 10, padding: '5px 0', borderBottom: '0.5px solid #f3eee4', fontSize: 13, color: '#3a3226' }}>
+                    <span style={{ color: '#8a7e6b', width: 84, flexShrink: 0 }}>{r.date}</span>
+                    <span style={{ flex: 1 }}>{r.description}{r.type === 'In-Kind' ? ' (in-kind)' : ''}</span>
+                    <span style={{ fontWeight: 700, color: '#c62828' }}>${(parseFloat(r.amount) || 0).toLocaleString()}</span>
+                  </div>
+                );
+              })}
+              {addOut ? (
+                <form onSubmit={saveOut} style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                  <input value={of.description} onChange={function(e) { setOf(Object.assign({}, of, { description: e.target.value })); }} placeholder="What was it for?" style={{ flex: 1, minWidth: 160, padding: '6px 9px', border: '0.5px solid #d8cfbf', borderRadius: 7, fontSize: 13 }} />
+                  <input type="number" step="0.01" value={of.amount} onChange={function(e) { setOf(Object.assign({}, of, { amount: e.target.value })); }} placeholder="Amount" style={{ width: 90, padding: '6px 9px', border: '0.5px solid #d8cfbf', borderRadius: 7, fontSize: 13 }} />
+                  <input type="date" value={of.date} onChange={function(e) { setOf(Object.assign({}, of, { date: e.target.value })); }} style={{ padding: '6px 9px', border: '0.5px solid #d8cfbf', borderRadius: 7, fontSize: 13 }} />
+                  <button type="submit" disabled={ofSaving} style={{ background: gold, border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 13, color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{ofSaving ? 'Saving…' : 'Save'}</button>
+                  <button type="button" onClick={function() { setAddOut(false); }} style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 13 }}>Cancel</button>
+                </form>
+              ) : (
+                <button onClick={function() { setAddOut(true); }} style={{ marginTop: 8, background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600 }}>+ Log money out</button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -17379,7 +17434,7 @@ function IdeasView({ navigate }) {
                     )}
                   </div>
 
-                  <IdeaGiftsSection ideaId={selected.id} />
+                  <IdeaGiftsSection ideaId={selected.id} title={selected.title} />
 
                   <div style={{ display: 'flex', gap: 6, marginTop: 28, borderBottom: '1px solid #e8e0d5' }}>
                     {[['discussion', 'Discussion'], ['updates', 'Updates']].map(function(t) {
