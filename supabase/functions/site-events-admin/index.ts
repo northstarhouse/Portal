@@ -192,12 +192,10 @@ async function syncCalendar(ev: any): Promise<string> {
       return 'error: remove failed (' + d.status + ')'
     }
     const start = new Date(ev.start_at), end = ev.end_at ? new Date(ev.end_at) : new Date(start.getTime() + 2 * 3600000)
-    const loc = [ev.location_name, ev.location_address].filter(Boolean).join(', ')
     const women = /women'?s history/i.test(String(ev.title) + ' ' + String(ev.short_description || ''))
     const body = JSON.stringify({
       summary: ev.title,
       description: String(ev.short_description || '') || undefined,
-      location: loc || undefined,
       start: { dateTime: start.toISOString(), timeZone: TZ },
       end: { dateTime: end.toISOString(), timeZone: TZ },
       organizer: { displayName: 'North Star House' },
