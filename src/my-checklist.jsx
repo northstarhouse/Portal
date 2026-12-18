@@ -10,8 +10,8 @@ const GOLD = '#886c44';
 const BORDER = '#e0d8cc', BORDER_LIGHT = '#ede8df', TEXT = '#2a2a2a', MUTED = '#888888', BG = '#f7f3ec', CREAM = '#faf8f4';
 const FONT = "'Calibri', 'Segoe UI', sans-serif";
 const OWNER = 'media@thenorthstarhouse.org';
-const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email', form: 'Form' };
-const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'], form: ['#e8efe2', '#5b6e4f'] };
+const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email', form: 'Form', weekly: 'Repeating' };
+const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'], form: ['#e8efe2', '#5b6e4f'], weekly: ['#e3eeee', '#4a6b6b'] };
 // Short facts shown under a form item: friendly labels for the fields that matter, else the first few answers.
 const FACT_LABELS = { v_interest: 'Interested in', wv_event: 'Event', wv_org: 'Organization', whm_title: 'Event name', whm_what: 'Event', whm_org: 'Organization', whm_date1: 'Preferred date' };
 const clip = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -41,6 +41,16 @@ function call(action, args) {
     body: JSON.stringify(Object.assign({ p_action: action }, args || {})),
   }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error((d && d.message) || 'Request failed'); return Array.isArray(d) ? d : []; });
 }
+
+function callRepeats(action, args) {
+  return fetch(MC_URL + '/rest/v1/rpc/portal_my_repeats', {
+    method: 'POST',
+    headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(Object.assign({ p_action: action }, args || {})),
+  }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error((d && d.message) || 'Request failed'); return Array.isArray(d) ? d : []; });
+}
+const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [7, 'Sun']];
+const dayList = ds => (ds || []).slice().sort((a, b) => a - b).map(d => (DAYS.find(x => x[0] === d) || [0, '?'])[1]).join(' · ');
 
 const plus = (ymd, n) => { const d = new Date(ymd + 'T12:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
 const fmt = d => d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
@@ -94,6 +104,21 @@ export function MyChecklistCard({ full }) {
   }, [items]);
   // Closing the panel re-reads the list, since handling a response ticks its item.
   function closeView() { setViewing(null); call('list').then(setItems).catch(() => {}); }
+  const [reps, setReps] = React.useState(null);   // repeating rules
+  const [repsOpen, setRepsOpen] = React.useState(false);
+  const [repText, setRepText] = React.useState('');
+  const [repDays, setRepDays] = React.useState([2, 4]);
+  React.useEffect(() => { if (full) callRepeats('list').then(setReps).catch(() => setReps([])); }, [full]);
+  function repAct(action, args) {
+    setErr('');
+    return callRepeats(action, args).then(r => { setReps(r); call('list').then(setItems).catch(() => {}); }).catch(() => setErr('Could not update the repeating items.'));
+  }
+  function addRepeat(e) {
+    e.preventDefault();
+    if (!repText.trim() || !repDays.length) return;
+    repAct('add', { p_text: repText.trim(), p_days: repDays });
+    setRepText(''); setRepDays([2, 4]);
+  }
   const [expanded, setExpanded] = React.useState(!!full); // starts closed; click the header to pop it open
 
   const run = React.useCallback((action, args, optimistic) => {
@@ -225,7 +250,7 @@ export function MyChecklistCard({ full }) {
   }
 
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
-  const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['email', 'Emails'], ['form', 'Forms'], ['mine', 'Mine']];
+  const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['email', 'Emails'], ['form', 'Forms'], ['weekly', 'Repeating'], ['mine', 'Mine']];
   const groupStyle = { Overdue: ['#b3261e', '#fbe9e6'], 'Emails to answer': ['#8a6d3b', '#f5ebd9'], 'Forms to review': ['#5b6e4f', '#e8efe2'], 'This week': ['#5b6e4f', '#e8efe2'] };
   return (
     <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, boxShadow: '0 1px 4px rgba(60,45,20,0.05)', padding: full ? '22px 24px' : '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
@@ -250,6 +275,28 @@ export function MyChecklistCard({ full }) {
         <input type="date" value={due} onChange={e => setDue(e.target.value)} title="Due date (optional)" style={Object.assign({}, field, { flex: '0 0 auto', width: 'auto' })} />
         <button type="submit" style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 12, padding: '0 26px', fontSize: 15, fontWeight: 700, cursor: 'pointer', flexShrink: 0, fontFamily: FONT, boxShadow: '0 2px 6px rgba(125,96,57,0.25)' }}>Add</button>
       </form>
+      {full && <div style={{ marginBottom: 18 }}>
+        <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up items that come back every Tuesday, Thursday, or any days you pick'}</button>
+        {repsOpen && <div style={{ marginTop: 10, border: '1px solid #ece6da', borderRadius: 14, padding: '14px 16px', background: '#fffdf9' }}>
+          {reps === null && <div style={{ fontSize: 13, color: MUTED }}>Loading…</div>}
+          {reps && reps.length === 0 && <div style={{ fontSize: 13, color: MUTED, fontStyle: 'italic', marginBottom: 10 }}>No repeating items yet.</div>}
+          {(reps || []).map(r => (
+            <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid #f1ebdf' }}>
+              <span style={{ flex: 1, fontSize: 14, color: TEXT }}>{r.text}</span>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#4a6b6b', background: '#e3eeee', borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap' }}>{dayList(r.weekdays)}</span>
+              <button type="button" onClick={() => repAct('remove', { p_id: r.id })} title="Stop repeating" aria-label="Stop repeating" style={{ background: 'none', border: 'none', color: '#c9bfae', cursor: 'pointer', fontSize: 18, lineHeight: 1, padding: '0 4px' }}>×</button>
+            </div>
+          ))}
+          <form onSubmit={addRepeat} style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+            <input value={repText} onChange={e => setRepText(e.target.value)} placeholder="Repeating item, e.g. Post this week's tour times…" style={Object.assign({}, field, { flex: '1 1 260px', width: '100%' })} />
+            <div style={{ display: 'inline-flex', gap: 4 }}>
+              {DAYS.map(([n, l]) => { const on = repDays.includes(n); return <button key={n} type="button" onClick={() => setRepDays(on ? repDays.filter(x => x !== n) : repDays.concat(n))} style={{ fontSize: 12.5, fontWeight: 600, padding: '7px 10px', borderRadius: 10, cursor: 'pointer', fontFamily: FONT, border: '1px solid ' + (on ? '#7d6039' : '#e3dccd'), background: on ? '#7d6039' : '#fff', color: on ? '#fff' : '#7a5f38' }}>{l}</button>; })}
+            </div>
+            <button type="submit" disabled={!repText.trim() || !repDays.length} style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 12, padding: '10px 22px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: FONT, opacity: !repText.trim() || !repDays.length ? 0.5 : 1 }}>Add repeat</button>
+          </form>
+          <div style={{ fontSize: 12, color: MUTED, marginTop: 8 }}>A fresh copy shows up on your list each of those mornings. If one isn't ticked off by the next day it drops off, so the list never piles up.</div>
+        </div>}
+      </div>}
       {err && <div style={{ color: '#c0392b', fontSize: 13, marginBottom: 8 }}>{err}</div>}
       {items === null && <div style={{ fontSize: 14, color: MUTED }}>Loading…</div>}
       {items !== null && totalNow === 0 && <div style={{ fontSize: 14, color: MUTED, fontStyle: 'italic' }}>Nothing on your list. Nice.</div>}
