@@ -144,7 +144,7 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
 
 // Receipts and other files on one item. Stored on the item (auction_items.attachments), uploaded to the Drive folder
 // "Auction Item Attachments" through the auction-attachments function, and opened in a Portal viewer (no Drive access needed).
-function ItemAttachments({ it, onChange }) {
+function ItemAttachments({ it, onChange, bare }) {
   const H = { apikey: AI_KEY, Authorization: 'Bearer ' + AI_KEY };
   const list = Array.isArray(it.attachments) ? it.attachments : [];
   const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(''), [viewer, setViewer] = React.useState(null);
@@ -193,9 +193,9 @@ function ItemAttachments({ it, onChange }) {
   const closeViewer = () => setViewer(v => { if (v && v.url) URL.revokeObjectURL(v.url); return null; });
   const canShow = viewer && viewer.url && (/pdf/i.test(viewer.mime) || /^image\//i.test(viewer.mime) || /^text\//i.test(viewer.mime));
   return (
-    <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px' }}>
+    <div style={bare ? { marginTop: 10 } : { background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: list.length || err ? 8 : 0 }}>
-        <div style={{ fontFamily: UI, fontSize: 13, fontWeight: 600, color: '#2a2420' }}>Receipts &amp; attachments</div>
+        <div style={{ fontFamily: UI, fontSize: 13, fontWeight: 600, color: '#2a2420' }}>{bare ? 'Receipts' : 'Receipts & attachments'}</div>
         {list.length > 0 && <span style={{ fontSize: 11, color: '#999' }}>{list.length} file{list.length === 1 ? '' : 's'}</span>}
         <button type="button" disabled={busy} onClick={() => inputRef.current && inputRef.current.click()} style={{ marginLeft: 'auto', background: '#fff', border: '1px solid ' + GOLD, borderRadius: 8, padding: '4px 12px', fontSize: 12, fontWeight: 600, color: GOLD, cursor: busy ? 'default' : 'pointer' }}>{busy ? 'Uploading…' : '+ Add attachment'}</button>
         <input ref={inputRef} type="file" multiple onChange={pick} style={{ display: 'none' }} />
@@ -267,71 +267,50 @@ function splitContact(c) {
   const phone = (text.match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/) || [])[0] || '';
   return { person, email, phone };
 }
-function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
-  const [editVal, setEditVal] = React.useState(null), [valErr, setValErr] = React.useState('');
-  async function saveValue() {
-    const raw = String(editVal == null ? '' : editVal).replace(/[$,\s]/g, '');
-    const n = raw === '' ? null : parseFloat(raw);
-    if (raw !== '' && isNaN(n)) { setValErr('Enter a number.'); return; }
-    setEditVal(null); setValErr('');
-    if (n === (it.est_value == null ? null : Number(it.est_value))) return;
-    onValue(n);
-    try { await api('auction_items?id=eq.' + it.id, { method: 'PATCH', body: JSON.stringify({ est_value: n }) }); } catch (e) { setValErr(e.message); onValue(it.est_value); }
-  }
+function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
   const sponsor = it.sponsor_id ? sponsors.find(s => String(s.id) === String(it.sponsor_id)) : null;
   const day = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const t = TONE[it.status] || TONE.Pledged;
   const { person, email, phone } = splitContact(it.donor_contact);
   const donorName = it.donor || (sponsor && sponsor['Business Name']) || '';
   const received = POSTABLE.includes(it.status);
-  const lbl = { fontSize: 11, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 };
-  const card = { background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, boxShadow: '0 1px 3px rgba(80,60,30,.05)' };
-  const more = [['Event / auction', it.event], ['Date received', day(it.received_date)], ['Winning bidder', it.winner]].filter(([, v]) => v);
+  const card = { background: '#fff', border: '1px solid #e0d8cc', borderRadius: 10, padding: '14px 18px' };
+  const head = (title) => <div style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: '#2a2420', paddingBottom: 8, marginBottom: 2, borderBottom: '2px solid ' + GOLD }}>{title}</div>;
+  // label on the left, value on the right, thin line between rows; rows with no value are left out
+  const table = (rows) => rows.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v], i) =>
+    <div key={k} style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 12, padding: '9px 0', borderTop: i ? '1px solid #efe9de' : 'none', fontSize: 12 }}>
+      <div style={{ color: '#777' }}>{k}</div><div style={{ color: '#2a2420', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{v}</div>
+    </div>);
   return (
-    <div style={{ padding: '2px 16px 16px 30px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
+    <div style={{ padding: '2px 20px 20px 30px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
         <span style={{ fontSize: 11, color: '#999' }}>{it.updated_at ? 'Updated ' + new Date(it.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + (it.updated_by ? ' · ' + it.updated_by : '') : ''}</span>
         <button type="button" onClick={onEdit} style={{ background: 'none', border: '1px solid ' + GOLD, borderRadius: 8, padding: '3px 14px', color: GOLD, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Edit</button>
       </div>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ ...card, flex: '2 1 340px', display: 'flex', alignItems: 'center', padding: '12px 18px', gap: 18, flexWrap: 'wrap' }}>
-          <div style={{ minWidth: 130, order: 3 }}>
-            <div style={lbl}>Estimated value</div>
-            <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, fontWeight: 700, color: it.est_value != null ? '#2a2420' : '#c4bcae', lineHeight: 1.2, marginTop: 2 }}>{it.est_value != null ? usd(it.est_value) : '—'}</div>
-          </div>
-          <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', order: 2 }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 160, order: 1 }}>
-            <Ico d={catIcon(it.category) || ICO_GIFT} />
-            <div><div style={{ fontSize: 12, color: '#777' }}>{it.category || 'Item'}</div><div style={{ fontFamily: UI, fontSize: 15, fontWeight: 600, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
-          </div>
-        </div>
-        <div style={{ ...card, background: t[0], border: '1px solid ' + t[1] + '33', flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
-          <div style={{ flex: 1, minWidth: 100 }}>
-            <div style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: t[1] }}>{received ? '✓ Item Received' : it.status}</div>
-            <div style={{ fontSize: 12, color: t[1], opacity: 0.8 }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
-          </div>
-        </div>
+      <div style={{ background: t[0], border: '1px solid ' + t[1] + '33', borderRadius: 10, padding: '10px 16px' }}>
+        <div style={{ fontFamily: UI, fontSize: 13, fontWeight: 600, color: t[1] }}>{received ? '✓ Item Received' : it.status}</div>
+        <div style={{ fontSize: 11, color: t[1], opacity: 0.8 }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
       </div>
-      <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', padding: '14px 4px' }}>
-        {[['Donor', ICO_PERSON, <><div style={{ fontSize: 13, color: '#2a2420' }}>{donorName || '—'}</div>{person && <div style={{ fontSize: 12, color: '#888' }}>{person}</div>}</>],
-          ['Donor email', ICO_MAIL, <><div style={{ fontSize: 13, color: '#2a2420', overflowWrap: 'anywhere' }}>{email || '—'}</div>{phone && <div style={{ fontSize: 12, color: '#888' }}>{phone}</div>}</>],
-          ['Donor address', ICO_PIN, <div style={{ fontSize: 13, color: '#2a2420', whiteSpace: 'pre-line' }}>{it.donor_address || '—'}</div>]].map(([k, ic, body], i) =>
-          <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '2px 18px', borderLeft: i ? '1px solid #e5d9bf' : 'none' }}>
-            <div style={{ flexShrink: 0 }}><Ico d={ic} /></div>
-            <div style={{ minWidth: 0 }}><div style={lbl}>{k}</div><div style={{ marginTop: 2 }}>{body}</div></div>
-          </div>)}
+      <div style={card}>
+        {head('Gift details')}
+        {table([['Description', it.description || it.item], ['Category', it.category], ['Estimated value', it.est_value != null ? usd(it.est_value) : ''], ['Event / auction', it.event],
+          ['Date received', day(it.received_date)], ['Sold for', it.sold_amount != null ? usd(it.sold_amount) : ''], ['Winning bidder', it.winner]])}
       </div>
-      <div style={{ background: it.donation_id ? '#e3ecd9' : '#fff', border: '1px solid ' + (it.donation_id ? '#cfdcc1' : '#ece4d6'), borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <span style={{ color: it.donation_id ? '#2f6b3a' : '#aaa', fontSize: 18, fontWeight: 700 }}>{it.donation_id ? '✓' : '○'}</span>
-        <span style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: '#2a2420' }}>Official item received</span>
-        <span style={{ width: 1, height: 18, background: '#c9bd9f' }} />
-        <span style={{ fontSize: 13, color: '#4a4030' }}>{it.donation_id ? 'In Donations as an In-Kind gift.' : canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</span>
-        {(it.received_item || it.received_cost != null) && <span style={{ marginLeft: 'auto', fontSize: 13, color: '#2a2420' }}>{it.received_item || ''}{it.received_cost != null && <b style={{ color: GOLD, marginLeft: 8 }}>{usd(it.received_cost)}</b>}</span>}
+      <div style={card}>
+        {head('Donor')}
+        {table([['Donor', donorName], ['Contact', person], ['Email', email], ['Phone', phone], ['Address', it.donor_address]])}
+        {!donorName && !person && !email && !phone && !it.donor_address && <div style={{ fontSize: 12, color: '#aaa', padding: '9px 0' }}>No donor details yet.</div>}
       </div>
-      {more.length > 0 && <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 13, color: '#2a2420' }}>{more.map(([k, v]) => <div key={k}><span style={{ ...lbl, marginRight: 6 }}>{k}</span>{v}</div>)}</div>}
-      {it.description && <div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{it.description}</div>}
-      {it.notes && <div style={{ background: '#fff', borderLeft: '3px solid ' + GOLD, borderRadius: 6, padding: '8px 12px', fontSize: 13, color: '#4a3f30', whiteSpace: 'pre-wrap' }}>{it.notes}</div>}
-      <ItemAttachments it={it} onChange={onAttachments} />
+      <div style={{ ...card, background: it.donation_id ? '#e3ecd9' : '#fff', borderColor: it.donation_id ? '#cfdcc1' : '#e0d8cc' }}>
+        {head('Official item received')}
+        {table([['Item received', it.received_item], ['Cost / value', it.received_cost != null ? usd(it.received_cost) : ''], ['In Donations', it.donation_id ? '✓ Added as an In-Kind gift' : '']])}
+        {!it.donation_id && <div style={{ fontSize: 12, color: '#777', padding: '9px 0 0', borderTop: it.received_item || it.received_cost != null ? '1px solid #efe9de' : 'none', marginTop: it.received_item || it.received_cost != null ? 0 : 0 }}>{canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</div>}
+      </div>
+      <div style={card}>
+        {head('Notes & attachments')}
+        {it.notes ? <div style={{ fontSize: 12, color: '#4a3f30', whiteSpace: 'pre-wrap', padding: '9px 0' }}>{it.notes}</div> : <div style={{ fontSize: 12, color: '#aaa', padding: '9px 0 0' }}>No notes yet.</div>}
+        <ItemAttachments it={it} onChange={onAttachments} bare />
+      </div>
     </div>
   );
 }
