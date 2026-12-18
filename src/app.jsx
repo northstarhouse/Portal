@@ -11810,9 +11810,20 @@ function autoSponsorYear(dateStr, partyDates) {
   return String(p && dateStr >= p.party_date ? y + 1 : y);
 }
 
+// Line icons for the Sponsors page header, tiles and tabs (gold, to match the rest of the Portal).
+function SpIcon({ d, size, color }) { return <svg width={size || 24} height={size || 24} viewBox="0 0 24 24" fill="none" stroke={color || '#a8873f'} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{d}</svg>; }
+var SP_CAL = <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" /></>;
+var SP_PEOPLE = <><circle cx="9" cy="8" r="3.2" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.2c3 .2 5.5 2 5.5 5.3" /></>;
+var SP_HAND = <><path d="M3 11l4-4 4 1 3-2 4 3 3-1v7l-5 5-3-1-2 1-4-3-4-3z" /><path d="M9 14l2 2M12 13l2 2" /></>;
+var SP_TICKET = <><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" /><path d="M14.5 7v10" strokeDasharray="2 2" /></>;
+var SP_CHECK = <><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M8.5 12l2.5 2.5L16 9.5" /></>;
+var SP_TAB_ICONS = { sponsors: SP_PEOPLE, potential: SP_HAND, auction: SP_TICKET };
+var SP_SERIF = "'Cardo', Georgia, serif";
+
 function SponsorsView({ navigate }) {
   var { useState, useEffect, useRef } = React;
   var [partyDates, setPartyDates] = useState([]);
+  var [auctionCount, setAuctionCount] = useState(null);
   var [partyEditing, setPartyEditing] = useState(false);
   var [partyInput, setPartyInput] = useState('');
   var [partySaving, setPartySaving] = useState(false);
@@ -12876,6 +12887,10 @@ function SponsorsView({ navigate }) {
       </div>
     );
   }
+  useEffect(function() {
+    fetch(SUPABASE_URL + '/rest/v1/auction_items?select=id', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(d) { setAuctionCount(Array.isArray(d) ? d.length : null); }).catch(function() {});
+  }, [tab]);
   var yearLabel = yearFilter === 'current' ? 'Current sponsors' : yearFilter === 'all' ? 'All years' : yearFilter + ' sponsors';
 
   return (
@@ -12886,9 +12901,10 @@ function SponsorsView({ navigate }) {
         var nice = p ? new Date(p.party_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
         var next = String(parseInt(LEVEL_YEAR, 10) + 1);
         return (
-          <div style={{ background: '#faf8f4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '12px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 14, padding: '12px 18px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
+            <div style={{ width: 48, height: 48, borderRadius: 12, background: '#faf6ef', border: '1px solid #ece4d6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><SpIcon d={SP_CAL} size={26} /></div>
             <div style={{ flex: 1, minWidth: 220 }}>
-              <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: gold, fontWeight: 700, marginBottom: 3 }}>{LEVEL_YEAR} Sponsorship Party</div>
+              <div style={{ fontFamily: SP_SERIF, fontSize: 19, fontWeight: 700, color: '#2a2420', marginBottom: 2 }}>{LEVEL_YEAR} Sponsorship Party</div>
               <div style={{ fontSize: 12.5, color: '#555', lineHeight: 1.5 }}>
                 {p ? <>{nice}. Sponsorships received on or after this date count toward {next} recognition. Receipts keep the date received.</>
                    : <>No party date set yet. Until one is set, every gift counts toward the year it was received.</>}
@@ -12900,22 +12916,26 @@ function SponsorsView({ navigate }) {
                   <button onClick={savePartyDate} disabled={partySaving || !partyInput} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '7px 14px', fontSize: 12, cursor: 'pointer', opacity: partySaving || !partyInput ? 0.6 : 1 }}>{partySaving ? 'Saving…' : 'Save'}</button>
                   <button onClick={function() { setPartyEditing(false); }} style={{ background: '#f5f0ea', border: 'none', borderRadius: 6, padding: '7px 12px', fontSize: 12, color: '#666', cursor: 'pointer' }}>Cancel</button>
                 </div>
-              : <button onClick={function() { setPartyInput(p ? p.party_date : ''); setPartyEditing(true); }} style={{ background: 'none', border: '0.5px solid #d8cdb9', borderRadius: 6, padding: '5px 12px', fontSize: 11.5, color: gold, cursor: 'pointer' }}>{p ? 'Change date' : 'Set party date'}</button>}
+              : <button onClick={function() { setPartyInput(p ? p.party_date : ''); setPartyEditing(true); }} style={{ background: '#fff', border: '1px solid ' + gold, borderRadius: 10, padding: '8px 16px', fontSize: 14, fontFamily: SP_SERIF, fontWeight: 700, color: gold, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}><SpIcon d={SP_CAL} size={16} color={gold} />{p ? 'Change Date' : 'Set Party Date'}</button>}
           </div>
         );
       })()}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 12, marginBottom: 24 }}>
-        <StatCard label={yearLabel} value={sponsors === null ? '...' : listedSponsors.length} />
-        <StatCard label="Potential" value={sponsors === null ? '...' : potentialSponsors.length} />
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
+        {[[yearLabel.replace(/sponsors/, 'Sponsors'), sponsors === null ? '…' : listedSponsors.length, SP_PEOPLE], ['Potential Sponsors', sponsors === null ? '…' : potentialSponsors.length, SP_HAND], ['Auction Items', auctionCount === null ? '…' : auctionCount, SP_TICKET]].map(function(t) {
+          return <div key={t[0]} style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
+            <SpIcon d={t[2]} size={38} />
+            <div><div style={{ fontFamily: SP_SERIF, fontSize: 14, color: '#555' }}>{t[0]}</div><div style={{ fontFamily: SP_SERIF, fontSize: 30, fontWeight: 700, color: '#2a2420', lineHeight: 1.1 }}>{t[1]}</div></div>
+          </div>;
+        })}
       </div>
 
-      <div style={{ display: 'flex', gap: 2, marginBottom: 16, background: '#f5f0ea', borderRadius: 10, padding: 4 }}>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
         {[['sponsors','Sponsors'],['potential','Potential'],['auction','Auction Items']].map(function(pair) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
-              style={{ flex: 1, padding: '7px 12px', borderRadius: 7, border: 'none', fontSize: 13, fontWeight: active ? 600 : 400, background: active ? '#fff' : 'transparent', color: active ? '#2a2a2a' : '#888', cursor: 'pointer', boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none', transition: 'all 0.15s' }}>
-              {pair[1]}
+              style={{ flex: 1, minWidth: 130, padding: '12px 16px', borderRadius: 12, border: '1px solid ' + (active ? '#2f4a33' : '#ece4d6'), fontFamily: SP_SERIF, fontSize: 17, fontWeight: 700, background: active ? '#2f4a33' : '#f6f1e6', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
+              <SpIcon d={SP_TAB_ICONS[pair[0]]} size={22} color={active ? '#fff' : '#a8873f'} />{pair[1]}
             </button>
           );
         })}
@@ -12927,16 +12947,16 @@ function SponsorsView({ navigate }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {tab === 'sponsors' && (
             <select value={yearFilter} onChange={function(e) { setYearFilter(e.target.value); setSelected(null); }} aria-label="Show sponsors from"
-              style={{ padding: '6px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, background: '#fff', color: '#2a2a2a', cursor: 'pointer' }}>
+              style={{ padding: '9px 14px', border: '1px solid #e0d8cc', borderRadius: 10, fontFamily: SP_SERIF, fontSize: 14, fontWeight: 700, background: '#fff', color: '#2a2420', cursor: 'pointer' }}>
               <option value="current">Current sponsors</option>
               {sponsorYears.map(function(y) { return <option key={y} value={y}>{y}</option>; })}
               <option value="all">All years</option>
             </select>
           )}
-          <div style={{ fontSize: 13, color: '#aaa' }}>{sponsors !== null ? visibleSponsors.length + ' sponsor' + (visibleSponsors.length !== 1 ? 's' : '') : ''}</div>
-          <button type="button" onClick={function() { setTab('checklist'); setSelected(null); }} style={{ background: 'none', border: '0.5px solid #d8cdb9', borderRadius: 6, padding: '4px 10px', fontSize: 11.5, color: gold, cursor: 'pointer' }}>Master checklist</button>
+          <div style={{ fontSize: 14, color: '#888' }}>{sponsors !== null ? visibleSponsors.length + ' sponsor' + (visibleSponsors.length !== 1 ? 's' : '') : ''}</div>
+          <button type="button" onClick={function() { setTab('checklist'); setSelected(null); }} style={{ background: '#fff', border: '1px solid #d8cdb9', borderRadius: 10, padding: '8px 14px', fontFamily: SP_SERIF, fontSize: 14, fontWeight: 700, color: '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}><SpIcon d={SP_CHECK} size={16} color={gold} />Master Checklist</button>
         </div>
-        <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>+ Add New Sponsor</button>
+        <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 10, padding: '11px 22px', fontFamily: SP_SERIF, fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>+ Add New Sponsor</button>
       </div>
 
       <div style={{ display: 'block' }}>
@@ -12947,36 +12967,29 @@ function SponsorsView({ navigate }) {
             var isSelected = selected && selected.id === s.id;
             return (
               <div key={s.id} onClick={function() { selectSponsor(isSelected ? null : s); }}
-                style={{ background: isSelected ? '#faf5ee' : '#fff', border: '0.5px solid ' + (isSelected ? gold : '#e8e0d5'), borderRadius: 10, padding: '14px 18px', marginBottom: 10, cursor: 'pointer', transition: 'all 0.15s', display: 'flex', alignItems: 'flex-start', gap: 12 }}
+                style={{ background: isSelected ? '#faf5ee' : '#fff', border: '1px solid ' + (isSelected ? gold : '#ece4d6'), borderRadius: 14, padding: '12px 18px', marginBottom: 10, cursor: 'pointer', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: isMobile ? 12 : 18, flexWrap: isMobile ? 'wrap' : 'nowrap', boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}
                 onMouseEnter={function(e) { if (!isSelected) e.currentTarget.style.background = '#fdfaf6'; }}
                 onMouseLeave={function(e) { if (!isSelected) e.currentTarget.style.background = isSelected ? '#faf5ee' : '#fff'; }}>
                 {s.logo_url
-                  ? <img src={s.logo_url} alt={s['Business Name']} onError={function(e) { e.currentTarget.style.display='none'; e.currentTarget.nextSibling.style.display='flex'; }} style={{ width: 40, height: 40, objectFit: 'contain', borderRadius: 6, flexShrink: 0, border: '0.5px solid #e8e0d5' }} />
+                  ? <img src={s.logo_url} alt={s['Business Name']} onError={function(e) { e.currentTarget.style.display='none'; e.currentTarget.nextSibling.style.display='flex'; }} style={{ width: 56, height: 56, objectFit: 'contain', borderRadius: 10, flexShrink: 0, border: '1px solid #ece4d6', background: '#fff' }} />
                   : null}
-                <div style={{ width: 40, height: 40, borderRadius: 6, background: '#f0ece6', display: s.logo_url ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15, fontWeight: 700, color: gold, flexShrink: 0 }}>{(s['Business Name'] || '?')[0]}</div>
+                <div style={{ width: 56, height: 56, borderRadius: 10, background: '#faf6ef', border: '1px solid #ece4d6', display: s.logo_url ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SP_SERIF, fontSize: 22, fontWeight: 700, color: gold, flexShrink: 0 }}>{(s['Business Name'] || '?')[0]}</div>
+                {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', flexShrink: 0 }} />}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', marginBottom: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s['Business Name']}{sponsorDuplicates(s).length > 0 && <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: '#b26a00', background: '#fff4e5', border: '0.5px solid #f0d2a8', borderRadius: 10, padding: '1px 7px', verticalAlign: 'middle' }}>Duplicate</span>}</div>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                    {s['Main Contact'] && <span style={{ fontSize: 12, color: '#666' }}>{s['Main Contact']}</span>}
-                    {s['Area Supported'] && <span style={{ fontSize: 12, color: '#aaa' }}>{s['Area Supported']}</span>}
-                    {(function() {
-                      var ents = sponsorEntries(s.id);
-                      var ly = (tab === 'sponsors' && yearFilter !== 'all' && yearFilter !== 'current') ? yearFilter : levelYearOf(ents);
-                      var total = yearTotal(ents, ly);
-                      var tier = getTier(total, ly);
-                      return (
-                        <>
-                          {total > 0 && <span style={{ fontSize: 12, fontWeight: 600, color: gold }}>${total.toLocaleString()}</span>}
-                        </>
-                      );
-                    })()}
-                  </div>
+                  <div style={{ fontFamily: SP_SERIF, fontSize: 19, fontWeight: 700, color: '#2a2420', marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s['Business Name']}{sponsorDuplicates(s).length > 0 && <span style={{ marginLeft: 8, fontFamily: 'inherit', fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: '#b26a00', background: '#fff4e5', border: '0.5px solid #f0d2a8', borderRadius: 10, padding: '1px 7px', verticalAlign: 'middle' }}>Duplicate</span>}</div>
+                  <div style={{ fontSize: 13, color: '#777', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[s['Main Contact'], s['Area Supported']].filter(Boolean).join('  •  ')}</div>
                 </div>
                 {(function() {
                   var ents = sponsorEntries(s.id);
                   var ly = (tab === 'sponsors' && yearFilter !== 'all' && yearFilter !== 'current') ? yearFilter : levelYearOf(ents);
+                  var total = yearTotal(ents, ly);
+                  return total > 0 ? <React.Fragment>{!isMobile && <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', flexShrink: 0 }} />}<div style={{ fontFamily: SP_SERIF, fontSize: 24, fontWeight: 700, color: '#2a2420', minWidth: isMobile ? 0 : 96, flexShrink: 0 }}>{'$' + total.toLocaleString()}</div></React.Fragment> : null;
+                })()}
+                {(function() {
+                  var ents = sponsorEntries(s.id);
+                  var ly = (tab === 'sponsors' && yearFilter !== 'all' && yearFilter !== 'current') ? yearFilter : levelYearOf(ents);
                   var tier = getTier(yearTotal(ents, ly), ly);
-                  return tier ? <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 11, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 6, padding: '5px 10px', boxSizing: 'border-box', width: isMobile ? 120 : 240, textAlign: 'center', lineHeight: 1.25, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{tier.name + ' — ' + ly}</span> : null;
+                  return tier ? <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 12, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 8, padding: '7px 12px', boxSizing: 'border-box', width: isMobile ? 'auto' : 240, textAlign: 'center', lineHeight: 1.25, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{tier.name + ' — ' + ly}</span> : null;
                 })()}
               </div>
             );
