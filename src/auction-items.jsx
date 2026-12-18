@@ -246,15 +246,15 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue, goThank }) 
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ ...card, flex: '2 1 340px', display: 'flex', alignItems: 'center', padding: '12px 18px', gap: 18, flexWrap: 'wrap' }}>
-          <div style={{ minWidth: 130 }}>
+          <div style={{ minWidth: 130, order: 3 }}>
             <div style={lbl}>Estimated value <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· click to edit</span></div>
             {editVal !== null
-              ? <input autoFocus value={editVal} onChange={e => setEditVal(e.target.value)} onBlur={saveValue} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setEditVal(null); setValErr(''); } }} placeholder="$0" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 32, fontWeight: 700, color: '#2a2420', border: 'none', borderBottom: '2px solid ' + GOLD, outline: 'none', width: '100%', boxSizing: 'border-box', background: 'transparent' }} />
-              : <div onClick={() => { setEditVal(it.est_value != null ? String(it.est_value) : ''); setValErr(''); }} title="Click to edit" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 32, fontWeight: 700, color: it.est_value != null ? '#2a2420' : '#bbb', cursor: 'text', lineHeight: 1.15 }}>{it.est_value != null ? usd(it.est_value) : 'Not set'}</div>}
+              ? <input autoFocus value={editVal} onChange={e => setEditVal(e.target.value)} onBlur={saveValue} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setEditVal(null); setValErr(''); } }} placeholder="$0" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, color: '#2a2420', border: 'none', borderBottom: '2px solid ' + GOLD, outline: 'none', width: '100%', boxSizing: 'border-box', background: 'transparent' }} />
+              : <div onClick={() => { setEditVal(it.est_value != null ? String(it.est_value) : ''); setValErr(''); }} title="Click to edit" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, color: it.est_value != null ? '#2a2420' : '#bbb', cursor: 'text', lineHeight: 1.15 }}>{it.est_value != null ? usd(it.est_value) : 'Not set'}</div>}
             {valErr && <div style={{ fontSize: 11, color: '#b3261e' }}>{valErr}</div>}
           </div>
-          <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4' }} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 160 }}>
+          <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', order: 2 }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 160, order: 1 }}>
             <Ico d={ICO_GIFT} />
             <div><div style={{ fontSize: 12, color: '#777' }}>Item</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
           </div>
