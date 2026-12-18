@@ -9,7 +9,7 @@ const api = (path, init = {}) => fetch(AI_URL + '/rest/v1/' + path, { ...init, h
 const STATUSES = ['Pledged', 'Received', 'Sold', 'Unsold', 'Returned'];
 const TONE = { Pledged: ['#fff8e1', '#8a6200'], Received: ['#e3f2fd', '#1565c0'], Sold: ['#e8f5e9', '#2e7d32'], Unsold: ['#f3e5f5', '#6a1b9a'], Returned: ['#eceff1', '#546e7a'] };
 const usd = (n) => n == null || n === '' ? '—' : Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: Number(n) % 1 ? 2 : 0 });
-const empty = { item: '', description: '', donor: '', sponsor_id: '', donor_contact: '', est_value: '', event: '', status: 'Pledged', received_date: '', sold_amount: '', winner: '', acknowledged: false, notes: '', donor_address: '', received_item: '', received_cost: '' };
+const empty = { item: '', description: '', donor: '', sponsor_id: '', donor_contact: '', est_value: '', event: '', status: 'Pledged', received_date: '', sold_amount: '', winner: '', acknowledged: false, notes: '', donor_address: '', received_item: '', received_cost: '', category: '' };
 
 // Splits "Street, City, ST 12345" (or lines) into the donor record's mailing fields.
 function parseAddr(text) {
@@ -68,7 +68,7 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
     const num = (v) => v === '' || v == null ? null : parseFloat(String(v).replace(/[$,]/g, ''));
     const row = { item: f.item.trim(), description: f.description.trim() || null, donor: f.donor.trim() || null, sponsor_id: f.sponsor_id ? Number(f.sponsor_id) : null, donor_contact: f.donor_contact.trim() || null,
       est_value: num(f.est_value), event: f.event.trim() || null, status: f.status, received_date: f.received_date || null, sold_amount: num(f.sold_amount), winner: f.winner.trim() || null, acknowledged: !!f.acknowledged, notes: f.notes.trim() || null,
-      donor_address: f.donor_address.trim() || null, received_item: f.received_item.trim() || null, received_cost: num(f.received_cost) };
+      category: f.category || null, donor_address: f.donor_address.trim() || null, received_item: f.received_item.trim() || null, received_cost: num(f.received_cost) };
     try {
       const saved = entry && entry.id ? await api('auction_items?id=eq.' + entry.id, { method: 'PATCH', body: JSON.stringify(row) }) : await api('auction_items', { method: 'POST', body: JSON.stringify(row) });
       onSaved(saved && saved[0]);
@@ -88,6 +88,7 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
           <label style={lab}>Donor contact<input style={inp} value={f.donor_contact} onChange={e => set('donor_contact', e.target.value)} placeholder="Name, email or phone" /></label>
           <label style={{ ...lab, gridColumn: '1 / -1' }}>Donor mailing address<textarea style={{ ...inp, minHeight: 52 }} value={f.donor_address} onChange={e => set('donor_address', e.target.value)} placeholder={'Street\nCity, ST 12345'} /></label>
           <label style={lab}>Estimated value<input style={inp} value={f.est_value} onChange={e => set('est_value', e.target.value)} placeholder="$0" /></label>
+          <label style={lab}>Category<select style={inp} value={f.category} onChange={e => set('category', e.target.value)}><option value="">Choose a category</option>{CATEGORIES.map(c => <option key={c[0]} value={c[0]}>{c[0]}</option>)}</select></label>
           <label style={lab}>Event / auction<input style={inp} list="ai-events" value={f.event} onChange={e => set('event', e.target.value)} /><datalist id="ai-events">{events.map(ev => <option key={ev} value={ev} />)}</datalist></label>
           <label style={lab}>Status<select style={inp} value={f.status} onChange={e => set('status', e.target.value)}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
           <label style={lab}>Date received<input style={inp} type="date" value={f.received_date} onChange={e => set('received_date', e.target.value)} /></label>
@@ -206,7 +207,7 @@ function ItemAttachments({ it, onChange }) {
 
 // The saved item, read-only, shown when its row is clicked. Edit opens the form; the value can be edited in place.
 const ICON = { stroke: GOLD, fill: 'none', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' };
-const Ico = ({ d }) => <svg width="26" height="26" viewBox="0 0 24 24" {...ICON}>{d}</svg>;
+const Ico = ({ d, size = 26 }) => <svg width={size} height={size} viewBox="0 0 24 24" {...ICON}>{d}</svg>;
 const ICO_PERSON = <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></>;
 const ICO_MAIL = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 7 9-7" /></>;
 const ICO_PIN = <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>;
@@ -215,6 +216,24 @@ const ICO_SPROUT = <><path d="M12 21v-9" /><path d="M12 12C12 8 9 5.5 4 5.5c0 4.
 const ICO_CAL = <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" /></>;
 const ICO_SEARCH = <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>;
 const ICO_GIFT = <><rect x="3" y="9" width="18" height="12" rx="1" /><path d="M12 9v12M3 13h18M12 9c-3 0-5-1-5-3s3-3 5 3c2-6 5-5 5-3s-2 3-5 3z" /></>;
+
+// What kind of item it is. The drop-down on the form and the icon on each item come from this list.
+const CATEGORIES = [
+  ['Tickets & Passes', 'Concert tickets, skating passes, admission', <><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" /><path d="M14.5 7v10" strokeDasharray="2 2" /></>],
+  ['Alcohol', 'Wine, beer, spirits', <><path d="M8 3h8l-.5 6a3.5 3.5 0 0 1-7 0z" /><path d="M12 12.5V20M8.5 20h7" /></>],
+  ['Gift Cards & Certificates', 'Restaurant, retail, bakery gift cards', <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M3 10h18M7 15h3" /></>],
+  ['Physical Items', 'Gift baskets, merchandise, products', ICO_GIFT],
+  ['Experiences', 'Wine tastings, private tours, workshops', <><path d="M11 3l1.8 5.2L18 10l-5.2 1.8L11 17l-1.8-5.2L4 10l5.2-1.8z" /><path d="M19 15v4M17 17h4" /></>],
+  ['Professional Services', 'Photography, consulting, landscaping', <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" /></>],
+  ['Food & Dining', 'Catering, baked goods, dining packages', <><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10" /><path d="M17 3c-2 2-2.5 5-2.5 8H17v10" /></>],
+  ['Travel & Accommodations', 'Hotel stays, vacation rentals', <><path d="M3 19v-10M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5" /><circle cx="7" cy="12" r="1.5" /></>],
+  ['Art & Collectibles', 'Paintings, sculptures, antiques', <><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 0 0 3-3A9 9 0 0 0 12 3z" /><circle cx="8" cy="10" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16" cy="10" r="1" /></>],
+  ['Health & Wellness', 'Spa treatments, massages, fitness packages', <><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z" /><path d="M6 12h3l1.5-2.5 2 5L14 12h4" /></>],
+  ['Flowers & Plants', 'Bouquets, plants, garden arrangements', <><circle cx="12" cy="8" r="2.5" /><path d="M12 5.5V3M12 10.5V13M9.5 8H7M14.5 8H17" /><path d="M12 13v8M12 18c-2.5 0-4-1-4-3M12 17c2.5 0 4-1 4-3" /></>],
+  ['Monetary Contributions', 'Cash donations, event sponsorships', <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6.5 12h.01M17.5 12h.01" /></>],
+  ['Other', 'Miscellaneous donations', <><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5L12 12l8-4.5M12 12v9" /></>],
+];
+const catIcon = (name) => { const c = CATEGORIES.find(x => x[0] === name); return c ? c[2] : null; };
 // "Anne Starr, anne@x.com (209) 747-7733" -> { person, email }
 function splitContact(c) {
   const text = String(c || '');
@@ -259,8 +278,8 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
           </div>
           <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', order: 2 }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 160, order: 1 }}>
-            <Ico d={ICO_GIFT} />
-            <div><div style={{ fontSize: 12, color: '#777' }}>Item</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
+            <Ico d={catIcon(it.category) || ICO_GIFT} />
+            <div><div style={{ fontSize: 12, color: '#777' }}>{it.category || 'Item'}</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
           </div>
         </div>
         <div style={{ ...card, flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
@@ -344,7 +363,7 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
             return <div key={it.id} style={{ borderTop: i ? '1px solid #f2ece2' : 'none', background: '#fff' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px' }}>
               <div style={{ flex: '1 1 240px', minWidth: 0, cursor: 'pointer' }} onClick={() => setOpenId(isOpen ? null : it.id)}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}><span style={{ fontSize: 10, color: '#2a2420', display: 'inline-block', width: 14 }}>{isOpen ? '▾' : '▸'}</span>{it.item}</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}><span style={{ fontSize: 10, color: '#2a2420', display: 'inline-block', width: 14 }}>{isOpen ? '▾' : '▸'}</span>{catIcon(it.category) && <span title={it.category} style={{ display: 'inline-flex', verticalAlign: 'middle', marginRight: 8 }}><Ico d={catIcon(it.category)} size={18} /></span>}{it.item}</div>
                 <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{[it.donor ? 'From ' + it.donor : '', it.event, it.est_value != null ? 'Value ' + usd(it.est_value) : '', Array.isArray(it.attachments) && it.attachments.length ? it.attachments.length + (it.attachments.length === 1 ? ' file' : ' files') : '', it.status === 'Sold' && it.sold_amount != null ? 'Sold ' + usd(it.sold_amount) + (it.winner ? ' to ' + it.winner : '') : ''].filter(Boolean).join(' · ')}</div>
               </div>
               {it.acknowledged ? <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32' }}>✓ Thanked</span> : <span style={{ fontSize: 10, fontWeight: 700, color: '#b07a7a' }}>Not thanked</span>}
