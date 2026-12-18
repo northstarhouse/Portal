@@ -16666,6 +16666,59 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
 // idea -- replaces the old single free-text "updates" column. Each entry has
 // its own Edit button (enters edit mode for just that entry, date + text
 // both editable) rather than everything being always-editable inline.
+function IdeaGiftsSection({ ideaId }) {
+  var gold = '#c9aa71';
+  var [rows, setRows] = useState(null);
+  var [picking, setPicking] = useState(false);
+  var [pick, setPick] = useState('');
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+  function load() {
+    var base = SUPABASE_URL + '/rest/v1/donations?type=eq.Restricted&select=id,amount,date,event_name,idea_id,donors(formal_name)&order=date.desc&limit=500';
+    fetch(base, { headers: H }).then(function(r) { return r.ok ? r.json() : fetch(base.replace(',donors(formal_name)', ''), { headers: H }).then(function(r2) { return r2.json(); }); })
+      .then(function(d) { setRows(Array.isArray(d) ? d : []); }).catch(function() { setRows([]); });
+  }
+  useEffect(function() { load(); setPicking(false); setPick(''); }, [ideaId]);
+  function setLink(id, val) {
+    fetch(SUPABASE_URL + '/rest/v1/donations?id=eq.' + id, { method: 'PATCH', headers: H, body: JSON.stringify({ idea_id: val }) })
+      .then(function(r) { if (!r.ok) { alert('Could not update the gift.'); return; } setPicking(false); setPick(''); load(); });
+  }
+  if (!rows) return null;
+  var attached = rows.filter(function(r) { return String(r.idea_id) === String(ideaId); });
+  var free = rows.filter(function(r) { return !r.idea_id; });
+  var total = attached.reduce(function(a, r) { return a + (parseFloat(r.amount) || 0); }, 0);
+  function nm(r) { return (r.donors && r.donors.formal_name) || 'Donor'; }
+  function lbl(r) { return nm(r) + ' · $' + (parseFloat(r.amount) || 0).toLocaleString() + ' · ' + (r.date || '') + (r.event_name ? ' · ' + r.event_name : ''); }
+  return (
+    <div style={{ marginTop: 22 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6, marginBottom: 10 }}>
+        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Restricted Gifts</div>
+        {attached.length > 0 && <div style={{ fontSize: 13, color: '#2e7d32', fontWeight: 700 }}>${total.toLocaleString()} received</div>}
+        <button onClick={function() { setPicking(!picking); }} style={{ marginLeft: 'auto', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600 }}>{picking ? 'Cancel' : '+ Attach gift'}</button>
+      </div>
+      {picking && (
+        <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+          <select value={pick} onChange={function(e) { setPick(e.target.value); }} style={{ flex: 1, minWidth: 220, padding: '7px 10px', border: '0.5px solid #d8cfbf', borderRadius: 8, fontSize: 13 }}>
+            <option value="">{free.length ? 'Choose a restricted gift...' : 'No unattached restricted gifts'}</option>
+            {free.map(function(r) { return <option key={r.id} value={r.id}>{lbl(r)}</option>; })}
+          </select>
+          <button disabled={!pick} onClick={function() { setLink(pick, ideaId); }} style={{ background: pick ? gold : '#e8e0d5', border: 'none', borderRadius: 8, padding: '7px 16px', fontSize: 13, color: '#fff', cursor: pick ? 'pointer' : 'default', fontWeight: 700 }}>Attach</button>
+        </div>
+      )}
+      {attached.length === 0 && !picking && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>No restricted gifts attached yet.</div>}
+      {attached.map(function(r) {
+        return (
+          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', background: '#fbf8f1', border: '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: 6, fontSize: 14, color: '#3a3226' }}>
+            <span style={{ fontWeight: 700 }}>{nm(r)}</span>
+            <span style={{ color: '#2e7d32', fontWeight: 700 }}>${(parseFloat(r.amount) || 0).toLocaleString()}</span>
+            <span style={{ color: '#8a7e6b', fontSize: 12 }}>{r.date}{r.event_name ? ' · ' + r.event_name : ''}</span>
+            <button onClick={function() { if (confirm('Detach this gift from the idea? The gift itself is not deleted.')) setLink(r.id, null); }} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 12, textDecoration: 'underline' }}>Detach</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function IdeaUpdatesSection({ ideaId }) {
   var [items, setItems] = useState(null);
   var [adding, setAdding] = useState(false);
@@ -17284,6 +17337,8 @@ function IdeasView({ navigate }) {
                       </div>
                     )}
                   </div>
+
+                  <IdeaGiftsSection ideaId={selected.id} />
 
                   <div style={{ display: 'flex', gap: 6, marginTop: 28, borderBottom: '1px solid #e8e0d5' }}>
                     {[['discussion', 'Discussion'], ['updates', 'Updates']].map(function(t) {
