@@ -5484,7 +5484,7 @@ function ackTypesForDonationType(donationType, currentValue){
   if(currentValue&&list.indexOf(currentValue)===-1)list=list.concat([currentValue]);
   return list;
 }
-var ACK_STATUS_LABELS={not_required:'Not Required',needs_review:'Needs Review',ready_to_generate:'Ready to Generate',generated:'Generated',printed:'Printed',mailed:'Mailed',email_sent:'Email Sent',done:'Done',error:'Error'};
+var ACK_STATUS_LABELS={not_required:'Not Required',needs_review:'Needs Review',ready_to_generate:'Ready to Generate',generated:'Ready to Print',printed:'Printed',mailed:'Mailed',email_sent:'Email Sent',done:'Done',error:'Error'};
 var ACK_STATUS_PILLS={
   not_required:{background:'#f3f4f6',color:'#6b7280'},
   needs_review:{background:'#fef9c3',color:'#713f12'},
