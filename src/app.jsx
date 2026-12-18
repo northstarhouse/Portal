@@ -17313,7 +17313,7 @@ function IdeasView({ navigate }) {
                   if (blurb.length > 110) blurb = blurb.slice(0, 107).replace(/\s+\S*$/, '') + '…';
                   return (
                     <div key={idea.id} onClick={function() { setSelected(idea); setEditing(false); }}
-                      style={{ cursor: 'pointer', background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 4px rgba(60,45,20,0.06)', transition: 'box-shadow 0.15s, transform 0.15s' }}
+                      style={{ cursor: 'pointer', background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 4px rgba(60,45,20,0.06)', transition: 'box-shadow 0.15s, transform 0.15s', display: 'flex', flexDirection: 'column' }}
                       onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 6px 16px rgba(60,45,20,0.14)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
                       onMouseLeave={function(e) { e.currentTarget.style.boxShadow = '0 1px 4px rgba(60,45,20,0.06)'; e.currentTarget.style.transform = 'none'; }}>
                       <div style={{ height: 78, background: 'linear-gradient(135deg, ' + tint[0] + ', ' + tint[1] + ')', position: 'relative' }}>
@@ -17321,10 +17321,10 @@ function IdeasView({ navigate }) {
                           <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: IDEA_ICONS[ideaIconKey(idea)] }} />
                         </span>
                       </div>
-                      <div style={{ padding: '26px 16px 14px' }}>
+                      <div style={{ padding: '26px 16px 14px', flex: 1, display: 'flex', flexDirection: 'column' }}>
                         <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, fontWeight: 700, color: '#2c2418', lineHeight: 1.25, marginBottom: 4 }}>{idea.title}</div>
                         <div style={{ fontSize: 13, color: '#6f685c', lineHeight: 1.45, minHeight: 38 }}>{blurb || ' '}</div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 'auto', paddingTop: 12 }}>
                           <span style={{ fontSize: 11.5, fontWeight: 700, background: sc.bg, color: sc.color, borderRadius: 12, padding: '3px 12px' }}>{idea.status}</span>
                           {idea.submitted_by && <span style={{ fontSize: 12.5, color: '#6f685c', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{idea.submitted_by}</span>}
                           <span style={{ marginLeft: 'auto', color: '#b8aa90', fontSize: 18 }}>›</span>
