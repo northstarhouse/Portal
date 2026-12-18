@@ -11821,7 +11821,9 @@ var SP_CHECK = <><rect x="4" y="4" width="16" height="16" rx="2.5" /><path d="M8
 var SP_COINS = <><ellipse cx="9" cy="6" rx="6" ry="2.6" /><path d="M3 6v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6V6M3 10v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6v-4" /><path d="M15 11.5c3 .1 6 1.2 6 2.6v4c0 1.4-2.7 2.6-6 2.6s-6-1.2-6-2.6" /></>;
 var SP_HEART = <><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z" /></>;
 var SP_LAYERS = <><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 12.5l9 5 9-5M3 17l9 5 9-5" /></>;
-var SP_TAB_ICONS = { sponsors: SP_PEOPLE, potential: SP_HAND, auction: SP_TICKET };
+var SP_PERSON_PLUS = <><circle cx="10" cy="8" r="3.5" /><path d="M3 20c0-3.8 3.1-6.2 7-6.2 1.6 0 3 .4 4.2 1" /><path d="M18 13v6M15 16h6" /></>;
+var SP_GIFT = <><rect x="3" y="9" width="18" height="12" rx="1" /><path d="M12 9v12M3 13h18M12 9c-3 0-5-1-5-3s3-3 5 3c2-6 5-5 5-3s-2 3-5 3z" /></>;
+var SP_TAB_ICONS = { sponsors: SP_PEOPLE, potential: SP_PERSON_PLUS, auction: SP_GIFT };
 var SP_SERIF = "'Cardo', Georgia, serif";
 
 function SponsorsView({ navigate }) {
@@ -12925,7 +12927,7 @@ function SponsorsView({ navigate }) {
         );
       })()}
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
-        {[[yearLabel.replace(/sponsors/, 'Sponsors'), sponsors === null ? '…' : listedSponsors.length, SP_PEOPLE], ['Potential Sponsors', sponsors === null ? '…' : potentialSponsors.length, SP_HAND], ['Auction Items', auctionCount === null ? '…' : auctionCount, SP_TICKET]].map(function(t) {
+        {[[yearLabel.replace(/sponsors/, 'Sponsors'), sponsors === null ? '…' : listedSponsors.length, SP_PEOPLE], ['Potential Sponsors', sponsors === null ? '…' : potentialSponsors.length, SP_PERSON_PLUS], ['Gifts', auctionCount === null ? '…' : auctionCount, SP_GIFT]].map(function(t) {
           return <div key={t[0]} style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
             <SpIcon d={t[2]} size={38} />
             <div><div style={{ fontFamily: SP_SERIF, fontSize: 14, color: '#555' }}>{t[0]}</div><div style={{ fontFamily: SP_SERIF, fontSize: 30, fontWeight: 700, color: '#2a2420', lineHeight: 1.1 }}>{t[1]}</div></div>
@@ -12934,7 +12936,7 @@ function SponsorsView({ navigate }) {
       </div>
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        {[['sponsors','Sponsors'],['potential','Potential'],['auction','Auction Items']].map(function(pair) {
+        {[['sponsors','Sponsors'],['potential','Potential'],['auction','Gifts']].map(function(pair) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
