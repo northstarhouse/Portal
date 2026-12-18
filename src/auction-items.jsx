@@ -152,7 +152,17 @@ function ItemAttachments({ it, onChange }) {
 }
 
 // The saved item, read-only, shown when its row is clicked. Edit opens the form.
-function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
+function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
+  const [editVal, setEditVal] = React.useState(null), [valErr, setValErr] = React.useState('');
+  async function saveValue() {
+    const raw = String(editVal == null ? '' : editVal).replace(/[$,\s]/g, '');
+    const n = raw === '' ? null : parseFloat(raw);
+    if (raw !== '' && isNaN(n)) { setValErr('Enter a number.'); return; }
+    setEditVal(null); setValErr('');
+    if (n === (it.est_value == null ? null : Number(it.est_value))) return;
+    onValue(n);
+    try { await api('auction_items?id=eq.' + it.id, { method: 'PATCH', body: JSON.stringify({ est_value: n }) }); } catch (e) { setValErr(e.message); onValue(it.est_value); }
+  }
   const sponsor = it.sponsor_id ? sponsors.find(s => String(s.id) === String(it.sponsor_id)) : null;
   const day = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const t = TONE[it.status] || TONE.Pledged;
@@ -171,7 +181,13 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
         <button type="button" onClick={onEdit} style={{ background: 'none', border: 'none', padding: 0, color: GOLD, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Edit</button>
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        {bigStat('Estimated value', it.est_value != null ? usd(it.est_value) : 'Not set', it.est_value != null ? GOLD : '#bbb')}
+        <div style={{ flex: '1 1 150px', background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '10px 14px' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 }}>Estimated value <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· click to edit</span></div>
+          {editVal !== null
+            ? <input autoFocus value={editVal} onChange={e => setEditVal(e.target.value)} onBlur={saveValue} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setEditVal(null); setValErr(''); } }} placeholder="$0" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 24, fontWeight: 700, color: GOLD, border: 'none', borderBottom: '2px solid ' + GOLD, outline: 'none', width: '100%', boxSizing: 'border-box', marginTop: 2, background: 'transparent' }} />
+            : <div onClick={() => { setEditVal(it.est_value != null ? String(it.est_value) : ''); setValErr(''); }} title="Click to edit" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 24, fontWeight: 700, color: it.est_value != null ? GOLD : '#bbb', marginTop: 2, cursor: 'text' }}>{it.est_value != null ? usd(it.est_value) : 'Not set'}</div>}
+          {valErr && <div style={{ fontSize: 11, color: '#b3261e', marginTop: 2 }}>{valErr}</div>}
+        </div>
         {it.sold_amount != null && bigStat('Sold for', usd(it.sold_amount), '#2e7d32')}
         <div style={{ flex: '1 1 150px', background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '10px 14px' }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 }}>Status</div>
@@ -244,7 +260,7 @@ export function AuctionItemsPanel({ sponsors }) {
                 {STATUSES.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
-            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, attachments: next } : x))} />}
+            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, est_value: v } : x))} />}
             </div>;
           })}
         </div>}
