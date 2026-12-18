@@ -96,7 +96,7 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
           <label style={lab}>Sold for<input style={inp} value={f.sold_amount} onChange={e => set('sold_amount', e.target.value)} placeholder="$0" /></label>
           <label style={lab}>Winning bidder<input style={inp} value={f.winner} onChange={e => set('winner', e.target.value)} /></label>
         </div>
-        <div style={{ background: '#faf6ef', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ background: '#fff', border: '1px solid #e0d8cc', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontFamily: UI, fontSize: 13, fontWeight: 600, color: '#2a2420' }}>Official item received</div>
           <div style={{ fontSize: 12, color: '#7a6a4f' }}>Once this and its cost are filled in and the status is Received, the gift is added to Donations as an In-Kind gift, ready for the thank-you letter.</div>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
