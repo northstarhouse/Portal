@@ -12941,7 +12941,7 @@ function SponsorsView({ navigate }) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
-              style={{ flex: 1, minWidth: 130, padding: '7px 12px', borderRadius: 10, border: '1px solid ' + (active ? gold : '#ece4d6'), fontFamily: SP_SERIF, fontSize: 13, fontWeight: 700, background: active ? gold : '#f6f1e6', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
+              style={{ flex: 1, minWidth: 130, padding: '7px 12px', borderRadius: 10, border: '1.5px solid ' + (active ? gold : '#c9b68a'), fontFamily: SP_SERIF, fontSize: 13, fontWeight: 700, background: active ? gold : '#faf7f0', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
               <SpIcon d={SP_TAB_ICONS[pair[0]]} size={18} color={active ? '#fff' : '#a8873f'} />{pair[1]}
             </button>
           );
