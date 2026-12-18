@@ -283,11 +283,10 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
             <div><div style={{ fontSize: 12, color: '#777' }}>{it.category || 'Item'}</div><div style={{ fontFamily: UI, fontSize: 15, fontWeight: 600, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
           </div>
         </div>
-        <div style={{ ...card, flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
-          <div style={{ width: 40, height: 40, borderRadius: '50%', background: received ? '#dfe9d8' : t[0], color: received ? '#2f6b3a' : t[1], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{received ? '✓' : '•'}</div>
+        <div style={{ ...card, background: t[0], border: '1px solid ' + t[1] + '33', flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
           <div style={{ flex: 1, minWidth: 100 }}>
-            <div style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: '#2a2420' }}>{received ? 'Item Received' : it.status}</div>
-            <div style={{ fontSize: 12, color: it.acknowledged ? '#2e7d32' : '#a07a7a' }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
+            <div style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: t[1] }}>{received ? '✓ Item Received' : it.status}</div>
+            <div style={{ fontSize: 12, color: t[1], opacity: 0.8 }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
           </div>
         </div>
       </div>
