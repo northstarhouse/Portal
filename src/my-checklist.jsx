@@ -162,7 +162,22 @@ export function MyChecklistCard({ full }) {
   let budget = LIMIT;
   const visibleGroups = groups.filter(g => isUrgent(g[0])).map(([label, list]) => { const take = list.slice(0, Math.max(0, budget)); budget -= take.length; return [label, list, take]; });
 
-  const toggle = it => run('toggle', { p_id: it.id }, prev => prev.map(x => x.id === it.id ? Object.assign({}, x, { done: !x.done, done_at: x.done ? null : new Date().toISOString() }) : x));
+  // Ticking a thank-you item also marks that gift as thanked on the Donations page (same as "Mark selected as done" there).
+  async function markDonationThanked(donationId) {
+    const h = { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+    const base = MC_URL + '/rest/v1/donations?id=eq.' + encodeURIComponent(donationId);
+    try {
+      const a = await fetch(base, { method: 'PATCH', headers: h, body: JSON.stringify({ acknowledged: true }) });
+      // Only move the status to done when a letter has not already been emailed, printed or mailed.
+      const b = await fetch(base + '&or=(acknowledgment_status.is.null,acknowledgment_status.not.in.(mailed,email_sent,printed,done))', { method: 'PATCH', headers: h, body: JSON.stringify({ acknowledgment_status: 'done' }) });
+      if (!a.ok || !b.ok) setErr('The item is ticked, but the gift could not be marked as thanked on Donations.');
+    } catch (e) { setErr('The item is ticked, but the gift could not be marked as thanked on Donations.'); }
+  }
+  const toggle = it => {
+    if (it.source === 'thanks' && !it.done && it.details && it.details.donation_id) markDonationThanked(it.details.donation_id);
+    return toggleItem(it);
+  };
+  const toggleItem = it => run('toggle', { p_id: it.id }, prev => prev.map(x => x.id === it.id ? Object.assign({}, x, { done: !x.done, done_at: x.done ? null : new Date().toISOString() }) : x));
   const remove = it => run('remove', { p_id: it.id }, prev => prev.filter(x => x.id !== it.id));
   function add(e) {
     e.preventDefault();
