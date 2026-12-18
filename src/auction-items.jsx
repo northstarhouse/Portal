@@ -356,14 +356,13 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
       </div>
       {err && <div style={{ color: '#b3261e', fontSize: 13, marginBottom: 10 }}>{err}</div>}
       {items === null ? <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>Loading…</div> : shown.length === 0 ? <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>{all.length ? 'Nothing matches.' : 'No auction items yet.'}</div> :
-        <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderTop: '3px solid ' + GOLD, borderRadius: 10, overflow: 'hidden' }}>
+        <div>
           {shown.map((it, i) => {
             const t = TONE[it.status] || TONE.Pledged;
             const isOpen = openId === it.id;
-            return <div key={it.id} style={{ borderTop: i ? '1px solid #f2ece2' : 'none', background: '#fff' }}>
+            return <div key={it.id} style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, marginBottom: 10, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px' }}>
               <div style={{ flex: '1 1 240px', minWidth: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14 }} onClick={() => setOpenId(isOpen ? null : it.id)}>
-                <span style={{ fontSize: 10, color: '#2a2420', flexShrink: 0 }}>{isOpen ? '▾' : '▸'}</span>
                 <div title={it.category || ''} style={{ width: 44, height: 44, borderRadius: 10, background: '#faf6ef', border: '1px solid #ece4d6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Ico d={catIcon(it.category) || ICO_GIFT} size={22} /></div>
                 <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', flexShrink: 0 }} />
                 <div style={{ minWidth: 0, flex: 1 }}>
