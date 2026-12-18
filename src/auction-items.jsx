@@ -97,6 +97,15 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 1011, display: 'flex', alignItems: 'stretch', justifyContent: 'flex-end' }}>
       <div onClick={e => e.stopPropagation()} style={{ background: '#fff', width: 520, maxWidth: '100vw', height: '100%', overflowY: 'auto', boxSizing: 'border-box', padding: '24px 28px', boxShadow: '-4px 0 32px rgba(0,0,0,0.12)', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ fontFamily: UI, fontSize: 17, fontWeight: 600, color: '#2a2420' }}>{entry && entry.id ? 'Edit auction item' : 'Add auction item'}</div>
+        <div style={{ background: '#fff', border: '1px solid #e0d8cc', borderRadius: 12, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: '#2a2420' }}>Official item received</div>
+          <div style={{ fontSize: 12, color: '#7a6a4f', lineHeight: 1.45 }}>Once this and its cost are filled in and the status is Received, the gift is added to Donations as an In-Kind gift, ready for the thank-you letter.</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+            <label style={lab}>Item received<input style={inp} value={f.received_item} onChange={e => set('received_item', e.target.value)} placeholder="What was actually received" /></label>
+            <label style={lab}>Cost / value<input style={inp} value={f.received_cost} onChange={e => set('received_cost', e.target.value)} placeholder="$0" /></label>
+          </div>
+          {entry && entry.donation_id && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>✓ Already added to Donations</div>}
+        </div>
         <label style={lab}>Item<input style={inp} value={f.item} onChange={e => set('item', e.target.value)} placeholder="e.g. Weekend stay at Tahoe cabin" /></label>
         <label style={lab}>Description<textarea style={{ ...inp, minHeight: 60 }} value={f.description} onChange={e => set('description', e.target.value)} /></label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
@@ -119,15 +128,6 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
           <label style={lab}>Date received<input style={inp} type="date" value={f.received_date} onChange={e => set('received_date', e.target.value)} /></label>
           <label style={lab}>Sold for<input style={inp} value={f.sold_amount} onChange={e => set('sold_amount', e.target.value)} placeholder="$0" /></label>
           <label style={lab}>Winning bidder<input style={inp} value={f.winner} onChange={e => set('winner', e.target.value)} /></label>
-        </div>
-        <div style={{ background: '#fff', border: '1px solid #e0d8cc', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontFamily: UI, fontSize: 13, fontWeight: 600, color: '#2a2420' }}>Official item received</div>
-          <div style={{ fontSize: 12, color: '#7a6a4f' }}>Once this and its cost are filled in and the status is Received, the gift is added to Donations as an In-Kind gift, ready for the thank-you letter.</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
-            <label style={lab}>Item received<input style={inp} value={f.received_item} onChange={e => set('received_item', e.target.value)} placeholder="What was actually received" /></label>
-            <label style={lab}>Cost / value<input style={inp} value={f.received_cost} onChange={e => set('received_cost', e.target.value)} placeholder="$0" /></label>
-          </div>
-          {entry && entry.donation_id && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>✓ Already added to Donations</div>}
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={!!f.acknowledged} onChange={e => set('acknowledged', e.target.checked)} /> Donor thanked / acknowledged</label>
         <label style={lab}>Notes<textarea style={{ ...inp, minHeight: 50 }} value={f.notes} onChange={e => set('notes', e.target.value)} /></label>
