@@ -11831,6 +11831,7 @@ function SponsorsView({ navigate }) {
   var { useState, useEffect, useRef } = React;
   var [partyDates, setPartyDates] = useState([]);
   var [auctionCount, setAuctionCount] = useState(null);
+  var [partyOpen, setPartyOpen] = useState(false);
   var [partyEditing, setPartyEditing] = useState(false);
   var [partyInput, setPartyInput] = useState('');
   var [partySaving, setPartySaving] = useState(false);
@@ -12908,9 +12909,13 @@ function SponsorsView({ navigate }) {
         var nice = p ? new Date(p.party_date + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
         var next = String(parseInt(LEVEL_YEAR, 10) + 1);
         return (
-          <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 14, padding: '12px 18px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
-            <div style={{ width: 48, height: 48, borderRadius: 12, background: '#faf6ef', border: '1px solid #ece4d6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><SpIcon d={SP_CAL} size={26} /></div>
-            <div style={{ flex: 1, minWidth: 220 }}>
+          <div style={{ position: 'relative', display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+            <button type="button" onClick={function() { setPartyOpen(!partyOpen); }} title={p ? LEVEL_YEAR + ' Sponsorship Party: ' + nice : 'Set the ' + LEVEL_YEAR + ' Sponsorship Party date'} aria-label="Sponsorship party date" style={{ position: 'relative', width: 32, height: 32, borderRadius: 9, border: '1px solid #e0d8cc', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
+              <SpIcon d={SP_CAL} size={16} />
+              {!p && <span style={{ position: 'absolute', top: -3, right: -3, width: 8, height: 8, borderRadius: '50%', background: gold, border: '1.5px solid #fff' }} />}
+            </button>
+            {partyOpen && <div style={{ position: 'absolute', top: 38, right: 0, width: 'min(440px, 90vw)', zIndex: 30, background: '#fff', border: '1px solid #e0d8cc', borderRadius: 12, padding: '14px 16px', boxShadow: '0 8px 28px rgba(0,0,0,0.14)', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ fontFamily: DON_FONT, fontSize: 14, fontWeight: 600, color: '#2a2420', marginBottom: 2 }}>{LEVEL_YEAR} Sponsorship Party</div>
               <div style={{ fontSize: 12, color: '#555', lineHeight: 1.5 }}>
                 {p ? <>{nice}. Sponsorships received on or after this date count toward {next} recognition. Receipts keep the date received.</>
@@ -12924,6 +12929,7 @@ function SponsorsView({ navigate }) {
                   <button onClick={function() { setPartyEditing(false); }} style={{ background: '#f5f0ea', border: 'none', borderRadius: 6, padding: '7px 12px', fontSize: 12, color: '#666', cursor: 'pointer' }}>Cancel</button>
                 </div>
               : <button onClick={function() { setPartyInput(p ? p.party_date : ''); setPartyEditing(true); }} style={{ background: '#fff', border: '1px solid ' + gold, borderRadius: 10, padding: '6px 14px', fontSize: 12, fontFamily: DON_FONT, fontWeight: 600, color: gold, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}><SpIcon d={SP_CAL} size={16} color={gold} />{p ? 'Change Date' : 'Set Party Date'}</button>}
+          </div>}
           </div>
         );
       })()}
