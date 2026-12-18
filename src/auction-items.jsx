@@ -280,7 +280,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
         <span style={{ color: it.donation_id ? '#2f6b3a' : '#aaa', fontSize: 18, fontWeight: 700 }}>{it.donation_id ? '✓' : '○'}</span>
         <span style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>Official item received</span>
         <span style={{ width: 1, height: 18, background: '#c9bd9f' }} />
-        <span style={{ fontSize: 13, color: '#4a4030' }}>{it.donation_id ? 'In Donations as an In-Kind gift. Generate its thank-you letter there.' : canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</span>
+        <span style={{ fontSize: 13, color: '#4a4030' }}>{it.donation_id ? 'In Donations as an In-Kind gift.' : canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</span>
         {(it.received_item || it.received_cost != null) && <span style={{ marginLeft: 'auto', fontSize: 13, color: '#2a2420' }}>{it.received_item || ''}{it.received_cost != null && <b style={{ color: GOLD, marginLeft: 8 }}>{usd(it.received_cost)}</b>}</span>}
       </div>
       {more.length > 0 && <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 13, color: '#2a2420' }}>{more.map(([k, v]) => <div key={k}><span style={{ ...lbl, marginRight: 6 }}>{k}</span>{v}</div>)}</div>}
