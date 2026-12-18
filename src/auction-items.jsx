@@ -49,7 +49,7 @@ async function postToDonations(it, sponsors) {
     donorId = created[0].id;
   }
   const cost = Number(it.received_cost);
-  const gift = await api('donations', { method: 'POST', body: JSON.stringify({ donor_id: donorId, amount: cost, date: it.received_date || new Date().toISOString().slice(0, 10), type: 'In-Kind Gift', acknowledged: !!it.acknowledged, acknowledgment_type: 'In-Kind Donation', in_kind_description: String(it.received_item).trim(), in_kind_value: cost, donation_notes: 'Auction item: ' + String(it.received_item).trim() + (it.event ? ' (' + it.event + ')' : '') }) });
+  const gift = await api('donations', { method: 'POST', body: JSON.stringify({ donor_id: donorId, amount: cost, date: it.received_date || new Date().toISOString().slice(0, 10), type: 'In-Kind Gift', acknowledged: !!it.acknowledged, acknowledgment_type: 'In-Kind Donation', in_kind_description: String(it.received_item).trim(), in_kind_value: cost, event_name: it.event || null, donation_notes: 'Auction item: ' + String(it.received_item).trim() + (it.event ? ' (' + it.event + ')' : '') }) });
   await api('auction_items?id=eq.' + it.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ donation_id: gift[0].id }) });
   return gift[0].id;
 }

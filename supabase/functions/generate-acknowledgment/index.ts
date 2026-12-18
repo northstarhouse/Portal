@@ -386,7 +386,7 @@ function buildVariableMap(donation: any, donor: any, settings: any, overrides: a
     Date: formatDate(contribDate),
     "Restricted Purpose / Project": donation.event_name || donation.donation_notes || "",
     "Name of Honoree": donation.honoree_name || donation.memorial_recipient || "",
-    "Description of Donated Goods/Services": donation.in_kind_description || "",
+    "Description of Donated Goods/Services": (donation.in_kind_description || "") + (donation.in_kind_description && donation.event_name && (donation.acknowledgment_type === "In-Kind Donation" || donation.type === "In-Kind Gift") ? " (used at " + donation.event_name + ")" : ""),
     "Estimated Value": donation.in_kind_value != null ? formatAmount(donation.in_kind_value) : "",
 
     LETTER_DATE: formatDate(letterDate),
@@ -408,7 +408,7 @@ function buildVariableMap(donation: any, donor: any, settings: any, overrides: a
     BRICK_INSCRIPTION: donation.brick_inscription || "",
     MEMORIAL_NAME: donation.memorial_recipient || "",
     HONOREE_NAME: donation.honoree_name || "",
-    IN_KIND_DESCRIPTION: donation.in_kind_description || "",
+    IN_KIND_DESCRIPTION: (donation.in_kind_description || "") + (donation.in_kind_description && donation.event_name && (donation.acknowledgment_type === "In-Kind Donation" || donation.type === "In-Kind Gift") ? " (used at " + donation.event_name + ")" : ""),
     TAX_DEDUCTIBLE_AMOUNT: donation.tax_deductible_amount != null ? formatAmount(donation.tax_deductible_amount) : "",
     GOODS_SERVICES_VALUE: donation.goods_services_value != null ? formatAmount(donation.goods_services_value) : "",
     SIGNER_NAME: signerName,

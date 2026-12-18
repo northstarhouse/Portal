@@ -6190,7 +6190,7 @@ function DonorsView({ navigate }) {
       x[honor?'honoree_name':'memorial_recipient']=f.tribute_for.trim();
       return x;
     }
-    if(f.type==='In-Kind Gift'&&String(f.in_kind_description||'').trim())return {acknowledgment_type:'In-Kind Donation',in_kind_description:f.in_kind_description.trim(),in_kind_value:parseFloat(String(f.amount||'').replace(/[^\d.]/g,''))||null,acknowledgment_status:'ready_to_generate'};
+    if(f.type==='In-Kind Gift'&&String(f.in_kind_description||'').trim())return {acknowledgment_type:'In-Kind Donation',in_kind_description:f.in_kind_description.trim(),in_kind_value:parseFloat(String(f.amount||'').replace(/[^\d.]/g,''))||null,event_name:String(f.in_kind_event||'').trim()||null,acknowledgment_status:'ready_to_generate'};
     if(f.type==='Restricted'&&String(f.restricted_for||'').trim())return {acknowledgment_type:'Restricted Donation',event_name:f.restricted_for.trim(),acknowledgment_status:'ready_to_generate'};
     return {};
   }
@@ -6206,7 +6206,7 @@ function DonorsView({ navigate }) {
       </div>
     );
     if(f.type==='In-Kind Gift'&&f.acknowledgment_type!=='In-Kind Donation')return (
-      <div style={{marginBottom:14}}><label style={lStyle}>Item received (what was actually given?)</label><input value={f.in_kind_description||''} onChange={function(e){set('in_kind_description',e.target.value);}} style={iStyle} placeholder="e.g. Case of wine, 2 hours of landscaping" /></div>
+      <div style={{marginBottom:14}}><label style={lStyle}>Item received (what was actually given?)</label><input value={f.in_kind_description||''} onChange={function(e){set('in_kind_description',e.target.value);}} style={iStyle} placeholder="e.g. Case of wine, 2 hours of landscaping" /><label style={Object.assign({},lStyle,{marginTop:10})}>Used at an event? (optional, goes in the thank-you letter)</label><input value={f.in_kind_event||''} onChange={function(e){set('in_kind_event',e.target.value);}} style={iStyle} placeholder="e.g. 2026 Sponsorship Party" /></div>
     );
     if(f.type==='Restricted')return (
       <div style={{marginBottom:14}}><label style={lStyle}>Restricted for (what is it for?)</label><input value={f.restricted_for||''} onChange={function(e){set('restricted_for',e.target.value);}} style={iStyle} placeholder="Project or purpose" /></div>
@@ -7137,6 +7137,7 @@ function DonorsView({ navigate }) {
                                 <div style={{display:'grid',gridTemplateColumns:'2fr 1fr',gap:8,marginBottom:8}}>
                                   <div><label style={lStyle}>Description of Goods/Services</label><input value={editForm.in_kind_description||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{in_kind_description:e.target.value});});}} style={iStyle} /></div>
                                   <div><label style={lStyle}>Estimated Value</label><input value={editForm.in_kind_value||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{in_kind_value:e.target.value});});}} style={iStyle} placeholder="$0.00" /></div>
+                                  <div style={{gridColumn:'1 / -1'}}><label style={lStyle}>Used at an event? (optional, goes in the thank-you letter)</label><input value={editForm.event_name||''} onChange={function(e){setEditForm(function(f){return Object.assign({},f,{event_name:e.target.value});});}} style={iStyle} placeholder="e.g. 2026 Sponsorship Party" /></div>
                                 </div>
                               )}
                               <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
@@ -7179,6 +7180,7 @@ function DonorsView({ navigate }) {
                                   tribute_kind:(don.acknowledgment_type==='Honorary Donation'||(!don.memorial_recipient&&don.honoree_name))?'honor':'memory',tribute_for:don.memorial_recipient||don.honoree_name||'',restricted_for:don.event_name||''});}}
                                   style={{fontSize:11,color:'#888',background:'none',border:'0.5px solid #e0d8cc',borderRadius:6,padding:'3px 10px',cursor:'pointer',flexShrink:0,marginLeft:6}}>Edit</button>
                               </div>
+                              {don.acknowledgment_type==='In-Kind Donation' && don.event_name && <div style={{fontSize:12,color:'#666',marginTop:6}}><span style={{fontWeight:600,color:'#8a8478'}}>Used at: </span>{don.event_name}</div>}
                               {String(don.donation_notes||'').replace('From Salesforce export: ','').trim() && <div style={{fontSize:12,color:'#666',marginTop:6,lineHeight:1.45,whiteSpace:'pre-wrap',wordBreak:'break-word'}}><span style={{fontWeight:600,color:'#8a8478'}}>Notes: </span>{String(don.donation_notes).replace('From Salesforce export: ','').trim()}</div>}
                               {(don.acknowledgment_type||guessAckType(don)) && (
                                 <div style={{display:'flex',gap:6,alignItems:'center',flexWrap:'wrap',marginTop:6}}>
