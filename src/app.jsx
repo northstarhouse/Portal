@@ -16659,6 +16659,8 @@ function FinancialsView({ navigate }) {
   );
 }
 
+var IDEA_TEAMS = ['Construction', 'Grounds', 'Interiors', 'Docents', 'Fundraising', 'Events', 'Marketing', 'Venue', 'Board of Directors', 'Events Committee'].map(function(t) { return t + ' Team'; });
+
 function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSaving, volunteers }) {
   var inpSt = { width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' };
   var lb = { fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 };
@@ -16674,13 +16676,18 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: formData.status === 'Active' ? '1fr 1fr' : '1fr', gap: 10, marginBottom: 12 }}>
-        <div><label style={lb}>Submitted By</label>
+        <div><label style={lb}>Submitted By (person or team)</label>
           <select value={formData.submitted_by} onChange={function(e) { setFormData(function(f) { return Object.assign({}, f, { submitted_by: e.target.value }); }); }} style={inpSt}>
-            <option value="">— select volunteer —</option>
-            {(volunteers || []).map(function(v) {
-              var name = (v['First Name'] || '') + ' ' + (v['Last Name'] || '');
-              return <option key={v.id} value={name.trim()}>{name.trim()}</option>;
-            })}
+            <option value="">— select a person or team —</option>
+            <optgroup label="Teams">
+              {IDEA_TEAMS.map(function(t) { return <option key={'team-' + t} value={t}>{t}</option>; })}
+            </optgroup>
+            <optgroup label="Volunteers">
+              {(volunteers || []).map(function(v) {
+                var name = (v['First Name'] || '') + ' ' + (v['Last Name'] || '');
+                return <option key={v.id} value={name.trim()}>{name.trim()}</option>;
+              })}
+            </optgroup>
           </select>
         </div>
         {formData.status === 'Active' && <div><label style={lb}>Total Budget ($)</label><input type="number" step="0.01" min="0" value={formData.budget || ''} onChange={function(e) { setFormData(function(f) { return Object.assign({}, f, { budget: e.target.value }); }); }} style={inpSt} placeholder="0.00" /></div>}
@@ -16698,10 +16705,6 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
   );
 }
 
-// Multiple, individually-dated, individually-editable update entries for one
-// idea -- replaces the old single free-text "updates" column. Each entry has
-// its own Edit button (enters edit mode for just that entry, date + text
-// both editable) rather than everything being always-editable inline.
 function PressView() {
   var { useState, useEffect } = React;
   var gold = '#c9aa71';
@@ -17056,6 +17059,10 @@ function IdeaAttachmentsSection({ ideaId }) {
   );
 }
 
+// Multiple, individually-dated, individually-editable update entries for one
+// idea -- replaces the old single free-text "updates" column. Each entry has
+// its own Edit button (enters edit mode for just that entry, date + text
+// both editable) rather than everything being always-editable inline.
 function IdeaUpdatesSection({ ideaId }) {
   var [items, setItems] = useState(null);
   var [adding, setAdding] = useState(false);
@@ -17652,7 +17659,7 @@ function IdeasView({ navigate }) {
                         {selected.submitted_by && (
                           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                             <span style={{ color: gold, display: 'flex' }}><svg width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>' }} /></span>
-                            <div><div style={{ fontSize: 12, color: '#6f685c' }}>Initiative Lead</div><div style={{ fontSize: 15, fontWeight: 700, color: '#2c2418' }}>{selected.submitted_by}</div></div>
+                            <div><div style={{ fontSize: 12, color: '#6f685c' }}>{IDEA_TEAMS.indexOf(selected.submitted_by) >= 0 ? 'Submitting Team' : 'Initiative Lead'}</div><div style={{ fontSize: 15, fontWeight: 700, color: '#2c2418' }}>{selected.submitted_by}</div></div>
                           </div>
                         )}
                         {selected.budget && (
