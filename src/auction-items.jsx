@@ -291,7 +291,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
           </div>
         </div>
       </div>
-      <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', padding: '14px 4px' }}>
+      <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', padding: '14px 4px' }}>
         {[['Donor', ICO_PERSON, <><div style={{ fontSize: 13, color: '#2a2420' }}>{donorName || '—'}</div>{person && <div style={{ fontSize: 12, color: '#888' }}>{person}</div>}</>],
           ['Donor email', ICO_MAIL, <div style={{ fontSize: 13, color: '#2a2420', overflowWrap: 'anywhere' }}>{email || '—'}</div>],
           ['Donor address', ICO_PIN, <div style={{ fontSize: 13, color: '#2a2420', whiteSpace: 'pre-line' }}>{it.donor_address || '—'}</div>]].map(([k, ic, body], i) =>
@@ -377,10 +377,32 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
                 {STATUSES.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
-            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, est_value: v } : x))} />}
             </div>;
           })}
         </div>}
+      {(function() {
+        const open = openId ? all.find(i => i.id === openId) : null;
+        if (!open) return null;
+        const t = TONE[open.status] || TONE.Pledged;
+        return (
+          <div onClick={() => setOpenId(null)} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.3)', zIndex: 1010, display: 'flex', alignItems: 'stretch', justifyContent: 'flex-end' }}>
+            <div onClick={e => e.stopPropagation()} style={{ background: '#fff', width: 580, maxWidth: '100vw', height: '100%', overflowY: 'auto', boxSizing: 'border-box', boxShadow: '-4px 0 32px rgba(0,0,0,0.12)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '18px 20px 10px 30px' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontFamily: UI, fontSize: 16, fontWeight: 600, color: '#2a2420' }}>{open.item}</div>
+                  <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{open.donor ? 'From ' + open.donor : ''}</div>
+                </div>
+                <select value={open.status} onChange={e => setItemStatus(open, e.target.value)} aria-label={'Status of ' + open.item}
+                  style={{ fontSize: 12, fontWeight: 700, padding: '5px 8px', borderRadius: 6, border: '1px solid transparent', background: t[0], color: t[1], cursor: 'pointer' }}>
+                  {STATUSES.map(st => <option key={st}>{st}</option>)}
+                </select>
+                <button type="button" onClick={() => setOpenId(null)} aria-label="Close" style={{ background: '#f0ece6', border: 'none', borderRadius: 8, width: 30, height: 30, fontSize: 16, color: '#666', cursor: 'pointer' }}>×</button>
+              </div>
+              <ItemDetails it={open} sponsors={sponsors || []} onEdit={() => setEditing(open)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === open.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === open.id ? { ...x, est_value: v } : x))} />
+            </div>
+          </div>
+        );
+      })()}
       {editing && <ItemModal entry={editing} sponsors={sponsors || []} events={events} onClose={() => setEditing(null)} onSaved={async (row) => { setEditing(null); if (row) await tryPost(row); load(); }} />}
     </div>
   );
