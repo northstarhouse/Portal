@@ -218,7 +218,7 @@ function splitContact(c) {
   const person = text.replace(email, '').replace(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/, '').replace(/[,;·]+/g, ' ').replace(/\s+/g, ' ').trim();
   return { person, email };
 }
-function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue, goThank }) {
+function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
   const [editVal, setEditVal] = React.useState(null), [valErr, setValErr] = React.useState('');
   async function saveValue() {
     const raw = String(editVal == null ? '' : editVal).replace(/[$,\s]/g, '');
@@ -265,7 +265,6 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue, goThank }) 
             <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>{received ? 'Item Received' : it.status}</div>
             <div style={{ fontSize: 12, color: it.acknowledged ? '#2e7d32' : '#a07a7a' }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
           </div>
-          <button type="button" disabled={!it.donation_id} onClick={goThank} title={it.donation_id ? 'Open this donor in Donations to generate the thank-you letter' : 'Fill in the item received and cost, and set the status to Received first'} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 7, padding: '5px 11px', fontSize: 12, fontWeight: 600, marginLeft: 'auto', flexShrink: 0, whiteSpace: 'nowrap', cursor: it.donation_id ? 'pointer' : 'default', opacity: it.donation_id ? 1 : 0.4 }}>✉ Send Thank-You</button>
         </div>
       </div>
       <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', padding: '14px 4px' }}>
@@ -349,7 +348,7 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
                 {STATUSES.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
-            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, est_value: v } : x))} goThank={() => { try { sessionStorage.setItem('nsh-donor-search', it.donor || ''); } catch (e) {} if (navigate) navigate('donors'); }} />}
+            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, est_value: v } : x))} />}
             </div>;
           })}
         </div>}
