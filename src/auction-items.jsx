@@ -254,7 +254,7 @@ const CATEGORIES = [
   ['Travel & Accommodations', 'Hotel stays, vacation rentals', <><path d="M3 19v-10M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5" /><circle cx="7" cy="12" r="1.5" /></>],
   ['Art & Collectibles', 'Paintings, sculptures, antiques', <><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 0 0 3-3A9 9 0 0 0 12 3z" /><circle cx="8" cy="10" r="1" /><circle cx="12" cy="7.5" r="1" /><circle cx="16" cy="10" r="1" /></>],
   ['Health & Wellness', 'Spa treatments, massages, fitness packages', <><path d="M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z" /><path d="M6 12h3l1.5-2.5 2 5L14 12h4" /></>],
-  ['Flowers & Plants', 'Bouquets, plants, garden arrangements', <><circle cx="12" cy="8" r="2.5" /><path d="M12 5.5V3M12 10.5V13M9.5 8H7M14.5 8H17" /><path d="M12 13v8M12 18c-2.5 0-4-1-4-3M12 17c2.5 0 4-1 4-3" /></>],
+  ['Flowers & Plants', 'Bouquets, plants, garden arrangements', <><circle cx="12" cy="7.5" r="1.6" /><circle cx="12" cy="3.8" r="1.9" /><circle cx="12" cy="11.2" r="1.9" /><circle cx="8.3" cy="7.5" r="1.9" /><circle cx="15.7" cy="7.5" r="1.9" /><path d="M12 13.5V21" /><path d="M12 18c-3.2 0-5-1.6-5-4 3.2 0 5 1.6 5 4z" /><path d="M12 16.5c2.8 0 4.5-1.4 4.5-3.5-2.8 0-4.5 1.4-4.5 3.5z" /></>],
   ['Monetary Contributions', 'Cash donations, event sponsorships', <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6.5 12h.01M17.5 12h.01" /></>],
   ['Other', 'Miscellaneous donations', <><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5L12 12l8-4.5M12 12v9" /></>],
 ];
@@ -324,7 +324,7 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
   const [status, setStatus] = React.useState('');
   const [q, setQ] = React.useState('');
   const load = () => api('auction_items?select=*&order=created_at.desc').then(d => { setItems(d || []); setErr(''); }).catch(e => { setItems([]); setErr(/auction_items/.test(e.message) ? 'The auction items list is not set up yet.' : e.message); });
-  React.useEffect(load, []);
+  React.useEffect(() => { load(); }, []);
   const all = items || [];
   const events = Array.from(new Set(all.map(i => i.event).filter(Boolean))).sort();
   const needle = q.trim().toLowerCase();
