@@ -10,8 +10,8 @@ const GOLD = '#886c44';
 const BORDER = '#e0d8cc', BORDER_LIGHT = '#ede8df', TEXT = '#2a2a2a', MUTED = '#888888', BG = '#f7f3ec', CREAM = '#faf8f4';
 const FONT = "'Calibri', 'Segoe UI', sans-serif";
 const OWNER = 'media@thenorthstarhouse.org';
-const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email', form: 'Form', weekly: 'Repeating' };
-const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'], form: ['#e8efe2', '#5b6e4f'], weekly: ['#e3eeee', '#4a6b6b'] };
+const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email', form: 'Form', weekly: 'Repeating', thanks: 'Thank-you' };
+const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'], form: ['#e8efe2', '#5b6e4f'], weekly: ['#e3eeee', '#4a6b6b'], thanks: ['#f6e8ee', '#8a4a63'] };
 // Short facts shown under a form item: friendly labels for the fields that matter, else the first few answers.
 const FACT_LABELS = { v_interest: 'Interested in', wv_event: 'Event', wv_org: 'Organization', whm_title: 'Event name', whm_what: 'Event', whm_org: 'Organization', whm_date1: 'Preferred date' };
 const clip = (t, n) => { t = String(t == null ? '' : t).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
@@ -250,7 +250,7 @@ export function MyChecklistCard({ full }) {
   }
 
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
-  const chips = [['all', 'All'], ['event', 'Event'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['email', 'Emails'], ['form', 'Forms'], ['weekly', 'Repeating'], ['mine', 'Mine']];
+  const chips = [['all', 'All'], ['thanks', 'Thank-yous'], ['weekly', 'Repeating'], ['email', 'Emails'], ['form', 'Forms'], ['mine', 'Mine']];
   const groupStyle = { Overdue: ['#b3261e', '#fbe9e6'], 'Emails to answer': ['#8a6d3b', '#f5ebd9'], 'Forms to review': ['#5b6e4f', '#e8efe2'], 'This week': ['#5b6e4f', '#e8efe2'] };
   return (
     <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, boxShadow: '0 1px 4px rgba(60,45,20,0.05)', padding: full ? '22px 24px' : '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
