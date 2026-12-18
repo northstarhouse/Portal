@@ -6190,6 +6190,7 @@ function DonorsView({ navigate }) {
       x[honor?'honoree_name':'memorial_recipient']=f.tribute_for.trim();
       return x;
     }
+    if(f.type==='In-Kind Gift'&&String(f.in_kind_description||'').trim())return {acknowledgment_type:'In-Kind Donation',in_kind_description:f.in_kind_description.trim(),in_kind_value:parseFloat(String(f.amount||'').replace(/[^\d.]/g,''))||null,acknowledgment_status:'ready_to_generate'};
     if(f.type==='Restricted'&&String(f.restricted_for||'').trim())return {acknowledgment_type:'Restricted Donation',event_name:f.restricted_for.trim(),acknowledgment_status:'ready_to_generate'};
     return {};
   }
@@ -6203,6 +6204,9 @@ function DonorsView({ navigate }) {
           </select></div>
         <div><label style={lStyle}>Who is it for?</label><input value={f.tribute_for||''} onChange={function(e){set('tribute_for',e.target.value);}} style={iStyle} placeholder="Name" /></div>
       </div>
+    );
+    if(f.type==='In-Kind Gift'&&f.acknowledgment_type!=='In-Kind Donation')return (
+      <div style={{marginBottom:14}}><label style={lStyle}>Item received (what was actually given?)</label><input value={f.in_kind_description||''} onChange={function(e){set('in_kind_description',e.target.value);}} style={iStyle} placeholder="e.g. Case of wine, 2 hours of landscaping" /></div>
     );
     if(f.type==='Restricted')return (
       <div style={{marginBottom:14}}><label style={lStyle}>Restricted for (what is it for?)</label><input value={f.restricted_for||''} onChange={function(e){set('restricted_for',e.target.value);}} style={iStyle} placeholder="Project or purpose" /></div>
