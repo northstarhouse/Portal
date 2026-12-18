@@ -6677,8 +6677,8 @@ function DonorsView({ navigate }) {
       {/* Filter bar */}
       <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,marginBottom:14}}>
         <div style={{display:'inline-flex',border:'1px solid #e0d8cc',borderRadius:8,overflow:'hidden',flexShrink:0,background:'#fff'}}>
-          <button onClick={function(){setViewMode('donors');}} style={{padding:'6px 13px',fontFamily:DON_FONT,fontSize:12,fontWeight:600,border:'none',cursor:'pointer',background:viewMode==='donors'?'#2f4a33':'#fff',color:viewMode==='donors'?'#fff':'#8a6d3b'}}>By Donor</button>
-          <button onClick={function(){setViewMode('gifts');setFilters(function(f){return Object.assign({},f,{status:'all',year:'all'});});}} style={{padding:'6px 13px',fontFamily:DON_FONT,fontSize:12,fontWeight:600,border:'none',cursor:'pointer',background:viewMode==='gifts'?'#2f4a33':'#fff',color:viewMode==='gifts'?'#fff':'#8a6d3b'}}>Every Donation</button>
+          <button onClick={function(){setViewMode('donors');}} style={{padding:'6px 13px',fontFamily:DON_FONT,fontSize:12,fontWeight:600,border:'none',cursor:'pointer',background:viewMode==='donors'?gold:'#fff',color:viewMode==='donors'?'#fff':'#8a6d3b'}}>By Donor</button>
+          <button onClick={function(){setViewMode('gifts');setFilters(function(f){return Object.assign({},f,{status:'all',year:'all'});});}} style={{padding:'6px 13px',fontFamily:DON_FONT,fontSize:12,fontWeight:600,border:'none',cursor:'pointer',background:viewMode==='gifts'?gold:'#fff',color:viewMode==='gifts'?'#fff':'#8a6d3b'}}>Every Donation</button>
         </div>
         <select value={filters.year} onChange={function(e){setFilters(function(f){return Object.assign({},f,{year:e.target.value});});}}
           style={{padding:'6px 10px',border:'1px solid #e0d8cc',borderRadius:8,fontFamily:DON_FONT,fontSize:12,fontWeight:600,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
@@ -6726,7 +6726,7 @@ function DonorsView({ navigate }) {
             { label: 'Members + Sponsors CSV (mail merge)', onClick: exportMembersAndSponsors, title: 'One file for this year: donors who gave $50 or more (not counting brick purchases or in-kind gifts) plus current sponsors' },
             { label: 'Import Donations', onClick: function() { setImportText(''); setImportRows(null); setImportStatus(''); setShowImport(true); } },
           ]} />
-          <button onClick={function(){setAddForm(emptyAddForm);setAddGiftForm(emptyGiftForm);setAddExistingDonor(null);setAddSearchQuery('');setAddMode('search');setShowAdd(true);}} style={{padding:'7px 14px',background:'#2f4a33',color:'#fff',border:'none',borderRadius:8,fontFamily:DON_FONT,fontSize:13,fontWeight:600,cursor:'pointer'}}>+ Add Donation</button>
+          <button onClick={function(){setAddForm(emptyAddForm);setAddGiftForm(emptyGiftForm);setAddExistingDonor(null);setAddSearchQuery('');setAddMode('search');setShowAdd(true);}} style={{padding:'7px 14px',background:gold,color:'#fff',border:'none',borderRadius:8,fontFamily:DON_FONT,fontSize:13,fontWeight:600,cursor:'pointer'}}>+ Add Donation</button>
         </div>
         <input ref={checkFileInputRef} type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={handleCheckFileChosen} />
       </div>
