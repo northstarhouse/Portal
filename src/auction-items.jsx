@@ -88,6 +88,12 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
       category: f.category || null, donor_address: address || null, received_item: f.received_item.trim() || null, received_cost: num(f.received_cost) };
     try {
       const saved = entry && entry.id ? await api('auction_items?id=eq.' + entry.id, { method: 'PATCH', body: JSON.stringify(row) }) : await api('auction_items', { method: 'POST', body: JSON.stringify(row) });
+      // A gift already added to Donations keeps its event and item in step with this item, so the thank-you letter says where it was used.
+      if (entry && entry.donation_id) {
+        const sync = { event_name: row.event };
+        if (row.received_item) sync.in_kind_description = row.received_item;
+        try { await api('donations?id=eq.' + entry.donation_id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(sync) }); } catch (e2) { /* the item itself is saved; the donation can be edited there */ }
+      }
       onSaved(saved && saved[0]);
     } catch (e) { setErr(e.message); setBusy(false); }
   }

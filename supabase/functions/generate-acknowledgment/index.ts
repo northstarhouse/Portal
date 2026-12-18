@@ -378,6 +378,8 @@ function buildVariableMap(donation: any, donor: any, settings: any, overrides: a
     .filter(Boolean)
     .join("\n");
 
+  // The gift is written into a sentence ("your donation of two bottles of wine"), so it goes in lower case; ALL-CAPS words (DVD, USB) are left alone.
+  const giftWording = (t: unknown) => String(t || "").trim().split(/(\s+)/).map((w) => (/^[A-Z0-9&.'-]{2,}$/.test(w) && /[A-Z]{2}/.test(w) ? w : w.toLowerCase())).join("");
   const vars: Record<string, string> = {
     DonorName: mailingName,
     Address: addressBlock,
@@ -386,7 +388,7 @@ function buildVariableMap(donation: any, donor: any, settings: any, overrides: a
     Date: formatDate(contribDate),
     "Restricted Purpose / Project": donation.event_name || donation.donation_notes || "",
     "Name of Honoree": donation.honoree_name || donation.memorial_recipient || "",
-    "Description of Donated Goods/Services": (donation.in_kind_description || "") + (donation.in_kind_description && donation.event_name && (donation.acknowledgment_type === "In-Kind Donation" || donation.type === "In-Kind Gift") ? " (used at " + donation.event_name + ")" : ""),
+    "Description of Donated Goods/Services": giftWording(donation.in_kind_description) + (donation.in_kind_description && donation.event_name && (donation.acknowledgment_type === "In-Kind Donation" || donation.type === "In-Kind Gift") ? " (used at " + donation.event_name + ")" : ""),
     "Estimated Value": donation.in_kind_value != null ? formatAmount(donation.in_kind_value) : "",
 
     LETTER_DATE: formatDate(letterDate),
@@ -408,7 +410,7 @@ function buildVariableMap(donation: any, donor: any, settings: any, overrides: a
     BRICK_INSCRIPTION: donation.brick_inscription || "",
     MEMORIAL_NAME: donation.memorial_recipient || "",
     HONOREE_NAME: donation.honoree_name || "",
-    IN_KIND_DESCRIPTION: (donation.in_kind_description || "") + (donation.in_kind_description && donation.event_name && (donation.acknowledgment_type === "In-Kind Donation" || donation.type === "In-Kind Gift") ? " (used at " + donation.event_name + ")" : ""),
+    IN_KIND_DESCRIPTION: giftWording(donation.in_kind_description) + (donation.in_kind_description && donation.event_name && (donation.acknowledgment_type === "In-Kind Donation" || donation.type === "In-Kind Gift") ? " (used at " + donation.event_name + ")" : ""),
     TAX_DEDUCTIBLE_AMOUNT: donation.tax_deductible_amount != null ? formatAmount(donation.tax_deductible_amount) : "",
     GOODS_SERVICES_VALUE: donation.goods_services_value != null ? formatAmount(donation.goods_services_value) : "",
     SIGNER_NAME: signerName,
