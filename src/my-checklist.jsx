@@ -291,12 +291,17 @@ export function MyChecklistCard({ full }) {
         );
       })()}
   </>;
-  if (full) {
+  {
     const money = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const sentence = t => { const x = String(t || '').toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1); };
     const byLabel = {}; groups.forEach(([l, list]) => { byLabel[l] = list; });
     const attention = [].concat(byLabel['Emails to answer'] || [], byLabel['Forms to review'] || [], byLabel['Overdue'] || [], byLabel['No date'] || []);
     const weekList = byLabel['This week'] || [], comingList = byLabel['Coming up'] || [];
+    // The small card on the Overview shows only the few most urgent items; the full page shows everything.
+    let bud = full ? 1e9 : LIMIT;
+    const take = l => { const t = l.slice(0, Math.max(0, bud)); bud -= t.length; return t; };
+    const attentionT = take(attention), weekT = take(weekList), comingT = full ? comingList : take(comingList);
+    const hiddenCount = (attention.length - attentionT.length) + (weekList.length - weekT.length) + (comingList.length - comingT.length);
     const nOverdue = (byLabel['Overdue'] || []).length, nEmails = all.filter(i => !i.done && i.source === 'email').length;
     const card = { background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 3px rgba(60,45,20,0.04)' };
     const primary = { background: GOLD, color: '#fff', border: 'none', borderRadius: 10, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textDecoration: 'none', whiteSpace: 'nowrap' };
@@ -364,7 +369,7 @@ export function MyChecklistCard({ full }) {
         {right && <span style={{ fontSize: 11, color: '#8a7e6b' }}>{right}</span>}
       </div>
     );
-    return (
+    const inner = (
       <div style={{ fontFamily: FONT, color: TEXT }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
           <div style={{ fontSize: 12, color: '#8a7e6b' }}><b style={{ color: '#2a2420' }}>{todoNow} to do</b> · {nOverdue} overdue · {weekList.length} this week</div>
@@ -385,7 +390,7 @@ export function MyChecklistCard({ full }) {
             return <button key={k} type="button" onClick={() => setFilter(k)} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (on ? GOLD : 'transparent'), marginBottom: -1, padding: '8px 2px', fontSize: 12, fontWeight: on ? 700 : 500, color: on ? '#2a2420' : '#7a6f5d', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 6 }}>{l}{n > 0 && <span style={{ fontSize: 10, fontWeight: 700, color: '#6b5a3a', background: '#f1e8d6', borderRadius: 999, padding: '1px 7px' }}>{n}</span>}</button>;
           })}
         </div>
-        <div style={{ margin: '12px 0 0' }}>
+        {full && <div style={{ margin: '12px 0 0' }}>
           <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide repeating items' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up'}</button>
           {repsOpen && <div style={{ marginTop: 10, border: '1px solid #ece6da', borderRadius: 14, padding: '14px 16px', background: '#fff' }}>
             {reps === null && <div style={{ fontSize: 12, color: MUTED }}>Loading…</div>}
@@ -406,18 +411,29 @@ export function MyChecklistCard({ full }) {
             </form>
             <div style={{ fontSize: 11, color: MUTED, marginTop: 8 }}>A fresh copy shows up on your list each of those mornings. If one isn't ticked off by the next day it drops off, so the list never piles up.</div>
           </div>}
-        </div>
+        </div>}
         {err && <div style={{ color: '#c0392b', fontSize: 12, marginTop: 10 }}>{err}</div>}
         {items === null && <div style={{ fontSize: 12, color: MUTED, marginTop: 14 }}>Loading…</div>}
         {items !== null && totalNow === 0 && <div style={{ fontSize: 12, color: MUTED, fontStyle: 'italic', marginTop: 14 }}>Nothing on your list. Nice.</div>}
-        {attention.length > 0 && <>{heading('Needs attention', null, null, true)}{renderList(attention, 'attn')}</>}
-        {weekList.length > 0 && <>{heading('This week', weekList.length, 'Sorted by due date')}{renderList(weekList, 'week')}</>}
-        {comingList.length > 0 && <>{heading('Coming up', comingList.length, 'Sorted by due date')}{renderList(comingList, 'soon')}</>}
-        {done.length > 0 && <div style={{ marginTop: 22 }}>
+        {attentionT.length > 0 && <>{heading('Needs attention', null, null, true)}{renderList(attentionT, 'attn')}</>}
+        {weekT.length > 0 && <>{heading('This week', weekList.length, full ? 'Sorted by due date' : '')}{renderList(weekT, 'week')}</>}
+        {comingT.length > 0 && <>{heading('Coming up', comingList.length, 'Sorted by due date')}{renderList(comingT, 'soon')}</>}
+        {full && done.length > 0 && <div style={{ marginTop: 22 }}>
           <button type="button" onClick={() => setShowDone(x => !x)} style={linkBtn}>{showDone ? 'Hide' : 'Show'} finished ({done.length})</button>
           {showDone && <div style={Object.assign({}, card, { marginTop: 8 })}>{done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}</div>}
         </div>}
+        {!full && <div style={{ marginTop: 14, fontSize: 12 }}><a href="#my-checklist" onClick={e => { e.preventDefault(); window.location.hash = 'my-checklist'; }} style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>See the whole checklist</a>{hiddenCount > 0 && <span style={{ color: MUTED }}> · {hiddenCount} more</span>}</div>}
         {viewPanel}
+      </div>
+    );
+    if (full) return inner;
+    return (
+      <div style={{ background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, boxShadow: '0 1px 3px rgba(60,45,20,0.04)', padding: expanded ? '14px 16px 16px' : '12px 16px', marginBottom: 16, fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
+        <div onClick={() => setExpanded(x => !x)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', userSelect: 'none', marginBottom: expanded ? 12 : 0 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.9, color: GOLD, textTransform: 'uppercase' }}><span style={{ display: 'inline-block', width: 14, fontSize: 9 }}>{expanded ? '▼' : '▶'}</span>My Checklist</span>
+          <span style={{ fontSize: 11, color: MUTED }}>{todoNow} to do</span>
+        </div>
+        {expanded && inner}
       </div>
     );
   }
