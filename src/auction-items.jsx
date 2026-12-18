@@ -272,8 +272,8 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue, goThank }) 
         {[['Donor', ICO_PERSON, <><div style={{ fontSize: 15, color: '#2a2420' }}>{donorName || '—'}</div>{person && <div style={{ fontSize: 12, color: '#888' }}>{person}</div>}</>],
           ['Donor email', ICO_MAIL, <div style={{ fontSize: 15, color: '#2a2420', overflowWrap: 'anywhere' }}>{email || '—'}</div>],
           ['Donor address', ICO_PIN, <div style={{ fontSize: 15, color: '#2a2420', whiteSpace: 'pre-line' }}>{it.donor_address || '—'}</div>]].map(([k, ic, body], i) =>
-          <div key={k} style={{ display: 'flex', gap: 12, padding: '2px 18px', borderLeft: i ? '1px solid #e5d9bf' : 'none' }}>
-            <div style={{ flexShrink: 0, paddingTop: 2 }}><Ico d={ic} /></div>
+          <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '2px 18px', borderLeft: i ? '1px solid #e5d9bf' : 'none' }}>
+            <div style={{ flexShrink: 0 }}><Ico d={ic} /></div>
             <div style={{ minWidth: 0 }}><div style={lbl}>{k}</div><div style={{ marginTop: 2 }}>{body}</div></div>
           </div>)}
       </div>
