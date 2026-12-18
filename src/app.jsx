@@ -12928,9 +12928,9 @@ function SponsorsView({ navigate }) {
       })()}
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
         {[[yearLabel.replace(/sponsors/, 'Sponsors'), sponsors === null ? '…' : listedSponsors.length, SP_PEOPLE], ['Potential Sponsors', sponsors === null ? '…' : potentialSponsors.length, SP_PERSON_PLUS], ['Gifts', auctionCount === null ? '…' : auctionCount, SP_GIFT]].map(function(t) {
-          return <div key={t[0]} style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
-            <SpIcon d={t[2]} size={32} />
-            <div><div style={{ fontFamily: SP_SERIF, fontSize: 13, color: '#555' }}>{t[0]}</div><div style={{ fontFamily: SP_SERIF, fontSize: 24, fontWeight: 700, color: '#2a2420', lineHeight: 1.1 }}>{t[1]}</div></div>
+          return <div key={t[0]} style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
+            <SpIcon d={t[2]} size={26} />
+            <div><div style={{ fontFamily: SP_SERIF, fontSize: 12, color: '#555' }}>{t[0]}</div><div style={{ fontFamily: SP_SERIF, fontSize: 20, fontWeight: 700, color: '#2a2420', lineHeight: 1.1 }}>{t[1]}</div></div>
           </div>;
         })}
       </div>
@@ -12940,8 +12940,8 @@ function SponsorsView({ navigate }) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
-              style={{ flex: 1, minWidth: 130, padding: '9px 14px', borderRadius: 12, border: '1px solid ' + (active ? '#2f4a33' : '#ece4d6'), fontFamily: SP_SERIF, fontSize: 15, fontWeight: 700, background: active ? '#2f4a33' : '#f6f1e6', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
-              <SpIcon d={SP_TAB_ICONS[pair[0]]} size={22} color={active ? '#fff' : '#a8873f'} />{pair[1]}
+              style={{ flex: 1, minWidth: 130, padding: '7px 12px', borderRadius: 10, border: '1px solid ' + (active ? gold : '#ece4d6'), fontFamily: SP_SERIF, fontSize: 13, fontWeight: 700, background: active ? gold : '#f6f1e6', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
+              <SpIcon d={SP_TAB_ICONS[pair[0]]} size={18} color={active ? '#fff' : '#a8873f'} />{pair[1]}
             </button>
           );
         })}
@@ -12962,7 +12962,7 @@ function SponsorsView({ navigate }) {
           <div style={{ fontSize: 14, color: '#888' }}>{sponsors !== null ? visibleSponsors.length + ' sponsor' + (visibleSponsors.length !== 1 ? 's' : '') : ''}</div>
           <button type="button" onClick={function() { setTab('checklist'); setSelected(null); }} style={{ background: '#fff', border: '1px solid #d8cdb9', borderRadius: 10, padding: '8px 14px', fontFamily: SP_SERIF, fontSize: 14, fontWeight: 700, color: '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}><SpIcon d={SP_CHECK} size={16} color={gold} />Master Checklist</button>
         </div>
-        <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 18px', fontFamily: SP_SERIF, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>+ Add New Sponsor</button>
+        <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', fontFamily: SP_SERIF, fontSize: 13, fontWeight: 700, cursor: 'pointer' }}>+ Add New Sponsor</button>
       </div>
 
       <div style={{ display: 'block' }}>
