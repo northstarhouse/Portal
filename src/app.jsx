@@ -27610,14 +27610,16 @@ function PendingMovementModal({ onClose }) {
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
   useEffect(function() {
     var since = new Date(Date.now() - 14 * 86400000).toISOString();
-    var actions = 'in.(prebooking_form_sent,tour_confirmation_sent,tour_booked,tour_cancelled,contract_sent,contract_signed_update_sent,event_email_sent,board_report_sent)';
+    var actions = 'in.(prebooking_form_sent,tour_confirmation_sent,tour_booked,tour_cancelled,contract_sent,contract_signed_update_sent,event_email_sent,board_report_sent,contract_expiry_reminder_sent)';
     var today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
     var weekAgo = new Date(Date.now() - 4 * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
     Promise.all([
       fetch(SUPABASE_URL + '/rest/v1/activity_log?select=created_at,description,action&action=' + actions + '&created_at=gte.' + since + '&order=created_at.desc&limit=300', { headers: H }).then(function(r) { return r.ok ? r.json() : []; }),
-      fetch(SUPABASE_URL + '/rest/v1/estate_tours?select=id,visitor_name,date,start_time,status,request_status,reminder_24h_sent_at,reminder_1h_sent_at,prebooking_form_sent_at&or=(date.gte.' + weekAgo + ',status.eq.requested)&order=date.asc&limit=400', { headers: H }).then(function(r) { return r.ok ? r.json() : []; })
-    ]).then(function(res) { setData({ log: Array.isArray(res[0]) ? res[0] : [], tours: Array.isArray(res[1]) ? res[1] : [], today: today }); })
-      .catch(function() { setData({ log: [], tours: [], today: today, failed: true }); });
+      fetch(SUPABASE_URL + '/rest/v1/estate_tours?select=id,visitor_name,date,start_time,status,request_status,reminder_24h_sent_at,reminder_1h_sent_at,prebooking_form_sent_at&or=(date.gte.' + weekAgo + ',status.eq.requested)&order=date.asc&limit=400', { headers: H }).then(function(r) { return r.ok ? r.json() : []; }),
+      fetch(SUPABASE_URL + '/rest/v1/venue_agreement_versions?select=id,response_id,title,expires_at&status=eq.pending&order=expires_at.asc', { headers: H }).then(function(r) { return r.ok ? r.json() : []; }),
+      fetch(SUPABASE_URL + '/rest/v1/activity_log?select=detail&action=eq.contract_expiry_reminder_sent&limit=2000', { headers: H }).then(function(r) { return r.ok ? r.json() : []; })
+    ]).then(function(res) { setData({ log: Array.isArray(res[0]) ? res[0] : [], tours: Array.isArray(res[1]) ? res[1] : [], agreements: Array.isArray(res[2]) ? res[2] : [], reminded: Array.isArray(res[3]) ? res[3] : [], today: today }); })
+      .catch(function() { setData({ log: [], tours: [], agreements: [], reminded: [], today: today, failed: true }); });
   }, []);
   function stamp(ts) { return new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }); }
   function dayKey(ts) { return new Date(ts).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' }); }
@@ -27630,7 +27632,7 @@ function PendingMovementModal({ onClose }) {
     data.log.forEach(function(r) {
       var text = r.description;
       if (r.action === 'tour_booked' && /^Tour booked:/.test(text)) text = text.replace(/^Tour booked: /, '') + ' (booked online, confirmation sent by the website)';
-      var label = { prebooking_form_sent: 'Pre-booking form', tour_confirmation_sent: 'Tour confirmation', tour_booked: 'Tour booked', tour_cancelled: 'Tour cancelled', contract_sent: 'Contract', contract_signed_update_sent: 'Signed update', event_email_sent: 'Event email', board_report_sent: 'Board update' }[r.action] || 'Sent';
+      var label = { prebooking_form_sent: 'Pre-booking form', tour_confirmation_sent: 'Tour confirmation', tour_booked: 'Tour booked', tour_cancelled: 'Tour cancelled', contract_sent: 'Contract', contract_signed_update_sent: 'Signed update', event_email_sent: 'Event email', board_report_sent: 'Board update', contract_expiry_reminder_sent: 'Contract reminder' }[r.action] || 'Sent';
       sent.push({ at: r.created_at, kind: label, text: text });
     });
     data.tours.forEach(function(t) {
@@ -27647,6 +27649,17 @@ function PendingMovementModal({ onClose }) {
         if (!t.prebooking_form_sent_at && formDue.getTime() > now - 2 * 3600000 && start.getTime() > now - 3 * 3600000) pending.push({ at: formDue.toISOString(), kind: 'Pre-booking form', text: 'Pre-booking form to ' + who + ' about an hour after their tour (' + tourWhen(t) + ')' });
       }
       if (t.status === 'requested' && (t.request_status || 'not_handled') === 'not_handled') pending.push({ at: null, kind: 'Tour request', text: who + ' asked for a tour and nobody has handled it yet' });
+    });
+    // Rental agreements waiting for signatures: one 48-hour-before-expiry reminder per booking, sent by the hourly pipeline.
+    var remindedResp = {};
+    (data.reminded || []).forEach(function(x) { if (x.detail && x.detail.response_id) remindedResp[x.detail.response_id] = true; });
+    (data.agreements || []).forEach(function(v) {
+      if (!v.expires_at) return;
+      var exp = new Date(v.expires_at), due = new Date(exp.getTime() - 48 * 3600000);
+      var nm = String(v.title || 'Rental agreement').replace(/\s+[—-]\s+Rental Agreement$/i, '');
+      var expTxt = exp.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' });
+      if (remindedResp[v.response_id]) pending.push({ at: exp.toISOString(), kind: 'Hold releases', text: nm + ': unsigned agreement expires ' + expTxt + '. No reminder will go out (this booking was already reminded once).' });
+      else pending.push({ at: (due.getTime() > Date.now() ? due : new Date()).toISOString(), kind: 'Contract reminder', text: '48-hour signing reminder to ' + nm + ' (agreement expires ' + expTxt + ')' });
     });
     sent.sort(function(a, b) { return String(b.at).localeCompare(String(a.at)); });
     pending.sort(function(a, b) { return (a.at === null ? 1 : 0) - (b.at === null ? 1 : 0) || String(a.at).localeCompare(String(b.at)); });
