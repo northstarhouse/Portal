@@ -11838,6 +11838,7 @@ function SponsorsView({ navigate }) {
   var [partyDates, setPartyDates] = useState([]);
   var [auctionCount, setAuctionCount] = useState(null);
   var [partyOpen, setPartyOpen] = useState(false);
+  var [giftSlot, setGiftSlot] = useState(null); // the Gifts tab draws its own three tiles up here, in place of the sponsor tiles
   var [partyEditing, setPartyEditing] = useState(false);
   var [partyInput, setPartyInput] = useState('');
   var [partySaving, setPartySaving] = useState(false);
@@ -12939,14 +12940,14 @@ function SponsorsView({ navigate }) {
           </div>
         );
       })()}
-      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
+      {tab === 'auction' ? <div ref={setGiftSlot} /> : <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
         {[[yearLabel.replace(/sponsors/, 'Sponsors'), sponsors === null ? '…' : listedSponsors.length, SP_PEOPLE], ['Potential Sponsors', sponsors === null ? '…' : potentialSponsors.length, SP_PERSON_PLUS], ['Gifts', auctionCount === null ? '…' : auctionCount, SP_GIFT]].map(function(t) {
           return <div key={t[0]} style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
             <SpIcon d={t[2]} size={26} />
             <div><div style={{ fontFamily: DON_FONT, fontSize: 11, color: '#555' }}>{t[0]}</div><div style={{ fontFamily: SP_SERIF, fontSize: 17, fontWeight: 700, color: '#2a2420', lineHeight: 1.1 }}>{t[1]}</div></div>
           </div>;
         })}
-      </div>
+      </div>}
 
       <div style={{ display: 'flex', marginBottom: 16, border: '1.5px solid #c9b68a', borderRadius: 10, overflow: 'hidden', background: '#faf7f0' }}>
         {[['sponsors','Sponsors'],['potential','Potential'],['auction','Gifts']].map(function(pair, idx) {
@@ -12961,7 +12962,7 @@ function SponsorsView({ navigate }) {
       </div>
 
       {/* Auction Items: in-kind items donated for auctions (src/auction-items.jsx) */}
-      {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} navigate={navigate} /> : tab === 'checklist' ? renderChecklist() : <>
+      {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} navigate={navigate} slot={giftSlot} /> : tab === 'checklist' ? renderChecklist() : <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {tab === 'sponsors' && (
@@ -17897,23 +17898,6 @@ function IdeasView({ navigate }) {
       </div>
       <div style={{ display: selected ? 'none' : 'flex', flexDirection: 'column', gap: 14 }}>
         <button onClick={function() { setShowAdd(true); }} style={{ background: accent, color: '#fff', border: 'none', borderRadius: 10, padding: '13px 18px', fontSize: 15, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(120,90,40,0.28)', fontFamily: 'inherit' }}>+ Add New Idea</button>
-        <div style={{ background: '#f8f1e6', border: '0.5px solid #ecdcc3', borderRadius: 14, padding: '16px 18px' }}>
-          <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: '#2c2418', marginBottom: 6 }}>Quick Links</div>
-          {[
-            { label: 'Add New Idea', icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>', go: function() { setShowAdd(true); } },
-            { label: 'Organization Guide', view: 'org-guide', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>' },
-            { label: 'Team & Roles', view: 'volunteers', icon: IDEA_ICONS.people },
-            { label: 'Event Calendar', view: 'event-overviews', icon: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>' },
-          ].filter(function(l) { return !l.view || !nshHides(l.view); }).map(function(l, n) {
-            return (
-              <div key={l.label} onClick={function() { if (l.go) l.go(); else if (navigate) navigate(l.view); }}
-                style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 2px', cursor: 'pointer', borderTop: n ? '0.5px solid #e6d8bf' : 'none', fontSize: 14, color: '#3a3226' }}
-                onMouseEnter={function(e) { e.currentTarget.style.color = accent; }} onMouseLeave={function(e) { e.currentTarget.style.color = '#3a3226'; }}>
-                <span style={{ color: accent, display: 'flex' }}><svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: l.icon }} /></span>{l.label}
-              </div>
-            );
-          })}
-        </div>
       </div>
       </div>
 

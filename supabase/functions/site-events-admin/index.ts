@@ -150,6 +150,78 @@ async function applyCapacity(slug: string | null | undefined) {
   try { await rest('rpc/sync_ticket_capacity', { method: 'POST', body: JSON.stringify({ p_slug: slug }) }) } catch (_e) { /* the next order re-applies it */ }
 }
 
+// ---------- Google Calendar sync: a published, dated website event gets an entry on the North Star House calendar ----------
+const CAL_ID = 'thenorthstarhouse@gmail.com'
+const b64u = (bytes: ArrayBuffer | Uint8Array) => {
+  const a = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes); let t = ''
+  for (const b of a) t += String.fromCharCode(b)
+  return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+let calTok: { t: string; exp: number } | null = null
+async function calToken(): Promise<string> {
+  if (calTok && calTok.exp > Date.now() + 30000) return calTok.t
+  const raw = Deno.env.get('GOOGLE_SERVICE_ACCOUNT_KEY')
+  if (!raw) throw new Error('calendar key is not set up')
+  const sa = JSON.parse(raw), now = Math.floor(Date.now() / 1000)
+  const input = b64u(new TextEncoder().encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))) + '.' + b64u(new TextEncoder().encode(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/calendar.events', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })))
+  const pem = String(sa.private_key).replace(/-----BEGIN PRIVATE KEY-----/, '').replace(/-----END PRIVATE KEY-----/, '').replace(/\s+/g, '')
+  const bin = atob(pem), der = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) der[i] = bin.charCodeAt(i)
+  const key = await crypto.subtle.importKey('pkcs8', der.buffer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(input))
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') + '&assertion=' + input + '.' + b64u(sig) })
+  if (!r.ok) throw new Error('Google sign-in failed (' + r.status + ')')
+  const d = await r.json(); calTok = { t: d.access_token, exp: Date.now() + d.expires_in * 1000 }
+  return calTok.t
+}
+const calUrl = (id = '') => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CAL_ID)}/events${id ? '/' + encodeURIComponent(id) : ''}`
+const plain = (s: string) => String(s || '').toLowerCase().replace(/^\s*whm:\s*/, '').replace(/[^a-z0-9]+/g, ' ').trim()
+
+// Make the calendar match one website event. Returns what happened; never throws (a calendar problem must not block saving the event).
+async function syncCalendar(ev: any): Promise<string> {
+  try {
+    const wanted = ev && ev.status === 'published' && !ev.date_tbd && ev.start_at
+    const tk = await calToken(), H = { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' }
+    if (!wanted) {
+      if (!ev?.gcal_event_id) return 'skipped'
+      const d = await fetch(calUrl(ev.gcal_event_id), { method: 'DELETE', headers: H })
+      if (d.ok || d.status === 404 || d.status === 410) {
+        if (ev.id) await rest(`site_events?id=eq.${ev.id}`, { method: 'PATCH', body: JSON.stringify({ gcal_event_id: null }) })
+        return 'removed'
+      }
+      return 'error: remove failed (' + d.status + ')'
+    }
+    const start = new Date(ev.start_at), end = ev.end_at ? new Date(ev.end_at) : new Date(start.getTime() + 2 * 3600000)
+    const loc = [ev.location_name, ev.location_address].filter(Boolean).join(', ')
+    const women = /women'?s history/i.test(String(ev.title) + ' ' + String(ev.short_description || ''))
+    const body = JSON.stringify({
+      summary: ev.title,
+      description: String(ev.short_description || '') || undefined,
+      location: loc || undefined,
+      start: { dateTime: start.toISOString(), timeZone: TZ },
+      end: { dateTime: end.toISOString(), timeZone: TZ },
+      organizer: { displayName: 'North Star House' },
+      colorId: women ? '4' : undefined,
+    })
+    if (ev.gcal_event_id) {
+      const u = await fetch(calUrl(ev.gcal_event_id), { method: 'PATCH', headers: H, body })
+      if (u.ok) { fetch(`${URL_}/functions/v1/refresh-calendar-cache`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } }).catch(() => {}); return 'updated' }
+      if (u.status !== 404 && u.status !== 410) return 'error: update failed (' + u.status + ')'
+    }
+    // Not linked yet: adopt an entry already on that day with the same title (added by hand or from the Add to Calendar page) instead of duplicating it.
+    const day0 = new Date(start.getTime() - 12 * 3600000).toISOString(), day1 = new Date(start.getTime() + 36 * 3600000).toISOString()
+    const found = await fetch(calUrl() + `?timeMin=${encodeURIComponent(day0)}&timeMax=${encodeURIComponent(day1)}&singleEvents=true&maxResults=250`, { headers: H })
+    let adopt = ''
+    if (found.ok) for (const it of (await found.json()).items || []) { if (plain(it.summary) === plain(ev.title)) { adopt = it.id; break } }
+    const w = adopt ? await fetch(calUrl(adopt), { method: 'PATCH', headers: H, body }) : await fetch(calUrl(), { method: 'POST', headers: H, body })
+    if (!w.ok) return 'error: ' + (adopt ? 'update' : 'create') + ' failed (' + w.status + ')'
+    const made = await w.json()
+    if (ev.id) await rest(`site_events?id=eq.${ev.id}`, { method: 'PATCH', body: JSON.stringify({ gcal_event_id: made.id }) })
+    fetch(`${URL_}/functions/v1/refresh-calendar-cache`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } }).catch(() => {})
+    return adopt ? 'linked' : 'created'
+  } catch (e) { return 'error: ' + String((e as Error)?.message || e) }
+}
+
 // The live site keeps copies of its content; ask it to re-read events. Best effort: without the secret it picks changes up on its own.
 async function refreshSite() {
   const secret = Deno.env.get('CONTENT_REFRESH_SECRET')
@@ -182,11 +254,16 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'POST required.' }, 405)
   try {
     const token = req.headers.get('x-app-token') || ''
-    const ok = token ? await rest('rpc/has_valid_app_session', { method: 'POST', headers: { 'x-app-token': token }, body: '{}' }) : false
+    // The service key itself (not a browser) may run the one-off calendar catch-up, and nothing else.
+    const svcBearer = (req.headers.get('authorization') || '').replace(/^Bearer /i, '')
+    // Only the project's service key can list auth users, so that is the proof it really is the service key.
+    const svcCall = !!svcBearer && !token && (await fetch(`${URL_}/auth/v1/admin/users?per_page=1`, { headers: { apikey: svcBearer, Authorization: `Bearer ${svcBearer}` } })).ok
+    const ok = svcCall ? true : token ? await rest('rpc/has_valid_app_session', { method: 'POST', headers: { 'x-app-token': token }, body: '{}' }) : false
     if (ok !== true) { const why = await hubStaff(req); if (why !== true) return json({ error: (token ? 'Staff session expired. Sign in again.' : 'Staff sign-in required') + ' (' + why + ')' }, 403) }
 
     const body = await req.json()
     const action = String(body.action || '')
+    if (svcCall && action !== 'sync_all') return json({ error: 'Not allowed.' }, 403)
 
     if (action === 'list') {
       const rows = await rest('site_events?select=id,slug,title,status,start_at,date_tbd,registration_type,image_url,updated_at&order=start_at.desc.nullsfirst&limit=500')
@@ -241,8 +318,10 @@ Deno.serve(async (req) => {
     if (action === 'delete') {
       const id = String(body.id || '')
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: 'Event not found.' }, 404)
+      const gone = (await rest(`site_events?id=eq.${id}&select=id,gcal_event_id&limit=1`))?.[0]
+      const calendar = gone?.gcal_event_id ? await syncCalendar({ id: null, gcal_event_id: gone.gcal_event_id, status: 'draft' }) : 'skipped'
       await rest(`site_events?id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
-      return json({ deleted: true, refreshed: await refreshSite() })
+      return json({ deleted: true, calendar, refreshed: await refreshSite() })
     }
 
     if (action === 'save') {
@@ -319,7 +398,8 @@ Deno.serve(async (req) => {
         const saved = await rest(`site_events?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(row) })
         if (!saved?.[0]) return json({ error: 'Event not found.' }, 404)
         await applyCapacity(saved[0].slug)
-        return json({ event: saved[0], refreshed: await refreshSite() })
+        const calendar = await syncCalendar(saved[0])
+        return json({ event: saved[0], calendar, refreshed: await refreshSite() })
       }
 
       // New event: a web address from the title (and year), made unique.
@@ -338,7 +418,15 @@ Deno.serve(async (req) => {
       const top = await rest('site_events?select=sort_index&order=sort_index.desc&limit=1')
       const saved = await rest('site_events', { method: 'POST', body: JSON.stringify({ ...row, slug, sort_index: (top?.[0]?.sort_index ?? 0) + 1 }) })
       await applyCapacity(saved[0]?.slug)
-      return json({ event: saved[0], refreshed: await refreshSite() })
+      const calendar = await syncCalendar(saved[0])
+      return json({ event: saved[0], calendar, refreshed: await refreshSite() })
+    }
+
+    if (action === 'sync_all') {
+      const rows = await rest(`site_events?status=eq.published&date_tbd=eq.false&start_at=gte.${encodeURIComponent(new Date().toISOString())}&gcal_event_id=is.null&select=*&order=start_at`)
+      const out: unknown[] = []
+      for (const r of rows || []) out.push({ title: r.title, start: r.start_at, calendar: await syncCalendar(r) })
+      return json({ synced: out })
     }
 
     return json({ error: 'Unknown action.' }, 400)

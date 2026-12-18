@@ -315,7 +315,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
   );
 }
 
-export function AuctionItemsPanel({ sponsors, navigate }) {
+export function AuctionItemsPanel({ sponsors, navigate, slot }) {
   const [items, setItems] = React.useState(null);
   const [err, setErr] = React.useState('');
   const [editing, setEditing] = React.useState(null);
@@ -341,13 +341,16 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
   const stat = (label, value, icon) => <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}><div style={{ flexShrink: 0 }}><Ico d={icon} size={22} /></div><div><div style={{ fontSize: 11, color: '#777' }}>{label}</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, fontWeight: 700, color: '#2a2420', lineHeight: 1.15 }}>{value}</div></div></div>;
   const chev = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%232a2420' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E\")";
   const sel = { padding: '6px 30px 6px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 12, fontFamily: UI, fontWeight: 700, color: '#2a2420', background: '#fff ' + chev + ' no-repeat right 12px center', appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer' };
+  const tiles = (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
+      {stat('Total Items', items ? shown.length : '…', ICO_GIFT)}
+      {stat('Estimated Value', items ? usd(sum(shown, 'est_value')) : '…', ICO_COINS)}
+      {stat('Still to Collect', items ? shown.filter(i => i.status === 'Pledged').length : '…', ICO_CAL)}
+    </div>
+  );
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
-        {stat('Total Items', items ? shown.length : '…', ICO_GIFT)}
-        {stat('Estimated Value', items ? usd(sum(shown, 'est_value')) : '…', ICO_COINS)}
-        {stat('Still to Collect', items ? shown.filter(i => i.status === 'Pledged').length : '…', ICO_CAL)}
-      </div>
+      {slot === undefined ? tiles : slot ? ReactDOM.createPortal(tiles, slot) : null}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
         <div style={{ position: 'relative', flex: 1, minWidth: 180 }}><span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><svg width="14" height="14" viewBox="0 0 24 24" {...ICON}>{ICO_SEARCH}</svg></span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search items, donors or bidders…" style={{ width: '100%', boxSizing: 'border-box', padding: '7px 12px 7px 32px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 12, background: '#fff', fontFamily: 'inherit' }} /></div>
         <select style={sel} value={event} onChange={e => setEvent(e.target.value)}><option value="">All events</option>{events.map(ev => <option key={ev}>{ev}</option>)}</select>
