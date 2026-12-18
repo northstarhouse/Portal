@@ -78,8 +78,8 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
   const inp = { width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 7, fontSize: 13, fontFamily: 'inherit' };
   const lab = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 700, color: '#666', textTransform: 'uppercase', letterSpacing: 0.4 };
   return (
-    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px', overflowY: 'auto' }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 620, padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 1011, display: 'flex', alignItems: 'stretch', justifyContent: 'flex-end' }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', width: 520, maxWidth: '100vw', height: '100%', overflowY: 'auto', boxSizing: 'border-box', padding: '24px 28px', boxShadow: '-4px 0 32px rgba(0,0,0,0.12)', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ fontFamily: UI, fontSize: 17, fontWeight: 600, color: '#2a2420' }}>{entry && entry.id ? 'Edit auction item' : 'Add auction item'}</div>
         <label style={lab}>Item<input style={inp} value={f.item} onChange={e => set('item', e.target.value)} placeholder="e.g. Weekend stay at Tahoe cabin" /></label>
         <label style={lab}>Description<textarea style={{ ...inp, minHeight: 60 }} value={f.description} onChange={e => set('description', e.target.value)} /></label>
