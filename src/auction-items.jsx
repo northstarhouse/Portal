@@ -210,6 +210,10 @@ const Ico = ({ d }) => <svg width="26" height="26" viewBox="0 0 24 24" {...ICON}
 const ICO_PERSON = <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></>;
 const ICO_MAIL = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 7 9-7" /></>;
 const ICO_PIN = <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>;
+const ICO_COINS = <><ellipse cx="9" cy="6" rx="6" ry="2.6" /><path d="M3 6v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6V6M3 10v4c0 1.4 2.7 2.6 6 2.6s6-1.2 6-2.6v-4" /><path d="M15 11.5c3 .1 6 1.2 6 2.6v4c0 1.4-2.7 2.6-6 2.6s-6-1.2-6-2.6" /></>;
+const ICO_SPROUT = <><path d="M12 21v-9" /><path d="M12 12C12 8 9 5.5 4 5.5c0 4.5 3 6.5 8 6.5z" /><path d="M12 14c0-3.5 2.5-6 7-6 0 4-2.5 6-7 6z" /></>;
+const ICO_CAL = <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4" /></>;
+const ICO_SEARCH = <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>;
 const ICO_GIFT = <><rect x="3" y="9" width="18" height="12" rx="1" /><path d="M12 9v12M3 13h18M12 9c-3 0-5-1-5-3s3-3 5 3c2-6 5-5 5-3s-2 3-5 3z" /></>;
 // "Anne Starr, anne@x.com (209) 747-7733" -> { person, email }
 function splitContact(c) {
@@ -314,21 +318,22 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
     setItems(prev => prev.map(x => x.id === it.id ? { ...x, status: value } : x));
     try { await api('auction_items?id=eq.' + it.id, { method: 'PATCH', body: JSON.stringify({ status: value }) }); await tryPost({ ...it, status: value }); load(); } catch (e) { setErr(e.message); load(); }
   }
-  const stat = (label, value) => <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '12px 14px' }}><div style={{ fontSize: 11, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700 }}>{label}</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 24, color: '#2a2420', marginTop: 2 }}>{value}</div></div>;
-  const sel = { padding: '7px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, background: '#fff' };
+  const stat = (label, value, icon) => <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 14, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}><div style={{ flexShrink: 0 }}><Ico d={icon} /></div><div><div style={{ fontSize: 12, color: '#777' }}>{label}</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, color: '#2a2420', lineHeight: 1.15 }}>{value}</div></div></div>;
+  const chev = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%232a2420' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E\")";
+  const sel = { padding: '9px 34px 9px 14px', border: '1px solid #e0d8cc', borderRadius: 10, fontSize: 14, fontFamily: "'Cardo', Georgia, serif", fontWeight: 700, color: '#2a2420', background: '#fff ' + chev + ' no-repeat right 12px center', appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer' };
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
-        {stat('Items', items ? shown.length : '…')}
-        {stat('Estimated value', items ? usd(sum(shown, 'est_value')) : '…')}
-        {stat('Raised', items ? usd(sum(shown.filter(i => i.status === 'Sold'), 'sold_amount')) : '…')}
-        {stat('Still to collect', items ? shown.filter(i => i.status === 'Pledged').length : '…')}
+        {stat('Total Items', items ? shown.length : '…', ICO_GIFT)}
+        {stat('Estimated Value', items ? usd(sum(shown, 'est_value')) : '…', ICO_COINS)}
+        {stat('Raised', items ? usd(sum(shown.filter(i => i.status === 'Sold'), 'sold_amount')) : '…', ICO_SPROUT)}
+        {stat('Still to Collect', items ? shown.filter(i => i.status === 'Pledged').length : '…', ICO_CAL)}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search items, donors, bidders" style={{ ...sel, flex: 1, minWidth: 160 }} />
+        <div style={{ position: 'relative', flex: 1, minWidth: 180 }}><span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><svg width="18" height="18" viewBox="0 0 24 24" {...ICON}>{ICO_SEARCH}</svg></span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search items, donors or bidders…" style={{ width: '100%', boxSizing: 'border-box', padding: '10px 14px 10px 38px', border: '1px solid #e0d8cc', borderRadius: 10, fontSize: 14, background: '#fff', fontFamily: 'inherit' }} /></div>
         <select style={sel} value={event} onChange={e => setEvent(e.target.value)}><option value="">All events</option>{events.map(ev => <option key={ev}>{ev}</option>)}</select>
         <select style={sel} value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option>{STATUSES.map(s => <option key={s}>{s}</option>)}</select>
-        <button type="button" onClick={() => setEditing({ event: event || '' })} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>+ Add item</button>
+        <button type="button" onClick={() => setEditing({ event: event || '' })} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 10, padding: '10px 22px', fontSize: 15, fontFamily: "'Cardo', Georgia, serif", fontWeight: 700, cursor: 'pointer' }}>+ Add Item</button>
       </div>
       {err && <div style={{ color: '#b3261e', fontSize: 13, marginBottom: 10 }}>{err}</div>}
       {items === null ? <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>Loading…</div> : shown.length === 0 ? <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>{all.length ? 'Nothing matches.' : 'No auction items yet.'}</div> :
