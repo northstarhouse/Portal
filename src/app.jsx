@@ -6666,32 +6666,32 @@ function DonorsView({ navigate }) {
         );
       })()}
       {/* Stat tiles */}
-      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:12,marginBottom:14}}>
+      <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))',gap:10,marginBottom:12}}>
         {[['Total Raised',loading?'...':fmtAmtFull(totalRaised),SP_COINS,filters.year==='all'?'All years':filters.year+' YTD'],['Donors in View',loading?'...':filteredDonors.length,SP_PEOPLE,null],['Members',loading?'...':membersCount,SP_HEART,null],['Total Records',loading?'...':donors.length,SP_LAYERS,null]].map(function(t){
-          return <div key={t[0]} style={{background:'#fff',border:'1px solid #ece4d6',borderRadius:14,padding:'14px 18px',display:'flex',alignItems:'center',gap:16,boxShadow:'0 1px 3px rgba(80,60,30,.05)'}}>
-            <SpIcon d={t[2]} size={38} />
-            <div><div style={{fontFamily:SP_SERIF,fontSize:14,color:'#555'}}>{t[0]}</div><div style={{fontFamily:SP_SERIF,fontSize:28,fontWeight:700,color:'#2a2420',lineHeight:1.1}}>{t[1]}</div>{t[3]&&<div style={{fontSize:11,color:'#888'}}>{t[3]}</div>}</div>
+          return <div key={t[0]} style={{background:'#fff',border:'1px solid #ece4d6',borderRadius:12,padding:'9px 14px',display:'flex',alignItems:'center',gap:12,boxShadow:'0 1px 3px rgba(80,60,30,.05)'}}>
+            <SpIcon d={t[2]} size={28} />
+            <div><div style={{fontFamily:SP_SERIF,fontSize:12,color:'#555'}}>{t[0]}</div><div style={{fontFamily:SP_SERIF,fontSize:21,fontWeight:700,color:'#2a2420',lineHeight:1.1}}>{t[1]}</div>{t[3]&&<div style={{fontSize:10,color:'#888'}}>{t[3]}</div>}</div>
           </div>;
         })}
       </div>
       {/* Filter bar */}
       <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:8,marginBottom:14}}>
-        <div style={{display:'inline-flex',border:'1px solid #e0d8cc',borderRadius:10,overflow:'hidden',flexShrink:0,background:'#fff'}}>
-          <button onClick={function(){setViewMode('donors');}} style={{padding:'9px 18px',fontFamily:SP_SERIF,fontSize:14,fontWeight:700,border:'none',cursor:'pointer',background:viewMode==='donors'?'#2f4a33':'#fff',color:viewMode==='donors'?'#fff':'#8a6d3b'}}>By Donor</button>
-          <button onClick={function(){setViewMode('gifts');setFilters(function(f){return Object.assign({},f,{status:'all',year:'all'});});}} style={{padding:'9px 18px',fontFamily:SP_SERIF,fontSize:14,fontWeight:700,border:'none',cursor:'pointer',background:viewMode==='gifts'?'#2f4a33':'#fff',color:viewMode==='gifts'?'#fff':'#8a6d3b'}}>Every Donation</button>
+        <div style={{display:'inline-flex',border:'1px solid #e0d8cc',borderRadius:8,overflow:'hidden',flexShrink:0,background:'#fff'}}>
+          <button onClick={function(){setViewMode('donors');}} style={{padding:'6px 13px',fontFamily:SP_SERIF,fontSize:12,fontWeight:700,border:'none',cursor:'pointer',background:viewMode==='donors'?'#2f4a33':'#fff',color:viewMode==='donors'?'#fff':'#8a6d3b'}}>By Donor</button>
+          <button onClick={function(){setViewMode('gifts');setFilters(function(f){return Object.assign({},f,{status:'all',year:'all'});});}} style={{padding:'6px 13px',fontFamily:SP_SERIF,fontSize:12,fontWeight:700,border:'none',cursor:'pointer',background:viewMode==='gifts'?'#2f4a33':'#fff',color:viewMode==='gifts'?'#fff':'#8a6d3b'}}>Every Donation</button>
         </div>
         <select value={filters.year} onChange={function(e){setFilters(function(f){return Object.assign({},f,{year:e.target.value});});}}
-          style={{padding:'9px 14px',border:'1px solid #e0d8cc',borderRadius:10,fontFamily:SP_SERIF,fontSize:14,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
+          style={{padding:'6px 10px',border:'1px solid #e0d8cc',borderRadius:8,fontFamily:SP_SERIF,fontSize:12,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
           <option value="all">All Years</option>
           {availableYears.map(function(y){return <option key={y} value={y}>{y}</option>;})}
         </select>
         <select value={filters.donationType} onChange={function(e){setFilters(function(f){return Object.assign({},f,{donationType:e.target.value});});}}
-          style={{padding:'9px 14px',border:'1px solid #e0d8cc',borderRadius:10,fontFamily:SP_SERIF,fontSize:14,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
+          style={{padding:'6px 10px',border:'1px solid #e0d8cc',borderRadius:8,fontFamily:SP_SERIF,fontSize:12,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
           <option value="all">All Types</option>
           {availableTypes.map(function(t){return <option key={t} value={t}>{t}</option>;})}
         </select>
         <select value={filters.status} onChange={function(e){setFilters(function(f){return Object.assign({},f,{status:e.target.value});});}}
-          style={{padding:'9px 14px',border:'1px solid #e0d8cc',borderRadius:10,fontFamily:SP_SERIF,fontSize:14,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
+          style={{padding:'6px 10px',border:'1px solid #e0d8cc',borderRadius:8,fontFamily:SP_SERIF,fontSize:12,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
           <option value="all">All Statuses</option>
           <option value="current">Current</option>
           <option value="recently_lapsed">Recently Lapsed</option>
@@ -6699,21 +6699,21 @@ function DonorsView({ navigate }) {
           <option value="non_donor">Non-Donor</option>
         </select>
         <select value={filters.tier} onChange={function(e){setFilters(function(f){return Object.assign({},f,{tier:e.target.value});});}}
-          style={{padding:'9px 14px',border:'1px solid #e0d8cc',borderRadius:10,fontFamily:SP_SERIF,fontSize:14,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
+          style={{padding:'6px 10px',border:'1px solid #e0d8cc',borderRadius:8,fontFamily:SP_SERIF,fontSize:12,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
           <option value="all">All Tiers</option>
           {DONOR_TIERS_NSH.filter(function(t){return t.tier!=='none';}).map(function(t){return <option key={t.tier} value={t.tier}>{t.label}</option>;})}
         </select>
         {/* Search sits on the second line, sharing it with the donor count and buttons. */}
         <div style={{position:'relative',flex:'1 1 320px',minWidth:200,order:98}}>
-          <span style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',color:'#8a6d3b',pointerEvents:'none',display:'flex'}}>
-            <svg width={17} height={17} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:'#8a6d3b',pointerEvents:'none',display:'flex'}}>
+            <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           </span>
           <input type="text" placeholder="Search donors..." value={filters.search}
             onChange={function(e){setFilters(function(f){return Object.assign({},f,{search:e.target.value});});}}
-            style={{width:'100%',padding:'10px 14px 10px 38px',border:'1px solid #e0d8cc',borderRadius:10,fontSize:14,background:'#fff',boxSizing:'border-box'}} />
+            style={{width:'100%',padding:'7px 12px 7px 32px',border:'1px solid #e0d8cc',borderRadius:8,fontSize:12,background:'#fff',boxSizing:'border-box'}} />
         </div>
         <select value={filters.hasAddress} onChange={function(e){setFilters(function(f){return Object.assign({},f,{hasAddress:e.target.value});});}}
-          style={{padding:'9px 14px',border:'1px solid #e0d8cc',borderRadius:10,fontFamily:SP_SERIF,fontSize:14,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
+          style={{padding:'6px 10px',border:'1px solid #e0d8cc',borderRadius:8,fontFamily:SP_SERIF,fontSize:12,fontWeight:700,color:'#2a2420',background:'#fff',cursor:'pointer'}}>
           <option value="all">All</option>
           <option value="yes">Has Address</option>
           <option value="no">No Address</option>
@@ -6726,7 +6726,7 @@ function DonorsView({ navigate }) {
             { label: 'Members + Sponsors CSV (mail merge)', onClick: exportMembersAndSponsors, title: 'One file for this year: donors who gave $50 or more (not counting brick purchases or in-kind gifts) plus current sponsors' },
             { label: 'Import Donations', onClick: function() { setImportText(''); setImportRows(null); setImportStatus(''); setShowImport(true); } },
           ]} />
-          <button onClick={function(){setAddForm(emptyAddForm);setAddGiftForm(emptyGiftForm);setAddExistingDonor(null);setAddSearchQuery('');setAddMode('search');setShowAdd(true);}} style={{padding:'10px 22px',background:'#2f4a33',color:'#fff',border:'none',borderRadius:10,fontFamily:SP_SERIF,fontSize:15,fontWeight:700,cursor:'pointer'}}>+ Add Donation</button>
+          <button onClick={function(){setAddForm(emptyAddForm);setAddGiftForm(emptyGiftForm);setAddExistingDonor(null);setAddSearchQuery('');setAddMode('search');setShowAdd(true);}} style={{padding:'7px 14px',background:'#2f4a33',color:'#fff',border:'none',borderRadius:8,fontFamily:SP_SERIF,fontSize:13,fontWeight:700,cursor:'pointer'}}>+ Add Donation</button>
         </div>
         <input ref={checkFileInputRef} type="file" accept="image/*,.pdf" style={{ display: 'none' }} onChange={handleCheckFileChosen} />
       </div>
