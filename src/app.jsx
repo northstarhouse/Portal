@@ -854,6 +854,7 @@ var MobileCtx = React.createContext(false);
 var NAV_ICONS = {
   'submit-reimbursement': '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 6v2m0 8v2"/>',
   'newsletter-outline': '<rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/>',
+  'press': '<path d="M4 4h13a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V4z"/><path d="M8 8h7M8 12h7M8 16h4"/>',
   whm: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   quarterly: '<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="13" y2="15"/>',
@@ -16701,6 +16702,153 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
 // idea -- replaces the old single free-text "updates" column. Each entry has
 // its own Edit button (enters edit mode for just that entry, date + text
 // both editable) rather than everything being always-editable inline.
+function PressView() {
+  var { useState, useEffect } = React;
+  var gold = '#c9aa71';
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+  var empty = { title: '', url: '', outlet: '', published_on: new Date().toISOString().slice(0, 10), note: '' };
+  var [rows, setRows] = useState(null);
+  var [form, setForm] = useState(empty);
+  var [editId, setEditId] = useState(null);
+  var [adding, setAdding] = useState(false);
+  var [saving, setSaving] = useState(false);
+  var [msg, setMsg] = useState('');
+  var [q, setQ] = useState('');
+  function load() {
+    fetch(SUPABASE_URL + '/rest/v1/press_links?select=*&order=published_on.desc.nullslast,id.desc', { headers: H })
+      .then(function(r) { return r.json(); }).then(function(d) { setRows(Array.isArray(d) ? d : []); }).catch(function() { setRows([]); });
+  }
+  useEffect(load, []);
+  function flash(t) { setMsg(t); setTimeout(function() { setMsg(''); }, 4000); }
+  function cleanUrl(u) { u = String(u || '').trim(); return /^https?:\/\//i.test(u) ? u : (u ? 'https://' + u : ''); }
+  function save(e) {
+    e.preventDefault();
+    var url = cleanUrl(form.url);
+    if (!form.title.trim() || !url || saving) { return; }
+    setSaving(true);
+    var by = ''; try { by = localStorage.getItem('nsh-app-email') || ''; } catch (x) {}
+    var body = { title: form.title.trim(), url: url, outlet: form.outlet.trim() || null, published_on: form.published_on || null, note: form.note.trim() || null };
+    var req = editId
+      ? fetch(SUPABASE_URL + '/rest/v1/press_links?id=eq.' + editId, { method: 'PATCH', headers: Object.assign({ Prefer: 'return=minimal' }, H), body: JSON.stringify(body) })
+      : fetch(SUPABASE_URL + '/rest/v1/press_links', { method: 'POST', headers: Object.assign({ Prefer: 'return=minimal' }, H), body: JSON.stringify(Object.assign({ created_by: by }, body)) });
+    req.then(function(r) {
+      setSaving(false);
+      if (!r.ok) { alert('Could not save the link.'); return; }
+      setForm(empty); setEditId(null); setAdding(false); load();
+    }).catch(function() { setSaving(false); alert('Could not save the link.'); });
+  }
+  function startEdit(r) { setEditId(r.id); setAdding(true); setForm({ title: r.title || '', url: r.url || '', outlet: r.outlet || '', published_on: r.published_on || '', note: r.note || '' }); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  function del(r) {
+    if (!confirm('Delete "' + r.title + '"?')) return;
+    fetch(SUPABASE_URL + '/rest/v1/press_links?id=eq.' + r.id, { method: 'DELETE', headers: H }).then(function() { load(); });
+  }
+  // One block per link, blank line between: title / outlet · date / url / note. The same shape is read back by Paste.
+  function copyAll() {
+    var list = filtered();
+    if (!list.length) { flash('Nothing to copy.'); return; }
+    var txt = list.map(function(r) {
+      return [r.title, [r.outlet, r.published_on].filter(Boolean).join(' · '), r.url, r.note].filter(function(x) { return x; }).join('\n');
+    }).join('\n\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function() { flash('Copied ' + list.length + ' link' + (list.length === 1 ? '' : 's') + '.'); }, function() { flash('Could not copy.'); });
+  }
+  function parseBlocks(txt) {
+    var out = [];
+    String(txt || '').replace(/\r\n/g, '\n').split(/\n\s*\n/).forEach(function(block) {
+      var lines = block.split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
+      if (!lines.length) return;
+      var it = { title: '', url: '', outlet: '', published_on: '', note: [] };
+      var rest = [];
+      lines.forEach(function(l) {
+        var m = l.match(/https?:\/\/\S+/);
+        if (m && !it.url) {
+          it.url = m[0].replace(/[),.;]+$/, '');
+          var before = l.replace(m[0], '').replace(/[\s\-–—:|]+$/, '').trim();
+          if (before) rest.push(before);
+        } else rest.push(l);
+      });
+      if (!it.url) return;
+      var meta = rest.filter(function(l) { return /^\d{4}-\d{2}-\d{2}$/.test(l) || /\s·\s/.test(l) && /\d{4}-\d{2}-\d{2}\s*$/.test(l) || /^[^·]+·\s*$/.test(l); })[0];
+      var others = rest.filter(function(l) { return l !== meta; });
+      if (meta) {
+        var d = meta.match(/\d{4}-\d{2}-\d{2}/);
+        if (d) it.published_on = d[0];
+        it.outlet = meta.replace(/\d{4}-\d{2}-\d{2}/, '').replace(/[\s·]+$/, '').replace(/^[\s·]+/, '').trim();
+      }
+      it.title = others[0] || (function() { try { return new URL(it.url).hostname.replace(/^www\./, ''); } catch (e) { return it.url; } })();
+      it.note = others.slice(1).join('\n');
+      out.push(it);
+    });
+    return out;
+  }
+  function pasteAll() {
+    if (!navigator.clipboard || !navigator.clipboard.readText) { alert('Paste is not available in this browser.'); return; }
+    navigator.clipboard.readText().then(function(txt) {
+      var items = parseBlocks(txt);
+      if (!items.length) { alert('I could not find any links in the clipboard. Each link needs a web address (https://...).'); return; }
+      var have = {}; (rows || []).forEach(function(r) { have[String(r.url).toLowerCase()] = true; });
+      var fresh = items.filter(function(i) { return !have[i.url.toLowerCase()]; });
+      if (!fresh.length) { alert('All ' + items.length + ' of those links are already here.'); return; }
+      if (!confirm('Add ' + fresh.length + ' link' + (fresh.length === 1 ? '' : 's') + (items.length > fresh.length ? ' (' + (items.length - fresh.length) + ' already here, skipped)' : '') + '?\n\n' + fresh.slice(0, 6).map(function(i) { return '• ' + i.title; }).join('\n') + (fresh.length > 6 ? '\n…' : ''))) return;
+      var by = ''; try { by = localStorage.getItem('nsh-app-email') || ''; } catch (x) {}
+      var body = fresh.map(function(i) { return { title: i.title, url: i.url, outlet: i.outlet || null, published_on: i.published_on || null, note: i.note || null, created_by: by }; });
+      fetch(SUPABASE_URL + '/rest/v1/press_links', { method: 'POST', headers: Object.assign({ Prefer: 'return=minimal' }, H), body: JSON.stringify(body) })
+        .then(function(r) { if (!r.ok) { alert('Could not add the links.'); return; } flash('Added ' + fresh.length + '.'); load(); });
+    }, function() { alert('Could not read the clipboard. Allow clipboard access and try again.'); });
+  }
+  function filtered() {
+    var t = q.trim().toLowerCase();
+    return (rows || []).filter(function(r) { return !t || [r.title, r.outlet, r.note, r.url].join(' ').toLowerCase().indexOf(t) >= 0; });
+  }
+  var list = filtered();
+  function host(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } }
+  function fmt(d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+  var inp = { padding: '8px 10px', border: '0.5px solid #d8cfbf', borderRadius: 8, fontSize: 14, fontFamily: 'inherit', width: '100%', boxSizing: 'border-box' };
+  var ibtn = { background: 'none', border: 'none', padding: 6, cursor: 'pointer', color: '#a08a5a', display: 'flex', borderRadius: 6 };
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+        <input value={q} onChange={function(e) { setQ(e.target.value); }} placeholder="Search press links…" style={Object.assign({}, inp, { maxWidth: 280 })} />
+        <div style={{ display: 'flex', gap: 2 }}>
+          <button onClick={copyAll} title="Copy all links (title, outlet · date, link, note) for easy pasting elsewhere" aria-label="Copy all" style={ibtn}><svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>
+          <button onClick={pasteAll} title="Paste links from the clipboard (reads the copied layout, or any text with web addresses)" aria-label="Paste links" style={ibtn}><svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h6"/></svg></button>
+        </div>
+        {msg && <span style={{ fontSize: 12, color: '#2e7d32', fontWeight: 600 }}>{msg}</span>}
+        <button onClick={function() { if (adding) { setAdding(false); setEditId(null); setForm(empty); } else { setAdding(true); } }} style={{ marginLeft: 'auto', background: adding ? '#fff' : gold, border: '0.5px solid ' + gold, color: adding ? '#7a6a4f' : '#fff', borderRadius: 8, padding: '8px 18px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{adding ? 'Cancel' : '+ Add press link'}</button>
+      </div>
+      {adding && (
+        <form onSubmit={save} style={{ background: '#fbf8f1', border: '0.5px solid #ecdcc3', borderRadius: 12, padding: 16, marginBottom: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
+          <input value={form.title} onChange={function(e) { setForm(Object.assign({}, form, { title: e.target.value })); }} placeholder="Headline / title" style={Object.assign({}, inp, { gridColumn: '1 / -1' })} />
+          <input value={form.url} onChange={function(e) { setForm(Object.assign({}, form, { url: e.target.value })); }} placeholder="Link (https://…)" style={Object.assign({}, inp, { gridColumn: '1 / -1' })} />
+          <input value={form.outlet} onChange={function(e) { setForm(Object.assign({}, form, { outlet: e.target.value })); }} placeholder="Outlet (e.g. The Union)" style={inp} />
+          <input type="date" value={form.published_on} onChange={function(e) { setForm(Object.assign({}, form, { published_on: e.target.value })); }} style={inp} />
+          <textarea value={form.note} onChange={function(e) { setForm(Object.assign({}, form, { note: e.target.value })); }} placeholder="Note (optional)" rows={2} style={Object.assign({}, inp, { gridColumn: '1 / -1', resize: 'vertical' })} />
+          <div style={{ gridColumn: '1 / -1', display: 'flex', gap: 8 }}>
+            <button type="submit" disabled={saving} style={{ background: gold, border: 'none', color: '#fff', borderRadius: 8, padding: '8px 20px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>{saving ? 'Saving…' : (editId ? 'Save changes' : 'Add link')}</button>
+          </div>
+        </form>
+      )}
+      {rows === null && <div style={{ color: '#9a8f7c', fontSize: 14 }}>Loading…</div>}
+      {rows && rows.length === 0 && !adding && <div style={{ color: '#aaa', fontStyle: 'italic', fontSize: 14 }}>No press links yet. Use + Add press link, or paste a list with the paste icon.</div>}
+      {list.map(function(r) {
+        return (
+          <div key={r.id} style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 12, padding: '12px 16px', marginBottom: 8, display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <a href={r.url} target="_blank" rel="noopener noreferrer" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, fontWeight: 700, color: '#2c2418', textDecoration: 'none', lineHeight: 1.25 }}>{r.title}</a>
+              <div style={{ fontSize: 12.5, color: '#8a7e6b', marginTop: 3 }}>{[r.outlet, fmt(r.published_on), host(r.url)].filter(Boolean).join(' · ')}</div>
+              {r.note && <div style={{ fontSize: 13.5, color: '#4a4236', marginTop: 6, lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{r.note}</div>}
+            </div>
+            <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+              <a href={r.url} target="_blank" rel="noopener noreferrer" title="Open link" style={Object.assign({}, ibtn, { textDecoration: 'none' })}><svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14L21 3"/></svg></a>
+              <button onClick={function() { startEdit(r); }} title="Edit" style={ibtn}><svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+              <button onClick={function() { del(r); }} title="Delete" style={ibtn}><svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function IdeaGiftsSection({ ideaId, title }) {
   var gold = '#c9aa71';
   var [out, setOut] = useState([]);
@@ -21664,6 +21812,7 @@ function AdminView({ navigate }) {
       { label: 'Announcements', view: 'announcements', icon: megaIcon },
       { label: 'Newsletter Signups', view: 'constant-contact', icon: emailIcon },
       { label: 'Newsletter Outline Builder', view: 'newsletter-outline', icon: emailIcon },
+      { label: 'Press Links', view: 'press', icon: ic('press') },
     ] },
     { title: 'Website Management', items: [
       { label: 'Blog Editor', view: 'blog-editor', icon: suClipboardIcon },
@@ -31310,6 +31459,7 @@ const views = {
   'website-payments': WebsitePaymentsView,
   'voicemail-log': VoicemailLogView,
   'submit-reimbursement': function(props) { return <HubReimbursements navigate={props.navigate} />; },
+  press: PressView,
   whm: function(props) { return <WhmPage supabaseUrl={SUPABASE_URL} supabaseKey={SUPABASE_KEY} navigate={props.navigate} Drawer={FormResponseDrawer} />; },
   'nsh-updates': NshUpdatesView,
   'treasurer': TreasurerView,
@@ -32218,7 +32368,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: (active === "home") ? "none" : "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, display: active === "home" ? "none" : undefined, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "vol-email-lists" ? "Volunteer Communications" : active === "operational-budgets" ? "Operational Areas & Budgets" : active === "form-builder" ? "Forms" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "newsletter-outline" ? "Newsletter Outline Builder" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "form-input" ? "Enter a Form" : active === "gift-inquiries" ? "Gift Inquiries" : active === "my-checklist" ? "My Checklist" : active === "brick-orders" ? "Brick Orders" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "submit-reimbursement" ? "Submit Reimbursement" : active === "whm" ? "Women's History Month" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, display: active === "home" ? "none" : undefined, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "vol-email-lists" ? "Volunteer Communications" : active === "operational-budgets" ? "Operational Areas & Budgets" : active === "form-builder" ? "Forms" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "newsletter-outline" ? "Newsletter Outline Builder" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "form-input" ? "Enter a Form" : active === "gift-inquiries" ? "Gift Inquiries" : active === "my-checklist" ? "My Checklist" : active === "brick-orders" ? "Brick Orders" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "submit-reimbursement" ? "Submit Reimbursement" : active === "whm" ? "Women's History Month" : active === "press" ? "Press Links" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
