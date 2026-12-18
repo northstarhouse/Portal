@@ -173,6 +173,16 @@ export function MyChecklistCard({ full }) {
       if (!a.ok || !b.ok) setErr('The item is ticked, but the gift could not be marked as thanked on Donations.');
     } catch (e) { setErr('The item is ticked, but the gift could not be marked as thanked on Donations.'); }
   }
+  // Open the donor's record on Donations (the donation is in its list): look up whose gift it is, then hand the donor to the Donations page.
+  async function openDonation(d) {
+    try {
+      const r = await fetch(MC_URL + '/rest/v1/donations?id=eq.' + encodeURIComponent(d.donation_id) + '&select=donor_id&limit=1', { headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY } });
+      const rows = await r.json();
+      const donorId = Array.isArray(rows) && rows[0] && rows[0].donor_id;
+      if (donorId) window.__nshOpenDonorId = donorId; else sessionStorage.setItem('nsh-donor-search', d.donor || '');
+    } catch (e) { try { sessionStorage.setItem('nsh-donor-search', d.donor || ''); } catch (e2) {} }
+    window.location.hash = 'donors';
+  }
   const toggle = it => {
     if (it.source === 'thanks' && !it.done && it.details && it.details.donation_id) markDonationThanked(it.details.donation_id);
     return toggleItem(it);
@@ -336,6 +346,7 @@ export function MyChecklistCard({ full }) {
             {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={outline}>Gmail</a>}
           </div>}
           {it.source === 'form' && <button type="button" onClick={() => setViewing(it)} style={outline}>View</button>}
+          {it.source === 'thanks' && d.donation_id && <button type="button" onClick={() => openDonation(d)} style={outline}>Open donation</button>}
           {it.source === 'thanks' && <button type="button" onClick={() => { try { sessionStorage.setItem('nsh-donor-search', d.donor || ''); } catch (e) {} window.location.hash = 'donors'; }} style={outline}>Write note</button>}
           {xBtn(it)}
         </div>
