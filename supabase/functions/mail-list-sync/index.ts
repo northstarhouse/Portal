@@ -19,6 +19,7 @@ const REDIRECT_URI = `${SUPABASE_URL}/functions/v1/constant-contact-callback`
 const NEWSLETTER_FORM = 'ee7add8b-277c-4309-8c45-60b13b3befd3'
 const VOLUNTEER_FORM = '11342c74-d0f0-4cb3-9b9e-57f30b4ae3a7'
 const WHM_FORM = '7bad29bb-eb90-495d-b4fd-9ebc0f3f34ff'
+const WHM_TAG = "Women's History Month 2027"
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info, x-app-token',
@@ -79,7 +80,9 @@ const clean = (s: unknown) => String(s ?? '').trim()
 // Who a form response is, depending on the form.
 function personFrom(formId: string, a: Record<string, unknown>) {
   if (formId === NEWSLETTER_FORM) {
-    return { email: clean(a.email).toLowerCase(), first: clean(a.first_name || a.name).split(/\s+/)[0] || '', last: '', phone: '', source: 'Newsletter Sign Up', listKey: 'newsletter_lists' }
+    // Only the "Get March Event Updates" box on the Women's History Month page records this interest; those people also get a tag.
+    const tag = /^women/i.test(clean(a.interest)) ? WHM_TAG : ''
+    return { email: clean(a.email).toLowerCase(), first: clean(a.first_name || a.name).split(/\s+/)[0] || '', last: '', phone: '', source: 'Newsletter Sign Up', listKey: 'newsletter_lists', tag }
   }
   if (formId === WHM_FORM) {
     const parts = clean(a.whm_contact).split(/\s+/).filter(Boolean)
@@ -96,15 +99,28 @@ async function addPerson(conn: any, formId: string, responseId: string | null, a
   return await upsertContact(p, chosen, responseId)
 }
 
-type Person = { email: string; first: string; last: string; phone: string; source: string }
+type Person = { email: string; first: string; last: string; phone: string; source: string; tag?: string }
+
+// The id of a Constant Contact tag, created the first time it is needed. Returns '' if that did not work (the person is still added without it).
+async function tagIdFor(name: string): Promise<string> {
+  try {
+    const list = await cc('/contact_tags?limit=500')
+    const hit = list.ok && Array.isArray(list.body?.tags) ? list.body.tags.find((t: any) => String(t.name).trim().toLowerCase() === name.toLowerCase()) : null
+    if (hit) return hit.tag_id
+    const made = await cc('/contact_tags', { method: 'POST', body: JSON.stringify({ name }) })
+    return made.ok && made.body?.tag_id ? made.body.tag_id : ''
+  } catch { return '' }
+}
 // Adds the person as Subscribed on the chosen lists, or updates them if they are already in Constant Contact.
 async function upsertContact(p: Person, chosen: { id: string; name: string }[], responseId: string | null) {
   const ids = chosen.map((l) => l.id)
   const listNames = chosen.map((l) => l.name).join(' + ')
   // Is this person already in Constant Contact?
-  const found = await cc('/contacts?email=' + encodeURIComponent(p.email) + '&status=all&include=list_memberships,phone_numbers,street_addresses,custom_fields')
+  const found = await cc('/contacts?email=' + encodeURIComponent(p.email) + '&status=all&include=list_memberships,phone_numbers,street_addresses,custom_fields,taggings')
   if (!found.ok) { await logSync(responseId, p.source, p.email, 'failed', 'Could not look up the contact: Constant Contact said ' + found.status); return 'failed' }
   const existing = found.body && Array.isArray(found.body.contacts) ? found.body.contacts[0] : null
+  const tagId = p.tag ? await tagIdFor(p.tag) : ''
+  const tagNote = p.tag ? (tagId ? ' + tagged "' + p.tag + '"' : ' (could not add the "' + p.tag + '" tag)') : ''
 
   if (!existing) {
     // New person: created as Subscribed (explicit permission), since they signed up themselves.
@@ -112,8 +128,9 @@ async function upsertContact(p: Person, chosen: { id: string; name: string }[], 
     if (p.first) body.first_name = p.first
     if (p.last) body.last_name = p.last
     if (p.phone) body.phone_numbers = [{ phone_number: p.phone, kind: 'other' }]
+    if (tagId) body.taggings = [tagId]
     const r = await cc('/contacts', { method: 'POST', body: JSON.stringify(body) })
-    if (r.ok) { await logSync(responseId, p.source, p.email, 'added', 'Added as Subscribed to ' + listNames); return 'added' }
+    if (r.ok) { await logSync(responseId, p.source, p.email, 'added', 'Added as Subscribed to ' + listNames + tagNote); return 'added' }
     await logSync(responseId, p.source, p.email, 'failed', 'Constant Contact said ' + r.status + ': ' + (typeof r.body === 'string' ? r.body : JSON.stringify(r.body)))
     return 'failed'
   }
@@ -135,8 +152,9 @@ async function upsertContact(p: Person, chosen: { id: string; name: string }[], 
   else if (p.phone) body.phone_numbers = [{ phone_number: p.phone, kind: 'other' }]
   if (Array.isArray(existing.street_addresses) && existing.street_addresses.length) body.street_addresses = existing.street_addresses.map((x: any) => ({ kind: x.kind, street: x.street, city: x.city, state: x.state, postal_code: x.postal_code, country: x.country }))
   if (Array.isArray(existing.custom_fields) && existing.custom_fields.length) body.custom_fields = existing.custom_fields.map((x: any) => ({ custom_field_id: x.custom_field_id, value: x.value }))
+  if (tagId) body.taggings = Array.from(new Set([...(Array.isArray(existing.taggings) ? existing.taggings : []), tagId]))
   const r = await cc('/contacts/' + existing.contact_id, { method: 'PUT', body: JSON.stringify(body) })
-  if (r.ok) { await logSync(responseId, p.source, p.email, 'added', 'Updated, Subscribed, on ' + listNames); return 'added' }
+  if (r.ok) { await logSync(responseId, p.source, p.email, 'added', 'Updated, Subscribed, on ' + listNames + tagNote); return 'added' }
   await logSync(responseId, p.source, p.email, 'failed', 'Constant Contact said ' + r.status + ': ' + (typeof r.body === 'string' ? r.body : JSON.stringify(r.body)))
   return 'failed'
 }
