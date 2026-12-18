@@ -345,7 +345,6 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
         {stat('Total Items', items ? shown.length : '…', ICO_GIFT)}
         {stat('Estimated Value', items ? usd(sum(shown, 'est_value')) : '…', ICO_COINS)}
-        {stat('Raised', items ? usd(sum(shown.filter(i => i.status === 'Sold'), 'sold_amount')) : '…', ICO_SPROUT)}
         {stat('Still to Collect', items ? shown.filter(i => i.status === 'Pledged').length : '…', ICO_CAL)}
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
