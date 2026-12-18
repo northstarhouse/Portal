@@ -5568,7 +5568,7 @@ function DonorsView({ navigate }) {
   const [merging, setMerging] = useState(false);
   const [mergeError, setMergeError] = useState('');
   const avatarInputRef = React.useRef(null);
-  const [filters, setFilters] = useState({search:'',status:'all',tier:'all',donationType:'all',year:String(THIS_YEAR),hasAddress:'all'});
+  const [filters, setFilters] = useState(function(){ var pre=''; try{ pre=sessionStorage.getItem('nsh-donor-search')||''; if(pre) sessionStorage.removeItem('nsh-donor-search'); }catch(e){} return {search:pre,status:'all',tier:'all',donationType:'all',year:pre?'all':String(THIS_YEAR),hasAddress:'all'}; });
   const [viewMode, setViewMode] = useState('gifts'); // 'gifts' = every donation (the default), 'donors' = one row per donor
   const [sortKey, setSortKey] = useState('last_gift_date');
   const [sortDir, setSortDir] = useState('desc');
@@ -11810,7 +11810,7 @@ function autoSponsorYear(dateStr, partyDates) {
   return String(p && dateStr >= p.party_date ? y + 1 : y);
 }
 
-function SponsorsView() {
+function SponsorsView({ navigate }) {
   var { useState, useEffect, useRef } = React;
   var [partyDates, setPartyDates] = useState([]);
   var [partyEditing, setPartyEditing] = useState(false);
@@ -12922,7 +12922,7 @@ function SponsorsView() {
       </div>
 
       {/* Auction Items: in-kind items donated for auctions (src/auction-items.jsx) */}
-      {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} /> : tab === 'checklist' ? renderChecklist() : <>
+      {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} navigate={navigate} /> : tab === 'checklist' ? renderChecklist() : <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {tab === 'sponsors' && (

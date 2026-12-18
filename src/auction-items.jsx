@@ -204,8 +204,21 @@ function ItemAttachments({ it, onChange }) {
   );
 }
 
-// The saved item, read-only, shown when its row is clicked. Edit opens the form.
-function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
+// The saved item, read-only, shown when its row is clicked. Edit opens the form; the value can be edited in place.
+const ICON = { stroke: GOLD, fill: 'none', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' };
+const Ico = ({ d }) => <svg width="26" height="26" viewBox="0 0 24 24" {...ICON}>{d}</svg>;
+const ICO_PERSON = <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" /></>;
+const ICO_MAIL = <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 7 9-7" /></>;
+const ICO_PIN = <><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z" /><circle cx="12" cy="10" r="2.5" /></>;
+const ICO_GIFT = <><rect x="3" y="9" width="18" height="12" rx="1" /><path d="M12 9v12M3 13h18M12 9c-3 0-5-1-5-3s3-3 5 3c2-6 5-5 5-3s-2 3-5 3z" /></>;
+// "Anne Starr, anne@x.com (209) 747-7733" -> { person, email }
+function splitContact(c) {
+  const text = String(c || '');
+  const email = (text.match(/[^\s,;·<>]+@[^\s,;·<>]+\.[A-Za-z]{2,}/) || [])[0] || '';
+  const person = text.replace(email, '').replace(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/, '').replace(/[,;·]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return { person, email };
+}
+function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue, goThank }) {
   const [editVal, setEditVal] = React.useState(null), [valErr, setValErr] = React.useState('');
   async function saveValue() {
     const raw = String(editVal == null ? '' : editVal).replace(/[$,\s]/g, '');
@@ -219,50 +232,59 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
   const sponsor = it.sponsor_id ? sponsors.find(s => String(s.id) === String(it.sponsor_id)) : null;
   const day = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const t = TONE[it.status] || TONE.Pledged;
-  const rows = [
-    ['Donor', it.donor], ['Sponsor', sponsor ? sponsor['Business Name'] : ''], ['Donor contact', it.donor_contact],
-    ['Donor address', it.donor_address], ['Event / auction', it.event], ['Date received', day(it.received_date)], ['Winning bidder', it.winner],
-  ].filter(([, v]) => v !== '' && v != null);
-  const bigStat = (label, value, color, extra) => <div style={{ flex: '1 1 150px', background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '10px 14px' }}>
-    <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 }}>{label}</div>
-    <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 24, fontWeight: 700, color: color || '#2a2420', marginTop: 2 }}>{value}{extra}</div>
-  </div>;
+  const { person, email } = splitContact(it.donor_contact);
+  const donorName = it.donor || (sponsor && sponsor['Business Name']) || '';
+  const received = POSTABLE.includes(it.status);
+  const lbl = { fontSize: 11, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 };
+  const card = { background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, boxShadow: '0 1px 3px rgba(80,60,30,.05)' };
+  const more = [['Event / auction', it.event], ['Date received', day(it.received_date)], ['Winning bidder', it.winner]].filter(([, v]) => v);
   return (
     <div style={{ padding: '2px 16px 16px 30px', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
         <span style={{ fontSize: 11, color: '#999' }}>{it.updated_at ? 'Updated ' + new Date(it.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + (it.updated_by ? ' · ' + it.updated_by : '') : ''}</span>
-        <button type="button" onClick={onEdit} style={{ background: 'none', border: 'none', padding: 0, color: GOLD, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Edit</button>
+        <button type="button" onClick={onEdit} style={{ background: 'none', border: '1px solid ' + GOLD, borderRadius: 8, padding: '3px 14px', color: GOLD, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Edit</button>
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ flex: '1 1 150px', background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '10px 14px' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 }}>Estimated value <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· click to edit</span></div>
-          {editVal !== null
-            ? <input autoFocus value={editVal} onChange={e => setEditVal(e.target.value)} onBlur={saveValue} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setEditVal(null); setValErr(''); } }} placeholder="$0" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 24, fontWeight: 700, color: GOLD, border: 'none', borderBottom: '2px solid ' + GOLD, outline: 'none', width: '100%', boxSizing: 'border-box', marginTop: 2, background: 'transparent' }} />
-            : <div onClick={() => { setEditVal(it.est_value != null ? String(it.est_value) : ''); setValErr(''); }} title="Click to edit" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 24, fontWeight: 700, color: it.est_value != null ? GOLD : '#bbb', marginTop: 2, cursor: 'text' }}>{it.est_value != null ? usd(it.est_value) : 'Not set'}</div>}
-          {valErr && <div style={{ fontSize: 11, color: '#b3261e', marginTop: 2 }}>{valErr}</div>}
-        </div>
-        {it.sold_amount != null && bigStat('Sold for', usd(it.sold_amount), '#2e7d32')}
-        <div style={{ flex: '1 1 150px', background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '10px 14px' }}>
-          <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 }}>Status</div>
-          <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 6, background: t[0], color: t[1] }}>{it.status}</span>
-            {it.acknowledged ? <span style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>✓ Donor thanked</span> : <span style={{ fontSize: 12, fontWeight: 700, color: '#b07a7a' }}>Not thanked yet</span>}
+        <div style={{ ...card, background: '#f4f0e4', flex: '2 1 340px', display: 'flex', alignItems: 'center', padding: '12px 18px', gap: 18, flexWrap: 'wrap' }}>
+          <div style={{ minWidth: 130 }}>
+            <div style={lbl}>Estimated value <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· click to edit</span></div>
+            {editVal !== null
+              ? <input autoFocus value={editVal} onChange={e => setEditVal(e.target.value)} onBlur={saveValue} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setEditVal(null); setValErr(''); } }} placeholder="$0" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 32, fontWeight: 700, color: '#2a2420', border: 'none', borderBottom: '2px solid ' + GOLD, outline: 'none', width: '100%', boxSizing: 'border-box', background: 'transparent' }} />
+              : <div onClick={() => { setEditVal(it.est_value != null ? String(it.est_value) : ''); setValErr(''); }} title="Click to edit" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 32, fontWeight: 700, color: it.est_value != null ? '#2a2420' : '#bbb', cursor: 'text', lineHeight: 1.15 }}>{it.est_value != null ? usd(it.est_value) : 'Not set'}</div>}
+            {valErr && <div style={{ fontSize: 11, color: '#b3261e' }}>{valErr}</div>}
+          </div>
+          <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 160 }}>
+            <Ico d={ICO_GIFT} />
+            <div><div style={{ fontSize: 12, color: '#777' }}>Item</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
           </div>
         </div>
-      </div>
-      {rows.length > 0 && <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px 18px' }}>
-        {rows.map(([k, v]) => <div key={k}><div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.5 }}>{k}</div><div style={{ fontSize: 13, color: '#2a2420', marginTop: 1, overflowWrap: 'anywhere' }}>{v}</div></div>)}
-      </div>}
-      <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px' }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-          <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 15, fontWeight: 700, color: '#2a2420' }}>Official item received</div>
-          {it.donation_id ? <span style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>✓ In Donations as an In-Kind gift. Generate its thank-you letter there.</span>
-            : <span style={{ fontSize: 12, color: '#999' }}>{canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</span>}
+        <div style={{ ...card, flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', flexWrap: 'wrap' }}>
+          <div style={{ width: 40, height: 40, borderRadius: '50%', background: received ? '#dfe9d8' : t[0], color: received ? '#2f6b3a' : t[1], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{received ? '✓' : '•'}</div>
+          <div style={{ flex: 1, minWidth: 100 }}>
+            <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>{received ? 'Item Received' : it.status}</div>
+            <div style={{ fontSize: 12, color: it.acknowledged ? '#2e7d32' : '#a07a7a' }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
+          </div>
+          <button type="button" disabled={!it.donation_id} onClick={goThank} title={it.donation_id ? 'Open this donor in Donations to generate the thank-you letter' : 'Fill in the item received and cost, and set the status to Received first'} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: it.donation_id ? 'pointer' : 'default', opacity: it.donation_id ? 1 : 0.4 }}>✉ Send Thank-You</button>
         </div>
-        {(it.received_item || it.received_cost != null) && <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginTop: 6, fontSize: 13, color: '#2a2420' }}>
-          <div>{it.received_item || '—'}</div><div style={{ fontWeight: 700, color: GOLD }}>{it.received_cost != null ? usd(it.received_cost) : ''}</div>
-        </div>}
       </div>
+      <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', padding: '14px 4px' }}>
+        {[['Donor', ICO_PERSON, <><div style={{ fontSize: 15, color: '#2a2420' }}>{donorName || '—'}</div>{person && <div style={{ fontSize: 12, color: '#888' }}>{person}</div>}</>],
+          ['Donor email', ICO_MAIL, <div style={{ fontSize: 15, color: '#2a2420', overflowWrap: 'anywhere' }}>{email || '—'}</div>],
+          ['Donor address', ICO_PIN, <div style={{ fontSize: 15, color: '#2a2420', whiteSpace: 'pre-line' }}>{it.donor_address || '—'}</div>]].map(([k, ic, body], i) =>
+          <div key={k} style={{ display: 'flex', gap: 12, padding: '2px 18px', borderLeft: i ? '1px solid #e5d9bf' : 'none' }}>
+            <div style={{ flexShrink: 0, paddingTop: 2 }}><Ico d={ic} /></div>
+            <div style={{ minWidth: 0 }}><div style={lbl}>{k}</div><div style={{ marginTop: 2 }}>{body}</div></div>
+          </div>)}
+      </div>
+      <div style={{ background: it.donation_id ? '#e3ecd9' : '#f4f0e4', border: '1px solid ' + (it.donation_id ? '#cfdcc1' : '#e8dfc9'), borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <span style={{ color: it.donation_id ? '#2f6b3a' : '#aaa', fontSize: 18, fontWeight: 700 }}>{it.donation_id ? '✓' : '○'}</span>
+        <span style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>Official item received</span>
+        <span style={{ width: 1, height: 18, background: '#c9bd9f' }} />
+        <span style={{ fontSize: 13, color: '#4a4030' }}>{it.donation_id ? 'In Donations as an In-Kind gift. Generate its thank-you letter there.' : canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</span>
+        {(it.received_item || it.received_cost != null) && <span style={{ marginLeft: 'auto', fontSize: 13, color: '#2a2420' }}>{it.received_item || ''}{it.received_cost != null && <b style={{ color: GOLD, marginLeft: 8 }}>{usd(it.received_cost)}</b>}</span>}
+      </div>
+      {more.length > 0 && <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', fontSize: 13, color: '#2a2420' }}>{more.map(([k, v]) => <div key={k}><span style={{ ...lbl, marginRight: 6 }}>{k}</span>{v}</div>)}</div>}
       {it.description && <div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{it.description}</div>}
       {it.notes && <div style={{ background: '#fff', borderLeft: '3px solid ' + GOLD, borderRadius: 6, padding: '8px 12px', fontSize: 13, color: '#4a3f30', whiteSpace: 'pre-wrap' }}>{it.notes}</div>}
       <ItemAttachments it={it} onChange={onAttachments} />
@@ -270,7 +292,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
   );
 }
 
-export function AuctionItemsPanel({ sponsors }) {
+export function AuctionItemsPanel({ sponsors, navigate }) {
   const [items, setItems] = React.useState(null);
   const [err, setErr] = React.useState('');
   const [editing, setEditing] = React.useState(null);
@@ -327,7 +349,7 @@ export function AuctionItemsPanel({ sponsors }) {
                 {STATUSES.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
-            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, est_value: v } : x))} />}
+            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, est_value: v } : x))} goThank={() => { try { sessionStorage.setItem('nsh-donor-search', it.donor || ''); } catch (e) {} if (navigate) navigate('donors'); }} />}
             </div>;
           })}
         </div>}
