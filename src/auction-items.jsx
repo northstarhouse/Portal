@@ -3,6 +3,7 @@
 // what it sold for and to whom, and whether the donor has been thanked. Data: auction_items (migrations_manual/auction_items.sql).
 const AI_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', AI_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
 const GOLD = '#886c44';
+const UI = "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif"; // titles and labels; big numbers stay in Cardo
 const api = (path, init = {}) => fetch(AI_URL + '/rest/v1/' + path, { ...init, headers: { apikey: AI_KEY, Authorization: 'Bearer ' + AI_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation', ...(init.headers || {}) } })
   .then(async r => { const t = await r.text(); const d = t ? JSON.parse(t) : null; if (!r.ok) throw new Error((d && d.message) || 'Request failed'); return d; });
 
@@ -79,7 +80,7 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
   return (
     <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 1000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: '40px 16px', overflowY: 'auto' }}>
       <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 620, padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: '#2a2420' }}>{entry && entry.id ? 'Edit auction item' : 'Add auction item'}</div>
+        <div style={{ fontFamily: UI, fontSize: 17, fontWeight: 600, color: '#2a2420' }}>{entry && entry.id ? 'Edit auction item' : 'Add auction item'}</div>
         <label style={lab}>Item<input style={inp} value={f.item} onChange={e => set('item', e.target.value)} placeholder="e.g. Weekend stay at Tahoe cabin" /></label>
         <label style={lab}>Description<textarea style={{ ...inp, minHeight: 60 }} value={f.description} onChange={e => set('description', e.target.value)} /></label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
@@ -96,7 +97,7 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
           <label style={lab}>Winning bidder<input style={inp} value={f.winner} onChange={e => set('winner', e.target.value)} /></label>
         </div>
         <div style={{ background: '#faf6ef', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 15, fontWeight: 700, color: '#2a2420' }}>Official item received</div>
+          <div style={{ fontFamily: UI, fontSize: 13, fontWeight: 600, color: '#2a2420' }}>Official item received</div>
           <div style={{ fontSize: 12, color: '#7a6a4f' }}>Once this and its cost are filled in and the status is Received, the gift is added to Donations as an In-Kind gift, ready for the thank-you letter.</div>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
             <label style={lab}>Item received<input style={inp} value={f.received_item} onChange={e => set('received_item', e.target.value)} placeholder="What was actually received" /></label>
@@ -170,7 +171,7 @@ function ItemAttachments({ it, onChange }) {
   return (
     <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: list.length || err ? 8 : 0 }}>
-        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 15, fontWeight: 700, color: '#2a2420' }}>Receipts &amp; attachments</div>
+        <div style={{ fontFamily: UI, fontSize: 13, fontWeight: 600, color: '#2a2420' }}>Receipts &amp; attachments</div>
         {list.length > 0 && <span style={{ fontSize: 11, color: '#999' }}>{list.length} file{list.length === 1 ? '' : 's'}</span>}
         <button type="button" disabled={busy} onClick={() => inputRef.current && inputRef.current.click()} style={{ marginLeft: 'auto', background: '#fff', border: '1px solid ' + GOLD, borderRadius: 8, padding: '4px 12px', fontSize: 12, fontWeight: 600, color: GOLD, cursor: busy ? 'default' : 'pointer' }}>{busy ? 'Uploading…' : '+ Add attachment'}</button>
         <input ref={inputRef} type="file" multiple onChange={pick} style={{ display: 'none' }} />
@@ -272,28 +273,28 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
           <div style={{ minWidth: 130, order: 3 }}>
             <div style={lbl}>Estimated value <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· click to edit</span></div>
             {editVal !== null
-              ? <input autoFocus value={editVal} onChange={e => setEditVal(e.target.value)} onBlur={saveValue} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setEditVal(null); setValErr(''); } }} placeholder="$0" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, color: '#2a2420', border: 'none', borderBottom: '2px solid ' + GOLD, outline: 'none', width: '100%', boxSizing: 'border-box', background: 'transparent' }} />
-              : <div onClick={() => { setEditVal(it.est_value != null ? String(it.est_value) : ''); setValErr(''); }} title="Click to edit" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 26, fontWeight: 700, color: it.est_value != null ? '#2a2420' : '#bbb', cursor: 'text', lineHeight: 1.15 }}>{it.est_value != null ? usd(it.est_value) : 'Not set'}</div>}
+              ? <input autoFocus value={editVal} onChange={e => setEditVal(e.target.value)} onBlur={saveValue} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setEditVal(null); setValErr(''); } }} placeholder="$0" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: '#2a2420', border: 'none', borderBottom: '2px solid ' + GOLD, outline: 'none', width: '100%', boxSizing: 'border-box', background: 'transparent' }} />
+              : <div onClick={() => { setEditVal(it.est_value != null ? String(it.est_value) : ''); setValErr(''); }} title="Click to edit" style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: it.est_value != null ? '#2a2420' : '#bbb', cursor: 'text', lineHeight: 1.15 }}>{it.est_value != null ? usd(it.est_value) : 'Not set'}</div>}
             {valErr && <div style={{ fontSize: 11, color: '#b3261e' }}>{valErr}</div>}
           </div>
           <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', order: 2 }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 160, order: 1 }}>
             <Ico d={catIcon(it.category) || ICO_GIFT} />
-            <div><div style={{ fontSize: 12, color: '#777' }}>{it.category || 'Item'}</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
+            <div><div style={{ fontSize: 12, color: '#777' }}>{it.category || 'Item'}</div><div style={{ fontFamily: UI, fontSize: 15, fontWeight: 600, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
           </div>
         </div>
         <div style={{ ...card, flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
           <div style={{ width: 40, height: 40, borderRadius: '50%', background: received ? '#dfe9d8' : t[0], color: received ? '#2f6b3a' : t[1], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{received ? '✓' : '•'}</div>
           <div style={{ flex: 1, minWidth: 100 }}>
-            <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>{received ? 'Item Received' : it.status}</div>
+            <div style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: '#2a2420' }}>{received ? 'Item Received' : it.status}</div>
             <div style={{ fontSize: 12, color: it.acknowledged ? '#2e7d32' : '#a07a7a' }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
           </div>
         </div>
       </div>
       <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', padding: '14px 4px' }}>
-        {[['Donor', ICO_PERSON, <><div style={{ fontSize: 15, color: '#2a2420' }}>{donorName || '—'}</div>{person && <div style={{ fontSize: 12, color: '#888' }}>{person}</div>}</>],
-          ['Donor email', ICO_MAIL, <div style={{ fontSize: 15, color: '#2a2420', overflowWrap: 'anywhere' }}>{email || '—'}</div>],
-          ['Donor address', ICO_PIN, <div style={{ fontSize: 15, color: '#2a2420', whiteSpace: 'pre-line' }}>{it.donor_address || '—'}</div>]].map(([k, ic, body], i) =>
+        {[['Donor', ICO_PERSON, <><div style={{ fontSize: 13, color: '#2a2420' }}>{donorName || '—'}</div>{person && <div style={{ fontSize: 12, color: '#888' }}>{person}</div>}</>],
+          ['Donor email', ICO_MAIL, <div style={{ fontSize: 13, color: '#2a2420', overflowWrap: 'anywhere' }}>{email || '—'}</div>],
+          ['Donor address', ICO_PIN, <div style={{ fontSize: 13, color: '#2a2420', whiteSpace: 'pre-line' }}>{it.donor_address || '—'}</div>]].map(([k, ic, body], i) =>
           <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '2px 18px', borderLeft: i ? '1px solid #e5d9bf' : 'none' }}>
             <div style={{ flexShrink: 0 }}><Ico d={ic} /></div>
             <div style={{ minWidth: 0 }}><div style={lbl}>{k}</div><div style={{ marginTop: 2 }}>{body}</div></div>
@@ -301,7 +302,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
       </div>
       <div style={{ background: it.donation_id ? '#e3ecd9' : '#fff', border: '1px solid ' + (it.donation_id ? '#cfdcc1' : '#ece4d6'), borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ color: it.donation_id ? '#2f6b3a' : '#aaa', fontSize: 18, fontWeight: 700 }}>{it.donation_id ? '✓' : '○'}</span>
-        <span style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>Official item received</span>
+        <span style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: '#2a2420' }}>Official item received</span>
         <span style={{ width: 1, height: 18, background: '#c9bd9f' }} />
         <span style={{ fontSize: 13, color: '#4a4030' }}>{it.donation_id ? 'In Donations as an In-Kind gift.' : canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</span>
         {(it.received_item || it.received_cost != null) && <span style={{ marginLeft: 'auto', fontSize: 13, color: '#2a2420' }}>{it.received_item || ''}{it.received_cost != null && <b style={{ color: GOLD, marginLeft: 8 }}>{usd(it.received_cost)}</b>}</span>}
@@ -337,9 +338,9 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
     setItems(prev => prev.map(x => x.id === it.id ? { ...x, status: value } : x));
     try { await api('auction_items?id=eq.' + it.id, { method: 'PATCH', body: JSON.stringify({ status: value }) }); await tryPost({ ...it, status: value }); load(); } catch (e) { setErr(e.message); load(); }
   }
-  const stat = (label, value, icon) => <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}><div style={{ flexShrink: 0 }}><Ico d={icon} size={22} /></div><div><div style={{ fontSize: 11, color: '#777' }}>{label}</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 20, fontWeight: 700, color: '#2a2420', lineHeight: 1.15 }}>{value}</div></div></div>;
+  const stat = (label, value, icon) => <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 12, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}><div style={{ flexShrink: 0 }}><Ico d={icon} size={22} /></div><div><div style={{ fontSize: 11, color: '#777' }}>{label}</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, fontWeight: 700, color: '#2a2420', lineHeight: 1.15 }}>{value}</div></div></div>;
   const chev = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%232a2420' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E\")";
-  const sel = { padding: '6px 30px 6px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 12, fontFamily: "'Cardo', Georgia, serif", fontWeight: 700, color: '#2a2420', background: '#fff ' + chev + ' no-repeat right 12px center', appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer' };
+  const sel = { padding: '6px 30px 6px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 12, fontFamily: UI, fontWeight: 700, color: '#2a2420', background: '#fff ' + chev + ' no-repeat right 12px center', appearance: 'none', WebkitAppearance: 'none', cursor: 'pointer' };
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10, marginBottom: 16 }}>
@@ -351,7 +352,7 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
         <div style={{ position: 'relative', flex: 1, minWidth: 180 }}><span style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', display: 'flex' }}><svg width="14" height="14" viewBox="0 0 24 24" {...ICON}>{ICO_SEARCH}</svg></span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search items, donors or bidders…" style={{ width: '100%', boxSizing: 'border-box', padding: '7px 12px 7px 32px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 12, background: '#fff', fontFamily: 'inherit' }} /></div>
         <select style={sel} value={event} onChange={e => setEvent(e.target.value)}><option value="">All events</option>{events.map(ev => <option key={ev}>{ev}</option>)}</select>
         <select style={sel} value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option>{STATUSES.map(s => <option key={s}>{s}</option>)}</select>
-        <button type="button" onClick={() => setEditing({ event: event || '' })} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 13, fontFamily: "'Cardo', Georgia, serif", fontWeight: 700, cursor: 'pointer' }}>+ Add Item</button>
+        <button type="button" onClick={() => setEditing({ event: event || '' })} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 13, fontFamily: UI, fontWeight: 700, cursor: 'pointer' }}>+ Add Item</button>
       </div>
       {err && <div style={{ color: '#b3261e', fontSize: 13, marginBottom: 10 }}>{err}</div>}
       {items === null ? <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>Loading…</div> : shown.length === 0 ? <div style={{ color: '#aaa', fontSize: 13, padding: 20, textAlign: 'center' }}>{all.length ? 'Nothing matches.' : 'No auction items yet.'}</div> :
