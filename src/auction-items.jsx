@@ -9,7 +9,49 @@ const api = (path, init = {}) => fetch(AI_URL + '/rest/v1/' + path, { ...init, h
 const STATUSES = ['Pledged', 'Received', 'Sold', 'Unsold', 'Returned'];
 const TONE = { Pledged: ['#fff8e1', '#8a6200'], Received: ['#e3f2fd', '#1565c0'], Sold: ['#e8f5e9', '#2e7d32'], Unsold: ['#f3e5f5', '#6a1b9a'], Returned: ['#eceff1', '#546e7a'] };
 const usd = (n) => n == null || n === '' ? '—' : Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: Number(n) % 1 ? 2 : 0 });
-const empty = { item: '', description: '', donor: '', sponsor_id: '', donor_contact: '', est_value: '', event: '', status: 'Pledged', received_date: '', sold_amount: '', winner: '', acknowledged: false, notes: '' };
+const empty = { item: '', description: '', donor: '', sponsor_id: '', donor_contact: '', est_value: '', event: '', status: 'Pledged', received_date: '', sold_amount: '', winner: '', acknowledged: false, notes: '', donor_address: '', received_item: '', received_cost: '' };
+
+// Splits "Street, City, ST 12345" (or lines) into the donor record's mailing fields.
+function parseAddr(text) {
+  if (!text || !text.trim()) return null;
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  const m = (v) => v.match(/^([A-Za-z]{2})\.?\s+(\d{5}(-\d{4})?)$/);
+  if (lines.length === 1) {
+    const parts = lines[0].split(',').map(x => x.trim()).filter(Boolean);
+    const mm = parts.length >= 3 && m(parts[parts.length - 1]);
+    if (mm) return { line1: parts.slice(0, -2).join(', '), line2: '', city: parts[parts.length - 2], state: mm[1].toUpperCase(), zip: mm[2] };
+    return { line1: lines[0], line2: '', city: '', state: '', zip: '' };
+  }
+  const last = lines[lines.length - 1].match(/^(.*?),?\s*([A-Za-z]{2})\.?\s+(\d{5}(-\d{4})?)$/);
+  if (last) return { line1: lines[0], line2: lines.slice(1, -1).join(', '), city: last[1].trim(), state: last[2].toUpperCase(), zip: last[3] };
+  return { line1: lines[0], line2: lines.slice(1).join(', '), city: '', state: '', zip: '' };
+}
+const POSTABLE = ['Received', 'Sold', 'Unsold'];
+const canPost = (it) => !it.donation_id && POSTABLE.includes(it.status) && String(it.received_item || '').trim() && it.received_cost != null && it.received_cost !== '';
+// Adds the received item to Donations as an In-Kind gift (finding or creating the donor), and records the link on the item.
+async function postToDonations(it, sponsors) {
+  const sp = it.sponsor_id ? (sponsors || []).find(x => String(x.id) === String(it.sponsor_id)) : null;
+  const name = String(it.donor || (sp && sp['Business Name']) || '').trim();
+  if (!name) throw new Error('Add the donor name before this can go to Donations.');
+  const addr = parseAddr(it.donor_address);
+  const mailing = addr ? { mailing_address_line1: addr.line1 || null, mailing_address_line2: addr.line2 || null, mailing_city: addr.city || null, mailing_state: addr.state || null, mailing_zip: addr.zip || null } : {};
+  const found = await api('donors?formal_name=ilike.' + encodeURIComponent(name.replace(/[%_*,()]/g, '')) + '&select=id,mailing_address_line1&limit=1');
+  let donorId;
+  if (found && found.length) {
+    donorId = found[0].id;
+    if (addr && !found[0].mailing_address_line1) await api('donors?id=eq.' + donorId, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(Object.assign({ address: it.donor_address }, mailing)) });
+  } else {
+    const contact = String(it.donor_contact || '');
+    const email = (contact.match(/[^\s,;·<>]+@[^\s,;·<>]+\.[A-Za-z]{2,}/) || [])[0] || null;
+    const phone = (contact.match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/) || [])[0] || null;
+    const created = await api('donors', { method: 'POST', body: JSON.stringify(Object.assign({ formal_name: name, email, phone, address: it.donor_address || null }, mailing)) });
+    donorId = created[0].id;
+  }
+  const cost = Number(it.received_cost);
+  const gift = await api('donations', { method: 'POST', body: JSON.stringify({ donor_id: donorId, amount: cost, date: it.received_date || new Date().toISOString().slice(0, 10), type: 'In-Kind Gift', acknowledged: !!it.acknowledged, acknowledgment_type: 'In-Kind Donation', in_kind_description: String(it.received_item).trim(), in_kind_value: cost, donation_notes: 'Auction item: ' + it.item + (it.event ? ' (' + it.event + ')' : '') }) });
+  await api('auction_items?id=eq.' + it.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ donation_id: gift[0].id }) });
+  return gift[0].id;
+}
 
 function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
   const [f, setF] = React.useState(() => ({ ...empty, ...Object.fromEntries(Object.entries(entry || {}).map(([k, v]) => [k, v == null ? (k === 'acknowledged' ? false : '') : v])) }));
@@ -18,14 +60,15 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
   // picking a sponsor fills in the donor name and contact
   function pickSponsor(id) {
     const s = sponsors.find(x => String(x.id) === String(id));
-    setF(p => ({ ...p, sponsor_id: id, donor: s ? s['Business Name'] || p.donor : p.donor, donor_contact: s ? [s['Main Contact'], s['Email Address']].filter(Boolean).join(' · ') || p.donor_contact : p.donor_contact }));
+    setF(p => ({ ...p, sponsor_id: id, donor: s ? s['Business Name'] || p.donor : p.donor, donor_contact: s ? [s['Main Contact'], s['Email Address']].filter(Boolean).join(' · ') || p.donor_contact : p.donor_contact, donor_address: s ? (p.donor_address || s['Mailing Address'] || s.MailingAddress || '') : p.donor_address }));
   }
   async function save() {
     if (!f.item.trim()) { setErr('Add the item.'); return; }
     setBusy(true); setErr('');
     const num = (v) => v === '' || v == null ? null : parseFloat(String(v).replace(/[$,]/g, ''));
     const row = { item: f.item.trim(), description: f.description.trim() || null, donor: f.donor.trim() || null, sponsor_id: f.sponsor_id ? Number(f.sponsor_id) : null, donor_contact: f.donor_contact.trim() || null,
-      est_value: num(f.est_value), event: f.event.trim() || null, status: f.status, received_date: f.received_date || null, sold_amount: num(f.sold_amount), winner: f.winner.trim() || null, acknowledged: !!f.acknowledged, notes: f.notes.trim() || null };
+      est_value: num(f.est_value), event: f.event.trim() || null, status: f.status, received_date: f.received_date || null, sold_amount: num(f.sold_amount), winner: f.winner.trim() || null, acknowledged: !!f.acknowledged, notes: f.notes.trim() || null,
+      donor_address: f.donor_address.trim() || null, received_item: f.received_item.trim() || null, received_cost: num(f.received_cost) };
     try {
       const saved = entry && entry.id ? await api('auction_items?id=eq.' + entry.id, { method: 'PATCH', body: JSON.stringify(row) }) : await api('auction_items', { method: 'POST', body: JSON.stringify(row) });
       onSaved(saved && saved[0]);
@@ -43,12 +86,22 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
           <label style={lab}>Sponsor (optional)<select style={inp} value={f.sponsor_id} onChange={e => pickSponsor(e.target.value)}><option value="">Not a sponsor</option>{sponsors.slice().sort((a, b) => String(a['Business Name'] || '').localeCompare(String(b['Business Name'] || ''))).map(s => <option key={s.id} value={s.id}>{s['Business Name']}</option>)}</select></label>
           <label style={lab}>Donor<input style={inp} value={f.donor} onChange={e => set('donor', e.target.value)} /></label>
           <label style={lab}>Donor contact<input style={inp} value={f.donor_contact} onChange={e => set('donor_contact', e.target.value)} placeholder="Name, email or phone" /></label>
+          <label style={{ ...lab, gridColumn: '1 / -1' }}>Donor mailing address<textarea style={{ ...inp, minHeight: 52 }} value={f.donor_address} onChange={e => set('donor_address', e.target.value)} placeholder={'Street\nCity, ST 12345'} /></label>
           <label style={lab}>Estimated value<input style={inp} value={f.est_value} onChange={e => set('est_value', e.target.value)} placeholder="$0" /></label>
           <label style={lab}>Event / auction<input style={inp} list="ai-events" value={f.event} onChange={e => set('event', e.target.value)} /><datalist id="ai-events">{events.map(ev => <option key={ev} value={ev} />)}</datalist></label>
           <label style={lab}>Status<select style={inp} value={f.status} onChange={e => set('status', e.target.value)}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></label>
           <label style={lab}>Date received<input style={inp} type="date" value={f.received_date} onChange={e => set('received_date', e.target.value)} /></label>
           <label style={lab}>Sold for<input style={inp} value={f.sold_amount} onChange={e => set('sold_amount', e.target.value)} placeholder="$0" /></label>
           <label style={lab}>Winning bidder<input style={inp} value={f.winner} onChange={e => set('winner', e.target.value)} /></label>
+        </div>
+        <div style={{ background: '#faf6ef', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 15, fontWeight: 700, color: '#2a2420' }}>Official item received</div>
+          <div style={{ fontSize: 12, color: '#7a6a4f' }}>Once this and its cost are filled in and the status is Received, the gift is added to Donations as an In-Kind gift, ready for the thank-you letter.</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
+            <label style={lab}>Item received<input style={inp} value={f.received_item} onChange={e => set('received_item', e.target.value)} placeholder="What was actually received" /></label>
+            <label style={lab}>Cost / value<input style={inp} value={f.received_cost} onChange={e => set('received_cost', e.target.value)} placeholder="$0" /></label>
+          </div>
+          {entry && entry.donation_id && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>✓ Already added to Donations</div>}
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={!!f.acknowledged} onChange={e => set('acknowledged', e.target.checked)} /> Donor thanked / acknowledged</label>
         <label style={lab}>Notes<textarea style={{ ...inp, minHeight: 50 }} value={f.notes} onChange={e => set('notes', e.target.value)} /></label>
@@ -168,7 +221,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
   const t = TONE[it.status] || TONE.Pledged;
   const rows = [
     ['Donor', it.donor], ['Sponsor', sponsor ? sponsor['Business Name'] : ''], ['Donor contact', it.donor_contact],
-    ['Event / auction', it.event], ['Date received', day(it.received_date)], ['Winning bidder', it.winner],
+    ['Donor address', it.donor_address], ['Event / auction', it.event], ['Date received', day(it.received_date)], ['Winning bidder', it.winner],
   ].filter(([, v]) => v !== '' && v != null);
   const bigStat = (label, value, color, extra) => <div style={{ flex: '1 1 150px', background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '10px 14px' }}>
     <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 }}>{label}</div>
@@ -200,6 +253,16 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
       {rows.length > 0 && <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px 18px' }}>
         {rows.map(([k, v]) => <div key={k}><div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.5 }}>{k}</div><div style={{ fontSize: 13, color: '#2a2420', marginTop: 1, overflowWrap: 'anywhere' }}>{v}</div></div>)}
       </div>}
+      <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+          <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 15, fontWeight: 700, color: '#2a2420' }}>Official item received</div>
+          {it.donation_id ? <span style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>✓ In Donations as an In-Kind gift. Generate its thank-you letter there.</span>
+            : <span style={{ fontSize: 12, color: '#999' }}>{canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</span>}
+        </div>
+        {(it.received_item || it.received_cost != null) && <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap', marginTop: 6, fontSize: 13, color: '#2a2420' }}>
+          <div>{it.received_item || '—'}</div><div style={{ fontWeight: 700, color: GOLD }}>{it.received_cost != null ? usd(it.received_cost) : ''}</div>
+        </div>}
+      </div>
       {it.description && <div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{it.description}</div>}
       {it.notes && <div style={{ background: '#fff', borderLeft: '3px solid ' + GOLD, borderRadius: 6, padding: '8px 12px', fontSize: 13, color: '#4a3f30', whiteSpace: 'pre-wrap' }}>{it.notes}</div>}
       <ItemAttachments it={it} onChange={onAttachments} />
@@ -222,9 +285,13 @@ export function AuctionItemsPanel({ sponsors }) {
   const needle = q.trim().toLowerCase();
   const shown = all.filter(i => (!event || i.event === event) && (!status || i.status === status) && (!needle || JSON.stringify([i.item, i.description, i.donor, i.winner, i.notes]).toLowerCase().includes(needle)));
   const sum = (list, k) => list.reduce((s, i) => s + (Number(i[k]) || 0), 0);
+  async function tryPost(row) {
+    if (!canPost(row)) return;
+    try { await postToDonations(row, sponsors); } catch (e) { setErr(e.message || 'Could not add to Donations.'); }
+  }
   async function setItemStatus(it, value) {
     setItems(prev => prev.map(x => x.id === it.id ? { ...x, status: value } : x));
-    try { await api('auction_items?id=eq.' + it.id, { method: 'PATCH', body: JSON.stringify({ status: value }) }); } catch (e) { setErr(e.message); load(); }
+    try { await api('auction_items?id=eq.' + it.id, { method: 'PATCH', body: JSON.stringify({ status: value }) }); await tryPost({ ...it, status: value }); load(); } catch (e) { setErr(e.message); load(); }
   }
   const stat = (label, value) => <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '12px 14px' }}><div style={{ fontSize: 11, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6, fontWeight: 700 }}>{label}</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 24, color: '#2a2420', marginTop: 2 }}>{value}</div></div>;
   const sel = { padding: '7px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, background: '#fff' };
@@ -264,7 +331,7 @@ export function AuctionItemsPanel({ sponsors }) {
             </div>;
           })}
         </div>}
-      {editing && <ItemModal entry={editing} sponsors={sponsors || []} events={events} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      {editing && <ItemModal entry={editing} sponsors={sponsors || []} events={events} onClose={() => setEditing(null)} onSaved={async (row) => { setEditing(null); if (row) await tryPost(row); load(); }} />}
     </div>
   );
 }
