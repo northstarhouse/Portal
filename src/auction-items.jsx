@@ -245,7 +245,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue, goThank }) 
         <button type="button" onClick={onEdit} style={{ background: 'none', border: '1px solid ' + GOLD, borderRadius: 8, padding: '3px 14px', color: GOLD, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Edit</button>
       </div>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ ...card, background: '#f4f0e4', flex: '2 1 340px', display: 'flex', alignItems: 'center', padding: '12px 18px', gap: 18, flexWrap: 'wrap' }}>
+        <div style={{ ...card, flex: '2 1 340px', display: 'flex', alignItems: 'center', padding: '12px 18px', gap: 18, flexWrap: 'wrap' }}>
           <div style={{ minWidth: 130 }}>
             <div style={lbl}>Estimated value <span style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>· click to edit</span></div>
             {editVal !== null
@@ -277,7 +277,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue, goThank }) 
             <div style={{ minWidth: 0 }}><div style={lbl}>{k}</div><div style={{ marginTop: 2 }}>{body}</div></div>
           </div>)}
       </div>
-      <div style={{ background: it.donation_id ? '#e3ecd9' : '#f4f0e4', border: '1px solid ' + (it.donation_id ? '#cfdcc1' : '#e8dfc9'), borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+      <div style={{ background: it.donation_id ? '#e3ecd9' : '#fff', border: '1px solid ' + (it.donation_id ? '#cfdcc1' : '#ece4d6'), borderRadius: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <span style={{ color: it.donation_id ? '#2f6b3a' : '#aaa', fontSize: 18, fontWeight: 700 }}>{it.donation_id ? '✓' : '○'}</span>
         <span style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>Official item received</span>
         <span style={{ width: 1, height: 18, background: '#c9bd9f' }} />
