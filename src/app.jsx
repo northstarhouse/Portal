@@ -16809,6 +16809,105 @@ function IdeaGiftsSection({ ideaId, title }) {
   );
 }
 
+function IdeaAttachmentsSection({ ideaId }) {
+  var { useState, useEffect, useRef } = React;
+  var gold = '#c9aa71';
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+  var [rows, setRows] = useState(null);
+  var [busy, setBusy] = useState(false);
+  var [err, setErr] = useState('');
+  var [viewer, setViewer] = useState(null);
+  var inputRef = useRef(null);
+  function load() {
+    fetch(SUPABASE_URL + '/rest/v1/idea_attachments?idea_id=eq.' + ideaId + '&select=*&order=created_at.desc', { headers: H })
+      .then(function(r) { return r.json(); }).then(function(d) { setRows(Array.isArray(d) ? d : []); }).catch(function() { setRows([]); });
+  }
+  useEffect(function() { setRows(null); load(); }, [ideaId]);
+  function uploadOne(file) {
+    return new Promise(function(resolve, reject) {
+      if (file.size > 20 * 1024 * 1024) { reject(new Error(file.name + ' is over 20 MB.')); return; }
+      var reader = new FileReader();
+      reader.onload = function() {
+        var base64 = String(reader.result).split(',')[1];
+        var stamp = new Date().toISOString().slice(0, 10);
+        var mime = file.type || 'application/octet-stream';
+        fetch(SUPABASE_URL + '/functions/v1/idea-attachments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, H), body: JSON.stringify({ filename: stamp + ' - Idea ' + ideaId + ' - ' + file.name, mimeType: mime, base64: base64 }) })
+          .then(function(r) { return r.json(); }).then(function(res) {
+            if (!res.success) { reject(new Error(res.error || 'Upload failed')); return; }
+            var by = ''; try { by = localStorage.getItem('nsh-app-email') || ''; } catch (e) {}
+            return fetch(SUPABASE_URL + '/rest/v1/idea_attachments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, name: file.name, file_id: res.fileId, mime_type: mime, uploaded_by: by }) })
+              .then(function(r2) { if (!r2.ok) throw new Error('Saved the file but could not record it.'); resolve(); });
+          }).catch(reject);
+      };
+      reader.onerror = function() { reject(new Error('Could not read ' + file.name + '.')); };
+      reader.readAsDataURL(file);
+    });
+  }
+  function pick(e) {
+    var files = Array.prototype.slice.call(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    setBusy(true); setErr('');
+    files.reduce(function(prev, f) { return prev.then(function() { return uploadOne(f); }); }, Promise.resolve())
+      .catch(function(ex) { setErr((ex && ex.message) || 'Upload failed'); })
+      .then(function() { setBusy(false); load(); });
+  }
+  function remove(r) {
+    if (!confirm('Remove "' + r.name + '" from this idea? The file itself stays in the Drive folder.')) return;
+    fetch(SUPABASE_URL + '/rest/v1/idea_attachments?id=eq.' + r.id, { method: 'DELETE', headers: H }).then(function() { load(); });
+  }
+  function open(r) {
+    setViewer({ name: r.name, mime: r.mime_type || '', loading: true });
+    fetch(SUPABASE_URL + '/functions/v1/idea-attachments?fileId=' + encodeURIComponent(r.file_id), { headers: H })
+      .then(function(res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.blob(); })
+      .then(function(blob) { setViewer({ name: r.name, mime: blob.type || r.mime_type || '', url: URL.createObjectURL(blob) }); })
+      .catch(function() { setViewer({ name: r.name, error: true }); });
+  }
+  function closeViewer() { setViewer(function(v) { if (v && v.url) URL.revokeObjectURL(v.url); return null; }); }
+  function icon(m) { return /pdf/i.test(m) ? 'PDF' : /^image\//i.test(m) ? 'IMG' : /sheet|excel|csv/i.test(m) ? 'XLS' : /word|document/i.test(m) ? 'DOC' : 'FILE'; }
+  var canShow = viewer && viewer.url && (/pdf/i.test(viewer.mime) || /^image\//i.test(viewer.mime) || /^text\//i.test(viewer.mime));
+  return (
+    <div style={{ marginTop: 22 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6, marginBottom: 10 }}>
+        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Attachments</div>
+        {rows && rows.length > 0 && <div style={{ fontSize: 12, color: '#8a7e6b' }}>{rows.length} file{rows.length === 1 ? '' : 's'}</div>}
+        <button disabled={busy} onClick={function() { if (inputRef.current) inputRef.current.click(); }} style={{ marginLeft: 'auto', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: busy ? 'default' : 'pointer', fontWeight: 600 }}>{busy ? 'Uploading…' : '+ Add attachment'}</button>
+        <input ref={inputRef} type="file" multiple onChange={pick} style={{ display: 'none' }} />
+      </div>
+      {err && <div style={{ fontSize: 12, color: '#c0392b', marginBottom: 6 }}>{err}</div>}
+      {rows && rows.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>No attachments yet.</div>}
+      {(rows || []).map(function(r) {
+        return (
+          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', background: '#fbf8f1', border: '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: 6, fontSize: 14, color: '#3a3226' }}>
+            <span style={{ fontSize: 10, fontWeight: 700, color: gold, border: '0.5px solid ' + gold, borderRadius: 5, padding: '2px 5px', flexShrink: 0 }}>{icon(r.mime_type || '')}</span>
+            <button onClick={function() { open(r); }} title="Open in the Portal" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6f5b3a', fontSize: 14, textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'underline', textDecorationColor: '#e2d3b4' }}>{r.name}</button>
+            <span style={{ color: '#9a8f7c', fontSize: 11, flexShrink: 0 }}>{String(r.created_at || '').slice(0, 10)}</span>
+            <button onClick={function() { remove(r); }} title="Remove from this idea" style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 15, padding: 0 }}>×</button>
+          </div>
+        );
+      })}
+      {viewer && (
+        <div onClick={closeViewer} style={{ position: 'fixed', inset: 0, background: 'rgba(30,24,12,0.55)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: '#fff', borderRadius: 14, width: 'min(960px, 100%)', height: 'min(88vh, 900px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid #e8e0d5' }}>
+              <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2c2418', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{viewer.name}</div>
+              {viewer.url && <a href={viewer.url} download={viewer.name} style={{ fontSize: 13, color: '#8a6a2e', fontWeight: 600 }}>Download</a>}
+              <button onClick={closeViewer} style={{ background: 'none', border: 'none', fontSize: 22, color: '#8a7e6b', cursor: 'pointer', lineHeight: 1 }}>×</button>
+            </div>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#faf8f3', overflow: 'auto' }}>
+              {viewer.loading && <div style={{ color: '#9a8f7c', fontSize: 14 }}>Opening…</div>}
+              {viewer.error && <div style={{ color: '#c0392b', fontSize: 14, padding: 20 }}>Could not open this file.</div>}
+              {canShow && /^image\//i.test(viewer.mime) && <img src={viewer.url} alt={viewer.name} style={{ maxWidth: '100%', maxHeight: '100%' }} />}
+              {canShow && !/^image\//i.test(viewer.mime) && <iframe src={viewer.url} title={viewer.name} style={{ border: 'none', width: '100%', height: '100%' }} />}
+              {viewer.url && !canShow && <div style={{ textAlign: 'center', padding: 24, color: '#6f685c', fontSize: 14 }}>This file type can't be previewed here.<br /><a href={viewer.url} download={viewer.name} style={{ color: '#8a6a2e', fontWeight: 700 }}>Download {viewer.name}</a></div>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function IdeaUpdatesSection({ ideaId }) {
   var [items, setItems] = useState(null);
   var [adding, setAdding] = useState(false);
@@ -17435,6 +17534,7 @@ function IdeasView({ navigate }) {
                   </div>
 
                   <IdeaGiftsSection ideaId={selected.id} title={selected.title} />
+                  <IdeaAttachmentsSection ideaId={selected.id} />
 
                   <div style={{ display: 'flex', gap: 6, marginTop: 28, borderBottom: '1px solid #e8e0d5' }}>
                     {[['discussion', 'Discussion'], ['updates', 'Updates']].map(function(t) {
