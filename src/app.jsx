@@ -5506,7 +5506,42 @@ function ackRequiredFields(type){
   return [];
 }
 
+function GiftIdeaButton({ don, ideas, navigate }) {
+  var { useState } = React;
+  var [ideaId, setIdeaId] = useState(don.idea_id || null);
+  var [open, setOpen] = useState(false);
+  var [pick, setPick] = useState('');
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' };
+  var gold = '#c9aa71';
+  var idea = ideaId ? (ideas || []).filter(function(i) { return String(i.id) === String(ideaId); })[0] : null;
+  function stop(e) { e.stopPropagation(); }
+  function attach() {
+    if (!pick) return;
+    fetch(SUPABASE_URL + '/rest/v1/donations?id=eq.' + don.id, { method: 'PATCH', headers: H, body: JSON.stringify({ idea_id: Number(pick) }) })
+      .then(function(r) { if (!r.ok) { alert('Could not attach the gift.'); return; } don.idea_id = Number(pick); setIdeaId(Number(pick)); setOpen(false); });
+  }
+  function go() { try { sessionStorage.setItem('nsh-open-idea', String(ideaId)); } catch (e) {} navigate('ideas'); }
+  var btn = { background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '2px 9px', fontSize: 11, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600, whiteSpace: 'nowrap' };
+  if (ideaId) return <button onClick={function(e) { stop(e); go(); }} style={Object.assign({}, btn, { background: '#f7efe0' })} title="Open this initiative">Attached to {idea ? idea.title : 'initiative'} →</button>;
+  if (!open) return <button onClick={function(e) { stop(e); setOpen(true); }} style={btn}>Attach to initiative →</button>;
+  return (
+    <span onClick={stop} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+      <select value={pick} onChange={function(e) { setPick(e.target.value); }} style={{ fontSize: 12, padding: '2px 4px', border: '0.5px solid #d8cfbf', borderRadius: 6, maxWidth: 200 }}>
+        <option value="">Choose...</option>
+        {(ideas || []).map(function(i) { return <option key={i.id} value={i.id}>{i.title}</option>; })}
+      </select>
+      <button onClick={attach} disabled={!pick} style={Object.assign({}, btn, { background: pick ? gold : '#e8e0d5', color: '#fff', border: 'none' })}>Attach</button>
+      <button onClick={function() { setOpen(false); }} style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 14 }}>×</button>
+    </span>
+  );
+}
+
 function DonorsView({ navigate }) {
+  const [ideaList, setIdeaList] = useState([]);
+  useEffect(function() {
+    fetch(SUPABASE_URL + '/rest/v1/Ideas?select=id,title&order=title.asc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(d) { if (Array.isArray(d)) setIdeaList(d); }).catch(function() {});
+  }, []);
   const [ackOrders, setAckOrders] = useState({}); // website orders behind online gifts: how the donor asked to be thanked
   var THIS_YEAR = new Date().getFullYear();
   var DONATION_TYPES = ['Donation','Membership','Sponsorship','Tribute','Restricted','Membership, Donation','Brick Purchase','In-Kind Gift'];
@@ -6744,7 +6779,7 @@ function DonorsView({ navigate }) {
                               <td style={{padding:'8px 12px',fontWeight:600,color:'#2a2a2a'}}>{r.donor.formal_name}</td>
                               <td style={{padding:'8px 12px',color:'#666'}}>{r.don.type||'—'}</td>
                               <td style={{padding:'8px 12px',textAlign:'right',fontWeight:600,whiteSpace:'nowrap'}}>{fmtAmtFull(r.don.amount)}</td>
-                              <td style={{padding:'8px 12px',color:'#8a7e6b',maxWidth:340,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{(function(){var d=r.don,bits=[];if(d.memorial_recipient)bits.push('In memory of '+d.memorial_recipient);if(d.honoree_name)bits.push('In honor of '+d.honoree_name);if(/restricted/i.test(d.type||'')||d.event_name)bits.push('Restricted'+(d.event_name?': '+d.event_name:''));var n=(d.donation_notes||'').replace('From Salesforce export: ','');if(n){bits=bits.filter(function(b){return n.toLowerCase().indexOf(b.toLowerCase())===-1;});bits.push(n);}return bits.join(' · ');})()}</td>
+                              <td style={{padding:'8px 12px',color:'#8a7e6b',maxWidth:340,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{(function(){var d=r.don,bits=[];if(d.memorial_recipient)bits.push('In memory of '+d.memorial_recipient);if(d.honoree_name)bits.push('In honor of '+d.honoree_name);if(/restricted/i.test(d.type||'')||d.event_name)bits.push('Restricted'+(d.event_name?': '+d.event_name:''));var n=(d.donation_notes||'').replace('From Salesforce export: ','');if(n){bits=bits.filter(function(b){return n.toLowerCase().indexOf(b.toLowerCase())===-1;});bits.push(n);}return bits.join(' · ');})()}{/restricted/i.test(r.don.type||'') && <span style={{marginLeft:8}}><GiftIdeaButton don={r.don} ideas={ideaList} navigate={navigate} /></span>}</td>
                               <td style={{padding:'8px 12px 8px 4px',width:22,textAlign:'center'}}>{(function(){var d=r.don;var thanked=d.acknowledged===true||String(d.acknowledged).toUpperCase()==='TRUE'||['printed','mailed','email_sent','done'].indexOf(d.acknowledgment_status)>=0;return thanked?<span title={d.acknowledgment_status==='email_sent'?'Thanked by email':'Thanked'} style={{display:'inline-block',width:6,height:6,borderRadius:'50%',background:'#2e9e5b'}} />:null;})()}</td>
                             </tr>
                           );
@@ -14691,7 +14726,7 @@ function FinancialOverviewView({ navigate }) {
     var hdrs = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
     setLoading(true);
     Promise.all([
-      fetchAllPages(SUPABASE_URL + '/rest/v1/donations?select=id,amount,date,type,donor_id,payment_type,acknowledged,acknowledgment_status,preferred_ack_method,source_ticket_order_id,donation_notes,sponsor_inkind_id,linked_rental_id', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/donations?select=id,amount,date,type,donor_id,payment_type,acknowledged,acknowledgment_status,preferred_ack_method,source_ticket_order_id,donation_notes,sponsor_inkind_id,linked_rental_id,idea_id', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/donors?select=id,formal_name,email,mailing_address_line1,mailing_address_line2,mailing_city,mailing_state,mailing_zip,address', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?select=*', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
@@ -16981,7 +17016,13 @@ function IdeasView({ navigate }) {
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Ideas') + '?select=*&order=created_at.desc', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(rows) {
-      if (Array.isArray(rows)) { setIdeas(rows); } else { alert('Ideas table error: ' + JSON.stringify(rows)); }
+      if (Array.isArray(rows)) {
+        setIdeas(rows);
+        try {
+          var want = sessionStorage.getItem('nsh-open-idea');
+          if (want) { sessionStorage.removeItem('nsh-open-idea'); var hit = rows.filter(function(i) { return String(i.id) === want; })[0]; if (hit) { setSelected(hit); setEditing(false); } }
+        } catch (e) {}
+      } else { alert('Ideas table error: ' + JSON.stringify(rows)); }
       setLoading(false);
     }).catch(function() { setLoading(false); });
   }, []);
