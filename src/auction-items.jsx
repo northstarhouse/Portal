@@ -362,9 +362,14 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
             const isOpen = openId === it.id;
             return <div key={it.id} style={{ borderTop: i ? '1px solid #f2ece2' : 'none', background: '#fff' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px' }}>
-              <div style={{ flex: '1 1 240px', minWidth: 0, cursor: 'pointer' }} onClick={() => setOpenId(isOpen ? null : it.id)}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2420' }}><span style={{ fontSize: 10, color: '#2a2420', display: 'inline-block', width: 14 }}>{isOpen ? '▾' : '▸'}</span>{catIcon(it.category) && <span title={it.category} style={{ display: 'inline-flex', verticalAlign: 'middle', marginRight: 8 }}><Ico d={catIcon(it.category)} size={18} /></span>}{it.item}</div>
+              <div style={{ flex: '1 1 240px', minWidth: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 14 }} onClick={() => setOpenId(isOpen ? null : it.id)}>
+                <span style={{ fontSize: 10, color: '#2a2420', flexShrink: 0 }}>{isOpen ? '▾' : '▸'}</span>
+                <div title={it.category || ''} style={{ width: 44, height: 44, borderRadius: 10, background: '#faf6ef', border: '1px solid #ece4d6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><Ico d={catIcon(it.category) || ICO_GIFT} size={22} /></div>
+                <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', flexShrink: 0 }} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2420' }}>{it.item}</div>
                 <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{[it.donor ? 'From ' + it.donor : '', it.event, it.est_value != null ? 'Value ' + usd(it.est_value) : '', Array.isArray(it.attachments) && it.attachments.length ? it.attachments.length + (it.attachments.length === 1 ? ' file' : ' files') : '', it.status === 'Sold' && it.sold_amount != null ? 'Sold ' + usd(it.sold_amount) + (it.winner ? ' to ' + it.winner : '') : ''].filter(Boolean).join(' · ')}</div>
+                </div>
               </div>
               {it.acknowledged ? <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32' }}>✓ Thanked</span> : <span style={{ fontSize: 10, fontWeight: 700, color: '#b07a7a' }}>Not thanked</span>}
               <select value={it.status} onChange={e => setItemStatus(it, e.target.value)} aria-label={'Status of ' + it.item}
