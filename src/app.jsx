@@ -12942,12 +12942,12 @@ function SponsorsView({ navigate }) {
         })}
       </div>
 
-      <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        {[['sponsors','Sponsors'],['potential','Potential'],['auction','Gifts']].map(function(pair) {
+      <div style={{ display: 'flex', marginBottom: 16, border: '1.5px solid #c9b68a', borderRadius: 10, overflow: 'hidden', background: '#faf7f0' }}>
+        {[['sponsors','Sponsors'],['potential','Potential'],['auction','Gifts']].map(function(pair, idx) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
-              style={{ flex: 1, minWidth: 130, padding: '7px 12px', borderRadius: 10, border: '1.5px solid ' + (active ? gold : '#c9b68a'), fontFamily: DON_FONT, fontSize: 12, fontWeight: 600, background: active ? gold : '#faf7f0', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
+              style={{ flex: 1, minWidth: 0, padding: '8px 12px', borderRadius: 0, border: 'none', borderLeft: idx ? '1.5px solid #c9b68a' : 'none', fontFamily: DON_FONT, fontSize: 12, fontWeight: 600, background: active ? gold : '#faf7f0', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
               <SpIcon d={SP_TAB_ICONS[pair[0]]} size={18} color={active ? '#fff' : '#a8873f'} />{pair[1]}
             </button>
           );
