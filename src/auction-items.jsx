@@ -55,21 +55,37 @@ async function postToDonations(it, sponsors) {
 }
 
 function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
-  const [f, setF] = React.useState(() => ({ ...empty, ...Object.fromEntries(Object.entries(entry || {}).map(([k, v]) => [k, v == null ? (k === 'acknowledged' ? false : '') : v])) }));
+  const [f, setF] = React.useState(() => {
+    const base = { ...empty, ...Object.fromEntries(Object.entries(entry || {}).map(([k, v]) => [k, v == null ? (k === 'acknowledged' ? false : '') : v])) };
+    const sc = splitContact(base.donor_contact), ad = parseAddr(base.donor_address) || {};
+    return { ...base, c_name: sc.person, c_email: sc.email, c_phone: sc.phone, a_line1: ad.line1 || '', a_line2: ad.line2 || '', a_city: ad.city || '', a_state: ad.state || '', a_zip: ad.zip || '' };
+  });
   const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState('');
   const set = (k, v) => setF(p => ({ ...p, [k]: v }));
   // picking a sponsor fills in the donor name and contact
   function pickSponsor(id) {
     const s = sponsors.find(x => String(x.id) === String(id));
-    setF(p => ({ ...p, sponsor_id: id, donor: s ? s['Business Name'] || p.donor : p.donor, donor_contact: s ? [s['Main Contact'], s['Email Address']].filter(Boolean).join(' · ') || p.donor_contact : p.donor_contact, donor_address: s ? (p.donor_address || s['Mailing Address'] || s.MailingAddress || '') : p.donor_address }));
+    setF(p => {
+      if (!s) return { ...p, sponsor_id: id };
+      const ad = parseAddr(s['Mailing Address'] || s.MailingAddress || '') || {};
+      const keep = (cur, v) => cur || v || '';
+      return { ...p, sponsor_id: id, donor: s['Business Name'] || p.donor, c_name: keep(p.c_name, s['Main Contact']), c_email: keep(p.c_email, s['Email Address']),
+        a_line1: keep(p.a_line1, ad.line1), a_line2: keep(p.a_line2, ad.line2), a_city: keep(p.a_city, ad.city), a_state: keep(p.a_state, ad.state), a_zip: keep(p.a_zip, ad.zip) };
+    });
   }
   async function save() {
     if (!f.item.trim()) { setErr('Add the item.'); return; }
+    if (f.c_email.trim() && !/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(f.c_email.trim())) { setErr('That email address does not look right.'); return; }
+    if (f.a_state.trim() && !/^[A-Za-z]{2}$/.test(f.a_state.trim())) { setErr('State should be 2 letters, like CA.'); return; }
+    if (f.a_zip.trim() && !/^\d{5}(-\d{4})?$/.test(f.a_zip.trim())) { setErr('ZIP should be 5 digits (or ZIP+4).'); return; }
+    const contact = [f.c_name.trim(), f.c_email.trim(), f.c_phone.trim()].filter(Boolean).join(', ');
+    const cityLine = [f.a_city.trim(), [f.a_state.trim().toUpperCase(), f.a_zip.trim()].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+    const address = [f.a_line1.trim(), f.a_line2.trim(), cityLine].filter(Boolean).join('\n');
     setBusy(true); setErr('');
     const num = (v) => v === '' || v == null ? null : parseFloat(String(v).replace(/[$,]/g, ''));
-    const row = { item: f.item.trim(), description: f.description.trim() || null, donor: f.donor.trim() || null, sponsor_id: f.sponsor_id ? Number(f.sponsor_id) : null, donor_contact: f.donor_contact.trim() || null,
+    const row = { item: f.item.trim(), description: f.description.trim() || null, donor: f.donor.trim() || null, sponsor_id: f.sponsor_id ? Number(f.sponsor_id) : null, donor_contact: contact || null,
       est_value: num(f.est_value), event: f.event.trim() || null, status: f.status, received_date: f.received_date || null, sold_amount: num(f.sold_amount), winner: f.winner.trim() || null, acknowledged: !!f.acknowledged, notes: f.notes.trim() || null,
-      category: f.category || null, donor_address: f.donor_address.trim() || null, received_item: f.received_item.trim() || null, received_cost: num(f.received_cost) };
+      category: f.category || null, donor_address: address || null, received_item: f.received_item.trim() || null, received_cost: num(f.received_cost) };
     try {
       const saved = entry && entry.id ? await api('auction_items?id=eq.' + entry.id, { method: 'PATCH', body: JSON.stringify(row) }) : await api('auction_items', { method: 'POST', body: JSON.stringify(row) });
       onSaved(saved && saved[0]);
@@ -86,8 +102,16 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
           <label style={lab}>Sponsor (optional)<select style={inp} value={f.sponsor_id} onChange={e => pickSponsor(e.target.value)}><option value="">Not a sponsor</option>{sponsors.slice().sort((a, b) => String(a['Business Name'] || '').localeCompare(String(b['Business Name'] || ''))).map(s => <option key={s.id} value={s.id}>{s['Business Name']}</option>)}</select></label>
           <label style={lab}>Donor<input style={inp} value={f.donor} onChange={e => set('donor', e.target.value)} /></label>
-          <label style={lab}>Donor contact<input style={inp} value={f.donor_contact} onChange={e => set('donor_contact', e.target.value)} placeholder="Name, email or phone" /></label>
-          <label style={{ ...lab, gridColumn: '1 / -1' }}>Donor mailing address<textarea style={{ ...inp, minHeight: 52 }} value={f.donor_address} onChange={e => set('donor_address', e.target.value)} placeholder={'Street\nCity, ST 12345'} /></label>
+          <label style={{ ...lab, gridColumn: '1 / -1' }}>Contact name<input style={inp} value={f.c_name} onChange={e => set('c_name', e.target.value)} /></label>
+          <label style={{ ...lab, gridColumn: '1 / -1' }}>Donor email<input style={inp} type="email" value={f.c_email} onChange={e => set('c_email', e.target.value)} placeholder="name@example.com" /></label>
+          <label style={{ ...lab, gridColumn: '1 / -1' }}>Donor phone<input style={inp} type="tel" value={f.c_phone} onChange={e => set('c_phone', e.target.value)} placeholder="(555) 555-5555" /></label>
+          <label style={{ ...lab, gridColumn: '1 / -1' }}>Street address<input style={inp} value={f.a_line1} onChange={e => set('a_line1', e.target.value)} placeholder="123 Main St" autoComplete="address-line1" /></label>
+          <label style={{ ...lab, gridColumn: '1 / -1' }}>Apt, suite or PO box (optional)<input style={inp} value={f.a_line2} onChange={e => set('a_line2', e.target.value)} autoComplete="address-line2" /></label>
+          <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '2fr 70px 1fr', gap: 10 }}>
+            <label style={lab}>City<input style={inp} value={f.a_city} onChange={e => set('a_city', e.target.value)} autoComplete="address-level2" /></label>
+            <label style={lab}>State<input style={{ ...inp, textTransform: 'uppercase' }} maxLength={2} value={f.a_state} onChange={e => set('a_state', e.target.value)} placeholder="CA" autoComplete="address-level1" /></label>
+            <label style={lab}>ZIP<input style={inp} inputMode="numeric" maxLength={10} value={f.a_zip} onChange={e => set('a_zip', e.target.value)} placeholder="95945" autoComplete="postal-code" /></label>
+          </div>
           <label style={lab}>Estimated value<input style={inp} value={f.est_value} onChange={e => set('est_value', e.target.value)} placeholder="$0" /></label>
           <label style={lab}>Category<select style={inp} value={f.category} onChange={e => set('category', e.target.value)}><option value="">Choose a category</option>{CATEGORIES.map(c => <option key={c[0]} value={c[0]}>{c[0]}</option>)}</select></label>
           <label style={lab}>Event / auction<input style={inp} list="ai-events" value={f.event} onChange={e => set('event', e.target.value)} /><datalist id="ai-events">{events.map(ev => <option key={ev} value={ev} />)}</datalist></label>
@@ -240,7 +264,8 @@ function splitContact(c) {
   const text = String(c || '');
   const email = (text.match(/[^\s,;·<>]+@[^\s,;·<>]+\.[A-Za-z]{2,}/) || [])[0] || '';
   const person = text.replace(email, '').replace(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/, '').replace(/[,;·]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return { person, email };
+  const phone = (text.match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/) || [])[0] || '';
+  return { person, email, phone };
 }
 function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
   const [editVal, setEditVal] = React.useState(null), [valErr, setValErr] = React.useState('');
@@ -256,7 +281,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
   const sponsor = it.sponsor_id ? sponsors.find(s => String(s.id) === String(it.sponsor_id)) : null;
   const day = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const t = TONE[it.status] || TONE.Pledged;
-  const { person, email } = splitContact(it.donor_contact);
+  const { person, email, phone } = splitContact(it.donor_contact);
   const donorName = it.donor || (sponsor && sponsor['Business Name']) || '';
   const received = POSTABLE.includes(it.status);
   const lbl = { fontSize: 11, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 };
@@ -289,7 +314,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue }) {
       </div>
       <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', padding: '14px 4px' }}>
         {[['Donor', ICO_PERSON, <><div style={{ fontSize: 13, color: '#2a2420' }}>{donorName || '—'}</div>{person && <div style={{ fontSize: 12, color: '#888' }}>{person}</div>}</>],
-          ['Donor email', ICO_MAIL, <div style={{ fontSize: 13, color: '#2a2420', overflowWrap: 'anywhere' }}>{email || '—'}</div>],
+          ['Donor email', ICO_MAIL, <><div style={{ fontSize: 13, color: '#2a2420', overflowWrap: 'anywhere' }}>{email || '—'}</div>{phone && <div style={{ fontSize: 12, color: '#888' }}>{phone}</div>}</>],
           ['Donor address', ICO_PIN, <div style={{ fontSize: 13, color: '#2a2420', whiteSpace: 'pre-line' }}>{it.donor_address || '—'}</div>]].map(([k, ic, body], i) =>
           <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '2px 18px', borderLeft: i ? '1px solid #e5d9bf' : 'none' }}>
             <div style={{ flexShrink: 0 }}><Ico d={ic} /></div>
