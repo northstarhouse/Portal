@@ -337,7 +337,7 @@ export function AuctionItemsPanel({ sponsors, navigate }) {
           {shown.map((it, i) => {
             const t = TONE[it.status] || TONE.Pledged;
             const isOpen = openId === it.id;
-            return <div key={it.id} style={{ borderTop: i ? '1px solid #f2ece2' : 'none', background: isOpen ? '#faf6ef' : '#fff' }}>
+            return <div key={it.id} style={{ borderTop: i ? '1px solid #f2ece2' : 'none', background: '#fff' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px' }}>
               <div style={{ flex: '1 1 240px', minWidth: 0, cursor: 'pointer' }} onClick={() => setOpenId(isOpen ? null : it.id)}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}><span style={{ fontSize: 10, color: '#2a2420', display: 'inline-block', width: 14 }}>{isOpen ? '▾' : '▸'}</span>{it.item}</div>
