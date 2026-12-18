@@ -259,13 +259,13 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onValue, goThank }) 
             <div><div style={{ fontSize: 12, color: '#777' }}>Item</div><div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2a2420' }}>{it.received_item || it.item}</div>{it.sold_amount != null && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>Sold for {usd(it.sold_amount)}</div>}</div>
           </div>
         </div>
-        <div style={{ ...card, flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', flexWrap: 'wrap' }}>
+        <div style={{ ...card, flex: '1 1 260px', display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
           <div style={{ width: 40, height: 40, borderRadius: '50%', background: received ? '#dfe9d8' : t[0], color: received ? '#2f6b3a' : t[1], display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, fontWeight: 700, flexShrink: 0 }}>{received ? '✓' : '•'}</div>
           <div style={{ flex: 1, minWidth: 100 }}>
             <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>{received ? 'Item Received' : it.status}</div>
             <div style={{ fontSize: 12, color: it.acknowledged ? '#2e7d32' : '#a07a7a' }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
           </div>
-          <button type="button" disabled={!it.donation_id} onClick={goThank} title={it.donation_id ? 'Open this donor in Donations to generate the thank-you letter' : 'Fill in the item received and cost, and set the status to Received first'} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 16px', fontSize: 13, fontWeight: 600, cursor: it.donation_id ? 'pointer' : 'default', opacity: it.donation_id ? 1 : 0.4 }}>✉ Send Thank-You</button>
+          <button type="button" disabled={!it.donation_id} onClick={goThank} title={it.donation_id ? 'Open this donor in Donations to generate the thank-you letter' : 'Fill in the item received and cost, and set the status to Received first'} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 7, padding: '5px 11px', fontSize: 12, fontWeight: 600, marginLeft: 'auto', flexShrink: 0, whiteSpace: 'nowrap', cursor: it.donation_id ? 'pointer' : 'default', opacity: it.donation_id ? 1 : 0.4 }}>✉ Send Thank-You</button>
         </div>
       </div>
       <div style={{ ...card, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', padding: '14px 4px' }}>
