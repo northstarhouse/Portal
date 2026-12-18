@@ -73,6 +73,7 @@ export function MyChecklistCard({ full }) {
   const [openId, setOpenId] = React.useState(null);
   const [showLater, setShowLater] = React.useState(false);
   const [showDone, setShowDone] = React.useState(false);
+  const [moreOpen, setMoreOpen] = React.useState({}); // which thank-you cards show all their notes
   const [busy, setBusy] = React.useState(false);
   const [viewing, setViewing] = React.useState(null); // the form item whose response is open in the side panel
   const [sums, setSums] = React.useState({}); // response id -> { facts, contact } for the form items
@@ -252,6 +253,159 @@ export function MyChecklistCard({ full }) {
   const linkBtn = { background: 'none', border: 'none', color: GOLD, cursor: 'pointer', fontSize: 12, padding: 0, fontFamily: FONT };
   const chips = [['all', 'All'], ['thanks', 'Thank-yous'], ['weekly', 'Repeating'], ['email', 'Emails'], ['form', 'Forms'], ['mine', 'Mine']];
   const groupStyle = { Overdue: ['#b3261e', '#fbe9e6'], 'Emails to answer': ['#8a6d3b', '#f5ebd9'], 'Forms to review': ['#5b6e4f', '#e8efe2'], 'This week': ['#5b6e4f', '#e8efe2'] };
+  const viewPanel = <>
+      {viewing && (() => {
+        const vd = viewing.details || {};
+        return (
+          <div onClick={closeView} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1000 }}>
+            <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(680px, 100vw)', background: '#faf8f4', boxShadow: '-8px 0 30px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 22px', borderBottom: '3px solid #c9aa71', background: '#fff' }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: '#8a6d3b', textTransform: 'uppercase', letterSpacing: 1 }}>Form response</div>
+                  <div style={{ fontSize: 22, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vd.form_title || 'Form response'}</div>
+                </div>
+                <button onClick={closeView} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 28, cursor: 'pointer', color: '#999', lineHeight: 1, padding: '0 4px' }}>×</button>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', padding: 20 }}>
+                {rec === null && <div style={{ color: MUTED, fontSize: 14 }}>Loading…</div>}
+                {rec && !rec.form && <div style={{ color: MUTED, fontSize: 14 }}>Could not load this response.</div>}
+                {rec && rec.form && (window.__nshFormResponse ? window.__nshFormResponse(rec.form, vd.response_id) : <div style={{ color: MUTED, fontSize: 14 }}>Open the Forms page to see this response.</div>)}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+  </>;
+  if (full) {
+    const money = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const sentence = t => { const x = String(t || '').toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1); };
+    const byLabel = {}; groups.forEach(([l, list]) => { byLabel[l] = list; });
+    const attention = [].concat(byLabel['Emails to answer'] || [], byLabel['Forms to review'] || [], byLabel['Overdue'] || [], byLabel['No date'] || []);
+    const weekList = byLabel['This week'] || [], comingList = byLabel['Coming up'] || [];
+    const nOverdue = (byLabel['Overdue'] || []).length, nEmails = all.filter(i => !i.done && i.source === 'email').length;
+    const card = { background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 3px rgba(60,45,20,0.04)' };
+    const primary = { background: GOLD, color: '#fff', border: 'none', borderRadius: 10, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textDecoration: 'none', whiteSpace: 'nowrap' };
+    const outline = { background: '#fff', color: '#7a5f38', border: '1px solid #e0d8cc', borderRadius: 10, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textDecoration: 'none', whiteSpace: 'nowrap' };
+    const headSerif = "'Cardo', Georgia, serif";
+    const nrow = (it, i) => {
+      const d = it.details || {};
+      const od = it.due_date && it.due_date < today && it.source !== 'form';
+      let title = it.text, sub = SOURCES[it.source] || '';
+      if (it.source === 'thanks') { title = d.donor || it.text; sub = [d.amount != null ? money(d.amount) : '', String(d.gift_type || 'donation').toLowerCase()].filter(Boolean).join(' ') + (d.gift_date ? ' · received ' + fmtShort(d.gift_date) : ''); }
+      else if (it.source === 'email') { title = 'Reply to ' + (d.from || 'sender'); sub = 'Email' + (d.subject ? ' · ' + sentence(d.subject) : ''); }
+      else if (it.source === 'form') { const sm = sums[d.response_id]; sub = sm && sm.facts.length ? sm.facts.map(([l, v]) => l + ': ' + v).join(' · ') : 'Form response'; }
+      else if (it.source === 'event') { sub = (d.event_title ? d.event_title + (d.event_date ? ' · ' + fmtShort(d.event_date) : '') : 'Event'); const tf = timeframe(it); if (tf) sub += ' · ' + tf; }
+      else if (!it.source) sub = 'Added by you';
+      if (it.due_date && !od && it.source !== 'form' && it.source !== 'thanks') sub += (sub ? ' · ' : '') + (it.due_date === today ? 'Due today' : 'Due ' + fmtShort(it.due_date));
+      const expandable = it.source === 'quarterly';
+      return (
+        <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', borderTop: i ? '1px solid #f0ebe2' : 'none' }}>
+          {circle(false, () => toggle(it))}
+          <div style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
+            <div onClick={expandable ? () => setOpenId(openId === it.id ? null : it.id) : undefined} style={{ fontSize: 13, fontWeight: 600, color: '#1f1b16', cursor: expandable ? 'pointer' : 'default', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <span>{title}</span>
+              {od && <span style={{ fontSize: 10, fontWeight: 600, color: '#b3261e', background: '#fbe9e6', borderRadius: 999, padding: '2px 9px' }}>{'Overdue since ' + fmtShort(it.due_date)}</span>}
+              {it.catch_up && <span style={{ fontSize: 10, fontWeight: 600, color: '#a06a2c', background: '#f9ecd8', borderRadius: 999, padding: '2px 9px' }}>Catch up</span>}
+              {expandable && <span style={{ color: GOLD, fontSize: 11, fontWeight: 500 }}>{openId === it.id ? 'Hide goals' : 'See goals'}</span>}
+            </div>
+            {sub && <div style={{ fontSize: 11, color: '#8a7e6b', marginTop: 2 }}>{sub}</div>}
+            {expandable && openId === it.id && <Goals d={d} />}
+          </div>
+          {it.source === 'email' && <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={primary}>Reply in Portal</a>
+            {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={outline}>Gmail</a>}
+          </div>}
+          {it.source === 'form' && <button type="button" onClick={() => setViewing(it)} style={outline}>View</button>}
+          {it.source === 'thanks' && <button type="button" onClick={() => { try { sessionStorage.setItem('nsh-donor-search', d.donor || ''); } catch (e) {} window.location.hash = 'donors'; }} style={outline}>Write note</button>}
+          {xBtn(it)}
+        </div>
+      );
+    };
+    const renderList = (list, key) => {
+      const th = list.filter(i => i.source === 'thanks'), rest = list.filter(i => i.source !== 'thanks');
+      const shownTh = moreOpen[key] ? th : th.slice(0, 2);
+      const thDue = th.some(i => i.due_date && i.due_date < today) ? 'Overdue' : th.some(i => i.due_date === today) ? 'Due today' : '';
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {rest.length > 0 && <div style={card}>{rest.map((it, i) => nrow(it, i))}</div>}
+          {th.length > 0 && <div style={card}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '9px 16px', background: '#f7f1e6', borderBottom: '1px solid #eee3cf' }}>
+              <span style={{ fontSize: 10, fontWeight: 700, letterSpacing: 0.9, color: '#6b5a3a', textTransform: 'uppercase' }}>Thank-you notes · catching up</span>
+              {thDue && <span style={{ fontSize: 11, fontWeight: 600, color: '#6b5a3a' }}>{thDue}</span>}
+            </div>
+            {shownTh.map((it, i) => nrow(it, i))}
+            {th.length > 2 && <button type="button" onClick={() => setMoreOpen(o => Object.assign({}, o, { [key]: !o[key] }))} style={{ display: 'block', width: '100%', background: '#fff', border: 'none', borderTop: '1px solid #f0ebe2', padding: '10px', fontSize: 12, fontWeight: 600, color: '#6b5a3a', cursor: 'pointer', fontFamily: FONT }}>{moreOpen[key] ? 'Show fewer' : 'Show ' + (th.length - 2) + ' more'} <span style={{ fontSize: 10 }}>{moreOpen[key] ? '▲' : '▼'}</span></button>}
+          </div>}
+        </div>
+      );
+    };
+    const heading = (label, count, right, dot) => (
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', margin: '22px 0 10px' }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+          {dot && <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#b3261e', display: 'inline-block', alignSelf: 'center' }} />}
+          <span style={{ fontFamily: headSerif, fontSize: 15, fontWeight: 700, color: '#2a2420' }}>{label}</span>
+          {count != null && <span style={{ fontSize: 11, color: '#8a7e6b' }}>{count}</span>}
+        </div>
+        {right && <span style={{ fontSize: 11, color: '#8a7e6b' }}>{right}</span>}
+      </div>
+    );
+    return (
+      <div style={{ fontFamily: FONT, color: TEXT }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+          <div style={{ fontSize: 12, color: '#8a7e6b' }}><b style={{ color: '#2a2420' }}>{todoNow} to do</b> · {nOverdue} overdue · {weekList.length} this week</div>
+          <button type="button" onClick={refresh} disabled={busy} title="Refresh" aria-label="Refresh" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #e0d8cc', background: '#fff', color: GOLD, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.5 : 1 }}>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
+          </button>
+        </div>
+        <form onSubmit={add} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, padding: '6px 8px 6px 16px', marginBottom: 18, boxShadow: '0 1px 3px rgba(60,45,20,0.04)' }}>
+          <span style={{ color: '#a8987a', fontSize: 18, lineHeight: 1 }}>+</span>
+          <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 12, fontFamily: FONT, color: TEXT, background: 'transparent', padding: '8px 0' }} />
+          <span style={{ width: 1, alignSelf: 'stretch', background: '#e6dfd3' }} />
+          <input type="date" value={due} onChange={e => setDue(e.target.value)} title="Due date (optional)" style={{ border: 'none', outline: 'none', fontSize: 12, fontFamily: FONT, color: '#6b6152', background: 'transparent' }} />
+          <button type="submit" style={primary}>Add</button>
+        </form>
+        <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', borderBottom: '1px solid #e6dfd3', marginBottom: 4 }}>
+          {chips.map(([k, l]) => {
+            const on = filter === k, n = k === 'all' ? todoNow : k === 'email' ? nEmails : 0;
+            return <button key={k} type="button" onClick={() => setFilter(k)} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (on ? GOLD : 'transparent'), marginBottom: -1, padding: '8px 2px', fontSize: 12, fontWeight: on ? 700 : 500, color: on ? '#2a2420' : '#7a6f5d', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 6 }}>{l}{n > 0 && <span style={{ fontSize: 10, fontWeight: 700, color: '#6b5a3a', background: '#f1e8d6', borderRadius: 999, padding: '1px 7px' }}>{n}</span>}</button>;
+          })}
+        </div>
+        <div style={{ margin: '12px 0 0' }}>
+          <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide repeating items' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up'}</button>
+          {repsOpen && <div style={{ marginTop: 10, border: '1px solid #ece6da', borderRadius: 14, padding: '14px 16px', background: '#fff' }}>
+            {reps === null && <div style={{ fontSize: 12, color: MUTED }}>Loading…</div>}
+            {reps && reps.length === 0 && <div style={{ fontSize: 12, color: MUTED, fontStyle: 'italic', marginBottom: 10 }}>No repeating items yet.</div>}
+            {(reps || []).map(r => (
+              <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '1px solid #f1ebdf' }}>
+                <span style={{ flex: 1, fontSize: 12, color: TEXT }}>{r.text}</span>
+                <span style={{ fontSize: 11, fontWeight: 600, color: '#4a6b6b', background: '#e3eeee', borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap' }}>{dayList(r.weekdays)}</span>
+                <button type="button" onClick={() => repAct('remove', { p_id: r.id })} title="Stop repeating" aria-label="Stop repeating" style={{ background: 'none', border: 'none', color: '#c9bfae', cursor: 'pointer', fontSize: 18, lineHeight: 1, padding: '0 4px' }}>×</button>
+              </div>
+            ))}
+            <form onSubmit={addRepeat} style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+              <input value={repText} onChange={e => setRepText(e.target.value)} placeholder="Repeating item, e.g. Post this week's tour times…" style={Object.assign({}, field, { flex: '1 1 260px', width: '100%', fontSize: 12, padding: '9px 12px' })} />
+              <div style={{ display: 'inline-flex', gap: 4 }}>
+                {DAYS.map(([n, l]) => { const on = repDays.includes(n); return <button key={n} type="button" onClick={() => setRepDays(on ? repDays.filter(x => x !== n) : repDays.concat(n))} style={{ fontSize: 11, fontWeight: 600, padding: '5px 9px', borderRadius: 8, cursor: 'pointer', fontFamily: FONT, border: '1px solid ' + (on ? GOLD : '#e0d8cc'), background: on ? GOLD : '#fff', color: on ? '#fff' : '#7a5f38' }}>{l}</button>; })}
+              </div>
+              <button type="submit" disabled={!repText.trim() || !repDays.length} style={Object.assign({}, primary, { opacity: !repText.trim() || !repDays.length ? 0.5 : 1 })}>Add repeating</button>
+            </form>
+            <div style={{ fontSize: 11, color: MUTED, marginTop: 8 }}>A fresh copy shows up on your list each of those mornings. If one isn't ticked off by the next day it drops off, so the list never piles up.</div>
+          </div>}
+        </div>
+        {err && <div style={{ color: '#c0392b', fontSize: 12, marginTop: 10 }}>{err}</div>}
+        {items === null && <div style={{ fontSize: 12, color: MUTED, marginTop: 14 }}>Loading…</div>}
+        {items !== null && totalNow === 0 && <div style={{ fontSize: 12, color: MUTED, fontStyle: 'italic', marginTop: 14 }}>Nothing on your list. Nice.</div>}
+        {attention.length > 0 && <>{heading('Needs attention', null, null, true)}{renderList(attention, 'attn')}</>}
+        {weekList.length > 0 && <>{heading('This week', weekList.length, 'Sorted by due date')}{renderList(weekList, 'week')}</>}
+        {comingList.length > 0 && <>{heading('Coming up', comingList.length, 'Sorted by due date')}{renderList(comingList, 'soon')}</>}
+        {done.length > 0 && <div style={{ marginTop: 22 }}>
+          <button type="button" onClick={() => setShowDone(x => !x)} style={linkBtn}>{showDone ? 'Hide' : 'Show'} finished ({done.length})</button>
+          {showDone && <div style={Object.assign({}, card, { marginTop: 8 })}>{done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}</div>}
+        </div>}
+        {viewPanel}
+      </div>
+    );
+  }
   return (
     <div style={{ background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 16, boxShadow: '0 1px 4px rgba(60,45,20,0.05)', padding: full ? '22px 24px' : '16px 18px', marginBottom: 16, fontFamily: FONT, color: TEXT, minHeight: expanded && !full ? 400 : 0, boxSizing: 'border-box' }}>
       <div style={{ marginBottom: expanded ? 14 : 0, display: full ? 'none' : 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, cursor: full ? 'default' : 'pointer', userSelect: 'none' }} onClick={() => { if (!full) setExpanded(x => !x); }}>
@@ -319,27 +473,7 @@ export function MyChecklistCard({ full }) {
         {showDone && done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}
       </div>}
       </>}
-      {viewing && (() => {
-        const vd = viewing.details || {};
-        return (
-          <div onClick={closeView} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1000 }}>
-            <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(680px, 100vw)', background: '#faf8f4', boxShadow: '-8px 0 30px rgba(0,0,0,0.2)', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '18px 22px', borderBottom: '3px solid #c9aa71', background: '#fff' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 11.5, fontWeight: 700, color: '#8a6d3b', textTransform: 'uppercase', letterSpacing: 1 }}>Form response</div>
-                  <div style={{ fontSize: 22, fontWeight: 700, color: '#2c2418', fontFamily: "'Cardo', Georgia, serif", overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vd.form_title || 'Form response'}</div>
-                </div>
-                <button onClick={closeView} aria-label="Close" style={{ background: 'none', border: 'none', fontSize: 28, cursor: 'pointer', color: '#999', lineHeight: 1, padding: '0 4px' }}>×</button>
-              </div>
-              <div style={{ flex: 1, overflowY: 'auto', padding: 20 }}>
-                {rec === null && <div style={{ color: MUTED, fontSize: 14 }}>Loading…</div>}
-                {rec && !rec.form && <div style={{ color: MUTED, fontSize: 14 }}>Could not load this response.</div>}
-                {rec && rec.form && (window.__nshFormResponse ? window.__nshFormResponse(rec.form, vd.response_id) : <div style={{ color: MUTED, fontSize: 14 }}>Open the Forms page to see this response.</div>)}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      {viewPanel}
     </div>
   );
 }
