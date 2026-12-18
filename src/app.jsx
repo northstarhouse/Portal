@@ -21716,6 +21716,7 @@ function AdminView({ navigate }) {
   var [mailUploadResult, setMailUploadResult] = useState(null);
   var [formsUnread, setFormsUnread] = useState(0);
   var [toolSearch, setToolSearch] = useState('');
+  var [openSecs, setOpenSecs] = useState({});
   var mailFileInputRef = React.useRef(null);
 
   useEffect(function() {
@@ -21928,15 +21929,19 @@ function AdminView({ navigate }) {
           <div style={{ height: 1, background: '#e4ded2', marginBottom: 26 }} />
         </div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'stretch' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16, alignItems: 'start' }}>
         {visibleSections.map(function(sec) {
+          var isOpen = !!q || !!openSecs[sec.title]; // every section starts closed; a search opens the matches
           return (
             <div key={sec.title} style={{ background: '#fff', border: '1px solid #e8e1d4', borderRadius: 18, overflow: 'hidden', boxShadow: '0 1px 3px rgba(60,45,20,0.04)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 20px', background: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[0] }}>
+              <div role="button" tabIndex={0} aria-expanded={isOpen} onClick={function() { setOpenSecs(function(o) { var n = Object.assign({}, o); n[sec.title] = !o[sec.title]; return n; }); }}
+                onKeyDown={function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenSecs(function(o) { var n = Object.assign({}, o); n[sec.title] = !o[sec.title]; return n; }); } }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 20px', cursor: 'pointer', background: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[0] }}>
                 <span style={{ color: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[1], display: 'flex' }}>{big(sectionIcons[sec.title] || docIcon, 19)}</span>
                 <span style={{ fontSize: 14, fontWeight: 600, color: '#2d2a26' }}>{sec.title}</span>
+                <span style={{ marginLeft: 'auto', color: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[1], display: 'flex', transition: 'transform .15s', transform: isOpen ? 'rotate(180deg)' : 'none' }}><svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
               </div>
-              <div style={{ padding: '8px 0 12px' }}>
+              {isOpen && <div style={{ padding: '8px 0 12px' }}>
               {sec.items.map(function(tool) {
                 var live = !!(tool.view || tool.url);
                 return (
@@ -21953,7 +21958,7 @@ function AdminView({ navigate }) {
                   </div>
                 );
               })}
-              </div>
+              </div>}
             </div>
           );
         })}
