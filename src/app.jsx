@@ -27616,7 +27616,7 @@ function PendingMovementModal({ onClose }) {
     Promise.all([
       fetch(SUPABASE_URL + '/rest/v1/activity_log?select=created_at,description,action&action=' + actions + '&created_at=gte.' + since + '&order=created_at.desc&limit=300', { headers: H }).then(function(r) { return r.ok ? r.json() : []; }),
       fetch(SUPABASE_URL + '/rest/v1/estate_tours?select=id,visitor_name,date,start_time,status,request_status,reminder_24h_sent_at,reminder_1h_sent_at,prebooking_form_sent_at&or=(date.gte.' + weekAgo + ',status.eq.requested)&order=date.asc&limit=400', { headers: H }).then(function(r) { return r.ok ? r.json() : []; }),
-      fetch(SUPABASE_URL + '/rest/v1/venue_agreement_versions?select=id,response_id,title,expires_at&status=eq.pending&order=expires_at.asc', { headers: H }).then(function(r) { return r.ok ? r.json() : []; }),
+      venueAgreementApi('summary').then(function(r) { return Array.isArray(r) ? r.filter(function(v) { return v.status === 'pending' && v.expires_at; }).sort(function(a, b) { return String(a.expires_at).localeCompare(String(b.expires_at)); }) : []; }).catch(function() { return []; }),
       fetch(SUPABASE_URL + '/rest/v1/activity_log?select=detail&action=eq.contract_expiry_reminder_sent&limit=2000', { headers: H }).then(function(r) { return r.ok ? r.json() : []; })
     ]).then(function(res) { setData({ log: Array.isArray(res[0]) ? res[0] : [], tours: Array.isArray(res[1]) ? res[1] : [], agreements: Array.isArray(res[2]) ? res[2] : [], reminded: Array.isArray(res[3]) ? res[3] : [], today: today }); })
       .catch(function() { setData({ log: [], tours: [], agreements: [], reminded: [], today: today, failed: true }); });
@@ -27656,7 +27656,7 @@ function PendingMovementModal({ onClose }) {
     (data.agreements || []).forEach(function(v) {
       if (!v.expires_at) return;
       var exp = new Date(v.expires_at), due = new Date(exp.getTime() - 48 * 3600000);
-      var nm = String(v.title || 'Rental agreement').replace(/\s+[—-]\s+Rental Agreement$/i, '');
+      var nm = (v.recipients || []).filter(function(x) { return x.role !== 'venue'; }).map(function(x) { return x.name || x.email; }).join(' + ') || 'A client';
       var expTxt = exp.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' });
       if (remindedResp[v.response_id]) pending.push({ at: exp.toISOString(), kind: 'Hold releases', text: nm + ': unsigned agreement expires ' + expTxt + '. No reminder will go out (this booking was already reminded once).' });
       else pending.push({ at: (due.getTime() > Date.now() ? due : new Date()).toISOString(), kind: 'Contract reminder', text: '48-hour signing reminder to ' + nm + ' (agreement expires ' + expTxt + ')' });
