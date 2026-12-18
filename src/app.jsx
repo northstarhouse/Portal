@@ -12910,7 +12910,7 @@ function SponsorsView({ navigate }) {
           <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 14, padding: '12px 18px', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
             <div style={{ width: 48, height: 48, borderRadius: 12, background: '#faf6ef', border: '1px solid #ece4d6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><SpIcon d={SP_CAL} size={26} /></div>
             <div style={{ flex: 1, minWidth: 220 }}>
-              <div style={{ fontFamily: SP_SERIF, fontSize: 19, fontWeight: 700, color: '#2a2420', marginBottom: 2 }}>{LEVEL_YEAR} Sponsorship Party</div>
+              <div style={{ fontFamily: SP_SERIF, fontSize: 16, fontWeight: 700, color: '#2a2420', marginBottom: 2 }}>{LEVEL_YEAR} Sponsorship Party</div>
               <div style={{ fontSize: 12.5, color: '#555', lineHeight: 1.5 }}>
                 {p ? <>{nice}. Sponsorships received on or after this date count toward {next} recognition. Receipts keep the date received.</>
                    : <>No party date set yet. Until one is set, every gift counts toward the year it was received.</>}
@@ -12929,8 +12929,8 @@ function SponsorsView({ navigate }) {
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12, marginBottom: 16 }}>
         {[[yearLabel.replace(/sponsors/, 'Sponsors'), sponsors === null ? '…' : listedSponsors.length, SP_PEOPLE], ['Potential Sponsors', sponsors === null ? '…' : potentialSponsors.length, SP_PERSON_PLUS], ['Gifts', auctionCount === null ? '…' : auctionCount, SP_GIFT]].map(function(t) {
           return <div key={t[0]} style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 14, padding: '14px 18px', display: 'flex', alignItems: 'center', gap: 16, boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}>
-            <SpIcon d={t[2]} size={38} />
-            <div><div style={{ fontFamily: SP_SERIF, fontSize: 14, color: '#555' }}>{t[0]}</div><div style={{ fontFamily: SP_SERIF, fontSize: 30, fontWeight: 700, color: '#2a2420', lineHeight: 1.1 }}>{t[1]}</div></div>
+            <SpIcon d={t[2]} size={32} />
+            <div><div style={{ fontFamily: SP_SERIF, fontSize: 13, color: '#555' }}>{t[0]}</div><div style={{ fontFamily: SP_SERIF, fontSize: 24, fontWeight: 700, color: '#2a2420', lineHeight: 1.1 }}>{t[1]}</div></div>
           </div>;
         })}
       </div>
@@ -12940,7 +12940,7 @@ function SponsorsView({ navigate }) {
           var active = tab === pair[0];
           return (
             <button key={pair[0]} onClick={function() { setTab(pair[0]); setSelected(null); }}
-              style={{ flex: 1, minWidth: 130, padding: '12px 16px', borderRadius: 12, border: '1px solid ' + (active ? '#2f4a33' : '#ece4d6'), fontFamily: SP_SERIF, fontSize: 17, fontWeight: 700, background: active ? '#2f4a33' : '#f6f1e6', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
+              style={{ flex: 1, minWidth: 130, padding: '9px 14px', borderRadius: 12, border: '1px solid ' + (active ? '#2f4a33' : '#ece4d6'), fontFamily: SP_SERIF, fontSize: 15, fontWeight: 700, background: active ? '#2f4a33' : '#f6f1e6', color: active ? '#fff' : '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'all 0.15s' }}>
               <SpIcon d={SP_TAB_ICONS[pair[0]]} size={22} color={active ? '#fff' : '#a8873f'} />{pair[1]}
             </button>
           );
@@ -12962,7 +12962,7 @@ function SponsorsView({ navigate }) {
           <div style={{ fontSize: 14, color: '#888' }}>{sponsors !== null ? visibleSponsors.length + ' sponsor' + (visibleSponsors.length !== 1 ? 's' : '') : ''}</div>
           <button type="button" onClick={function() { setTab('checklist'); setSelected(null); }} style={{ background: '#fff', border: '1px solid #d8cdb9', borderRadius: 10, padding: '8px 14px', fontFamily: SP_SERIF, fontSize: 14, fontWeight: 700, color: '#4a4030', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8 }}><SpIcon d={SP_CHECK} size={16} color={gold} />Master Checklist</button>
         </div>
-        <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 10, padding: '11px 22px', fontFamily: SP_SERIF, fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>+ Add New Sponsor</button>
+        <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: '#2f4a33', color: '#fff', border: 'none', borderRadius: 10, padding: '9px 18px', fontFamily: SP_SERIF, fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>+ Add New Sponsor</button>
       </div>
 
       <div style={{ display: 'block' }}>
@@ -12973,29 +12973,29 @@ function SponsorsView({ navigate }) {
             var isSelected = selected && selected.id === s.id;
             return (
               <div key={s.id} onClick={function() { selectSponsor(isSelected ? null : s); }}
-                style={{ background: isSelected ? '#faf5ee' : '#fff', border: '1px solid ' + (isSelected ? gold : '#ece4d6'), borderRadius: 14, padding: '12px 18px', marginBottom: 10, cursor: 'pointer', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: isMobile ? 12 : 18, flexWrap: isMobile ? 'wrap' : 'nowrap', boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}
+                style={{ background: isSelected ? '#faf5ee' : '#fff', border: '1px solid ' + (isSelected ? gold : '#ece4d6'), borderRadius: 12, padding: '9px 16px', marginBottom: 8, cursor: 'pointer', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: isMobile ? 12 : 18, flexWrap: isMobile ? 'wrap' : 'nowrap', boxShadow: '0 1px 3px rgba(80,60,30,.05)' }}
                 onMouseEnter={function(e) { if (!isSelected) e.currentTarget.style.background = '#fdfaf6'; }}
                 onMouseLeave={function(e) { if (!isSelected) e.currentTarget.style.background = isSelected ? '#faf5ee' : '#fff'; }}>
                 {s.logo_url
-                  ? <img src={s.logo_url} alt={s['Business Name']} onError={function(e) { e.currentTarget.style.display='none'; e.currentTarget.nextSibling.style.display='flex'; }} style={{ width: 56, height: 56, objectFit: 'contain', borderRadius: 10, flexShrink: 0, border: '1px solid #ece4d6', background: '#fff' }} />
+                  ? <img src={s.logo_url} alt={s['Business Name']} onError={function(e) { e.currentTarget.style.display='none'; e.currentTarget.nextSibling.style.display='flex'; }} style={{ width: 44, height: 44, objectFit: 'contain', borderRadius: 10, flexShrink: 0, border: '1px solid #ece4d6', background: '#fff' }} />
                   : null}
-                <div style={{ width: 56, height: 56, borderRadius: 10, background: '#faf6ef', border: '1px solid #ece4d6', display: s.logo_url ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SP_SERIF, fontSize: 22, fontWeight: 700, color: gold, flexShrink: 0 }}>{(s['Business Name'] || '?')[0]}</div>
+                <div style={{ width: 44, height: 44, borderRadius: 10, background: '#faf6ef', border: '1px solid #ece4d6', display: s.logo_url ? 'none' : 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: SP_SERIF, fontSize: 18, fontWeight: 700, color: gold, flexShrink: 0 }}>{(s['Business Name'] || '?')[0]}</div>
                 {!isMobile && <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', flexShrink: 0 }} />}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontFamily: SP_SERIF, fontSize: 19, fontWeight: 700, color: '#2a2420', marginBottom: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s['Business Name']}{sponsorDuplicates(s).length > 0 && <span style={{ marginLeft: 8, fontFamily: 'inherit', fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: '#b26a00', background: '#fff4e5', border: '0.5px solid #f0d2a8', borderRadius: 10, padding: '1px 7px', verticalAlign: 'middle' }}>Duplicate</span>}</div>
-                  <div style={{ fontSize: 13, color: '#777', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[s['Main Contact'], s['Area Supported']].filter(Boolean).join('  •  ')}</div>
+                  <div style={{ fontFamily: SP_SERIF, fontSize: 15, fontWeight: 700, color: '#2a2420', marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s['Business Name']}{sponsorDuplicates(s).length > 0 && <span style={{ marginLeft: 8, fontFamily: 'inherit', fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: '#b26a00', background: '#fff4e5', border: '0.5px solid #f0d2a8', borderRadius: 10, padding: '1px 7px', verticalAlign: 'middle' }}>Duplicate</span>}</div>
+                  <div style={{ fontSize: 12, color: '#777', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{[s['Main Contact'], s['Area Supported']].filter(Boolean).join('  •  ')}</div>
                 </div>
                 {(function() {
                   var ents = sponsorEntries(s.id);
                   var ly = (tab === 'sponsors' && yearFilter !== 'all' && yearFilter !== 'current') ? yearFilter : levelYearOf(ents);
                   var total = yearTotal(ents, ly);
-                  return total > 0 ? <React.Fragment>{!isMobile && <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', flexShrink: 0 }} />}<div style={{ fontFamily: SP_SERIF, fontSize: 24, fontWeight: 700, color: '#2a2420', minWidth: isMobile ? 0 : 96, flexShrink: 0 }}>{'$' + total.toLocaleString()}</div></React.Fragment> : null;
+                  return total > 0 ? <React.Fragment>{!isMobile && <div style={{ width: 1, alignSelf: 'stretch', background: '#d9cdb4', flexShrink: 0 }} />}<div style={{ fontFamily: SP_SERIF, fontSize: 17, fontWeight: 700, color: '#2a2420', minWidth: isMobile ? 0 : 80, flexShrink: 0 }}>{'$' + total.toLocaleString()}</div></React.Fragment> : null;
                 })()}
                 {(function() {
                   var ents = sponsorEntries(s.id);
                   var ly = (tab === 'sponsors' && yearFilter !== 'all' && yearFilter !== 'current') ? yearFilter : levelYearOf(ents);
                   var tier = getTier(yearTotal(ents, ly), ly);
-                  return tier ? <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 12, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 8, padding: '7px 12px', boxSizing: 'border-box', width: isMobile ? 'auto' : 240, textAlign: 'center', lineHeight: 1.25, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{tier.name + ' — ' + ly}</span> : null;
+                  return tier ? <span style={{ flexShrink: 0, alignSelf: 'center', fontSize: 11, fontWeight: 600, color: tier.color, background: tier.bg, border: '1px solid ' + tier.border, borderRadius: 8, padding: '5px 10px', boxSizing: 'border-box', width: isMobile ? 'auto' : 240, textAlign: 'center', lineHeight: 1.25, whiteSpace: isMobile ? 'normal' : 'nowrap' }}>{tier.name + ' — ' + ly}</span> : null;
                 })()}
               </div>
             );
