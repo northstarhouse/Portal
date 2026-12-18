@@ -63,27 +63,130 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
   );
 }
 
+// Receipts and other files on one item. Stored on the item (auction_items.attachments), uploaded to the Drive folder
+// "Auction Item Attachments" through the auction-attachments function, and opened in a Portal viewer (no Drive access needed).
+function ItemAttachments({ it, onChange }) {
+  const H = { apikey: AI_KEY, Authorization: 'Bearer ' + AI_KEY };
+  const list = Array.isArray(it.attachments) ? it.attachments : [];
+  const [busy, setBusy] = React.useState(false), [err, setErr] = React.useState(''), [viewer, setViewer] = React.useState(null);
+  const inputRef = React.useRef(null);
+  const kind = (m) => /pdf/i.test(m) ? 'PDF' : /^image\//i.test(m) ? 'IMG' : /sheet|excel|csv/i.test(m) ? 'XLS' : /word|document/i.test(m) ? 'DOC' : 'FILE';
+  const uploadOne = (file) => new Promise((resolve, reject) => {
+    if (file.size > 20 * 1024 * 1024) { reject(new Error(file.name + ' is over 20 MB.')); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const mime = file.type || 'application/octet-stream';
+      fetch(AI_URL + '/functions/v1/auction-attachments', { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: new Date().toISOString().slice(0, 10) + ' - ' + (it.item || 'Item') + ' - ' + file.name, mimeType: mime, base64: String(reader.result).split(',')[1] }) })
+        .then(r => r.json()).then(res => {
+          if (!res.success) { reject(new Error(res.error || 'Upload failed')); return; }
+          let by = ''; try { by = localStorage.getItem('nsh-app-email') || ''; } catch (e) {}
+          resolve({ name: file.name, file_id: res.fileId, mime_type: mime, uploaded_by: by, added: new Date().toISOString() });
+        }).catch(reject);
+    };
+    reader.onerror = () => reject(new Error('Could not read ' + file.name + '.'));
+    reader.readAsDataURL(file);
+  });
+  async function save(next) {
+    await api('auction_items?id=eq.' + it.id, { method: 'PATCH', body: JSON.stringify({ attachments: next }) });
+    onChange(next);
+  }
+  async function pick(e) {
+    const files = Array.from(e.target.files || []); e.target.value = '';
+    if (!files.length) return;
+    setBusy(true); setErr('');
+    try {
+      let next = list.slice();
+      for (const f of files) { next = next.concat([await uploadOne(f)]); await save(next); }
+    } catch (ex) { setErr(ex.message || 'Upload failed'); }
+    setBusy(false);
+  }
+  const remove = async (a) => {
+    if (!window.confirm('Remove "' + a.name + '" from this item? The file itself stays in the Drive folder.')) return;
+    try { await save(list.filter(x => x.file_id !== a.file_id)); } catch (ex) { setErr(ex.message); }
+  };
+  const open = (a) => {
+    setViewer({ name: a.name, mime: a.mime_type || '', loading: true });
+    fetch(AI_URL + '/functions/v1/auction-attachments?fileId=' + encodeURIComponent(a.file_id), { headers: H })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      .then(blob => setViewer({ name: a.name, mime: blob.type || a.mime_type || '', url: URL.createObjectURL(blob) }))
+      .catch(() => setViewer({ name: a.name, error: true }));
+  };
+  const closeViewer = () => setViewer(v => { if (v && v.url) URL.revokeObjectURL(v.url); return null; });
+  const canShow = viewer && viewer.url && (/pdf/i.test(viewer.mime) || /^image\//i.test(viewer.mime) || /^text\//i.test(viewer.mime));
+  return (
+    <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: list.length || err ? 8 : 0 }}>
+        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 15, fontWeight: 700, color: '#2a2420' }}>Receipts &amp; attachments</div>
+        {list.length > 0 && <span style={{ fontSize: 11, color: '#999' }}>{list.length} file{list.length === 1 ? '' : 's'}</span>}
+        <button type="button" disabled={busy} onClick={() => inputRef.current && inputRef.current.click()} style={{ marginLeft: 'auto', background: '#fff', border: '1px solid ' + GOLD, borderRadius: 8, padding: '4px 12px', fontSize: 12, fontWeight: 600, color: GOLD, cursor: busy ? 'default' : 'pointer' }}>{busy ? 'Uploading…' : '+ Add attachment'}</button>
+        <input ref={inputRef} type="file" multiple onChange={pick} style={{ display: 'none' }} />
+      </div>
+      {err && <div style={{ fontSize: 12, color: '#b3261e', marginBottom: 6 }}>{err}</div>}
+      {list.length === 0 && !err && <div style={{ fontSize: 12, color: '#aaa', fontStyle: 'italic', marginTop: 6 }}>No receipts or files yet.</div>}
+      {list.map(a => (
+        <div key={a.file_id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 10px', background: '#faf6ef', border: '1px solid #f0e8da', borderRadius: 8, marginBottom: 5, fontSize: 13 }}>
+          <span style={{ fontSize: 10, fontWeight: 700, color: GOLD, border: '1px solid ' + GOLD, borderRadius: 5, padding: '1px 5px', flexShrink: 0 }}>{kind(a.mime_type || '')}</span>
+          <button type="button" onClick={() => open(a)} title="Open in the Portal" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#5e4a2c', fontSize: 13, textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.name}</button>
+          <button type="button" onClick={() => remove(a)} title="Remove" style={{ background: 'none', border: 'none', color: '#b0a590', cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: 0 }}>×</button>
+        </div>
+      ))}
+      {viewer && (
+        <div onClick={closeViewer} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.55)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 900, height: '88vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', borderBottom: '1px solid #eee' }}>
+              <div style={{ fontWeight: 700, fontSize: 14, color: '#2a2420', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{viewer.name}</div>
+              {viewer.url && <a href={viewer.url} download={viewer.name} style={{ fontSize: 12, fontWeight: 600, color: GOLD, textDecoration: 'none' }}>Download</a>}
+              <button type="button" onClick={closeViewer} style={{ background: '#f0ece6', border: 'none', borderRadius: 8, padding: '4px 12px', fontSize: 13, cursor: 'pointer' }}>Close</button>
+            </div>
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f6f3ee' }}>
+              {viewer.loading ? <div style={{ color: '#999', fontSize: 13 }}>Loading…</div>
+                : viewer.error ? <div style={{ color: '#b3261e', fontSize: 13 }}>Could not open this file.</div>
+                : canShow ? (/^image\//i.test(viewer.mime) ? <img src={viewer.url} alt={viewer.name} style={{ maxWidth: '100%', maxHeight: '100%' }} /> : <iframe title={viewer.name} src={viewer.url} style={{ width: '100%', height: '100%', border: 'none', background: '#fff' }} />)
+                : <div style={{ color: '#666', fontSize: 13, textAlign: 'center' }}>This file type can't be previewed here.<br />Use Download above to open it.</div>}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // The saved item, read-only, shown when its row is clicked. Edit opens the form.
-function ItemDetails({ it, sponsors, onEdit }) {
+function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
   const sponsor = it.sponsor_id ? sponsors.find(s => String(s.id) === String(it.sponsor_id)) : null;
   const day = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const t = TONE[it.status] || TONE.Pledged;
   const rows = [
     ['Donor', it.donor], ['Sponsor', sponsor ? sponsor['Business Name'] : ''], ['Donor contact', it.donor_contact],
-    ['Estimated value', it.est_value != null ? usd(it.est_value) : ''], ['Event / auction', it.event], ['Status', it.status],
-    ['Date received', day(it.received_date)], ['Sold for', it.sold_amount != null ? usd(it.sold_amount) : ''], ['Winning bidder', it.winner],
-    ['Donor thanked', it.acknowledged ? 'Yes' : 'Not yet'],
+    ['Event / auction', it.event], ['Date received', day(it.received_date)], ['Winning bidder', it.winner],
   ].filter(([, v]) => v !== '' && v != null);
+  const bigStat = (label, value, color, extra) => <div style={{ flex: '1 1 150px', background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '10px 14px' }}>
+    <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 }}>{label}</div>
+    <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 24, fontWeight: 700, color: color || '#2a2420', marginTop: 2 }}>{value}{extra}</div>
+  </div>;
   return (
-    <div style={{ padding: '0 16px 14px 30px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 6 }}>
+    <div style={{ padding: '2px 16px 16px 30px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
         <span style={{ fontSize: 11, color: '#999' }}>{it.updated_at ? 'Updated ' + new Date(it.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + (it.updated_by ? ' · ' + it.updated_by : '') : ''}</span>
         <button type="button" onClick={onEdit} style={{ background: 'none', border: 'none', padding: 0, color: GOLD, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Edit</button>
       </div>
-      {it.description && <div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.55, marginBottom: 10 }}>{it.description}</div>}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px 18px' }}>
-        {rows.map(([k, v]) => <div key={k}><div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.5 }}>{k}</div><div style={{ fontSize: 13, color: '#2a2420', marginTop: 1, overflowWrap: 'anywhere' }}>{v}</div></div>)}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        {bigStat('Estimated value', it.est_value != null ? usd(it.est_value) : 'Not set', it.est_value != null ? GOLD : '#bbb')}
+        {it.sold_amount != null && bigStat('Sold for', usd(it.sold_amount), '#2e7d32')}
+        <div style={{ flex: '1 1 150px', background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '10px 14px' }}>
+          <div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.6 }}>Status</div>
+          <div style={{ marginTop: 6, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, padding: '4px 10px', borderRadius: 6, background: t[0], color: t[1] }}>{it.status}</span>
+            {it.acknowledged ? <span style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>✓ Donor thanked</span> : <span style={{ fontSize: 12, fontWeight: 700, color: '#b07a7a' }}>Not thanked yet</span>}
+          </div>
+        </div>
       </div>
-      {it.notes && <div style={{ marginTop: 10, background: '#fff', borderLeft: '3px solid ' + GOLD, borderRadius: 6, padding: '8px 12px', fontSize: 13, color: '#4a3f30', whiteSpace: 'pre-wrap' }}>{it.notes}</div>}
+      {rows.length > 0 && <div style={{ background: '#fff', border: '1px solid #ece4d6', borderRadius: 10, padding: '12px 14px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '10px 18px' }}>
+        {rows.map(([k, v]) => <div key={k}><div style={{ fontSize: 10, fontWeight: 700, color: '#999', textTransform: 'uppercase', letterSpacing: 0.5 }}>{k}</div><div style={{ fontSize: 13, color: '#2a2420', marginTop: 1, overflowWrap: 'anywhere' }}>{v}</div></div>)}
+      </div>}
+      {it.description && <div style={{ fontSize: 13, color: '#333', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{it.description}</div>}
+      {it.notes && <div style={{ background: '#fff', borderLeft: '3px solid ' + GOLD, borderRadius: 6, padding: '8px 12px', fontSize: 13, color: '#4a3f30', whiteSpace: 'pre-wrap' }}>{it.notes}</div>}
+      <ItemAttachments it={it} onChange={onAttachments} />
     </div>
   );
 }
@@ -133,7 +236,7 @@ export function AuctionItemsPanel({ sponsors }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', padding: '12px 16px' }}>
               <div style={{ flex: '1 1 240px', minWidth: 0, cursor: 'pointer' }} onClick={() => setOpenId(isOpen ? null : it.id)}>
                 <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}><span style={{ fontSize: 10, color: '#2a2420', display: 'inline-block', width: 14 }}>{isOpen ? '▾' : '▸'}</span>{it.item}</div>
-                <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{[it.donor ? 'From ' + it.donor : '', it.event, it.est_value != null ? 'Value ' + usd(it.est_value) : '', it.status === 'Sold' && it.sold_amount != null ? 'Sold ' + usd(it.sold_amount) + (it.winner ? ' to ' + it.winner : '') : ''].filter(Boolean).join(' · ')}</div>
+                <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{[it.donor ? 'From ' + it.donor : '', it.event, it.est_value != null ? 'Value ' + usd(it.est_value) : '', Array.isArray(it.attachments) && it.attachments.length ? it.attachments.length + (it.attachments.length === 1 ? ' file' : ' files') : '', it.status === 'Sold' && it.sold_amount != null ? 'Sold ' + usd(it.sold_amount) + (it.winner ? ' to ' + it.winner : '') : ''].filter(Boolean).join(' · ')}</div>
               </div>
               {it.acknowledged ? <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32' }}>✓ Thanked</span> : <span style={{ fontSize: 10, fontWeight: 700, color: '#b07a7a' }}>Not thanked</span>}
               <select value={it.status} onChange={e => setItemStatus(it, e.target.value)} aria-label={'Status of ' + it.item}
@@ -141,7 +244,7 @@ export function AuctionItemsPanel({ sponsors }) {
                 {STATUSES.map(s => <option key={s}>{s}</option>)}
               </select>
             </div>
-            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} />}
+            {isOpen && <ItemDetails it={it} sponsors={sponsors || []} onEdit={() => setEditing(it)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === it.id ? { ...x, attachments: next } : x))} />}
             </div>;
           })}
         </div>}
