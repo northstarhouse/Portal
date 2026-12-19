@@ -6190,7 +6190,7 @@ function DonorsView({ navigate }) {
       x[honor?'honoree_name':'memorial_recipient']=f.tribute_for.trim();
       return x;
     }
-    if(f.type==='In-Kind Gift'&&String(f.in_kind_description||'').trim())return {acknowledgment_type:'In-Kind Donation',in_kind_description:f.in_kind_description.trim(),in_kind_value:parseFloat(String(f.amount||'').replace(/[^\d.]/g,''))||null,event_name:String(f.in_kind_event||'').trim()||null,acknowledgment_status:'ready_to_generate'};
+    if(f.type==='In-Kind Gift'&&String(f.in_kind_description||'').trim())return {acknowledgment_type:'In-Kind Donation',in_kind_description:f.in_kind_description.trim(),in_kind_value:parseFloat(String(f.amount||'').replace(/[^\d.]/g,''))||null,event_name:String((f.in_kind_event!=null?f.in_kind_event:f.event_name)||'').trim()||null,acknowledgment_status:'ready_to_generate'};
     if(f.type==='Restricted'&&String(f.restricted_for||'').trim())return {acknowledgment_type:'Restricted Donation',event_name:f.restricted_for.trim(),acknowledgment_status:'ready_to_generate'};
     return {};
   }
