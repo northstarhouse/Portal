@@ -954,7 +954,7 @@ var NSH_FINANCE_ONLY = { 'website-payments': true, 'operational-budgets': true, 
 function nshFinanceOK() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright' || NSH_ME_NAME === 'wyn spiller'; }
 // Dev Communication is only for people tagged Fundraising on their volunteer record (set once the signed-in person is known).
 var NSH_DEV_OK = false;
-var NSH_HALEY_ONLY = { 'personal-views': true, 'starred-emails': true, 'my-checklist': true };
+var NSH_HALEY_ONLY = { 'personal-views': true, 'starred-emails': true, 'my-checklist': true, 'portal-access': true };
 function nshIsHaley() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright'; }
 function nshHides(id) { return !!NSH_HIDDEN[id] || (!!NSH_FINANCE_ONLY[id] && !nshFinanceOK()) || (!!NSH_HALEY_ONLY[id] && !nshIsHaley()) || (id === 'dev-comm' && !NSH_DEV_OK); }
 function nshSetHidden(sections) {
@@ -22786,6 +22786,179 @@ function MailChecksView() {
   );
 }
 
+// Admin > Manager View > Send Portal Access.
+// Emails someone a "you have Portal access" note with sign-in steps. The Portal itself only lets in
+// Active volunteers whose Team includes Staff, Board Member or Team Lead (see issue_app_session), so
+// this page lists those people by default and won't send to anyone the sign-in would turn away.
+// Someone with no Volunteer Hub login yet gets one made (temporary password, same as the Update Info
+// email); someone who already has one keeps their password unless "include a new temporary password" is ticked.
+var PORTAL_ACCESS_TEAMS = ['staff', 'board member', 'team lead'];
+function portalAccessEligible(v) {
+  if (String(v['Status'] || '') !== 'Active') return false;
+  return String(v['Team'] || '').split(/[|,]/).some(function(t) { return PORTAL_ACCESS_TEAMS.indexOf(t.trim().toLowerCase()) !== -1; });
+}
+function portalAccessEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function buildPortalAccessEmail(v, tempPassword) {
+  var firstName = String(v['First Name'] || '').trim() || 'there';
+  var loginEmail = String(v['Email'] || '').trim();
+  var p = function(t) { return '<p style="margin:0 0 14px">' + t + '</p>'; };
+  var intro = p('Hi ' + portalAccessEsc(firstName) + ',') +
+    p('You now have access to the North Star House Portal, our shared workspace for events, finances, volunteers and board communication.');
+  var steps, stepsText;
+  if (tempPassword) {
+    steps = '<div style="margin:18px 0;background:#faf5e8;border:1px solid #e8dab0;border-radius:8px;padding:14px 16px">' +
+        '<div style="font-weight:700;color:#2a2420;margin-bottom:6px">Your Login</div>' +
+        '<div>Email: <b>' + portalAccessEsc(loginEmail) + '</b></div>' +
+        '<div>Temporary Password: <b>' + portalAccessEsc(tempPassword) + '</b></div>' +
+      '</div>' +
+      p('<b>Step 1.</b> Sign in to the Volunteer Hub with the login above. It will ask you to choose your own password.') +
+      p('<b>Step 2.</b> Open the Portal and sign in with that same email and your new password.');
+    stepsText = 'Your login\nEmail: ' + loginEmail + '\nTemporary Password: ' + tempPassword + '\n\n' +
+      'Step 1. Sign in to the Volunteer Hub with the login above. It will ask you to choose your own password.\n' + VOLUNTEER_HUB_URL + '\n\n' +
+      'Step 2. Open the Portal and sign in with that same email and your new password.\n' + PORTAL_URL;
+  } else {
+    steps = p('Sign in with the same email and password you use for the Volunteer Hub.') +
+      p('Forgot your password? You can reset it from the Volunteer Hub sign-in page.');
+    stepsText = 'Sign in with the same email and password you use for the Volunteer Hub.\n' + PORTAL_URL + '\n\n' +
+      'Forgot your password? You can reset it from the Volunteer Hub sign-in page.\n' + VOLUNTEER_HUB_URL;
+  }
+  var tip = 'Tip: once you are in, bookmark the page so it is easy to find next time.';
+  var subtext = '<div style="text-align:left;font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#3a332a">' +
+    intro + steps + '<p style="font-size:13px;color:#666;margin:0">' + tip + '</p></div>';
+  var buttons = tempPassword
+    ? [{ text: 'Set My Password', url: VOLUNTEER_HUB_URL }, { text: 'Open the Portal', url: PORTAL_URL }]
+    : [{ text: 'Open the Portal', url: PORTAL_URL }];
+  var html = buildBoardNotificationEmailHtml({ headline: 'Welcome to the Portal', subtext: subtext, buttons: buttons });
+  var text = 'Hi ' + firstName + ',\n\nYou now have access to the North Star House Portal, our shared workspace for events, finances, volunteers and board communication.\n\n' +
+    stepsText + '\n\n' + tip;
+  return { subject: 'Your North Star House Portal Access', html: html, text: text };
+}
+
+function PortalAccessView({ navigate }) {
+  var [vols, setVols] = useState(null);
+  var [err, setErr] = useState('');
+  var [search, setSearch] = useState('');
+  var [showAll, setShowAll] = useState(false);
+  var [resetPw, setResetPw] = useState({});
+  var [sendingId, setSendingId] = useState(null);
+  var [sent, setSent] = useState({});
+
+  function load() {
+    // Asks for 'Work Email' itself so Email stays the raw sign-in email (the one the Hub login uses).
+    sbFetch('2026 Volunteers', ['id', 'First Name', 'Last Name', 'Team', 'Status', 'Email', 'Work Email', 'auth_user_id']).then(function(rows) {
+      if (!Array.isArray(rows)) { setErr('Could not load volunteers.'); return; }
+      setVols(rows.slice().sort(function(a, b) { return ((a['First Name'] || '') + ' ' + (a['Last Name'] || '')).localeCompare((b['First Name'] || '') + ' ' + (b['Last Name'] || '')); }));
+    }).catch(function() { setErr('Could not load volunteers.'); });
+  }
+  useEffect(load, []);
+
+  function nameOf(v) { return ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).replace(/\s+/g, ' ').trim() || 'Unnamed'; }
+
+  function preview(v) {
+    var needsPw = !v.auth_user_id || !!resetPw[v.id];
+    var email = buildPortalAccessEmail(v, needsPw ? 'JuliaMorgan1905' : null);
+    var w = window.open('', '_blank');
+    if (!w) return;
+    w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Preview: Portal Access</title></head><body style="margin:0">' + email.html + '</body></html>');
+    w.document.close();
+  }
+
+  function send(v) {
+    if (sendingId) return;
+    var loginEmail = String(v['Email'] || '').trim();
+    var workEmail = String(v['Work Email'] || '').trim();
+    if (!loginEmail) { alert(nameOf(v) + ' has no email on file.'); return; }
+    var needsPw = !v.auth_user_id || !!resetPw[v.id];
+    var msg = 'Send Portal access to ' + nameOf(v) + ' (' + loginEmail + (workEmail && workEmail.toLowerCase() !== loginEmail.toLowerCase() ? ', cc ' + workEmail : '') + ')?' +
+      (needsPw ? (v.auth_user_id ? '\n\nThis resets their Volunteer Hub password to a temporary one.' : '\n\nThis also sets up their Volunteer Hub login with a temporary password.') : '');
+    if (!window.confirm(msg)) return;
+    setSendingId(v.id);
+    var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+    var cred = needsPw
+      ? fetch(SUPABASE_URL + '/functions/v1/volunteer-hub-account', { method: 'POST', headers: H, body: JSON.stringify({ volunteer_id: v.id, email: loginEmail }) })
+          .then(function(r) { return r.json(); })
+          .then(function(c) { if (!c || !c.success) throw new Error('Could not set up their Volunteer Hub login: ' + (c && c.error || 'unknown error')); return c.tempPassword; })
+      : Promise.resolve(null);
+    cred.then(function(tempPassword) {
+      var built = buildPortalAccessEmail(v, tempPassword);
+      var body = { to: [loginEmail], subject: built.subject, body: built.text, html: built.html };
+      if (workEmail && workEmail.toLowerCase() !== loginEmail.toLowerCase()) body.cc = [workEmail];
+      return fetch(SUPABASE_URL + '/functions/v1/send-email', { method: 'POST', headers: H, body: JSON.stringify(body) }).then(function(r) {
+        if (!r.ok) throw new Error('The email did not send.' + (tempPassword ? ' Their temporary password is ' + tempPassword + '.' : ''));
+      });
+    }).then(function() {
+      setSendingId(null);
+      setSent(function(prev) { var n = Object.assign({}, prev); n[v.id] = true; return n; });
+      logActivity('Sent Portal access to ' + nameOf(v), 'portal_access_sent');
+      if (needsPw && !v.auth_user_id) { clearCache('2026 Volunteers'); load(); }
+    }).catch(function(e) { setSendingId(null); alert(e.message || 'Something went wrong.'); });
+  }
+
+  var q = search.trim().toLowerCase();
+  var list = (vols || []).filter(function(v) {
+    if (!showAll && !portalAccessEligible(v)) return false;
+    if (!q) return true;
+    return (nameOf(v) + ' ' + (v['Email'] || '') + ' ' + (v['Team'] || '')).toLowerCase().indexOf(q) !== -1;
+  });
+  var eligibleCount = (vols || []).filter(portalAccessEligible).length;
+  var card = { background: '#fff', border: '0.5px solid #e0dacd', borderRadius: 12 };
+  var pill = function(bg, fg) { return { display: 'inline-block', padding: '2px 8px', borderRadius: 999, fontSize: 11, fontWeight: 600, background: bg, color: fg, whiteSpace: 'nowrap' }; };
+  var btn = function(primary, disabled) { return { padding: '7px 14px', borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, border: primary ? 'none' : '0.5px solid #d9c9a8', background: primary ? gold : '#fff', color: primary ? '#fff' : gold, fontFamily: 'inherit' }; };
+
+  return (
+    <div>
+      <button onClick={function() { navigate('admin'); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: gold, fontSize: 13, fontWeight: 500, padding: 0, marginBottom: 14 }}>&larr; Admin</button>
+      <div style={Object.assign({}, card, { padding: '16px 18px', marginBottom: 16, fontSize: 13, color: '#555', lineHeight: 1.6 })}>
+        Sends a welcome email with Portal sign-in steps. Anyone without a Volunteer Hub login gets one with a temporary password. The Portal only lets in <b>Active</b> people tagged <b>Staff</b>, <b>Board Member</b> or <b>Team Lead</b>, so add the tag on their volunteer record first.
+      </div>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 14 }}>
+        <input type="text" value={search} onChange={function(e) { setSearch(e.target.value); }} placeholder="Search by name, email or team..."
+          style={{ flex: '1 1 240px', padding: '10px 14px', border: '0.5px solid #e0dacd', borderRadius: 10, fontSize: 14, background: '#fff', outline: 'none', boxSizing: 'border-box' }} />
+        <label style={{ fontSize: 13, color: '#666', display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+          <input type="checkbox" checked={showAll} onChange={function(e) { setShowAll(e.target.checked); }} /> Show everyone
+        </label>
+      </div>
+      {err && <div style={{ color: '#c0392b', fontSize: 13, marginBottom: 12 }}>{err}</div>}
+      {!vols && !err && <div style={{ color: '#888', fontSize: 13 }}>Loading...</div>}
+      {vols && <div style={{ fontSize: 12, color: '#999', marginBottom: 10 }}>{eligibleCount} {eligibleCount === 1 ? 'person has' : 'people have'} Portal access</div>}
+      {vols && !list.length && <div style={{ color: '#888', fontSize: 13, padding: '8px 2px' }}>No one matches.</div>}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {list.map(function(v) {
+          var ok = portalAccessEligible(v);
+          var hasLogin = !!v.auth_user_id;
+          var busy = sendingId === v.id;
+          var noEmail = !String(v['Email'] || '').trim();
+          return (
+            <div key={v.id} style={Object.assign({}, card, { padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', opacity: ok ? 1 : 0.75 })}>
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2420' }}>{nameOf(v)}</div>
+                <div style={{ fontSize: 12, color: '#888', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v['Email'] || 'No email on file'}{v['Team'] ? ' · ' + String(v['Team']).split(/[|,]/).map(function(t) { return t.trim(); }).filter(Boolean).join(', ') : ''}</div>
+                <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {ok ? <span style={pill('#e6f3e8', '#4f8059')}>Portal access</span> : <span style={pill('#f3eee6', '#8a7a62')}>{String(v['Status'] || '') !== 'Active' ? 'Not active' : 'Needs Staff, Board Member or Team Lead tag'}</span>}
+                  <span style={hasLogin ? pill('#e3eff9', '#4a7ba3') : pill('#f8f1d6', '#8f7a22')}>{hasLogin ? 'Hub login set up' : 'No Hub login yet'}</span>
+                  {sent[v.id] && <span style={pill('#eaf3d9', '#62822c')}>Sent</span>}
+                </div>
+              </div>
+              {ok && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  {hasLogin && (
+                    <label title="Use this if they are locked out. It replaces their current password." style={{ fontSize: 12, color: '#777', display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                      <input type="checkbox" checked={!!resetPw[v.id]} onChange={function(e) { var c = e.target.checked; setResetPw(function(prev) { var n = Object.assign({}, prev); n[v.id] = c; return n; }); }} />
+                      Include a new temporary password
+                    </label>
+                  )}
+                  <button type="button" onClick={function() { preview(v); }} style={btn(false, false)}>Preview</button>
+                  <button type="button" disabled={busy || noEmail || !!sendingId} onClick={function() { send(v); }} style={btn(true, busy || noEmail || !!sendingId)}>{busy ? 'Sending...' : sent[v.id] ? 'Send again' : 'Send access'}</button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function AdminView({ navigate }) {
   var [uploadingMail, setUploadingMail] = useState(false);
   var [mailUploadResult, setMailUploadResult] = useState(null);
@@ -22894,6 +23067,7 @@ function AdminView({ navigate }) {
       { label: 'My Checklist', view: 'my-checklist', icon: ic('my-checklist'), haleyOnly: true },
       { label: 'Starred Emails', view: 'starred-emails', icon: emailIcon, haleyOnly: true },
       { label: 'Personalized Views', view: 'personal-views', icon: planIcon, haleyOnly: true },
+      { label: 'Send Portal Access', view: 'portal-access', icon: sendIcon, haleyOnly: true },
     ] },
     { title: 'Gift Inquiries', items: [
       { label: 'Gift Inquiry Forms', view: 'gift-inquiries', icon: giftIcon },
@@ -32611,6 +32785,7 @@ const views = {
   reviews: ReviewsView,
   'quarter-workspace': QuarterWorkspaceView,
   admin: AdminView,
+  'portal-access': PortalAccessView,
   planning: PlanningView,
   'event-overviews': EventsHubView, // the Volunteer Hub's Events Committee page (Classic view = the older EventsView)
   'event-plan': EventPlanLinkView,
@@ -33499,7 +33674,7 @@ function Dashboard() {
             <div style={{ width: 38, height: 38, borderRadius: 9, background: "rgba(136,108,68,0.1)", display: (active === "home") ? "none" : "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, color: gold }}>
               <NavIcon id={active} active={true} size={20} />
             </div>
-            <h1 style={{ margin: 0, display: active === "home" ? "none" : undefined, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "vol-email-lists" ? "Volunteer Communications" : active === "operational-budgets" ? "Operational Areas & Budgets" : active === "form-builder" ? "Forms" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "newsletter-outline" ? "Newsletter Outline Builder" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "human-resources" ? "Human Resources" : active === "form-input" ? "Enter a Form" : active === "gift-inquiries" ? "Gift Inquiries" : active === "my-checklist" ? "My Checklist" : active === "brick-orders" ? "Brick Orders" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "submit-reimbursement" ? "Submit Reimbursement" : active === "whm" ? "Women's History Month" : active === "press" ? "Press Links" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
+            <h1 style={{ margin: 0, display: active === "home" ? "none" : undefined, fontSize: isMobile ? 20 : 26, fontWeight: 700, color: gold, fontFamily: "'Cardo', serif", textShadow: "1px 2px 0px rgba(136,108,68,0.2)" }}>{active === "financials" ? "Reimbursements" : active === "financial-overview" ? "Financial Overview" : active === "reviews" ? "Reviews" : active === "admin" ? "Admin" : active === "vol-email-lists" ? "Volunteer Communications" : active === "operational-budgets" ? "Operational Areas & Budgets" : active === "form-builder" ? "Forms" : active === "dev-log" ? "Dev Log" : active === "activity-log" ? "Activity Log" : active === "person-activity" ? "Activity by Person" : active === "mail-checks" ? "Mail & Checks" : active === "send-email-notice" ? "Send Email Notice" : active === "starred-emails" ? "Starred Emails" : active === "add-to-calendar" ? "Add to Calendar" : active === "newsletter-outline" ? "Newsletter Outline Builder" : active === "acknowledgments-queue" ? "Acknowledgments to Process" : active === "acknowledgment-templates" ? "Acknowledgment Templates" : active === "venue-policies" ? "Venue Policies & Resources" : active === "org-guide" ? "Organization Guide" : active === "volunteer-hours" ? "Volunteer Hours" : active === "known-facts" ? "Known Facts" : active === "constant-contact" ? "Newsletter Signups" : active === "personal-views" ? "Personalized Views" : active === "portal-access" ? "Send Portal Access" : active === "human-resources" ? "Human Resources" : active === "form-input" ? "Enter a Form" : active === "gift-inquiries" ? "Gift Inquiries" : active === "my-checklist" ? "My Checklist" : active === "brick-orders" ? "Brick Orders" : active === "event-list" ? "2027 Event List" : active === "venue-following" ? "Following" : active === "office-cash-flow" ? "Office Cash" : active === "maintenance-request" ? "Maintenance Request" : active === "website-payments" ? "Website Payments" : active === "nsh-updates" ? "North Star House Updates" : active === "treasurer" ? "Treasurer: All Payments" : active === "voicemail-log" ? "Voicemail Log" : active === "submit-reimbursement" ? "Submit Reimbursement" : active === "whm" ? "Women's History Month" : active === "press" ? "Press Links" : active === "new-site-event" ? "New Event" : active === "blog-editor" ? "Blog Editor" : active === "site-media" ? "Media Library" : active === "site-photos" ? "Website Photos" : active === "venue-inquiries" ? "Inquiries" : active === "venue-messages" ? "Messages" : (active === "events" || active === "event-overviews") ? "Event Overviews" : (mod && mod.label)}</h1>
             {active === "operational" && opArea && (
               <button onClick={function() { setQuarterlyArea(opArea); navigate("quarterly"); }} style={{ marginLeft: "auto", background: "transparent", color: gold, border: "1.5px solid " + gold, borderRadius: 9, padding: isMobile ? "7px 12px" : "9px 20px", fontSize: isMobile ? 11 : 13, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
