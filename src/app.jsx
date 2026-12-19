@@ -286,7 +286,11 @@ function cachedSbFetch(table, columns) {
   var key = table + ':' + columns.slice().sort().join(',');
   var mem = _cacheGet(key); if (mem) return Promise.resolve(mem);
   var ls = lsGet(key); if (ls) { _cacheSet(key, ls); return Promise.resolve(ls); }
-  return sbFetch(table, columns).then(function(data) {
+  // Staff keep a Work Email on their volunteer record; everything that reads Email gets it instead of the personal one.
+  // The Volunteers page asks for 'Work Email' itself, so it still sees (and edits) the raw personal Email.
+  var overlay = table === '2026 Volunteers' && columns.indexOf('Email') !== -1 && columns.indexOf('Work Email') === -1;
+  return sbFetch(table, overlay ? columns.concat(['Work Email']) : columns).then(function(data) {
+    if (overlay && Array.isArray(data)) data = data.map(function(r) { if (r && r['Work Email'] && String(r['Work Email']).trim()) r.Email = String(r['Work Email']).trim(); delete r['Work Email']; return r; });
     if (Array.isArray(data)) { _cacheSet(key, data); lsSet(key, data); }
     return data;
   });
@@ -3819,6 +3823,7 @@ function VolForm({ form, onChange, saving, onSubmit, title, onCancel, onDelete, 
           <div style={volGrp}><label style={volLabelStyle}>Custom Lists</label><div style={{ marginTop: 4 }}><EventTagPicker value={form['Event Tags']} onChange={onChange} colors={listColors} options={eventTagOptions} /></div></div>
           <span style={volSecLabel}>Contact</span>
           <div style={volGrp}><label style={volLabelStyle}>Email</label><input name="Email" type="email" value={form['Email']} onChange={onChange} style={volInputStyle} /></div>
+          {/(^|\|)\s*Staff\s*(\||$)/.test(String(form['Team'] || '')) && <div style={volGrp}><label style={volLabelStyle}>Work Email</label><input name="Work Email" type="email" value={form['Work Email'] || ''} onChange={onChange} placeholder="Used for all Portal messages instead of the email above" style={volInputStyle} /></div>}
           <div style={volGrp}><label style={volLabelStyle}>Phone Number</label><input name="Phone Number" value={form['Phone Number']} onChange={onChange} style={volInputStyle} /></div>
           <div style={Object.assign({}, volGrp, { background: '#f7f3ec', borderRadius: 8, padding: '10px 12px' })}>
             <label style={volLabelStyle}>Preferred Contact Method</label>
@@ -4201,7 +4206,7 @@ function VolunteersView({ navigate }) {
   }
 
   useEffect(function() {
-    cachedSbFetch('2026 Volunteers', ['id','First Name','Last Name','Team','Event Tags','Status','Email','Phone Number','Preferred Contact','Address','Birthday','Volunteer Anniversary','CC','Nametag','Overview Notes','Background Notes','Notes','Mid-Year Notes 2026','What they want to see at NSH','Favorite Quote','NSH Future Vision','Allergies','Special Considerations','Picture URL','Emergency Contact','Month','Day','donor_id','auth_user_id'])
+    cachedSbFetch('2026 Volunteers', ['id','First Name','Last Name','Team','Event Tags','Status','Email','Phone Number','Preferred Contact','Address','Birthday','Volunteer Anniversary','CC','Nametag','Overview Notes','Background Notes','Notes','Mid-Year Notes 2026','What they want to see at NSH','Favorite Quote','NSH Future Vision','Allergies','Special Considerations','Picture URL','Emergency Contact','Month','Day','donor_id','auth_user_id','Work Email'])
       .then(function(data) {
         if (Array.isArray(data)) {
           setVolunteers(data);
@@ -4454,6 +4459,7 @@ function VolunteersView({ navigate }) {
       'Event Tags': v['Event Tags'] || '',
       'Status': v['Status'] || 'Active',
       'Email': v['Email'] || '',
+      'Work Email': v['Work Email'] || '',
       'Phone Number': v['Phone Number'] || '',
       'Address': v['Address'] || '',
       'Birthday': v['Birthday'] || '',
@@ -4526,6 +4532,7 @@ function VolunteersView({ navigate }) {
     Object.keys(form).forEach(function(k) {
       row[k] = form[k] === true ? 'TRUE' : form[k] === false ? 'FALSE' : (form[k] === '' ? null : form[k]);
     });
+    if (!/(^|\|)\s*Staff\s*(\||$)/.test(String(form['Team'] || ''))) row['Work Email'] = null; // only staff have one
     sbUpdate('2026 Volunteers', selected['First Name'], selected['Last Name'], row)
       .then(function(res) {
         setSaving(false);
@@ -4750,6 +4757,7 @@ function VolunteersView({ navigate }) {
             <div style={{ padding: '20px 28px 24px', overflowY: 'auto' }}>
               <div style={{ marginBottom: 4 }}>
                 <span style={volSecLabel}>Contact</span>
+                {selected['Work Email'] && /(^|\|)\s*Staff\s*(\||$)/.test(String(selected['Team'] || '')) && <InfoRow label="Work email" value={selected['Work Email']} link={'mailto:' + selected['Work Email']} preferred={selected['Preferred Contact'] === 'email' || selected['Preferred Contact'] === 'both'} />}
                 <InfoRow label="Email" value={selected['Email']} link={selected['Email'] ? 'mailto:' + selected['Email'] : null} preferred={selected['Preferred Contact'] === 'email' || selected['Preferred Contact'] === 'both'} />
                 <InfoRow label="Phone" value={selected['Phone Number']} preferred={selected['Preferred Contact'] === 'phone' || selected['Preferred Contact'] === 'both'} />
                 <InfoRow label="Address" value={selected['Address']} />
@@ -22806,7 +22814,7 @@ function SendEmailNoticeView({ navigate }) {
     var uniq = function(a) { return Array.from(new Set(a.map(function(e) { return String(e).trim().toLowerCase(); }).filter(okMail))); };
     var splitTags = function(t) { return String(t || '').split(/[,|]/).map(function(x) { return x.replace(/\bNEW\b/g, '').trim(); }).filter(Boolean); };
     Promise.all([
-      get(encodeURIComponent('2026 Volunteers') + '?select=Email,Status,Team,' + encodeURIComponent('Event Tags') + '&limit=1000'),
+      get(encodeURIComponent('2026 Volunteers') + '?select=Email,' + encodeURIComponent('Work Email') + ',Status,Team,' + encodeURIComponent('Event Tags') + '&limit=1000').then(function(rs) { return (Array.isArray(rs) ? rs : []).map(function(v) { if (v['Work Email'] && String(v['Work Email']).trim()) v.Email = String(v['Work Email']).trim(); return v; }); }),
       get('board_members?select=name,email'),
       get(encodeURIComponent('Sponsors') + '?select=' + encodeURIComponent('Email Address') + ',sponsor_status&limit=1000'),
       get('lists?select=id,name&order=name'),
@@ -23499,11 +23507,11 @@ function VolEmailListsView({ navigate }) {
     setUiSearch('');
     setUiSendingId(null);
     setUiSentIds({});
-    var cols = ['id', 'First Name', 'Last Name', 'Email', 'Phone Number', 'Preferred Contact', 'Address', 'Birthday', 'Emergency Contact', 'Allergies'].map(encodeURIComponent).join(',');
+    var cols = ['id', 'First Name', 'Last Name', 'Email', 'Work Email', 'Phone Number', 'Preferred Contact', 'Address', 'Birthday', 'Emergency Contact', 'Allergies'].map(encodeURIComponent).join(',');
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + cols + '&Status=eq.Active', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(rows) {
-      setUiTargets((Array.isArray(rows) ? rows : []).filter(function(v) { return v['Email'] && v['Email'].trim(); }));
+      setUiTargets((Array.isArray(rows) ? rows : []).map(function(v) { if (v['Work Email'] && String(v['Work Email']).trim()) v.Email = String(v['Work Email']).trim(); return v; }).filter(function(v) { return v['Email'] && v['Email'].trim(); }));
     }).catch(function() { setUiTargets([]); });
   }
 
