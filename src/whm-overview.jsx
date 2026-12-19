@@ -22,6 +22,22 @@ function clock(t) {
 }
 const nice = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
+// Puts the request's latest uploaded flyer (an image; a PDF can't be a card picture) on its Event Overviews card.
+// Called when the event is pushed, and again when a flyer is uploaded after that. Never throws; returns true when a flyer was applied.
+export async function whmApplyFlyer(supabaseUrl, supabaseKey, responseId) {
+  try {
+    const H = { apikey: supabaseKey, Authorization: 'Bearer ' + supabaseKey, 'Content-Type': 'application/json' };
+    const [sc, ev] = await Promise.all([
+      fetch(supabaseUrl + '/rest/v1/whm_event_scope?response_id=eq.' + encodeURIComponent(responseId) + '&select=files', { headers: H }).then((r) => (r.ok ? r.json() : [])),
+      fetch(supabaseUrl + '/rest/v1/events_committee?select=name,date&website->details->>whmSource=eq.' + encodeURIComponent(responseId) + '&limit=1', { headers: H }).then((r) => (r.ok ? r.json() : [])),
+    ]);
+    const flyers = ((sc[0] && sc[0].files) || []).filter((x) => x && x.kind === 'Flyer' && /^image\//.test(x.type || '') && x.url);
+    if (!flyers.length || !ev[0]) return false;
+    const res = await fetch(supabaseUrl + '/rest/v1/event_overview_cards?on_conflict=event_name', { method: 'POST', headers: { ...H, Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ event_name: ev[0].name, event_date: ev[0].date || null, image_url: flyers[flyers.length - 1].url, updated_at: new Date().toISOString() }) });
+    return res.ok;
+  } catch (e) { return false; }
+}
+
 export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, onPushed }) {
   const a = r.answers || {};
   const what = String(a.whm_what || '').trim(), org = String(a.whm_org || '').trim();
@@ -68,6 +84,7 @@ export function WhmPushToOverview({ r, supabaseUrl, supabaseKey, logActivity, on
         return fetch(supabaseUrl + '/rest/v1/events_committee', { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify(row) });
       })
       .then((res) => { if (!res.ok) { return res.text().then((t) => { throw new Error(/duplicate|unique/i.test(t) ? 'Another event already has that name. Change the name here, then push again.' : 'Could not add it to Event Overviews (' + res.status + ': ' + String(t).slice(0, 160) + ').'); }); } })
+      .then(() => whmApplyFlyer(supabaseUrl, supabaseKey, r.id))
       .then(() => {
         const note = [notes, 'Pushed to Event Overviews' + (f.date ? ' for ' + nice(f.date) : '') + ' (' + new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ').'].filter(Boolean).join(NL);
         return fetch(supabaseUrl + '/rest/v1/nsh_form_responses?id=eq.' + r.id, { method: 'PATCH', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'handled', internal_notes: note }) })

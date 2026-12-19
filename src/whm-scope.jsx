@@ -3,6 +3,7 @@
 // Venue Rentals: Form Received > Marketing Information Received > Flyer Created > Featured on Website.
 // Saved in whm_event_scope, one row per request (response_id).
 import React from 'react';
+import { whmApplyFlyer } from './whm-overview.jsx';
 
 const GOLD = '#886c44';
 export const WHM_STEPS = [
@@ -107,7 +108,8 @@ export function WhmScope({ r, supabaseUrl, supabaseKey, who, logActivity }) {
         const steps = { ...((row && row.steps) || {}) };
         // Uploading a flyer checks off Flyer Created (it can be unchecked on the timeline).
         if (kind === 'Flyer' && !(steps.flyer_created && steps.flyer_created.at)) steps.flyer_created = { at: entry.at, by: me || '' };
-        return save({ files, steps }, "Women's History Month: " + kind.toLowerCase() + ' uploaded for ' + (f.title || 'a request'));
+        return save({ files, steps }, "Women's History Month: " + kind.toLowerCase() + ' uploaded for ' + (f.title || 'a request'))
+          .then((ok) => { if (ok && kind === 'Flyer') return whmApplyFlyer(supabaseUrl, supabaseKey, r.id); }); // already on Event Overviews: its card picture follows
       })
       .catch(() => setMsg('Upload failed. Please try again.'))
       .finally(() => setUploading(false));
