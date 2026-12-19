@@ -1383,6 +1383,12 @@ export function ClientStats({ clients, allClients, onClose }) {
   rows.forEach(r => { let t = types.find(x => x.name === r.c.type); if (!t) { t = { name: r.c.type, n: 0, total: 0, noDeposit: 0 }; types.push(t); } t.n++; t.total += r.i.total; t.noDeposit += r.i.noDeposit; });
   types.sort((a, b) => b.n - a.n);
   const missing = rows.filter(r => !r.i.total).length;
+  // The current calendar year, always shown at the top whichever year is picked below.
+  // Count: the venue team's yearly numbers (plus Empire Club events) where we have them, else the Portal's paid events. Income: the Portal's paid events dated this year.
+  const cyRows = bookedAll.filter(c => c.eventDate && c.eventDate.slice(0, 4) === String(thisYearNow)).map(c => info(c));
+  const cyEmpire = bookedAll.filter(c => /^\s*empire club/i.test(c.name || '') && c.eventDate && c.eventDate.slice(0, 4) === String(thisYearNow)).length;
+  const cyCount = BOOKED_FIXED[thisYearNow] ? BOOKED_FIXED[thisYearNow].reduce((t, v) => t + v, 0) + cyEmpire : cyRows.length;
+  const cyTotal = sum(cyRows, i => i.total), cyPaid = sum(cyRows, i => i.paid);
   const SANS = 'inherit'; // the Portal's own font, same as the rest of Venue Rentals
   const box = { border: '1px solid #e6d9bd', borderRadius: 12, padding: '14px 16px', background: '#f6efe1', fontFamily: SANS };
   const big = { fontFamily: SANS, fontSize: 26, fontWeight: 700, color: '#4a3b24', letterSpacing: '-0.5px', lineHeight: 1.2 };
@@ -1399,6 +1405,12 @@ export function ClientStats({ clients, allClients, onClose }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 6px' }}>
         <select value={year} onChange={e => setYear(Number(e.target.value))} aria-label="Year" style={{ border: '1px solid #886c44', borderRadius: 999, padding: '5px 14px', fontSize: 15, fontWeight: 700, color: '#4a3b24', background: '#fff', fontFamily: 'inherit', cursor: 'pointer' }}>{Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i).map(y => <option key={y} value={y}>{y}</option>)}</select>
         <span style={{ fontSize: 12.5, color: '#8a8478' }}>Paid, confirmed events dated in {year}</span>
+      </div>
+      <div className="vc-statband" style={{ background: '#fbf6ea', margin: '0 -22px', padding: '22px 22px 24px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
+      <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />This calendar year · {thisYearNow}</div>
+      <div className="vc-cs-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '18px 32px' }}>
+        {[['Events booked', String(cyCount)], ['Total income booked', money(cyTotal)], ['Collected so far', money(cyPaid)]].map(function(t) { return <div key={t[0]}><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>{t[0]}</div><div className="vc-cs-big" style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.2 }}>{t[1]}</div></div>; })}
+      </div>
       </div>
       <div className="vc-statband" style={{ background: '#f7f4ef', margin: '0 -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
       <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Bookings &amp; Revenue · {year}</div>
