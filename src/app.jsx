@@ -979,7 +979,7 @@ const modules = [
   { id: "donors", label: "Donations" },
   { id: "sponsors", label: "Sponsors" },
   { id: "board", label: "Board Communication" },
-  { id: "dev-comm", label: "Dev Communication" },
+  { id: "dev-comm", label: "Dev Communication", hidden: true },
   { id: "meeting-reports", label: "Meeting & Board Reports" },
   { id: "strategy", label: "Strategic Goal Progress", hidden: true },
   { id: "venue", label: "Venue Rentals" },
@@ -22935,6 +22935,9 @@ function AdminView({ navigate }) {
       { label: 'Printable Forms', url: formItem('Printable Forms').url, icon: docIcon },
       { label: 'Archives', url: formItem('Archives').url, icon: formItem('Archives').icon },
     ] },
+    { title: 'Committees', items: [
+      { label: 'Dev Communication', view: 'dev-comm', icon: ic('dev-comm') },
+    ] },
   ];
   // Search: filters the tool cards by name (a section title also matches, and shows its whole section).
   var q = toolSearch.trim().toLowerCase();
@@ -22961,9 +22964,9 @@ function AdminView({ navigate }) {
   var giftIcon2 = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><path d="M12 8v12"/><path d="M12 8c-1.5-3-5-3.5-5-1.5S10 8 12 8zM12 8c1.5-3 5-3.5 5-1.5S14 8 12 8z"/></svg>;
   var sectionTones = {
     'Events & Rentals': ['#fdeede', '#b8723a'], 'Volunteers & Visitors': ['#e6f3e8', '#4f8059'], 'Manager View': ['#e3eff9', '#4a7ba3'], 'Gift Inquiries': ['#fbe6ec', '#b0536f'],
-    'House Operations': ['#f8f1d6', '#8f7a22'], 'Communications': ['#ece5f7', '#7d5fae'], 'Website Management': ['#dff2f1', '#3f8a8c'], 'Finance': ['#eaf3d9', '#62822c'], 'Brick Program': ['#fbe3de', '#b2604d'], 'Planning & Reference': ['#e4e8f9', '#5a68b5']
+    'House Operations': ['#f8f1d6', '#8f7a22'], 'Communications': ['#ece5f7', '#7d5fae'], 'Website Management': ['#dff2f1', '#3f8a8c'], 'Finance': ['#eaf3d9', '#62822c'], 'Brick Program': ['#fbe3de', '#b2604d'], 'Planning & Reference': ['#e4e8f9', '#5a68b5'], 'Committees': ['#f9e4ee', '#a8527c']
   };
-  var sectionIcons = { 'Gift Inquiries': giftIcon2, 'Manager View': clipIcon, 'Events & Rentals': calIcon, 'Volunteers & Visitors': peopleIcon, 'House Operations': houseIcon, 'Communications': megaIcon, 'Website Management': globeIcon, 'Finance': walletIcon, 'Brick Program': brickIcon, 'Planning & Reference': targetIcon, 'Manager View': targetIcon };
+  var sectionIcons = { 'Gift Inquiries': giftIcon2, 'Manager View': clipIcon, 'Events & Rentals': calIcon, 'Volunteers & Visitors': peopleIcon, 'House Operations': houseIcon, 'Communications': megaIcon, 'Website Management': globeIcon, 'Finance': walletIcon, 'Brick Program': brickIcon, 'Planning & Reference': targetIcon, 'Manager View': targetIcon, 'Committees': peopleIcon };
   var goTool = function(t) { if (t.newPost) { try { sessionStorage.setItem('nsh_blog_new', '1'); } catch (e) {} } if (t.view) navigate(t.view); else if (t.url) window.open(t.url, '_blank', 'noopener'); };
   var quick = [
     SHOW_VENUE_RENTALS ? { label: 'Venue Rentals', view: 'venue', icon: calIcon } : null,
