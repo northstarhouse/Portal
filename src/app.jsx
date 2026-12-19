@@ -9390,9 +9390,9 @@ function DevCommView() {
 
   // Copies this item to Board Communication as a Discussion and notes it in the thread. Does not close the dev item.
   var [escalating, setEscalating] = React.useState(false);
+  var [escalatedTitle, setEscalatedTitle] = React.useState('');
   function escalateToBoard() {
     if (!selected || escalating) return;
-    if (!window.confirm('Escalate "' + selected.title + '" to a Board Discussion? It will be added to Board Communication for the board to see.')) return;
     setEscalating(true);
     var who = myFullName || myName || '';
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board Voting Items') + '?select=row_id&title=eq.' + encodeURIComponent(selected.title), { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
@@ -9402,7 +9402,7 @@ function DevCommView() {
         return sbInsert('Board Voting Items', { item_type: 'Discussion', title: selected.title, description: ('Escalated from the dev team' + (who ? ' by ' + who : '') + '.' + (selected.description ? '\n\n' + selected.description : '')), attachment_url: selected.attachment_url || null, submitted_by: who || selected.submitted_by || null, meeting_date: nextBoardMeetingDate(), allow_notes_vote: false, status: 'Open' })
           .then(function(rows) {
             if (rows && rows.message) { alert('Error: ' + rows.message); setEscalating(false); return; }
-            return sbInsert('Dev-Votes', { topicId: selected.title, voter: who || 'Dev team', choice: 'Response', note: 'Escalated to a Board Discussion.', changed_in_meeting: false }).then(function() { clearCache('Board Voting Items'); refreshVotes(); setEscalating(false); alert('Added to Board Communication as a Discussion.'); });
+            return sbInsert('Dev-Votes', { topicId: selected.title, voter: who || 'Dev team', choice: 'Response', note: 'Escalated to a Board Discussion.', changed_in_meeting: false }).then(function() { clearCache('Board Voting Items'); refreshVotes(); setEscalating(false); setEscalatedTitle(selected.title); });
           });
       }).catch(function(err) { alert('Error: ' + err); setEscalating(false); });
   }
@@ -9619,7 +9619,7 @@ function DevCommView() {
             )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
-              <button onClick={escalateToBoard} disabled={escalating} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : 'Escalate to Board Discussion'}</button>
+              <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
             </div>
 
             {boardIsRecorded(selected) ? (
