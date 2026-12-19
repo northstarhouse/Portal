@@ -9388,6 +9388,25 @@ function DevCommView() {
     }).catch(function(err) { alert('Error: ' + err); setTopicSaving(false); });
   }
 
+  // Copies this item to Board Communication as a Discussion and notes it in the thread. Does not close the dev item.
+  var [escalating, setEscalating] = React.useState(false);
+  function escalateToBoard() {
+    if (!selected || escalating) return;
+    if (!window.confirm('Escalate "' + selected.title + '" to a Board Discussion? It will be added to Board Communication for the board to see.')) return;
+    setEscalating(true);
+    var who = myFullName || myName || '';
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board Voting Items') + '?select=row_id&title=eq.' + encodeURIComponent(selected.title), { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); })
+      .then(function(found) {
+        if (Array.isArray(found) && found.length) { alert('This is already on Board Communication.'); setEscalating(false); return; }
+        return sbInsert('Board Voting Items', { item_type: 'Discussion', title: selected.title, description: ('Escalated from the dev team' + (who ? ' by ' + who : '') + '.' + (selected.description ? '\n\n' + selected.description : '')), attachment_url: selected.attachment_url || null, submitted_by: who || selected.submitted_by || null, meeting_date: nextBoardMeetingDate(), allow_notes_vote: false, status: 'Open' })
+          .then(function(rows) {
+            if (rows && rows.message) { alert('Error: ' + rows.message); setEscalating(false); return; }
+            return sbInsert('Dev-Votes', { topicId: selected.title, voter: who || 'Dev team', choice: 'Response', note: 'Escalated to a Board Discussion.', changed_in_meeting: false }).then(function() { clearCache('Board Voting Items'); refreshVotes(); setEscalating(false); alert('Added to Board Communication as a Discussion.'); });
+          });
+      }).catch(function(err) { alert('Error: ' + err); setEscalating(false); });
+  }
+
   function fmtDate(d) {
     if (!d) return '—';
     return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -9570,6 +9589,7 @@ function DevCommView() {
           {isMobile && <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 4px' }}><div style={{ width: 36, height: 4, borderRadius: 2, background: '#e0d8cc' }} /></div>}
           <div style={{ padding: isMobile ? '8px 16px 12px' : '20px 24px', borderBottom: '0.5px solid #f0ece6', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
             {!isMobile && <button onClick={function() { setSelected(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, padding: 0 }}>← Back</button>}
+            {!isMobile && <button onClick={escalateToBoard} disabled={escalating} style={{ marginRight: 'auto', marginLeft: 14, background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '5px 12px', fontSize: 11, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : 'Escalate to Board Discussion'}</button>}
             {isMobile && <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selected.title}</div>}
             <button onClick={function() { setSelected(null); }} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#bbb', lineHeight: 1, flexShrink: 0 }}>×</button>
           </div>
