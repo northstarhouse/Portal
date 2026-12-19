@@ -295,7 +295,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
       </div>
       <div style={{ background: t[0], border: '1px solid ' + t[1] + '33', borderRadius: 10, padding: '10px 16px' }}>
         <div style={{ fontFamily: UI, fontSize: 13, fontWeight: 600, color: t[1] }}>{received ? '✓ Item Received' : it.status}</div>
-        <div style={{ fontSize: 11, color: t[1], opacity: 0.8 }}>{it.acknowledged ? 'Donor thanked' : 'Not thanked yet'}</div>
+        <div style={{ fontSize: 11, color: t[1], opacity: 0.8 }}>{it.acknowledged ? 'Donor thanked' : (received ? 'Not thanked yet' : '')}</div>
       </div>
       <div style={card}>
         {head('Gift details')}
@@ -392,7 +392,7 @@ export function AuctionItemsPanel({ sponsors, navigate, slot }) {
                 <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{[it.donor ? 'From ' + it.donor : '', it.event, it.est_value != null ? 'Value ' + usd(it.est_value) : '', Array.isArray(it.attachments) && it.attachments.length ? it.attachments.length + (it.attachments.length === 1 ? ' file' : ' files') : '', it.status === 'Sold' && it.sold_amount != null ? 'Sold ' + usd(it.sold_amount) + (it.winner ? ' to ' + it.winner : '') : ''].filter(Boolean).join(' · ')}</div>
                 </div>
               </div>
-              {it.acknowledged ? <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32' }}>✓ Thanked</span> : <span style={{ fontSize: 10, fontWeight: 700, color: '#b07a7a' }}>Not thanked</span>}
+              {it.acknowledged ? <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32' }}>✓ Thanked</span> : POSTABLE.includes(it.status) ? <span style={{ fontSize: 10, fontWeight: 700, color: '#b07a7a' }}>Not thanked</span> : null}
               <select value={it.status} onChange={e => setItemStatus(it, e.target.value)} aria-label={'Status of ' + it.item}
                 style={{ fontSize: 12, fontWeight: 700, padding: '5px 8px', borderRadius: 6, border: '1px solid transparent', background: t[0], color: t[1], cursor: 'pointer' }}>
                 {STATUSES.map(s => <option key={s}>{s}</option>)}
