@@ -387,7 +387,7 @@ export function MyChecklistCard({ full }) {
     const inner = (
       <div style={{ fontFamily: FONT, color: TEXT }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-          <div style={{ fontSize: 12, color: '#8a7e6b' }}><b style={{ color: '#2a2420' }}>{todoNow} to do</b> · {nOverdue} overdue · {weekList.length} this week</div>
+          <span />
           <button type="button" onClick={refresh} disabled={busy} title="Refresh" aria-label="Refresh" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #e0d8cc', background: '#fff', color: GOLD, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.5 : 1 }}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
           </button>
