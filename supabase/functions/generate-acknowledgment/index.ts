@@ -364,6 +364,26 @@ const ACK_TYPE_TOKEN_MAP: Record<string, string> = {
   "In-Kind Donation": "Description of Donated Goods/Services",
 };
 
+// "This will be used at our upcoming event NAME on DATE." for an in-kind gift attached to an event. The date comes from the Events Committee
+// (matched by event name), else the website event of the same title.
+async function buildEventSentence(donation: any): Promise<string> {
+  const name = String(donation?.event_name || "").trim();
+  if (!name || donation.acknowledgment_type !== "In-Kind Donation") return "";
+  let ymd = "";
+  try {
+    const ec = await sbGet(`events_committee?name=eq.${encodeURIComponent(name)}&select=date&limit=1`);
+    if (Array.isArray(ec) && ec[0]?.date) ymd = String(ec[0].date).slice(0, 10);
+    if (!ymd) {
+      const se = await sbGet(`site_events?title=eq.${encodeURIComponent(name)}&date_tbd=eq.false&select=start_at&limit=1`);
+      if (Array.isArray(se) && se[0]?.start_at) ymd = new Date(se[0].start_at).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+    }
+  } catch (_e) { /* no date found: the sentence just leaves it out */ }
+  if (!ymd) return ` This will be used at our upcoming event ${name}.`;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const when = formatDate(new Date(ymd + "T12:00:00"));
+  return ymd >= today ? ` This will be used at our upcoming event ${name} on ${when}.` : ` This was used at our event ${name} on ${when}.`;
+}
+
 function buildVariableMap(donation: any, donor: any, settings: any, overrides: any) {
   const { donorName, greeting: defaultGreeting } = resolveDonorNameAndGreeting(donor);
   const greeting = overrides?.greeting || defaultGreeting;
@@ -388,7 +408,8 @@ function buildVariableMap(donation: any, donor: any, settings: any, overrides: a
     Date: formatDate(contribDate),
     "Restricted Purpose / Project": donation.event_name || donation.donation_notes || "",
     "Name of Honoree": donation.honoree_name || donation.memorial_recipient || "",
-    "Description of Donated Goods/Services": giftWording(donation.in_kind_description) + (donation.in_kind_description && donation.event_name && (donation.acknowledgment_type === "In-Kind Donation" || donation.type === "In-Kind Gift") ? " (used at " + donation.event_name + ")" : ""),
+    "Description of Donated Goods/Services": giftWording(donation.in_kind_description),
+    "Event Sentence": overrides?.eventSentence || "",
     "Estimated Value": donation.in_kind_value != null ? formatAmount(donation.in_kind_value) : "",
 
     LETTER_DATE: formatDate(letterDate),
@@ -410,7 +431,8 @@ function buildVariableMap(donation: any, donor: any, settings: any, overrides: a
     BRICK_INSCRIPTION: donation.brick_inscription || "",
     MEMORIAL_NAME: donation.memorial_recipient || "",
     HONOREE_NAME: donation.honoree_name || "",
-    IN_KIND_DESCRIPTION: giftWording(donation.in_kind_description) + (donation.in_kind_description && donation.event_name && (donation.acknowledgment_type === "In-Kind Donation" || donation.type === "In-Kind Gift") ? " (used at " + donation.event_name + ")" : ""),
+    IN_KIND_DESCRIPTION: giftWording(donation.in_kind_description),
+    EVENT_SENTENCE: overrides?.eventSentence || "",
     TAX_DEDUCTIBLE_AMOUNT: donation.tax_deductible_amount != null ? formatAmount(donation.tax_deductible_amount) : "",
     GOODS_SERVICES_VALUE: donation.goods_services_value != null ? formatAmount(donation.goods_services_value) : "",
     SIGNER_NAME: signerName,
@@ -474,7 +496,8 @@ async function generateInner(donationId: number, overrides: any) {
     throw new Error(`No active letter template configured for "${donation.acknowledgment_type}"`);
   }
 
-  const { vars, donorName, addressComplete, letterDate } = buildVariableMap(donation, donor, settings, overrides);
+  const eventSentence = await buildEventSentence(donation);
+  const { vars, donorName, addressComplete, letterDate } = buildVariableMap(donation, donor, settings, Object.assign({}, overrides || {}, { eventSentence }));
 
   // skipEnvelope: letter only (e.g. a donor with no mailing address who is being thanked by email)
   const useEnvelope = !!template.envelope_storage_path && overrides?.skipEnvelope !== true;
