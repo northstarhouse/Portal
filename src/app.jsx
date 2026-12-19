@@ -20908,6 +20908,14 @@ function PersonActivityView() {
           drop[i] = true;
         }
       });
+      // An Activity Log line the Portal wrote (e.g. "Sent contract: BYLT") shows up twice: once from the change record
+      // (pill "Contract") and once from the Activity Log row stamped with this person's name (tag "Other"). Keep the change record.
+      out.forEach(function(r, i) {
+        if (r.kind !== 'other' || drop[i]) return;
+        for (var j = 0; j < out.length; j++) {
+          if (j !== i && !drop[j] && out[j].kind === 'portal' && out[j].text === r.text && near(r, out[j])) { drop[i] = true; break; }
+        }
+      });
       out = out.filter(function(it, k) { return !drop[k]; });
       setItems(out);
     });
