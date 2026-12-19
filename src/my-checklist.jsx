@@ -109,7 +109,7 @@ export function MyChecklistCard({ full }) {
   const [repsOpen, setRepsOpen] = React.useState(false);
   const [repText, setRepText] = React.useState('');
   const [repDays, setRepDays] = React.useState([2, 4]);
-  React.useEffect(() => { if (full) callRepeats('list').then(setReps).catch(() => setReps([])); }, [full]);
+  React.useEffect(() => { callRepeats('list').then(setReps).catch(() => setReps([])); }, []);
   function repAct(action, args) {
     setErr('');
     return callRepeats(action, args).then(r => { setReps(r); call('list').then(setItems).catch(() => {}); }).catch(() => setErr('Could not update the repeating items.'));
@@ -397,6 +397,7 @@ export function MyChecklistCard({ full }) {
           <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 12, fontFamily: FONT, color: TEXT, background: 'transparent', padding: '8px 0' }} />
           <span style={{ width: 1, alignSelf: 'stretch', background: '#e6dfd3' }} />
           <input type="date" value={due} onChange={e => setDue(e.target.value)} title="Due date (optional)" style={{ border: 'none', outline: 'none', fontSize: 12, fontFamily: FONT, color: '#6b6152', background: 'transparent' }} />
+          <button type="button" onClick={() => { setRepsOpen(true); setFilter('weekly'); }} title="Set up a task that comes back on chosen days every week" style={{ background: '#fff', color: '#7a5f38', border: '1px solid #c9b48c', borderRadius: 999, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }}>↻ Weekly task</button>
           <button type="submit" style={primary}>Add</button>
         </form>
         <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', borderBottom: '1px solid #e6dfd3', marginBottom: 4 }}>
@@ -405,7 +406,7 @@ export function MyChecklistCard({ full }) {
             return <button key={k} type="button" onClick={() => setFilter(k)} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (on ? GOLD : 'transparent'), marginBottom: -1, padding: '8px 2px', fontSize: 12, fontWeight: on ? 700 : 500, color: on ? '#2a2420' : '#7a6f5d', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 6 }}>{l}{n > 0 && <span style={{ fontSize: 10, fontWeight: 700, color: '#6b5a3a', background: '#f1e8d6', borderRadius: 999, padding: '1px 7px' }}>{n}</span>}</button>;
           })}
         </div>
-        {full && <div style={{ margin: '12px 0 0' }}>
+        {<div style={{ margin: '12px 0 0' }}>
           <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide repeating items' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up'}</button>
           {repsOpen && <div style={{ marginTop: 10, border: '1px solid #ece6da', borderRadius: 14, padding: '14px 16px', background: '#fff' }}>
             {reps === null && <div style={{ fontSize: 12, color: MUTED }}>Loading…</div>}
