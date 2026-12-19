@@ -128,13 +128,17 @@ export function MyChecklistCard({ full }) {
     return call(action, args).then(setItems).catch(() => { setErr('Could not update your checklist.'); call('list').then(setItems).catch(() => setItems(prev => prev || [])); });
   }, []);
   React.useEffect(() => { run('list'); }, [run]);
-  // Emails starred in the media Gmail land on this list: check when it opens and every few minutes after; reload the list if any were added or ticked off.
+  // Emails starred in the media Gmail land on this list: check when it opens, every minute after, and whenever the tab is brought back; reload the list if any were added or ticked off.
   React.useEffect(() => {
     const sync = () => fetch(MC_URL + '/functions/v1/sync-starred-emails', { method: 'POST', headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json' }, body: '{}' })
       .then(r => r.json()).then(d => { if (d && (d.added || d.ticked)) call('list').then(setItems).catch(() => {}); }).catch(() => {});
     sync();
-    const iv = setInterval(sync, 300000);
-    return () => clearInterval(iv);
+    const iv = setInterval(sync, 60000);
+    // coming back to the tab checks right away, so a just-starred email shows without waiting
+    const onVis = () => { if (document.visibilityState === 'visible') sync(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', sync);
+    return () => { clearInterval(iv); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', sync); };
   }, []);
 
   const today = new Date().toLocaleDateString('en-CA');
