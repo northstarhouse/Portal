@@ -8439,25 +8439,25 @@ function BoardView() {
             <div
               key={item.id}
               onClick={function() { setSelected(item); setReplyTo(null); setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: '' }); }}
-              style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '16px 20px 16px 26px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
+              style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '24px 22px 20px 28px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
               onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 12px rgba(0,0,0,0.07)'; }}
               onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: isMobile ? 'wrap' : 'nowrap', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', marginBottom: 4, marginTop: 12 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', marginBottom: 8, marginTop: 14 }}>
                     <BoardTypePill item={item} size="tab" />
                     {item.title}
                   </div>
-                  <div style={{ fontSize: 12, color: '#777' }}>
-                    {item.submitted_by ? <span>Submitted by {item.submitted_by}{item.created_at ? ' on ' + fmtFullDate(item.created_at) : ''}{item.requested_by || item.due_date ? ' · ' : ''}</span> : null}
-                    {item.requested_by ? <span>Requested by {item.requested_by}{item.due_date ? ' · ' : ''}</span> : null}
+                  <div style={{ fontSize: 12, color: '#777', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, lineHeight: 1.5 }}>
+                    {item.submitted_by ? <span>Submitted by {item.submitted_by}{item.created_at ? ' on ' + fmtFullDate(item.created_at) : ''}</span> : null}
+                    {item.requested_by ? <span>Requested by {item.requested_by}</span> : null}
                     {item.due_date && !item.response_timing ? <span>Due {fmtDate(item.due_date)}</span> : null}
                     {boardRespondText(item) ? <span style={{ color: boardRespondOverdue(item) ? '#c62828' : '#8a5a12', fontWeight: 600 }}>{boardRespondText(item)}{boardRespondOverdue(item) ? ' — overdue' : ''}</span> : null}
-                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span> · Meeting {fmtDate(item.meeting_date)}</span> : null)}
+                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span>Meeting {fmtDate(item.meeting_date)}</span> : null)}
                   </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10, flexShrink: 0, paddingLeft: 16 }}>
                   {item.created_at && <span style={{ fontSize: 11, color: '#aaa' }}>Submitted {fmtSubmitted(item.created_at)}</span>}
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <span style={{ fontSize: 12, color: '#777' }}>{boardIsRecorded(item) ? (item.decision_detail || '') : boardIsVote(item) ? iv.length + '/' + BOARD_MEMBERS.length + ' voted' : iv.length + ' response' + (iv.length === 1 ? '' : 's')}</span>
@@ -9492,25 +9492,25 @@ function DevCommView() {
             <div
               key={item.id}
               onClick={function() { setSelected(item); setReplyTo(null); setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: '' }); }}
-              style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '16px 20px 16px 26px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
+              style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '24px 22px 20px 28px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
               onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 12px rgba(0,0,0,0.07)'; }}
               onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: isMobile ? 'wrap' : 'nowrap', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', marginBottom: 4, marginTop: 12 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', marginBottom: 8, marginTop: 14 }}>
                     <BoardTypePill item={item} size="tab" />
                     {item.title}
                   </div>
-                  <div style={{ fontSize: 12, color: '#777' }}>
-                    {item.submitted_by ? <span>Submitted by {item.submitted_by}{item.created_at ? ' on ' + fmtFullDate(item.created_at) : ''}{item.requested_by || item.due_date ? ' · ' : ''}</span> : null}
-                    {item.requested_by ? <span>Requested by {item.requested_by}{item.due_date ? ' · ' : ''}</span> : null}
+                  <div style={{ fontSize: 12, color: '#777', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, lineHeight: 1.5 }}>
+                    {item.submitted_by ? <span>Submitted by {item.submitted_by}{item.created_at ? ' on ' + fmtFullDate(item.created_at) : ''}</span> : null}
+                    {item.requested_by ? <span>Requested by {item.requested_by}</span> : null}
                     {item.due_date && !item.response_timing ? <span>Due {fmtDate(item.due_date)}</span> : null}
                     {boardRespondText(item) ? <span style={{ color: boardRespondOverdue(item) ? '#c62828' : '#8a5a12', fontWeight: 600 }}>{boardRespondText(item)}{boardRespondOverdue(item) ? ' — overdue' : ''}</span> : null}
-                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span> · Meeting {fmtDate(item.meeting_date)}</span> : null)}
+                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span>Meeting {fmtDate(item.meeting_date)}</span> : null)}
                   </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10, flexShrink: 0, paddingLeft: 16 }}>
                   {item.created_at && <span style={{ fontSize: 11, color: '#aaa' }}>Submitted {fmtSubmitted(item.created_at)}</span>}
                   <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <span style={{ fontSize: 12, color: '#777' }}>{boardIsRecorded(item) ? (item.decision_detail || '') : boardIsVote(item) ? iv.length + '/' + BOARD_MEMBERS.length + ' voted' : iv.length + ' response' + (iv.length === 1 ? '' : 's')}</span>
