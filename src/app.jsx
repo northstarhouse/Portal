@@ -1215,6 +1215,17 @@ function HomeHeader({ navigate, navigateOp, isMobile }) {
             );
           })}
           {items.map(function(id) {
+            // Cards that open another site (Archives, Printable Forms, Kiosk) are links, not pages.
+            if (id.indexOf('link:') === 0) {
+              var linkLabel = { 'link:archives': 'Archives', 'link:printable-forms': 'Printable Forms', 'link:volunteer-kiosk': 'Kiosk' }[id];
+              var linkForm = ADMIN_FORMS.filter(function(f) { return f.label === linkLabel; })[0];
+              if (!linkForm || !linkForm.url) return null;
+              return (
+                <a key={id} href={linkForm.url} target="_blank" rel="noreferrer" style={tile}>
+                  <span style={{ color: gold, display: 'flex' }}>{linkForm.icon ? React.cloneElement(linkForm.icon, { width: 18, height: 18 }) : <NavIcon id="events" size={18} />}</span>{PV_SHORTCUT_LABELS[id]}
+                </a>
+              );
+            }
             return (
               <button key={id} onClick={function() { navigate(id); }} style={tile}>
                 <span style={{ color: gold, display: 'flex' }}>{NAV_ICONS[id] ? <NavIcon id={id} size={18} /> : <NavIcon id="events" size={18} />}</span>{PV_SHORTCUT_LABELS[id]}

@@ -22,8 +22,8 @@ export const PV_ADMIN = [
   ['Planning & Reference', [['known-facts', 'Known Facts'], ['org-guide', 'Organization Guide'], ['strategy', 'Strategic Goal Progress'], ['link:printable-forms', 'Printable Forms'], ['link:archives', 'Archives']]],
   ['Committees', [['dev-comm', 'Dev Communication']]],
 ];
-// Everything that can be a homepage shortcut: the main sections, then every Admin card that is a page (not a link to another site).
-export const PV_SHORTCUT_LABELS = (() => { const m = {}; PV_SECTIONS.forEach(([id, l]) => { m[id] = l; }); PV_ADMIN.forEach(([, items]) => items.forEach(([id, l]) => { if (id.indexOf('link:') !== 0) m[id] = l; })); m['my-checklist'] = 'My Checklist'; return m; })();
+// Everything that can be a homepage shortcut: the main sections, then every Admin card (pages and links to other sites alike).
+export const PV_SHORTCUT_LABELS = (() => { const m = {}; PV_SECTIONS.forEach(([id, l]) => { m[id] = l; }); PV_ADMIN.forEach(([, items]) => items.forEach(([id, l]) => { m[id] = l; })); m['my-checklist'] = 'My Checklist'; return m; })();
 const PV_ADMIN_IDS = PV_ADMIN.flatMap(([, items]) => items.map(i => i[0]));
 const pvGet = path => fetch(PV_URL + '/rest/v1/' + path, { headers: PV_H }).then(async r => { const d = await r.json(); if (!r.ok) throw new Error((d && d.message) || 'Request failed'); return d; });
 
@@ -134,7 +134,7 @@ export function PersonalViewsView() {
         {(() => {
           const sc = r.shortcuts || [];
           const isOpen = !!openShort[r.email];
-          const groups = [['Main sections', PV_SECTIONS.filter(([id]) => !(r.hidden || []).includes(id))]].concat(PV_ADMIN.map(([title, items]) => [title, items.filter(([id]) => id.indexOf('link:') !== 0 && !(r.hidden || []).includes(id))])).filter(([, items]) => items.length);
+          const groups = [['Main sections', PV_SECTIONS.filter(([id]) => !(r.hidden || []).includes(id))]].concat(PV_ADMIN.map(([title, items]) => [title, items.filter(([id]) => !(r.hidden || []).includes(id))])).filter(([, items]) => items.length);
           const toggle = id => saveShortcuts(r, sc.includes(id) ? sc.filter(x => x !== id) : sc.concat([id]));
           return <div style={{ marginTop: 12, borderTop: '1px solid #f0e9db', paddingTop: 10 }}>
             <button type="button" onClick={() => setOpenShort(o => ({ ...o, [r.email]: !o[r.email] }))} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: GOLD }}>
