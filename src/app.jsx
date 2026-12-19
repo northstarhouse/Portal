@@ -22811,16 +22811,16 @@ function buildPortalAccessEmail(v, tempPassword) {
         '<div>Email: <b>' + portalAccessEsc(loginEmail) + '</b></div>' +
         '<div>Temporary Password: <b>' + portalAccessEsc(tempPassword) + '</b></div>' +
       '</div>' +
-      p('<b>Step 1.</b> Sign in to the Volunteer Hub with the login above. It will ask you to choose your own password.') +
+      p('<b>Step 1.</b> Use the Set My Password button below to sign in with the login above. It will ask you to choose your own password.') +
       p('<b>Step 2.</b> Open the Portal and sign in with that same email and your new password.');
     stepsText = 'Your login\nEmail: ' + loginEmail + '\nTemporary Password: ' + tempPassword + '\n\n' +
-      'Step 1. Sign in to the Volunteer Hub with the login above. It will ask you to choose your own password.\n' + VOLUNTEER_HUB_URL + '\n\n' +
+      'Step 1. Use this link to sign in with the login above. It will ask you to choose your own password.\n' + VOLUNTEER_HUB_URL + '\n\n' +
       'Step 2. Open the Portal and sign in with that same email and your new password.\n' + PORTAL_URL;
   } else {
-    steps = p('Sign in with the same email and password you use for the Volunteer Hub.') +
-      p('Forgot your password? You can reset it from the Volunteer Hub sign-in page.');
-    stepsText = 'Sign in with the same email and password you use for the Volunteer Hub.\n' + PORTAL_URL + '\n\n' +
-      'Forgot your password? You can reset it from the Volunteer Hub sign-in page.\n' + VOLUNTEER_HUB_URL;
+    steps = p('Sign in with your email address (<b>' + portalAccessEsc(loginEmail) + '</b>). If you have already logged into the Volunteer Hub, you have a personalized password. Use that same one here.') +
+      p('Forgot your password, or not sure you have set one? <a href="' + VOLUNTEER_HUB_URL + '" style="color:#886c44">Reset it here</a>.');
+    stepsText = 'Sign in with your email address (' + loginEmail + '). If you have already logged into the Volunteer Hub, you have a personalized password. Use that same one here.\n' + PORTAL_URL + '\n\n' +
+      'Forgot your password, or not sure you have set one? Reset it here: ' + VOLUNTEER_HUB_URL;
   }
   var tip = 'Tip: once you are in, bookmark the page so it is easy to find next time.';
   var subtext = '<div style="text-align:left;font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#3a332a">' +
