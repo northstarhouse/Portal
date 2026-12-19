@@ -8,7 +8,7 @@ const api = (path, init = {}) => fetch(AI_URL + '/rest/v1/' + path, { ...init, h
   .then(async r => { const t = await r.text(); const d = t ? JSON.parse(t) : null; if (!r.ok) throw new Error((d && d.message) || 'Request failed'); return d; });
 
 const STATUSES = ['Pledged', 'Received', 'Sold', 'Unsold', 'Returned'];
-const TONE = { Pledged: ['#fff8e1', '#8a6200'], Received: ['#e3f2fd', '#1565c0'], Sold: ['#e8f5e9', '#2e7d32'], Unsold: ['#f3e5f5', '#6a1b9a'], Returned: ['#eceff1', '#546e7a'] };
+const TONE = { Pledged: ['#fff8e1', '#8a6200'], Received: ['#e8f5e9', '#2e7d32'], Sold: ['#e3f2fd', '#1565c0'], Unsold: ['#f3e5f5', '#6a1b9a'], Returned: ['#eceff1', '#546e7a'] };
 const usd = (n) => n == null || n === '' ? '—' : Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: Number(n) % 1 ? 2 : 0 });
 const empty = { item: '', description: '', donor: '', sponsor_id: '', donor_contact: '', est_value: '', event: '', status: 'Pledged', received_date: '', sold_amount: '', winner: '', acknowledged: false, notes: '', donor_address: '', received_item: '', received_cost: '', category: '' };
 
@@ -329,7 +329,20 @@ export function AuctionItemsPanel({ sponsors, navigate, slot }) {
   const [event, setEvent] = React.useState('');
   const [status, setStatus] = React.useState('');
   const [q, setQ] = React.useState('');
-  const load = () => api('auction_items?select=*&order=created_at.desc').then(d => { setItems(d || []); setErr(''); }).catch(e => { setItems([]); setErr(/auction_items/.test(e.message) ? 'The auction items list is not set up yet.' : e.message); });
+  // An item added to Donations is marked thanked on its own once its gift has been thanked there (letter mailed, emailed or marked done).
+  const syncThanked = async (list) => {
+    const pending = (list || []).filter(x => x.donation_id && !x.acknowledged);
+    if (!pending.length) return list;
+    try {
+      const gifts = await api('donations?select=id,acknowledged,acknowledgment_status&id=in.(' + pending.map(x => x.donation_id).join(',') + ')');
+      const done = new Set((gifts || []).filter(g => g.acknowledged === true || String(g.acknowledged).toUpperCase() === 'TRUE' || ['mailed', 'email_sent', 'done'].includes(g.acknowledgment_status)).map(g => String(g.id)));
+      const ids = pending.filter(x => done.has(String(x.donation_id))).map(x => x.id);
+      if (!ids.length) return list;
+      await api('auction_items?id=in.(' + ids.join(',') + ')', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ acknowledged: true }) });
+      return list.map(x => ids.includes(x.id) ? { ...x, acknowledged: true } : x);
+    } catch (e) { return list; }
+  };
+  const load = () => api('auction_items?select=*&order=created_at.desc').then(syncThanked).then(d => { setItems(d || []); setErr(''); }).catch(e => { setItems([]); setErr(/auction_items/.test(e.message) ? 'The auction items list is not set up yet.' : e.message); });
   React.useEffect(() => { load(); }, []);
   const all = items || [];
   const events = Array.from(new Set(all.map(i => i.event).filter(Boolean))).sort();
