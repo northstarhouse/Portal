@@ -23,7 +23,7 @@ import { docentVenueReplyText } from './template-samples.jsx';
 import { AuctionItemsPanel } from './auction-items.jsx';
 import HubEventsCommittee from './hub/entry.jsx';
 import HubReimbursements from './hub/reimbursement-entry.jsx';
-import RsvpPanel from './hub/pages/RsvpPanel.jsx';
+import RsvpPanel, { heads as rsvpHeads } from './hub/pages/RsvpPanel.jsx';
 import { BlogEditorView as JournalEditor } from './blog-editor.jsx';
 import { NewSiteEventPage } from './site-event-editor.jsx';
 import { WhmAddToCalendar, WhmDateAvailability, WHM_FORM_ID } from './whm-calendar.jsx';
@@ -2071,6 +2071,8 @@ function EventsView({ navigate, initialTab }) {
   var [uploadingFlyerFor, setUploadingFlyerFor] = useState(null);
   var [newChecklistItem, setNewChecklistItem] = useState('');
   var [ticketOrders, setTicketOrders] = useState(null);
+  // Sign-ups from each RSVP event's own RSVP form (vol_event_responses), keyed by form id. These are not website ticket orders.
+  var [formRsvps, setFormRsvps] = useState({});
   // Events Committee list (Volunteer Hub planning page): hidden, cancelled and committee-only events. Overviews mirrors it.
   var [committeeRows, setCommitteeRows] = useState(null);
   var [siteEvents, setSiteEvents] = useState([]);
@@ -2102,6 +2104,16 @@ function EventsView({ navigate, initialTab }) {
       setTicketOrders(Array.isArray(rows) ? rows : []);
     }).catch(function() { setTicketOrders([]); });
   }, []);
+
+  useEffect(function() {
+    var ids = (overviewCards || []).map(function(c) { return c.rsvp_event_id; }).filter(Boolean);
+    if (!ids.length) return;
+    fetch(SUPABASE_URL + '/rest/v1/vol_event_responses?select=id,event_id,name,response,created_at&event_id=in.(' + ids.join(',') + ')&limit=5000', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(rows) {
+        var by = {}; (Array.isArray(rows) ? rows : []).forEach(function(x) { (by[x.event_id] = by[x.event_id] || []).push(x); });
+        setFormRsvps(by);
+      }).catch(function() {});
+  }, [overviewCards]);
 
   useEffect(function() {
     var hdrs = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
@@ -2375,6 +2387,12 @@ function EventsView({ navigate, initialTab }) {
       b.image_url = c.image_url || null;
       b.checklist = Array.isArray(c.checklist) ? c.checklist : [];
       b.rsvpOnly = !!c.rsvp_only;
+      // RSVP-form sign-ups count as RSVPs and join the guest list (a decline counts as no guests, so it is left off).
+      (formRsvps[c.rsvp_event_id] || []).forEach(function(x) {
+        var n = rsvpHeads(x); if (!n) return;
+        b.rsvpQty += n;
+        (b.guestOrders = b.guestOrders || []).push({ id: 'rsvpform-' + x.id, buyer_name: x.name, kind: 'rsvp', quantity: n, amount: 0, event_date: c.event_date || null, created_at: x.created_at });
+      });
       b.marketingNA = !!c.marketing_na;
       b.maxGuests = Number(c.max_guests) > 0 ? Number(c.max_guests) : null; // set on the event's Event Overview; shown as the "13/50 tickets" tag
     });
@@ -2397,7 +2415,7 @@ function EventsView({ navigate, initialTab }) {
       b.soldOut = !!(se && se.sold_out);
     });
     return Object.keys(byKey).map(function(k) { return byKey[k]; });
-  }, [groups, overviewCards, ticketOrders, committeeRows, siteEvents]);
+  }, [groups, overviewCards, ticketOrders, committeeRows, siteEvents, formRsvps]);
 
   var todayForBuckets = new Date(); todayForBuckets.setHours(0, 0, 0, 0);
   var upcomingCards = eventCards.filter(function(c) { return c.date && new Date(c.date + 'T00:00:00') >= todayForBuckets; })
