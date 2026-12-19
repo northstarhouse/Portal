@@ -21886,8 +21886,8 @@ function AdminView({ navigate }) {
   var clipIcon = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h.01M9 16h.01M12.5 12H16M12.5 16H16"/></svg>;
   var giftIcon2 = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><path d="M12 8v12"/><path d="M12 8c-1.5-3-5-3.5-5-1.5S10 8 12 8zM12 8c1.5-3 5-3.5 5-1.5S14 8 12 8z"/></svg>;
   var sectionTones = {
-    'Events & Rentals': ['#f5ebdc', '#a8803f'], 'Volunteers & Visitors': ['#e9eee6', '#5f7f6a'], 'Manager View': ['#e8ecf3', '#5f7392'], 'Gift Inquiries': ['#f4e7ea', '#9a5a6a'],
-    'House Operations': ['#f1ece4', '#8a7350'], 'Communications': ['#eee8f2', '#7b6592'], 'Website Management': ['#e6eef0', '#4f7783'], 'Finance': ['#e9efe3', '#6a7f4f'], 'Brick Program': ['#f3e8e1', '#a0623f'], 'Planning & Reference': ['#f2ede0', '#8d7a3f']
+    'Events & Rentals': ['#fbe5cb', '#b3702b'], 'Volunteers & Visitors': ['#dcebd8', '#4d7a54'], 'Manager View': ['#d8e8f4', '#44739b'], 'Gift Inquiries': ['#f9dfe5', '#a8506b'],
+    'House Operations': ['#ebe3d4', '#7d6a49'], 'Communications': ['#e8e0f5', '#765aa5'], 'Website Management': ['#d5ecec', '#3d8183'], 'Finance': ['#f6f0c8', '#85761d'], 'Brick Program': ['#f4dccf', '#a45f3c'], 'Planning & Reference': ['#dde1f6', '#5663ad']
   };
   var sectionIcons = { 'Gift Inquiries': giftIcon2, 'Manager View': clipIcon, 'Events & Rentals': calIcon, 'Volunteers & Visitors': peopleIcon, 'House Operations': houseIcon, 'Communications': megaIcon, 'Website Management': globeIcon, 'Finance': walletIcon, 'Brick Program': brickIcon, 'Planning & Reference': targetIcon, 'Manager View': targetIcon };
   var goTool = function(t) { if (t.newPost) { try { sessionStorage.setItem('nsh_blog_new', '1'); } catch (e) {} } if (t.view) navigate(t.view); else if (t.url) window.open(t.url, '_blank', 'noopener'); };
