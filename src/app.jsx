@@ -9053,7 +9053,7 @@ function DevCommView() {
   const [closingId, setClosingId] = React.useState(null);
   const [boardMembers, setBoardMembers] = React.useState([]);
   var BOARD_MEMBERS = boardMembers.map(function(m) { return m.name; });
-  var devLog = function() {}; // dev items stay out of the shared activity log (and its push notifications)
+  var devLog = function(description, action) { logActivity('Dev Communication: ' + String(description).replace(/^New board /, 'New dev '), String(action).replace('board_vote', 'dev_item')); }; // comments, replies and new items show in the activity log
   const [memberEmailDrafts, setMemberEmailDrafts] = React.useState({});
   const [savingMemberEmails, setSavingMemberEmails] = React.useState(false);
   const [sendingVoteId, setSendingVoteId] = React.useState(null);
