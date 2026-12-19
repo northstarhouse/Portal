@@ -7919,11 +7919,11 @@ function nextBoardMeetingDate() {
   }
   return null;
 }
-function boardRespondText(item) {
+function boardRespondText(item, dev) {
   if (!item || !item.response_timing) return '';
   var fd = function(d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
   if (item.response_timing === 'asap') return 'Response needed ASAP';
-  if (item.response_timing === 'next_meeting') return 'Respond before the next board meeting' + (item.due_date ? ' (' + fd(item.due_date) + ')' : '');
+  if (item.response_timing === 'next_meeting') return 'Respond before the next ' + (dev ? 'dev' : 'board') + ' meeting' + (item.due_date ? ' (' + fd(item.due_date) + ')' : '');
   if (item.response_timing === 'date' && item.due_date) return 'Respond by ' + fd(item.due_date);
   return '';
 }
@@ -9368,7 +9368,7 @@ function DevCommView() {
       attachment_url: topicForm.attachment_url || null,
       submitted_by: myFullName || myName || null,
       requested_by: String(topicForm.requested_by || '').trim() || null,
-      due_date: topicForm.response_timing === 'date' ? (topicForm.due_date || null) : (topicForm.response_timing === 'next_meeting' ? nextBoardMeetingDate() : null),
+      due_date: topicForm.response_timing === 'date' ? (topicForm.due_date || null) : null,
       meeting_date: nextBoardMeetingDate(),
       allow_notes_vote: boardIsVote(topicForm) ? topicForm.allow_notes_vote : false,
       status: 'Open'
@@ -9506,7 +9506,7 @@ function DevCommView() {
                     {item.submitted_by ? <span>Submitted by {item.submitted_by}{item.created_at ? ' on ' + fmtFullDate(item.created_at) : ''}</span> : null}
                     {item.requested_by ? <span>Requested by {item.requested_by}</span> : null}
                     {item.due_date && !item.response_timing ? <span>Due {fmtDate(item.due_date)}</span> : null}
-                    {boardRespondText(item) ? <span style={{ color: boardRespondOverdue(item) ? '#c62828' : '#8a5a12', fontWeight: 600 }}>{boardRespondText(item)}{boardRespondOverdue(item) ? ' — overdue' : ''}</span> : null}
+                    {boardRespondText(item, true) ? <span style={{ color: boardRespondOverdue(item) ? '#c62828' : '#8a5a12', fontWeight: 600 }}>{boardRespondText(item, true)}{boardRespondOverdue(item) ? ' — overdue' : ''}</span> : null}
                     {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span>Meeting {fmtDate(item.meeting_date)}</span> : null)}
                   </div>
                 </div>
@@ -9580,7 +9580,7 @@ function DevCommView() {
                   {selected.submitted_by ? <span> · by {selected.submitted_by}</span> : null}
                   {selected.requested_by ? <span> · requested by {selected.requested_by}</span> : null}
                   {selected.due_date && !selected.response_timing ? <span> · Due {fmtDate(selected.due_date)}</span> : null}
-                  {boardRespondText(selected) ? <span style={{ color: boardRespondOverdue(selected) ? '#c62828' : '#8a5a12', fontWeight: 600 }}> · {boardRespondText(selected)}{boardRespondOverdue(selected) ? ' — overdue' : ''}</span> : null}
+                  {boardRespondText(selected, true) ? <span style={{ color: boardRespondOverdue(selected) ? '#c62828' : '#8a5a12', fontWeight: 600 }}> · {boardRespondText(selected, true)}{boardRespondOverdue(selected) ? ' — overdue' : ''}</span> : null}
                   {boardIsRecorded(selected) ? (selected.meeting_date ? <span>Decided {fmtDate(selected.meeting_date)}</span> : null) : (selected.meeting_date && !selected.response_timing ? <span> · Meeting {fmtDate(selected.meeting_date)}</span> : null)}
                 </div>
             </div>
@@ -10032,10 +10032,10 @@ function DevCommView() {
               <div style={bGrp}>
                 <label style={bLbl}>{boardIsVote(topicForm) ? 'Vote needed' : 'Response needed'}</label>
                 <select value={topicForm.response_timing || ''} onChange={function(e) { var v = e.target.value; setTopicForm(function(f) { return Object.assign({}, f, { response_timing: v }); }); }} style={bInp}>
-                  {BOARD_RESPONSE_TIMING.map(function(o) { return <option key={o.id} value={o.id}>{o.label}</option>; })}
+                  {BOARD_RESPONSE_TIMING.map(function(o) { return <option key={o.id} value={o.id}>{o.id === 'next_meeting' ? 'Before the next dev meeting' : o.label}</option>; })}
                 </select>
                 {topicForm.response_timing === 'date' && <input type="date" required value={topicForm.due_date} onChange={function(e) { setTopicForm(function(f) { return Object.assign({}, f, { due_date: e.target.value }); }); }} style={bInp} />}
-                {topicForm.response_timing === 'next_meeting' && <div style={{ fontSize: 11, color: '#999', marginTop: 4 }}>Next board meeting: {(function() { var d = nextBoardMeetingDate(); return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : ''; })()}</div>}
+                
               </div>
               <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
                 <button type="submit" disabled={topicSaving} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', opacity: topicSaving ? 0.7 : 1 }}>{topicSaving ? 'Saving…' : 'Add Topic'}</button>
