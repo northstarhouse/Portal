@@ -955,6 +955,7 @@ var NSH_FINANCE_ONLY = { 'website-payments': true, 'operational-budgets': true, 
 function nshFinanceOK() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright' || NSH_ME_NAME === 'wyn spiller'; }
 // Dev Communication is only for people tagged Fundraising on their volunteer record (set once the signed-in person is known).
 var NSH_DEV_OK = false;
+var NSH_DEV_CHECKED = false; // true once the Fundraising-tag check has finished, so a #dev-comm link is not bounced to Overview while it is still running
 var NSH_HALEY_ONLY = { 'personal-views': true, 'starred-emails': true, 'my-checklist': true, 'portal-access': true };
 function nshIsHaley() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright'; }
 function nshHides(id) { return !!NSH_HIDDEN[id] || (!!NSH_FINANCE_ONLY[id] && !nshFinanceOK()) || (!!NSH_HALEY_ONLY[id] && !nshIsHaley()) || (id === 'dev-comm' && !NSH_DEV_OK); }
@@ -9182,7 +9183,7 @@ function DevCommView() {
       buttonUrl: PORTAL_URL + '#dev-comm',
       note: 'Sign in with your Volunteer Hub email and password'
     });
-    var text = item.title + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#dev-comm\n\nSign in with your Volunteer Hub email and password';
+    var text = item.title + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#dev-comm\n\nSign in with your email and password';
     fetch(SUPABASE_URL + '/functions/v1/send-email', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
@@ -33437,8 +33438,9 @@ function Dashboard() {
       .then(function(r) { return r.json(); })
       .then(function(rows) {
         var ok = (Array.isArray(rows) ? rows : []).some(function(v) { return String(v.Status || '').trim().toLowerCase() === 'active' && /fundraising/i.test(String(v['Team'] || '') + ' ' + String(v['Event Tags'] || '')) && (String(v.Email || '').trim().toLowerCase() === em || String(v['Work Email'] || '').trim().toLowerCase() === em); });
-        if (ok !== NSH_DEV_OK) { NSH_DEV_OK = ok; setViewRuleTick(function(t) { return t + 1; }); }
-      }).catch(function() {});
+        NSH_DEV_CHECKED = true;
+        if (ok !== NSH_DEV_OK || true) { NSH_DEV_OK = ok; setViewRuleTick(function(t) { return t + 1; }); }
+      }).catch(function() { NSH_DEV_CHECKED = true; setViewRuleTick(function(t) { return t + 1; }); });
   }, [viewAs]);
   React.useEffect(function() {
     NSH_ME_NAME = ((viewAs && viewAs.name) ? String(viewAs.name).trim().toLowerCase() : myName) || '';
@@ -33446,7 +33448,7 @@ function Dashboard() {
   }, [myName, viewAs]);
   const View = nshHides(active) ? views.home : views[active];
   const mod = modules.find(m => m.id === active);
-  React.useEffect(function() { if (nshHides(active)) { window.location.hash = 'home'; setActive('home'); } }, [active, viewRuleTick]);
+  React.useEffect(function() { if (active === 'dev-comm' && !NSH_DEV_CHECKED) return; if (nshHides(active)) { window.location.hash = 'home'; setActive('home'); } }, [active, viewRuleTick]);
 
   function navigate(id) {
     window.location.hash = id;
