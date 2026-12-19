@@ -1431,7 +1431,7 @@ function TopBarTools({ navigate }) {
             </div>
             <div style={{ padding: '4px 12px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <button onClick={function() { go('submit-reimbursement'); }} style={{ background: '#fff', border: '0.5px solid #c9aa71', color: '#8a6a2e', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}>Submit Reimbursement</button>
-              <a href="https://volunteerhub.northstarhouse.org/" target="_blank" rel="noreferrer" style={{ background: '#fff', border: '0.5px solid #c9aa71', color: '#8a6a2e', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>Volunteer Hub ↗</a>
+              <a href="https://volunteerhub.northstarhouse.org/#/profile" target="_blank" rel="noreferrer" style={{ background: '#fff', border: '0.5px solid #c9aa71', color: '#8a6a2e', borderRadius: 8, padding: '8px 12px', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>Edit Your Personal Info ↗</a>
               {!sessionStorage.getItem('nsh-view-as') && <button onClick={signOut} style={{ background: 'none', border: 'none', color: '#a04545', fontSize: 13, cursor: 'pointer', textAlign: 'left', padding: '8px 12px' }}>Sign out</button>}
             </div>
           </div>
