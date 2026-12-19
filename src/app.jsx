@@ -1188,7 +1188,8 @@ function HomeHeader({ navigate, navigateOp, isMobile }) {
         setLeadAreas(mine);
       }).catch(function() {});
   }, [meEmail, meName]);
-  var items = (NSH_SHORTCUTS || []).filter(function(id) { return PV_SHORTCUT_LABELS[id] && !nshHides(id); });
+  // Everyone tagged Fundraising (the dev team) always has Dev Communication as a shortcut.
+  var items = (NSH_DEV_OK && (NSH_SHORTCUTS || []).indexOf('dev-comm') === -1 ? (NSH_SHORTCUTS || []).concat(['dev-comm']) : (NSH_SHORTCUTS || [])).filter(function(id) { return PV_SHORTCUT_LABELS[id] && !nshHides(id); });
   var first = String(NSH_ME_NAME || '').split(' ')[0];
   first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
   var serif = "'Cardo', Georgia, serif";
