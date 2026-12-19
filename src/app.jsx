@@ -19537,13 +19537,21 @@ function SuFormResponses({ form, onlyId, panel }) {
     var a = r.answers || {};
     if (a.whm_email !== undefined || a.whm_org !== undefined) {
       var wf = String(a.whm_contact || '').trim().split(/\s+/)[0];
-      setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Your Women's History Month event at North Star House", text: 'Hi' + (wf ? ' ' + wf : '') + ',\n\nThank you for your Women’s History Month event request' + (a.whm_what ? ' (' + String(a.whm_what).trim() + ')' : '') + '.\n\n\n\nWarmly,\nThe North Star House Team', busy: false, err: '' });
+      setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Your Women's History Month event at North Star House" + whmSubjectTag(a), text: 'Hi' + (wf ? ' ' + wf : '') + ',\n\nThank you for your Women’s History Month event request' + (a.whm_what ? ' (' + String(a.whm_what).trim() + ')' : '') + '.\n\n\n\nWarmly,\nThe North Star House Team', busy: false, err: '' });
       return;
     }
     var first = String(a.mc_first || '').trim().split(/\s+/)[0];
     var when = new Date(r.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     var quoted = String(a.mc_message || '').trim() ? '\n\n---\nOn ' + when + ', ' + (String(a.mc_first || '').trim() || 'you') + ' wrote:\n' + String(a.mc_message).trim().split('\n').map(function(l) { return '> ' + l; }).join('\n') : '';
     setInfoReply({ id: r.id, to: String(a.mc_email || '').trim(), subject: 'Re: your message to North Star House', text: 'Hi' + (first ? ' ' + first : '') + ',\n\nThank you for reaching out to North Star House.\n\n\n\nWarmly,\nThe North Star House Team' + quoted, busy: false, err: '' });
+  }
+  // Every partner gets the same wording, so Gmail stacked all of them in one thread. A short tag with their event (or organization) and date keeps each request in its own thread.
+  function whmSubjectTag(a) {
+    var nm = String(a.whm_title || a.whm_org || a.whm_contact || '').trim().slice(0, 50);
+    var dd = a.whm_date1 ? new Date(String(a.whm_date1).slice(0, 10) + 'T12:00:00') : null;
+    var ds = dd && !isNaN(dd) ? dd.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+    var tag = [nm, ds].filter(Boolean).join(', ');
+    return tag ? ' (' + tag + ')' : '';
   }
   // Women's History Month partner form: the "your date is available, send us the event details" email, filled in from their submission.
   function startWhmDetailsRequest(r) {
@@ -19567,7 +19575,7 @@ function SuFormResponses({ form, onlyId, panel }) {
       'Once we receive these details, we can finalize your calendar listing and begin preparing your promotional materials.\n\n' +
       "We're excited to have you be part of our Women’s History Month programming and look forward to bringing our community together to celebrate, recognize, and support women across Nevada County.\n\n" +
       'Warmly,\n\nNorth Star House\nEvents Committee';
-    setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Women's History Month at North Star House | Event Confirmation & Next Steps", text: text, busy: false, err: '' });
+    setInfoReply({ id: r.id, to: String(a.whm_email || '').trim(), subject: "Women's History Month at North Star House | Event Confirmation & Next Steps" + whmSubjectTag(a), text: text, busy: false, err: '' });
   }
   function sendInfoReply(r, vals) {
     var v = Object.assign({}, infoReply, vals);
