@@ -18656,12 +18656,13 @@ function IdeasView({ navigate }) {
 
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: (isMobile || selected) ? '1fr' : 'minmax(0, 1fr) 240px', gap: 24, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 24, alignItems: 'start' }}>
       <div style={{ minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 18, borderBottom: '1.5px solid ' + accent }}>
         <div style={{ display: 'flex', gap: 4 }}>
           {tabBtn('initiatives', 'Active Initiatives')}{tabBtn('ideas', 'Idea Stage')}{tabBtn('completed', 'Completed')}
         </div>
+        {!selected && <button onClick={function() { setShowAdd(true); }} style={{ background: accent, color: '#fff', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 6 }}>+ Add New Idea</button>}
       </div>
 
       {!selected && <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: 12, marginBottom: 16 }}>
@@ -18990,9 +18991,6 @@ function IdeasView({ navigate }) {
           })()}
         </div>
       )}
-      </div>
-      <div style={{ display: selected ? 'none' : 'flex', flexDirection: 'column', gap: 14 }}>
-        <button onClick={function() { setShowAdd(true); }} style={{ background: accent, color: '#fff', border: 'none', borderRadius: 10, padding: '13px 18px', fontSize: 15, fontWeight: 700, cursor: 'pointer', boxShadow: '0 2px 8px rgba(120,90,40,0.28)', fontFamily: 'inherit' }}>+ Add New Idea</button>
       </div>
       </div>
 
