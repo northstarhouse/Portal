@@ -18487,7 +18487,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
                   {bubble(c.author, 34)}
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ marginBottom: 4 }}><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span> <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
-                    <div style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', background: '#efe7d8', borderRadius: '4px 16px 16px 16px', padding: '10px 15px' }}>
+                    <div style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', background: '#faf8f5', border: '1px solid #c9aa71', borderRadius: '4px 16px 16px 16px', padding: '10px 15px' }}>
                       <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#3a3226', lineHeight: 1.6 }} />
                     </div>
                     {mine && <div style={{ marginTop: 3, paddingLeft: 4 }}><button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#b08a8a', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button></div>}
