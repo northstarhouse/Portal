@@ -1742,6 +1742,9 @@ function HomeView({ navigate, navigateOp }) {
             var dayStr = start ? start.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
             var todayStr = new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
             var isToday = start && dayStr === todayStr;
+            var prevEv = i > 0 ? calEvents[i - 1] : null;
+            var prevStart = prevEv ? (prevEv._occStart || parseIcalDate(prevEv['DTSTART'])) : null;
+            var newDay = !!(prevStart && start && prevStart.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) !== dayStr);
             var end = ev._occEnd || (ev['DTEND'] ? parseIcalDate(ev['DTEND']) : null);
             if (!end && ev['DURATION']) {
               var dur = ev['DURATION'];
@@ -1770,7 +1773,7 @@ function HomeView({ navigate, navigateOp }) {
             var label = isDocent ? 'Docent Tour' : isEstate ? 'Estate Tour' : isWedding ? 'Wedding' : isCommittee ? 'Committee' : isMeeting ? 'Meeting' : isCreative ? 'Creative' : isEvent ? 'Event' : isGoals ? 'Goals' : 'Other';
             var labelBg = isDocent ? '#e8f5e9' : isEstate ? '#fce4ec' : isWedding ? '#ffebee' : isCommittee ? '#fff3e0' : isMeeting ? '#fff9c4' : isCreative ? '#e0f7fa' : isEvent ? '#e3f2fd' : isGoals ? '#fff8e1' : '#f0ebe2';
             return (
-              <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 10, background: isToday ? '#fffbf0' : 'transparent', border: isToday ? '0.5px solid #e8d9b0' : 'none', borderRadius: isToday ? 8 : 0, padding: isToday ? '8px 10px' : '2px 0' }}>
+              <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 10, marginTop: newDay ? 16 : 0, background: isToday ? '#fffbf0' : 'transparent', border: isToday ? '0.5px solid #e8d9b0' : 'none', borderTop: newDay && !isToday ? '1.5px solid #d9cfba' : undefined, borderRadius: isToday ? 8 : 0, padding: isToday ? '8px 10px' : (newDay ? '14px 0 2px' : '2px 0') }}>
                 <div style={{ minWidth: 6, height: 6, borderRadius: "50%", background: dotColor, marginTop: 5, flexShrink: 0 }} />
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
