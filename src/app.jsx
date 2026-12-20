@@ -18968,15 +18968,11 @@ function IdeasView({ navigate }) {
                   <IdeaGiftsSection ideaId={selected.id} title={selected.title} />
                   <IdeaAttachmentsSection ideaId={selected.id} />
 
-                  <div style={{ display: 'flex', gap: 6, marginTop: 28, borderBottom: '1px solid #e8e0d5' }}>
-                    {[['discussion', 'Discussion'], ['updates', 'Updates']].map(function(t) {
-                      var on = detailTab === t[0];
-                      return <button key={t[0]} onClick={function() { setDetailTab(t[0]); }} style={{ padding: '10px 26px', fontSize: 14, fontWeight: on ? 700 : 500, color: on ? '#2c2418' : '#6f685c', background: on ? '#f7efe0' : 'transparent', border: 'none', borderBottom: '2px solid ' + (on ? gold : 'transparent'), borderRadius: '8px 8px 0 0', cursor: 'pointer', marginBottom: -1 }}>{t[1]}</button>;
-                    })}
+                  <div style={{ marginTop: 28, display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6 }}>
+                    <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Updates and Discussions</div>
                   </div>
-                  {detailTab === 'updates'
-                    ? <IdeaUpdatesSection ideaId={selected.id} />
-                    : <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />}
+                  <IdeaUpdatesSection ideaId={selected.id} />
+                  <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />
                 </div>
 
                 {selected.status === 'Active' && (
