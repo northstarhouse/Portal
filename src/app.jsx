@@ -17764,6 +17764,15 @@ var IDEA_ICONS = {
   sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
 };
 var IDEA_ICON_LABELS = { music: 'Music', cold: 'Cooling', garden: 'Garden', hat: 'Merch', people: 'People', art: 'Art', money: 'Funding', house: 'Building', idea: 'Idea', calendar: 'Calendar', star: 'Star', heart: 'Heart', tool: 'Repairs', book: 'Learning', camera: 'Photo', flag: 'Goal', sun: 'Sun' };
+var IDEA_CATEGORIES = [
+  { id: 'Construction', bg: '#efe6e0', color: '#6d4c41' },
+  { id: 'Grounds', bg: '#e6f0e0', color: '#3f6b2a' },
+  { id: 'Venue', bg: '#e3eefb', color: '#1f5a96' },
+  { id: 'Development', bg: '#fbefd9', color: '#8a5a12' },
+  { id: 'Organization', bg: '#efe6fa', color: '#5b3a9e' },
+  { id: 'Public Programming', bg: '#e0f3f1', color: '#0f6b66' }
+];
+function ideaCatStyle(c) { var f = IDEA_CATEGORIES.filter(function(x) { return x.id === c; })[0]; return f || { bg: '#f0ebe2', color: '#6f685c' }; }
 function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSaving, volunteers }) {
   var inpSt = { width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' };
   var lb = { fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 };
@@ -17807,6 +17816,12 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
             {STATUS_OPTIONS.map(function(s) { return <option key={s} value={s}>{s}</option>; })}
           </select>
         </div>
+      </div>
+      <div style={{ marginBottom: 12 }}><label style={lb}>Category</label>
+        <select value={formData.category || ''} onChange={function(e) { setFormData(function(f) { return Object.assign({}, f, { category: e.target.value }); }); }} style={inpSt}>
+          <option value="">— choose a category —</option>
+          {IDEA_CATEGORIES.map(function(c) { return <option key={c.id} value={c.id}>{c.id}</option>; })}
+        </select>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: formData.status === 'Active' ? '1fr 1fr' : '1fr', gap: 10, marginBottom: 12 }}>
         <div><label style={lb}>Submitted By (person or team)</label>
@@ -18124,7 +18139,7 @@ function ideaSummaryHtml(i) {
   var esc = function(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); };
   var sec = function(h, t) { return t ? '<h2>' + h + '</h2><p>' + esc(t) + '</p>' : ''; };
   return '<html><body><h1>' + esc(i.title) + '</h1>'
-    + '<p><b>Status:</b> ' + esc(i.status || '') + (i.submitted_by ? '<br><b>Submitted by:</b> ' + esc(i.submitted_by) : '') + (i.budget ? '<br><b>Budget:</b> $' + esc(i.budget) : '') + '<br><b>Saved:</b> ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</p>'
+    + '<p><b>Status:</b> ' + esc(i.status || '') + (i.category ? '<br><b>Category:</b> ' + esc(i.category) : '') + (i.submitted_by ? '<br><b>Submitted by:</b> ' + esc(i.submitted_by) : '') + (i.budget ? '<br><b>Budget:</b> $' + esc(i.budget) : '') + '<br><b>Saved:</b> ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</p>'
     + sec('Notes', i.notes) + sec('Blockers', i.blockers) + sec('Gaps', i.gaps) + '</body></html>';
 }
 function IdeaAttachmentsSection({ ideaId, ideaTitle }) {
@@ -18587,9 +18602,10 @@ function IdeasView({ navigate }) {
   var [ideaQuery, setIdeaQuery] = useState('');
   var [detailTab, setDetailTab] = useState('discussion');
   var [filterStatus, setFilterStatus] = useState('Active');
+  var [filterCat, setFilterCat] = useState('All');
   var [showAdd, setShowAdd] = useState(false);
   var [editing, setEditing] = useState(false);
-  var emptyForm = { title: '', status: 'Exploring', submitted_by: '', icon: '', image_url: '', notes: '', blockers: '', gaps: '', budget: '' };
+  var emptyForm = { title: '', status: 'Exploring', submitted_by: '', category: '', icon: '', image_url: '', notes: '', blockers: '', gaps: '', budget: '' };
   var [form, setForm] = useState(emptyForm);
   var [editForm, setEditForm] = useState({});
   var [saving, setSaving] = useState(false);
@@ -18658,7 +18674,7 @@ function IdeasView({ navigate }) {
     e.preventDefault();
     if (!form.title) return;
     setSaving(true);
-    var payload = { title: form.title, status: form.status, submitted_by: form.submitted_by || null, icon: form.icon || null, image_url: form.image_url || null, notes: form.notes || null, blockers: form.blockers || null, gaps: form.gaps || null, budget: form.budget ? parseFloat(form.budget) : null };
+    var payload = { title: form.title, status: form.status, submitted_by: form.submitted_by || null, category: form.category || null, icon: form.icon || null, image_url: form.image_url || null, notes: form.notes || null, blockers: form.blockers || null, gaps: form.gaps || null, budget: form.budget ? parseFloat(form.budget) : null };
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Ideas'), {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -18667,7 +18683,7 @@ function IdeasView({ navigate }) {
       if (!r.ok) { return r.json().then(function(e) { alert('Error: ' + (e.message || JSON.stringify(e))); setSaving(false); }); }
       return r.json().then(function(rows) {
         setSaving(false);
-        if (rows && rows[0] && rows[0].id) ideaFolderSync({ ideaId: rows[0].id, title: payload.title, year: new Date().getFullYear(), summaryHtml: ideaSummaryHtml(payload) });
+        if (rows && rows[0] && rows[0].id) ideaFolderSync({ ideaId: rows[0].id, title: payload.title, year: new Date().getFullYear(), category: payload.category || '', summaryHtml: ideaSummaryHtml(payload) });
         logActivity('New idea submitted: ' + payload.title + (payload.submitted_by ? ' (by ' + payload.submitted_by + ')' : ''), 'idea_submitted');
         setForm(emptyForm); setShowAdd(false);
         var newStatus = payload.status;
@@ -18696,6 +18712,7 @@ function IdeasView({ navigate }) {
       setIdeas(function(p) { return p.map(function(i) { return i.id === selected.id ? updated : i; }); });
       setSelected(updated);
       setEditing(false);
+      if ((payload.category || '') !== (selected.category || '')) ideaFolderSync({ ideaId: selected.id, title: payload.title, category: payload.category || '' }); // moves its Drive folder into the new category folder
       var newStatus = editForm.status;
       setMainTab(newStatus === 'Exploring' ? 'ideas' : newStatus === 'Completed' ? 'completed' : 'initiatives');
       setFilterStatus('All');
@@ -18780,6 +18797,7 @@ function IdeasView({ navigate }) {
   var filtered = ideas.filter(function(i) {
     if (!tabStatuses.includes(i.status)) return false;
     if (mainTab === 'initiatives' && filterStatus !== 'All' && i.status !== filterStatus) return false;
+    if (filterCat !== 'All' && i.category !== filterCat) return false;
     return !needle || JSON.stringify([i.title, i.notes, i.submitted_by]).toLowerCase().indexOf(needle) !== -1;
   });
   var nTotal = ideas.filter(function(i) { return i.status !== 'Exploring'; }).length;
@@ -18836,6 +18854,12 @@ function IdeasView({ navigate }) {
 
       {!selected && <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginBottom: 16 }}>
         <input value={ideaQuery} onChange={function(e) { setIdeaQuery(e.target.value); }} placeholder="Search initiatives…" style={{ flex: '1 1 260px', maxWidth: 420, padding: '10px 14px', border: '0.5px solid #e0d8cc', borderRadius: 10, fontSize: 14, background: '#fff', boxSizing: 'border-box' }} />
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <span style={{ fontSize: 14, color: '#6f685c' }}>Category:</span>
+          <select value={filterCat} onChange={function(e) { setFilterCat(e.target.value); }} style={{ padding: '9px 34px 9px 14px', border: '0.5px solid #e0d8cc', borderRadius: 10, fontSize: 14, background: '#fff', color: '#3a3226', cursor: 'pointer', fontFamily: 'inherit', minWidth: 150 }}>
+            {['All'].concat(IDEA_CATEGORIES.map(function(c) { return c.id; })).map(function(o) { return <option key={o} value={o}>{o === 'All' ? 'All categories' : o}</option>; })}
+          </select>
+        </div>
         {mainTab === 'initiatives' && <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <span style={{ fontSize: 14, color: '#6f685c' }}>Show:</span>
           <select value={filterStatus} onChange={function(e) { setFilterStatus(e.target.value); }} style={{ padding: '9px 34px 9px 14px', border: '0.5px solid #e0d8cc', borderRadius: 10, fontSize: 14, background: '#fff', color: '#3a3226', cursor: 'pointer', fontFamily: 'inherit', minWidth: 170 }}>
@@ -18871,6 +18895,7 @@ function IdeasView({ navigate }) {
                         <div style={{ fontSize: 13, color: '#6f685c', lineHeight: 1.45, minHeight: 38 }}>{blurb || ' '}</div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 'auto', paddingTop: 12 }}>
                           <span style={{ fontSize: 11.5, fontWeight: 700, background: sc.bg, color: sc.color, borderRadius: 12, padding: '3px 12px' }}>{idea.status}</span>
+                          {idea.category && <span style={{ fontSize: 11.5, fontWeight: 700, background: ideaCatStyle(idea.category).bg, color: ideaCatStyle(idea.category).color, borderRadius: 12, padding: '3px 12px' }}>{idea.category}</span>}
                           {idea.submitted_by && <span style={{ fontSize: 12.5, color: '#6f685c', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{idea.submitted_by}</span>}
                           <span style={{ marginLeft: 'auto', color: '#b8aa90', fontSize: 18 }}>›</span>
                         </div>
@@ -18898,12 +18923,13 @@ function IdeasView({ navigate }) {
                       {selected.notes && <div style={{ fontSize: 15, color: '#6f685c', marginTop: 6, lineHeight: 1.5 }}>{String(selected.notes).split('\n')[0].slice(0, 160)}</div>}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
                         <span style={{ fontSize: 12, fontWeight: 700, background: sc.bg, color: sc.color, borderRadius: 14, padding: '3px 14px' }}>{selected.status}</span>
+                        {selected.category && <span style={{ fontSize: 12, fontWeight: 700, background: ideaCatStyle(selected.category).bg, color: ideaCatStyle(selected.category).color, borderRadius: 14, padding: '3px 14px' }}>{selected.category}</span>}
                         {selected.status === 'Active' && selected.budget && (
                           <span style={{ fontSize: 13, fontWeight: 700, color: budgetTotal > parseFloat(selected.budget) ? '#c62828' : '#2e7d32' }}>{fmtMoney(parseFloat(selected.budget) - budgetTotal)} remaining</span>
                         )}
                       </div>
                     </div>
-                    <button onClick={function() { setEditing(true); setEditForm({ title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', icon: selected.icon || '', image_url: selected.image_url || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' }); }}
+                    <button onClick={function() { setEditing(true); setEditForm({ title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', category: selected.category || '', icon: selected.icon || '', image_url: selected.image_url || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' }); }}
                         style={{ background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '7px 18px', fontSize: 13, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600, flexShrink: 0 }}>Edit</button>
                   </div>
 
@@ -18921,7 +18947,7 @@ function IdeasView({ navigate }) {
                             navigator.clipboard.readText().then(function(txt) {
                               txt = String(txt || '').replace(/\r\n/g, '\n').trim();
                               if (!txt) { alert('Clipboard is empty'); return; }
-                              var f = { title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', icon: selected.icon || '', image_url: selected.image_url || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' };
+                              var f = { title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', category: selected.category || '', icon: selected.icon || '', image_url: selected.image_url || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' };
                               var secs = { overview: [], blockers: [], gaps: [] }, cur = null, head = [], any = false;
                               txt.split('\n').forEach(function(line) {
                                 var m = line.trim().toLowerCase().replace(/[:\s]+$/, '');
