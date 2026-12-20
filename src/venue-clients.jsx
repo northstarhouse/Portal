@@ -1325,7 +1325,7 @@ const BOOKED_FIXED_TYPES = { 2024: {
 const typeBucket = t => /wedding/i.test(t) ? 'Weddings' : /non[- ]?profit/i.test(t) ? 'Nonprofit' : /concert/i.test(t) ? 'Concerts' : /private|party/i.test(t) ? 'Private parties' : 'Other';
 // Identifiable rehearsals per year (a yearly total only; not split by month). Shown under the Year row for the years listed here.
 // Rental revenue per year, including the refundable deposits (from the venue team). Shown under the Year row for the years listed.
-const BOOKED_REVENUE = { 2025: 143829, 2026: 150642 };
+const BOOKED_REVENUE = { 2025: 143829, 2026: 151842 };
 const REHEARSALS = '__rehearsals__'; // the event-type drop-down value for the rehearsals view
 const BOOKED_REHEARSALS = { 2024: 7, 2025: 8, 2026: 5, 2027: 3 };
 // Rehearsals by month where known (shown in a month's list as "plus N rehearsals"). January to December.
@@ -1345,7 +1345,10 @@ export function venueYearSummary(clients) {
   const net = c => { const sched = c.schedule || []; const total = c.total != null ? c.total : sum(sched, s => s.cents); return Math.max(0, total - sum(sched.filter(s => s.deposit), s => s.cents)); };
   const empire = booked.filter(c => /^\s*empire club/i.test(c.name || '')).length;
   const fixed = BOOKED_FIXED[Number(year)];
-  return { year, count: fixed ? fixed.reduce((t, v) => t + v, 0) + empire : booked.length, income: sum(booked, net) };
+  // Income: where the venue team gives the year's rental revenue (gross, refundable deposits included) use it plus any Portal-only bookings; otherwise the Portal's paid events without deposits.
+  const portalOnly = (clients || []).filter(c => !c.hb && c.total > 0 && c.eventDate && c.eventDate.slice(0, 4) === year);
+  const income = BOOKED_REVENUE[Number(year)] != null ? BOOKED_REVENUE[Number(year)] * 100 + sum(portalOnly, c => c.total) : sum(booked, net);
+  return { year, count: fixed ? fixed.reduce((t, v) => t + v, 0) + empire : booked.length, income };
 }
 
 export function ClientStats({ clients, allClients, onClose }) {
@@ -1400,7 +1403,9 @@ export function ClientStats({ clients, allClients, onClose }) {
   const cyRows = bookedAll.filter(c => c.eventDate && c.eventDate.slice(0, 4) === String(thisYearNow)).map(c => info(c));
   const cyEmpire = bookedAll.filter(c => /^\s*empire club/i.test(c.name || '') && c.eventDate && c.eventDate.slice(0, 4) === String(thisYearNow)).length;
   const cyCount = BOOKED_FIXED[thisYearNow] ? BOOKED_FIXED[thisYearNow].reduce((t, v) => t + v, 0) + cyEmpire : cyRows.length;
-  const cyTotal = sum(cyRows, i => i.total), cyPaid = sum(cyRows, i => i.paid);
+  // Total income: the venue team's gross for the year (refundable deposits included) plus Portal-only bookings, else the Portal's paid events.
+  const cyPortalOnly = clients.filter(c => !c.hb && c.total > 0 && String(c.eventDate || '').slice(0, 4) === String(thisYearNow));
+  const cyTotal = BOOKED_REVENUE[thisYearNow] != null ? BOOKED_REVENUE[thisYearNow] * 100 + sum(cyPortalOnly, c => c.total) : sum(cyRows, i => i.total), cyPaid = sum(cyRows, i => i.paid);
   const SANS = 'inherit'; // the Portal's own font, same as the rest of Venue Rentals
   const box = { border: '1px solid #e6d9bd', borderRadius: 12, padding: '14px 16px', background: '#f6efe1', fontFamily: SANS };
   const big = { fontFamily: SANS, fontSize: 26, fontWeight: 700, color: '#4a3b24', letterSpacing: '-0.5px', lineHeight: 1.2 };
@@ -1421,7 +1426,7 @@ export function ClientStats({ clients, allClients, onClose }) {
       <div className="vc-statband" style={{ background: '#fbf6ea', margin: '0 -22px', padding: '22px 22px 24px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
       <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />This calendar year · {thisYearNow}</div>
       <div className="vc-cs-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '18px 32px' }}>
-        {[['Events booked', String(cyCount)], ['Total income booked', money(cyTotal)], ['Collected so far', money(cyPaid)]].map(function(t) { return <div key={t[0]}><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>{t[0]}</div><div className="vc-cs-big" style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.2 }}>{t[1]}</div></div>; })}
+        {[['Events booked', String(cyCount)], ['Total income booked (gross)', money(cyTotal)], ['Collected so far', money(cyPaid)]].map(function(t) { return <div key={t[0]}><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>{t[0]}</div><div className="vc-cs-big" style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.2 }}>{t[1]}</div></div>; })}
       </div>
       </div>
       <div className="vc-statband" style={{ background: '#f7f4ef', margin: '0 -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
