@@ -18383,7 +18383,27 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
   var [me, setMe] = useState('');
   var [saving, setSaving] = useState(false);
   var [ek, setEk] = useState(0);
+  var [pics, setPics] = useState({});
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+  // Pictures come from the volunteer records, matched on first name (comments store the first name). Active volunteers win a tie.
+  useEffect(function() {
+    cachedSbFetch('2026 Volunteers', ['First Name', 'Status', 'Picture URL']).then(function(rows) {
+      var m = {};
+      (rows || []).forEach(function(v) {
+        var k = String(v['First Name'] || '').trim().toLowerCase(), u = String(v['Picture URL'] || '');
+        if (!k || !/^https?:/i.test(u)) return;
+        var active = String(v['Status'] || '').trim().toLowerCase() === 'active';
+        if (!m[k] || (active && !m[k].active)) m[k] = { url: u, active: active };
+      });
+      setPics(m);
+    }).catch(function() {});
+  }, []);
+  function bubble(name, size) {
+    var p = pics[String(name || '').trim().toLowerCase()];
+    var st = { width: size, height: size, borderRadius: '50%', flexShrink: 0 };
+    return p ? <img src={driveImg(p.url)} alt={name} style={Object.assign({ objectFit: 'cover' }, st)} />
+      : <div style={Object.assign({ background: '#efe6d4', color: '#8b6f43', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(size * 0.42), fontWeight: 700 }, st)}>{(String(name || '?').trim()[0] || '?').toUpperCase()}</div>;
+  }
 
   useEffect(function() { whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
   function load() {
@@ -18423,17 +18443,20 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
             {items.map(function(c) {
               var mine = me && String(c.author).toLowerCase() === me.toLowerCase();
               return (
-                <div key={c.id} style={{ background: '#fff', border: '1px solid #ece5da', borderRadius: 8, padding: '9px 12px' }}>
+                <div key={c.id} style={{ background: '#fff', border: '1px solid #ece5da', borderRadius: 8, padding: '9px 12px', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  {bubble(c.author, 34)}
+                  <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 3 }}>
                     <div><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span> <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
                     {mine && <button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button>}
                   </div>
                   <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6 }} />
+                  </div>
                 </div>
               );
             })}
           </div>}
-      <div style={{ fontSize: 12, color: '#8a7a62', marginBottom: 5 }}>Commenting as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></div>
+      <div style={{ fontSize: 12, color: '#8a7a62', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 7 }}>{bubble(me, 24)}<span>Commenting as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></span></div>
       <RichMini key={ek} value={text} onChange={setText} placeholder="Add a comment…" minHeight={56} />
       <div style={{ marginTop: 6 }}>
         <button onClick={post} disabled={saving || richIsEmpty(text)} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (saving || richIsEmpty(text)) ? 0.5 : 1 }}>{saving ? 'Posting…' : 'Post comment'}</button>
