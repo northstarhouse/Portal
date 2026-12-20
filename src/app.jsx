@@ -18480,6 +18480,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
     submit(replyText, root.id, root.author, setReplySaving, function() { setReplyText(''); setReplyTo(null); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); });
   }
   function remove(c) {
+    if (!me || String(c.author || '').trim().toLowerCase() !== me.trim().toLowerCase()) return; // only the person who wrote it can delete it
     var kids = (items || []).filter(function(x) { return x.parent_id === c.id; });
     if (!window.confirm(kids.length ? 'Delete this comment and its ' + kids.length + ' repl' + (kids.length === 1 ? 'y' : 'ies') + '?' : 'Delete this comment?')) return;
     (kids.length ? fetch(SUPABASE_URL + '/rest/v1/idea_comments?parent_id=eq.' + c.id, { method: 'DELETE', headers: H }) : Promise.resolve())
