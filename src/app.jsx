@@ -28848,6 +28848,10 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 }
               })();
               var bookedKind = !sub.tourOnly && isBookedInquiry(sub);
+              // A pre-booking form was sent to this person (from this list, or in the after-tour email) and nothing has come back yet: the card turns purple.
+              var emLower = String(p.email || '').trim().toLowerCase();
+              var formSentAt = !clientsOnly && !sub.tourOnly ? (prebookSent[sub.id] || (tour && tour.prebooking_form_sent_at) || '') : '';
+              var awaitingForm = !!formSentAt && !bookedKind && !(emLower && bookedEmails[emLower]);
               var wantDate = (function() {
                 var ans = sub.answers || {};
                 var want = String(ans.w_date || ans.ugavm4wi || '').slice(0, 10);
@@ -28873,7 +28877,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                     </span>
                   </div>
                 )}
-                <div style={{ margin: '14px 14px', background: '#fff', border: '1px solid ' + ((selected && selected.id === sub.id) ? gold : '#d3c5a6'), borderRadius: 12, opacity: isHandled ? 0.75 : 1 }}>
+                <div style={{ margin: '14px 14px', background: awaitingForm ? '#f3ecfa' : '#fff', border: '1px solid ' + ((selected && selected.id === sub.id) ? (awaitingForm ? '#7e57c2' : gold) : (awaitingForm ? '#b79bdc' : '#d3c5a6')), borderRadius: 12, opacity: isHandled ? 0.75 : 1 }}>
                   <button onClick={function() { setSelected(function(prev) { return prev && prev.id === sub.id ? null : sub; }); }}
                     style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: '18px 22px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
@@ -28881,6 +28885,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                         <div style={{ fontSize: 20, fontWeight: 600, color: isHandled ? '#aaa' : '#3a3226', fontFamily: "'Cardo', serif" }}>{preview + ' · ' + String(sub.form_name || '').replace(/\s*inquiry\s*$/i, '') + (wantDate ? ' · ' + wantDate : '')}</div>
                         <div style={{ fontSize: 14, color: gold, marginTop: 6 }}>Inquired {fmtTs(sub.created_at)}{p.email && p.email !== preview && <span>{'  ·  ' + p.email}</span>}</div>
                       </div>
+                      {awaitingForm && <span title={'Pre-booking form sent ' + prebookDate(formSentAt) + ' and not filled out yet'} style={{ flexShrink: 0, fontSize: 13, fontWeight: 600, padding: '4px 12px', borderRadius: 20, color: '#5e35b1', background: '#e6dbf5' }}>Form sent · not filled out</span>}
                       {bookedKind && <span title={bookedKind === 'paid' ? 'First payment received' : 'Pre-booking form submitted, no payment yet'} style={{ flexShrink: 0, fontSize: 13, fontWeight: 600, padding: '4px 12px', borderRadius: 20, color: bookedKind === 'paid' ? '#2e7d32' : '#886c44', background: bookedKind === 'paid' ? '#e3f4e3' : '#f0e6d3' }}>{bookedKind === 'paid' ? 'Booked' : 'Soft hold'}</span>}
                     </div>
                     {gSteps.length > 0 && (
