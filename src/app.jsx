@@ -18397,7 +18397,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
     if (richIsEmpty(text) || saving) return;
     if (!me) { alert('We could not tell who you are. Please sign in again.'); return; }
     setSaving(true);
-    fetch(SUPABASE_URL + '/rest/v1/idea_comments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, author: me, text: t }) })
+    fetch(SUPABASE_URL + '/rest/v1/idea_comments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, author: me, content: t }) })
       .then(function(r) {
         setSaving(false);
         if (!r.ok) { alert('Could not post your comment. Please try again.'); return; }
@@ -18428,7 +18428,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
                     <div><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span> <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
                     {mine && <button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button>}
                   </div>
-                  <RichBody text={c.text} style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6 }} />
+                  <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6 }} />
                 </div>
               );
             })}
