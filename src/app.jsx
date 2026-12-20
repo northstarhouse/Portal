@@ -27067,6 +27067,12 @@ function VenueRentalsView({ navigate, initialTab }) {
         .venue-color-coding .vc-card[data-venue-state="ready"] { background:#f1f8f0; border-color:#c6dfc2; box-shadow:inset 4px 0 0 #65965a; }
         .venue-color-coding .vc-card[data-venue-state="attention"] { background:#fff8e8; border-color:#ecd7a5; box-shadow:inset 4px 0 0 #c79535; }
         .venue-color-coding .vc-card[data-venue-state="overdue"] { background:#fff1f1; border-color:#edcaca; box-shadow:inset 4px 0 0 #bf6c6c; }
+        /* Purple: the 7-day signing hold is running (agreement sent, clients have not all signed yet, nothing else overdue). */
+        .venue-color-coding .vc-card[data-venue-state="hold"] { background:#f3ecfa; border-color:#d8c6ee; box-shadow:inset 4px 0 0 #9a79cc; }
+        .venue-color-coding .vc-card[data-venue-state="hold"] .vc-date { background:#6a4a9c; border-color:#6a4a9c; }
+        .venue-color-coding .vc-card[data-venue-state="hold"] .vc-date small, .venue-color-coding .vc-card[data-venue-state="hold"] .vc-date strong { color:#fff; }
+        .venue-color-coding .vc-card[data-venue-state="hold"] .vc-card-foot { background:#6a4a9c; border-top-color:#6a4a9c; color:#fff; font-weight:700; }
+        .venue-color-coding .vc-card[data-venue-state="hold"] .vc-open { color:#6a4a9c; }
         .venue-color-coding .vc-card[data-venue-state="ready"] .vc-date { background:#3d6b38; border-color:#3d6b38; }
         .venue-color-coding .vc-card[data-venue-state="ready"] .vc-date small, .venue-color-coding .vc-card[data-venue-state="ready"] .vc-date strong { color:#fff; }
         .venue-color-coding .vc-card[data-venue-state="ready"] .vc-card-foot { background:#3d6b38; border-top-color:#3d6b38; color:#fff; font-weight:700; }
