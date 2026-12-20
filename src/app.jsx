@@ -18140,7 +18140,7 @@ function IdeaAttachmentsSection({ ideaId }) {
           .then(function(r) { return r.json(); }).then(function(res) {
             if (!res.success) { reject(new Error(res.error || 'Upload failed')); return; }
             var by = ''; try { by = localStorage.getItem('nsh-app-email') || ''; } catch (e) {}
-            return fetch(SUPABASE_URL + '/rest/v1/idea_attachments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, name: file.name, file_id: res.fileId, mime_type: mime, uploaded_by: by }) })
+            return fetch(SUPABASE_URL + '/rest/v1/idea_attachments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, name: res.converted ? file.name.replace(/\.(docx?|odt|rtf)$/i, '') + '.pdf' : file.name, file_id: res.fileId, mime_type: res.mimeType || mime, uploaded_by: by }) })
               .then(function(r2) { if (!r2.ok) throw new Error('Saved the file but could not record it.'); resolve(); });
           }).catch(reject);
       };

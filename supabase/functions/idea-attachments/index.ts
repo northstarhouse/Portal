@@ -113,8 +113,8 @@ async function resolveAttachmentsFolder(token: string) {
   return warmAttachmentsFolderId;
 }
 
-async function driveUploadFile(filename: string, bytes: Uint8Array, mimeType: string, folderId: string, token: string) {
-  const metadata = { name: filename, parents: [folderId] };
+async function driveUploadFile(filename: string, bytes: Uint8Array, mimeType: string, folderId: string, token: string, extraMetadata: Record<string, unknown> = {}) {
+  const metadata = { name: filename, parents: [folderId], ...extraMetadata };
   const boundary = `nsh-${crypto.randomUUID()}`;
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [
@@ -135,6 +135,25 @@ async function driveUploadFile(filename: string, bytes: Uint8Array, mimeType: st
   );
   if (!res.ok) throw new Error(`Drive upload failed for ${filename}: ${res.status} ${await res.text()}`);
   return res.json() as Promise<{ id: string; webViewLink: string }>;
+}
+
+// Word-type documents are saved as PDFs: Drive converts the upload to a Google Doc, exports it as a PDF, and the temporary Doc is deleted.
+const WORD_TYPES = ["application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.oasis.opendocument.text", "application/rtf", "text/rtf"];
+function isWordDoc(filename: string, mimeType: string) {
+  return WORD_TYPES.includes(mimeType) || /\.(docx?|odt|rtf)$/i.test(filename);
+}
+async function convertToPdf(filename: string, bytes: Uint8Array, mimeType: string, folderId: string, token: string) {
+  const temp = await driveUploadFile(filename, bytes, mimeType, folderId, token, { mimeType: "application/vnd.google-apps.document" });
+  try {
+    const ex = await fetch(`https://www.googleapis.com/drive/v3/files/${temp.id}/export?mimeType=application%2Fpdf&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!ex.ok) throw new Error(`Drive PDF export failed: ${ex.status} ${await ex.text()}`);
+    const pdfBytes = new Uint8Array(await ex.arrayBuffer());
+    const pdfName = filename.replace(/\.(docx?|odt|rtf)$/i, "") + ".pdf";
+    const pdf = await driveUploadFile(pdfName, pdfBytes, "application/pdf", folderId, token);
+    return { ...pdf, name: pdfName };
+  } finally {
+    await fetch(`https://www.googleapis.com/drive/v3/files/${temp.id}?supportsAllDrives=true`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+  }
 }
 
 function base64ToBytes(b64: string): Uint8Array {
@@ -173,6 +192,14 @@ Deno.serve(async (req) => {
     const bytes = base64ToBytes(base64);
     const token = await getDriveAccessToken();
     const folderId = await resolveAttachmentsFolder(token);
+    if (isWordDoc(filename, mimeType)) {
+      try {
+        const pdf = await convertToPdf(filename, bytes, mimeType, folderId, token);
+        return json({ success: true, url: pdf.webViewLink, fileId: pdf.id, name: pdf.name, mimeType: "application/pdf", converted: true });
+      } catch (e) {
+        console.error("PDF conversion failed, saving the original file instead:", e);
+      }
+    }
     const uploaded = await driveUploadFile(filename, bytes, mimeType, folderId, token);
 
     return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id });
