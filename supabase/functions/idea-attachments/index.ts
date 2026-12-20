@@ -157,22 +157,27 @@ async function convertToPdf(filename: string, bytes: Uint8Array, mimeType: strin
 }
 
 // ---------- Per-initiative folders in NSH Archives > Documents ----------
-// Each idea/initiative gets its own folder at NSH Archives > Documents > _Ideas & Initiatives (the leading underscore keeps it out of the Hub upload category list) > <title> (#id), holding a snapshot of what
+// Each idea/initiative gets its own folder at NSH Archives > Documents > _Ideas & Initiatives (the leading underscore keeps it out of the Hub upload category list) > "<title> <year>", holding a snapshot of what
 // was first submitted (Initial Submission doc) and a copy of every attachment. Folders are found by the idea's id, so a later title change
 // never creates a second folder.
 const ARCHIVE_DOCUMENTS_ROOT_FOLDER_ID = "1N9mnKscP4fAs8qSY7QOZEmm4JfQUnBP2"; // NSH Archives > Documents (the Documents root the Volunteer Hub upload uses)
-async function resolveInitiativeFolder(ideaId: string, title: string, token: string) {
+async function resolveInitiativeFolder(ideaId: string, title: string, year: string, token: string) {
   const parentId = await driveFindOrCreateFolder("_Ideas & Initiatives", ARCHIVE_DOCUMENTS_ROOT_FOLDER_ID, token);
   const q = `'${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has { key='ideaId' and value='${ideaId}' }`;
   const found = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=files(id)`, { headers: { Authorization: `Bearer ${token}` } });
   if (!found.ok) throw new Error(`Initiative folder lookup failed: ${found.status} ${await found.text()}`);
   const list = (await found.json()).files || [];
-  if (list.length) return list[0].id as string;
   const clean = String(title || "Untitled").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim().slice(0, 90) || "Untitled";
+  const folderName = year ? `${clean} ${year}` : clean;
+  if (list.length) {
+    // When a year is given (creation / one-time rename pass) the folder is renamed to match; otherwise it is left as it is.
+    if (year && title) await fetch(`https://www.googleapis.com/drive/v3/files/${list[0].id}?supportsAllDrives=true`, { method: "PATCH", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name: folderName }) });
+    return list[0].id as string;
+  }
   const created = await fetch("https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ name: `${clean} (#${ideaId})`, mimeType: "application/vnd.google-apps.folder", parents: [parentId], appProperties: { ideaId } }),
+    body: JSON.stringify({ name: folderName, mimeType: "application/vnd.google-apps.folder", parents: [parentId], appProperties: { ideaId } }),
   });
   if (!created.ok) throw new Error(`Initiative folder create failed: ${created.status} ${await created.text()}`);
   return (await created.json()).id as string;
@@ -217,7 +222,8 @@ Deno.serve(async (req) => {
       const ideaId = String(body.ideaId || "");
       if (!/^\d{1,9}$/.test(ideaId)) return json({ error: "ideaId is required" }, 400);
       const token = await getDriveAccessToken();
-      const folderId = await resolveInitiativeFolder(ideaId, String(body.title || ""), token);
+      const year = /^\d{4}$/.test(String(body.year || "")) ? String(body.year) : "";
+      const folderId = await resolveInitiativeFolder(ideaId, String(body.title || ""), year, token);
       let summary = "skipped", copied = "skipped";
       if (body.summaryHtml && !(await driveHasNamed("Initial Submission", folderId, token))) {
         await driveUploadFile("Initial Submission", new TextEncoder().encode(String(body.summaryHtml)), "text/html", folderId, token, { mimeType: "application/vnd.google-apps.document" });

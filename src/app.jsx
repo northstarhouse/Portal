@@ -18667,7 +18667,7 @@ function IdeasView({ navigate }) {
       if (!r.ok) { return r.json().then(function(e) { alert('Error: ' + (e.message || JSON.stringify(e))); setSaving(false); }); }
       return r.json().then(function(rows) {
         setSaving(false);
-        if (rows && rows[0] && rows[0].id) ideaFolderSync({ ideaId: rows[0].id, title: payload.title, summaryHtml: ideaSummaryHtml(payload) });
+        if (rows && rows[0] && rows[0].id) ideaFolderSync({ ideaId: rows[0].id, title: payload.title, year: new Date().getFullYear(), summaryHtml: ideaSummaryHtml(payload) });
         logActivity('New idea submitted: ' + payload.title + (payload.submitted_by ? ' (by ' + payload.submitted_by + ')' : ''), 'idea_submitted');
         setForm(emptyForm); setShowAdd(false);
         var newStatus = payload.status;
