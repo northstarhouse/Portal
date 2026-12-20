@@ -23446,10 +23446,16 @@ function AdminView({ navigate }) {
   var peopleIcon = <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
   var clipIcon = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h.01M9 16h.01M12.5 12H16M12.5 16H16"/></svg>;
   var giftIcon2 = <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8"/><path d="M12 8v12"/><path d="M12 8c-1.5-3-5-3.5-5-1.5S10 8 12 8zM12 8c1.5-3 5-3.5 5-1.5S14 8 12 8z"/></svg>;
+  // Soft pastels, one hue family per section, ordered so neighbours (across and down the two columns) never share a hue. [background, icon/arrow color, border]
   var sectionTones = {
-    'Events & Rentals': ['#fdeede', '#b8723a'], 'Volunteers & Visitors': ['#e6f3e8', '#4f8059'], 'Manager View': ['#e3eff9', '#4a7ba3'], 'Gift Inquiries': ['#fbe6ec', '#b0536f'],
-    'House Operations': ['#f8f1d6', '#8f7a22'], 'Communications': ['#ece5f7', '#7d5fae'], 'Website Management': ['#dff2f1', '#3f8a8c'], 'Finance': ['#eaf3d9', '#62822c'], 'Brick Program': ['#fbe3de', '#b2604d'], 'Planning & Reference': ['#e4e8f9', '#5a68b5'], 'Committees': ['#f9e4ee', '#a8527c']
+    'Events & Rentals': ['#fdece0', '#c27a4a', '#f4d5bf'], 'Volunteers & Visitors': ['#eaf3dc', '#6f8f4a', '#d3e4bb'],
+    'Manager View': ['#e3effa', '#5a88b3', '#c6dcf0'], 'Gift Inquiries': ['#fce6ec', '#c0627f', '#f3c9d5'],
+    'House Operations': ['#fbf3d3', '#a38a2c', '#eee0a6'], 'Communications': ['#e6e8f9', '#6c72be', '#cdd1ef'],
+    'Website Management': ['#def3e8', '#4a9a74', '#bfe3d1'], 'Finance': ['#dcf1f2', '#4893a0', '#bbe0e3'],
+    'Brick Program': ['#fbe3de', '#b2604d', '#f1c5bc'], 'Planning & Reference': ['#eee4f8', '#8b64b8', '#dac9ee'],
+    'Committees': ['#fde2d9', '#c9694f', '#f5c6b8']
   };
+
   var sectionIcons = { 'Gift Inquiries': giftIcon2, 'Manager View': clipIcon, 'Events & Rentals': calIcon, 'Volunteers & Visitors': peopleIcon, 'House Operations': houseIcon, 'Communications': megaIcon, 'Website Management': globeIcon, 'Finance': walletIcon, 'Brick Program': brickIcon, 'Planning & Reference': targetIcon, 'Manager View': targetIcon, 'Committees': peopleIcon };
   var goTool = function(t) { if (t.newPost) { try { sessionStorage.setItem('nsh_blog_new', '1'); } catch (e) {} } if (t.view) navigate(t.view); else if (t.url) window.open(t.url, '_blank', 'noopener'); };
   var quick = [
@@ -23494,12 +23500,14 @@ function AdminView({ navigate }) {
         {visibleSections.map(function(sec) {
           var isOpen = !!q || !!openSecs[sec.title]; // every section starts closed; a search opens the matches
           return (
-            <div key={sec.title} style={{ background: '#fff', border: '1px solid #e8e1d4', borderRadius: 18, overflow: 'hidden', boxShadow: '0 1px 3px rgba(60,45,20,0.04)' }}>
+            <div key={sec.title} style={{ background: '#fff', border: '1px solid ' + (sectionTones[sec.title] || [0, 0, '#e8e1d4'])[2], borderRadius: 20, overflow: 'hidden', boxShadow: '0 2px 8px rgba(60,45,20,0.05)', transition: 'box-shadow .15s, transform .15s' }}
+              onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 6px 16px rgba(60,45,20,0.10)'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+              onMouseLeave={function(e) { e.currentTarget.style.boxShadow = '0 2px 8px rgba(60,45,20,0.05)'; e.currentTarget.style.transform = 'none'; }}>
               <div role="button" tabIndex={0} aria-expanded={isOpen} onClick={function() { setOpenSecs(function(o) { var n = Object.assign({}, o); n[sec.title] = !o[sec.title]; return n; }); }}
                 onKeyDown={function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenSecs(function(o) { var n = Object.assign({}, o); n[sec.title] = !o[sec.title]; return n; }); } }}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 20px', cursor: 'pointer', background: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[0] }}>
-                <span style={{ color: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[1], display: 'flex' }}>{big(sectionIcons[sec.title] || docIcon, 19)}</span>
-                <span style={{ fontSize: 14, fontWeight: 600, color: '#2d2a26' }}>{sec.title}</span>
+                style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px 12px 14px', cursor: 'pointer', background: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[0] }}>
+                <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(255,255,255,0.75)', color: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[1], display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 1px 2px rgba(60,45,20,0.06)' }}>{big(sectionIcons[sec.title] || docIcon, 18)}</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#3a342c', fontFamily: "Cardo, Georgia, serif", letterSpacing: 0.2 }}>{sec.title}</span>
                 <span style={{ marginLeft: 'auto', color: (sectionTones[sec.title] || ['#f5ebdc', '#a8803f'])[1], display: 'flex', transition: 'transform .15s', transform: isOpen ? 'rotate(180deg)' : 'none' }}><svg width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
               </div>
               {isOpen && <div style={{ padding: '8px 0 12px' }}>
