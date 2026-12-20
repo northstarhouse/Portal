@@ -1336,6 +1336,18 @@ const BOOKED_SINCE = '2026-09-01'; // the "Events booked" count starts here: whe
 const bookedOn = c => String((c.hb && c.hb.project && c.hb.project.created_at) || (c.sub && c.sub.created_at) || '').slice(0, 10);
 const BOOKED_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+// Homepage Current Stats: events booked this calendar year, and their income without the refundable security deposits.
+// Booked = a payment has come in (Empire Club events always count). Same rules as the top band of Venue Rentals > Current stats.
+export function venueYearSummary(clients) {
+  const year = venueDateKey().slice(0, 4);
+  const sum = (arr, f) => arr.reduce((t, x) => t + (f(x) || 0), 0);
+  const booked = (clients || []).filter(c => ((c.paid || 0) > 0 || /^\s*empire club/i.test(c.name || '')) && c.eventDate && c.eventDate.slice(0, 4) === year);
+  const net = c => { const sched = c.schedule || []; const total = c.total != null ? c.total : sum(sched, s => s.cents); return Math.max(0, total - sum(sched.filter(s => s.deposit), s => s.cents)); };
+  const empire = booked.filter(c => /^\s*empire club/i.test(c.name || '')).length;
+  const fixed = BOOKED_FIXED[Number(year)];
+  return { year, count: fixed ? fixed.reduce((t, v) => t + v, 0) + empire : booked.length, income: sum(booked, net) };
+}
+
 export function ClientStats({ clients, allClients, onClose }) {
   const thisYearNow = Number(venueDateKey().slice(0, 4));
   const [year, setYear] = React.useState(Math.max(thisYearNow, 2027)); // opens on 2027

@@ -1,6 +1,6 @@
 ﻿const { useState, useEffect } = React;
 
-import { VenueClientDashboard, BookingsExport, buildVenueClient, venueDateKey, saveVenueInsuranceVerification, saveVenueManualPayments } from './venue-clients.jsx';
+import { VenueClientDashboard, BookingsExport, venueYearSummary, buildVenueClient, venueDateKey, saveVenueInsuranceVerification, saveVenueManualPayments } from './venue-clients.jsx';
 import { createAgreementApi, AgreementSigningPage } from './venue-contracts.jsx';
 import { VenuePoliciesView } from './venue-policies.jsx';
 import { StarredEmailsView } from './starred-emails.jsx';
@@ -1248,7 +1248,7 @@ function HomeHeader({ navigate, navigateOp, isMobile }) {
 
 // "Current Stats": the headline numbers as a drop-down card above Recent Activity. Click a row to open that page.
 // Donations and sponsors, and the volunteer numbers, are left out for people who have those sections hidden.
-function HomeStatsCard({ navigate, donationTotal, sponsorCount, activeVols, volHoursMonth, volHoursYear, boardYear }) {
+function HomeStatsCard({ navigate, donationTotal, sponsorCount, activeVols, volHoursMonth, volHoursYear, boardYear, venueYear }) {
   var serif = "'Cardo', Georgia, serif";
   var num = function(v, opts) { return v === null || v === undefined ? '...' : Number(v).toLocaleString('en-US', opts || { maximumFractionDigits: 1 }); };
   var ico = function(inner) { return <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: inner }} />; };
@@ -1269,6 +1269,10 @@ function HomeStatsCard({ navigate, donationTotal, sponsorCount, activeVols, volH
     items.push({ icon: 'clock', label: 'Hours · Month', value: num(volHoursMonth) });
     items.push({ icon: 'calendar', label: 'Hours · Year', value: num(volHoursYear) });
     items.push({ icon: 'bars', label: 'Board Hours', value: num(boardYear) });
+  }
+  if (!nshHides('venue')) {
+    items.push({ icon: 'calendar', label: 'Events Booked · ' + (venueYear ? venueYear.year : new Date().getFullYear()), value: venueYear ? num(venueYear.count) : '...', go: 'venue' });
+    items.push({ icon: 'stack', label: 'Event Income · ' + (venueYear ? venueYear.year : new Date().getFullYear()), value: venueYear ? '$' + Math.round(venueYear.income / 100).toLocaleString('en-US') : '...', go: 'venue' });
   }
   if (!items.length) return null;
   return (
@@ -1444,6 +1448,18 @@ function TopBarTools({ navigate }) {
 function HomeView({ navigate, navigateOp }) {
   const [donationTotal, setDonationTotal] = useState(null);
   const [activeVols, setActiveVols] = useState(null);
+  const [venueYear, setVenueYear] = useState(null);
+  useEffect(function() {
+    if (nshHides('venue')) return;
+    var off = false;
+    Promise.all([fetchVenueInquiries({ strict: true }), loadVenueClientEvents().catch(function() { return []; }), venueAgreementApi('summary').catch(function() { return []; })]).then(function(res) {
+      if (off) return;
+      var today = venueDateKey();
+      var subs = (res[0] || []).filter(function(q) { return isVenueClientSubmission(q) && !isTestVenueBooking(q); });
+      setVenueYear(venueYearSummary(subs.map(function(sub) { return buildVenueClient(sub, res[1].find(function(e) { return e.prebooking_form_response_id === sub.id; }), today, res[2] || []); })));
+    }).catch(function() {});
+    return function() { off = true; };
+  }, []);
   const [calEvents, setCalEvents] = useState(null);
   const [calEventsError, setCalEventsError] = useState(null);
   const [birthdays, setBirthdays] = useState(null);
@@ -1797,7 +1813,7 @@ function HomeView({ navigate, navigateOp }) {
 
         <div className="nsh-stack" style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
         <style>{".nsh-stack > .nsh-sidecard { border-radius: 0 !important; margin-top: -0.5px; } .nsh-stack > .nsh-sidecard:first-of-type { border-radius: 10px 10px 0 0 !important; margin-top: 0; } .nsh-stack > .nsh-sidecard:last-of-type { border-radius: 0 0 10px 10px !important; } .nsh-stack > .nsh-sidecard:only-of-type { border-radius: 10px !important; }"}</style>
-        <HomeStatsCard navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} />
+        <HomeStatsCard navigate={navigate} donationTotal={donationTotal} sponsorCount={sponsors === null ? null : sponsors.length} activeVols={activeVols} volHoursMonth={volHoursMonth} volHoursYear={volHoursYear} boardYear={boardHours === null ? null : boardHours.year} venueYear={venueYear} />
         <SideCard title="Recent Activity" onSeeAll={function() { navigate('activity-log'); }} hide={nshHides('donors') || nshHides('volunteers') || nshHides('admin')} icon={<svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/></svg>}>
           {activity === null && <div style={{ fontSize: 12, color: '#aaa' }}>Loading…</div>}
           {activity !== null && activity.length === 0 && <div style={{ fontSize: 12, color: '#aaa', fontStyle: 'italic' }}>No recent activity from the Volunteer Hub.</div>}
