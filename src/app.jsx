@@ -1871,72 +1871,6 @@ function HomeView({ navigate, navigateOp }) {
             );
           })}
         </SideCard>
-
-        {/* In-House Events */}
-        <SideCard title="In-House Events" forceOpen={iheAdding} icon={<svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>}>
-
-          {iheAdding && (
-            <div style={{ background: '#faf8f4', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '12px', marginBottom: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <input placeholder="Event name" value={iheForm.name} onChange={function(e) { setIheForm(function(f) { return Object.assign({}, f, { name: e.target.value }); }); }}
-                  style={{ fontSize: 13, border: '0.5px solid #d0c8bc', borderRadius: 6, padding: '6px 10px', outline: 'none' }} />
-                <input type="date" value={iheForm.date} onChange={function(e) { setIheForm(function(f) { return Object.assign({}, f, { date: e.target.value }); }); }}
-                  style={{ fontSize: 13, border: '0.5px solid #d0c8bc', borderRadius: 6, padding: '6px 10px', outline: 'none' }} />
-                <input placeholder="Cost (e.g. 150)" type="number" value={iheForm.cost} onChange={function(e) { setIheForm(function(f) { return Object.assign({}, f, { cost: e.target.value }); }); }}
-                  style={{ fontSize: 13, border: '0.5px solid #d0c8bc', borderRadius: 6, padding: '6px 10px', outline: 'none' }} />
-                <input placeholder="Link (optional)" value={iheForm.link} onChange={function(e) { setIheForm(function(f) { return Object.assign({}, f, { link: e.target.value }); }); }}
-                  style={{ fontSize: 13, border: '0.5px solid #d0c8bc', borderRadius: 6, padding: '6px 10px', outline: 'none' }} />
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button disabled={iheSaving || !iheForm.name || !iheForm.date} onClick={function() {
-                    setIheSaving(true);
-                    var row = { name: iheForm.name, date: iheForm.date, cost: iheForm.cost ? parseFloat(iheForm.cost) : null, link: iheForm.link || null };
-                    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('In-House Events'), {
-                      method: 'POST',
-                      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
-                      body: JSON.stringify(row)
-                    }).then(function(r) { return r.json(); }).then(function(res) {
-                      console.log('IHE insert response:', JSON.stringify(res));
-                      if (res && res.code) { alert('Error: ' + (res.message || res.code)); setIheSaving(false); return; }
-                      var created = Array.isArray(res) ? res[0] : res;
-                      setInHouseEvents(function(prev) { return prev.concat([created]).sort(function(a,b){ return (a.date||'').localeCompare(b.date||''); }); });
-                      setIheAdding(false);
-                      setIheSaving(false);
-                    }).catch(function(err) { console.error('IHE error:', err); setIheSaving(false); });
-                  }} style={{ flex: 1, fontSize: 12, background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 0', cursor: 'pointer', fontWeight: 600, opacity: (iheSaving || !iheForm.name || !iheForm.date) ? 0.5 : 1 }}>
-                    {iheSaving ? 'Saving…' : 'Save'}
-                  </button>
-                  <button onClick={function() { setIheAdding(false); }} style={{ fontSize: 12, background: '#f0ebe2', color: '#555', border: 'none', borderRadius: 6, padding: '6px 14px', cursor: 'pointer' }}>Cancel</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {inHouseEvents.length === 0 && !iheAdding && <div style={{ fontSize: 12, color: '#aaa', fontStyle: 'italic' }}>No events added yet.</div>}
-          {inHouseEvents.map(function(ev, i) {
-            var d = ev.date ? new Date(ev.date + 'T00:00:00') : null;
-            var dateStr = d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-            var isPast = d && d < new Date();
-            return (
-              <div key={ev.id || i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10, opacity: isPast ? 0.5 : 1 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  {ev.link
-                    ? <a href={ev.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block', textDecoration: 'none' }}>{ev.name} ↗</a>
-                    : <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.name}</div>
-                  }
-                  <div style={{ fontSize: 12, color: '#888', marginTop: 1 }}>{dateStr}{ev.cost ? ' · $' + Number(ev.cost).toLocaleString() : ''}</div>
-                </div>
-                <button onClick={function() {
-                  fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('In-House Events') + '?id=eq.' + ev.id, {
-                    method: 'DELETE',
-                    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
-                  }).then(function() {
-                    setInHouseEvents(function(prev) { return prev.filter(function(e) { return e.id !== ev.id; }); });
-                  });
-                }} style={{ fontSize: 11, background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', padding: '2px 4px', flexShrink: 0 }} title="Remove">✕</button>
-              </div>
-            );
-          })}
-        </SideCard>
         </div>
 
       </div>
@@ -17789,6 +17723,26 @@ function FinancialsView({ navigate }) {
 
 var IDEA_TEAMS = ['Construction', 'Grounds', 'Interiors', 'Docents', 'Fundraising', 'Events', 'Marketing', 'Venue', 'Board of Directors', 'Events Committee'].map(function(t) { return t + ' Team'; });
 
+var IDEA_ICONS = {
+    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+    cold: '<line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="4.9" y2="19.1"/>',
+    garden: '<path d="M12 22V11"/><path d="M12 11C12 6 8 3 3 3c0 5 3 8 9 8z"/><path d="M12 14c0-4 3-7 9-7 0 5-3 7-9 7z"/>',
+    hat: '<path d="M3 17c0-5 4-9 9-9s9 4 9 9z"/><path d="M2 17h20v2H2z"/>',
+    people: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    art: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 1 0 0 20 2 2 0 0 0 2-2c0-.6-.3-1.1-.6-1.5a2 2 0 0 1 1.5-3.5H18a4 4 0 0 0 4-4C22 6 17.5 2 12 2z"/>',
+    money: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    house: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    idea: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+  star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+  heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+  tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
+  sun: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>',
+};
+var IDEA_ICON_LABELS = { music: 'Music', cold: 'Cooling', garden: 'Garden', hat: 'Merch', people: 'People', art: 'Art', money: 'Funding', house: 'Building', idea: 'Idea', calendar: 'Calendar', star: 'Star', heart: 'Heart', tool: 'Repairs', book: 'Learning', camera: 'Photo', flag: 'Goal', sun: 'Sun' };
 function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSaving, volunteers }) {
   var inpSt = { width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' };
   var lb = { fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 };
@@ -17819,6 +17773,17 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
           </select>
         </div>
         {formData.status === 'Active' && <div><label style={lb}>Total Budget ($)</label><input type="number" step="0.01" min="0" value={formData.budget || ''} onChange={function(e) { setFormData(function(f) { return Object.assign({}, f, { budget: e.target.value }); }); }} style={inpSt} placeholder="0.00" /></div>}
+      </div>
+      <div style={{ marginBottom: 12 }}><label style={lb}>Icon</label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          {[''].concat(Object.keys(IDEA_ICONS)).map(function(k) {
+            var on = (formData.icon || '') === k;
+            return <button key={k || 'auto'} type="button" title={k ? IDEA_ICON_LABELS[k] : 'Pick automatically from the title'} onClick={function() { setFormData(function(f) { return Object.assign({}, f, { icon: k }); }); }}
+              style={{ width: k ? 38 : 'auto', height: 38, padding: k ? 0 : '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, border: on ? '1.5px solid #8b6f43' : '0.5px solid #e0d8cc', background: on ? '#f4ead6' : '#fff', color: on ? '#6b5330' : '#8a7a62', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontFamily: 'inherit' }}>
+              {k ? <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: IDEA_ICONS[k] }} /> : 'Auto'}
+            </button>;
+          })}
+        </div>
       </div>
       <div style={{ marginBottom: 12 }}><label style={lb}>Notes — why it matters, context, ideas</label><textarea value={formData.notes} onChange={function(e) { setFormData(function(f) { return Object.assign({}, f, { notes: e.target.value }); }); }} rows={5} style={Object.assign({}, inpSt, { resize: 'vertical' })} placeholder="Why this matters, background context, related ideas…" /></div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 18 }}>
@@ -18475,7 +18440,7 @@ function IdeasView({ navigate }) {
   var [filterStatus, setFilterStatus] = useState('Active');
   var [showAdd, setShowAdd] = useState(false);
   var [editing, setEditing] = useState(false);
-  var emptyForm = { title: '', status: 'Exploring', submitted_by: '', notes: '', blockers: '', gaps: '', budget: '' };
+  var emptyForm = { title: '', status: 'Exploring', submitted_by: '', icon: '', notes: '', blockers: '', gaps: '', budget: '' };
   var [form, setForm] = useState(emptyForm);
   var [editForm, setEditForm] = useState({});
   var [saving, setSaving] = useState(false);
@@ -18544,7 +18509,7 @@ function IdeasView({ navigate }) {
     e.preventDefault();
     if (!form.title) return;
     setSaving(true);
-    var payload = { title: form.title, status: form.status, submitted_by: form.submitted_by || null, notes: form.notes || null, blockers: form.blockers || null, gaps: form.gaps || null, budget: form.budget ? parseFloat(form.budget) : null };
+    var payload = { title: form.title, status: form.status, submitted_by: form.submitted_by || null, icon: form.icon || null, notes: form.notes || null, blockers: form.blockers || null, gaps: form.gaps || null, budget: form.budget ? parseFloat(form.budget) : null };
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Ideas'), {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -18673,18 +18638,8 @@ function IdeasView({ navigate }) {
   var nDone = ideas.filter(function(i) { return i.status === 'Completed'; }).length;
 
   // A small picture for each card, chosen from what the idea is about; the header colour comes from its position.
-  var IDEA_ICONS = {
-    music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
-    cold: '<line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="4.9" y1="4.9" x2="19.1" y2="19.1"/><line x1="19.1" y1="4.9" x2="4.9" y2="19.1"/>',
-    garden: '<path d="M12 22V11"/><path d="M12 11C12 6 8 3 3 3c0 5 3 8 9 8z"/><path d="M12 14c0-4 3-7 9-7 0 5-3 7-9 7z"/>',
-    hat: '<path d="M3 17c0-5 4-9 9-9s9 4 9 9z"/><path d="M2 17h20v2H2z"/>',
-    people: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-    art: '<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 1 0 0 20 2 2 0 0 0 2-2c0-.6-.3-1.1-.6-1.5a2 2 0 0 1 1.5-3.5H18a4 4 0 0 0 4-4C22 6 17.5 2 12 2z"/>',
-    money: '<line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
-    house: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
-    idea: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/>',
-  };
   function ideaIconKey(i) {
+    if (i.icon && IDEA_ICONS[i.icon]) return i.icon;
     var t = (String(i.title || '') + ' ' + String(i.notes || '').slice(0, 200)).toLowerCase();
     if (/music|concert|band|guitar|song/.test(t)) return 'music';
     if (/air conditioning|\bac\b|cooling|hvac|heating/.test(t)) return 'cold';
@@ -18798,7 +18753,7 @@ function IdeasView({ navigate }) {
                         )}
                       </div>
                     </div>
-                    <button onClick={function() { setEditing(true); setEditForm({ title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' }); }}
+                    <button onClick={function() { setEditing(true); setEditForm({ title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', icon: selected.icon || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' }); }}
                         style={{ background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '7px 18px', fontSize: 13, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600, flexShrink: 0 }}>Edit</button>
                   </div>
 
@@ -18816,7 +18771,7 @@ function IdeasView({ navigate }) {
                             navigator.clipboard.readText().then(function(txt) {
                               txt = String(txt || '').replace(/\r\n/g, '\n').trim();
                               if (!txt) { alert('Clipboard is empty'); return; }
-                              var f = { title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' };
+                              var f = { title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', icon: selected.icon || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' };
                               var secs = { overview: [], blockers: [], gaps: [] }, cur = null, head = [], any = false;
                               txt.split('\n').forEach(function(line) {
                                 var m = line.trim().toLowerCase().replace(/[:\s]+$/, '');
