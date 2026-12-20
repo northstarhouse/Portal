@@ -18495,7 +18495,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
     var isRoot = c.id === root.id;
     var link = { background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, padding: 0, fontWeight: 600, color: '#8b6f43' };
     return (
-      <div style={{ padding: '10px 14px', background: isRoot ? '#fafafa' : '#fff', border: '1px solid #f0e9da', borderLeft: '4px solid #a8802f', borderRadius: 4 }}>
+      <div style={{ padding: '10px 14px', background: '#fffefc', border: '1px solid #f0e9da', borderLeft: '4px solid #a8802f', borderRadius: 4 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
           {bubble(c.author, isRoot ? 36 : 30)}
           <div style={{ flex: 1, minWidth: 0 }}>
