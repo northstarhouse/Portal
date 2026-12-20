@@ -18479,18 +18479,18 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
       <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1, color: '#8a7a62', fontWeight: 700, marginBottom: 10 }}>Comments{items && items.length ? ' · ' + items.length : ''}</div>
       {items === null ? <div style={{ fontSize: 12, color: '#aaa' }}>Loading…</div>
         : items.length === 0 ? <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic', marginBottom: 10 }}>No comments yet.</div>
-        : <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+        : <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 14 }}>
             {items.map(function(c) {
               var mine = me && String(c.author).toLowerCase() === me.toLowerCase();
               return (
-                <div key={c.id} style={{ background: '#fff', border: '1px solid #ece5da', borderRadius: 8, padding: '9px 12px', display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                <div key={c.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   {bubble(c.author, 34)}
                   <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 3 }}>
-                    <div><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span> <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
-                    {mine && <button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button>}
-                  </div>
-                  <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6 }} />
+                    <div style={{ marginBottom: 4 }}><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span> <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
+                    <div style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', background: '#efe7d8', borderRadius: '4px 16px 16px 16px', padding: '10px 15px' }}>
+                      <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#3a3226', lineHeight: 1.6 }} />
+                    </div>
+                    {mine && <div style={{ marginTop: 3, paddingLeft: 4 }}><button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#b08a8a', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button></div>}
                   </div>
                 </div>
               );
