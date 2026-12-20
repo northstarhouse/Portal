@@ -17768,6 +17768,36 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
   var inpSt = { width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif' };
   var lb = { fontSize: 11, color: '#888', fontWeight: 500, display: 'block', marginBottom: 4 };
   var STATUS_OPTIONS = ['Exploring', 'Active', 'On Hold', 'Inactive', 'Completed'];
+  var [picBusy, setPicBusy] = React.useState(false);
+  var [picErr, setPicErr] = React.useState('');
+  // Shrinks the picture to at most 1000px wide (JPEG) and stores it in the public picture bucket.
+  function pickPicture(e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!/^image\//i.test(file.type)) { setPicErr('Please choose an image file.'); return; }
+    setPicBusy(true); setPicErr('');
+    var img = new Image(), objUrl = URL.createObjectURL(file);
+    img.onload = function() {
+      var w = Math.min(1000, img.width), h = Math.round(img.height * (w / img.width));
+      var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(objUrl);
+      cv.toBlob(function(blob) {
+        if (!blob) { setPicBusy(false); setPicErr('Could not read that picture.'); return; }
+        var path = 'idea-pictures/' + Date.now() + '.jpg';
+        fetch(SUPABASE_URL + '/storage/v1/object/donor-avatars/' + path, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'image/jpeg', 'x-upsert': 'true' }, body: blob })
+          .then(function(r) {
+            if (!r.ok) return r.json().then(function(er) { throw new Error(er.message || er.error || ('Upload failed (' + r.status + ')')); });
+            var url = SUPABASE_URL + '/storage/v1/object/public/donor-avatars/' + path;
+            setFormData(function(f) { return Object.assign({}, f, { image_url: url }); });
+            setPicBusy(false);
+          }).catch(function(ex) { setPicBusy(false); setPicErr((ex && ex.message) || 'Upload failed'); });
+      }, 'image/jpeg', 0.85);
+    };
+    img.onerror = function() { URL.revokeObjectURL(objUrl); setPicBusy(false); setPicErr('Could not read that picture.'); };
+    img.src = objUrl;
+  }
   return (
     <form onSubmit={onSubmit}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
@@ -17794,6 +17824,16 @@ function IdeaForm({ formData, setFormData, onSubmit, onCancel, submitLabel, isSa
           </select>
         </div>
         {formData.status === 'Active' && <div><label style={lb}>Total Budget ($)</label><input type="number" step="0.01" min="0" value={formData.budget || ''} onChange={function(e) { setFormData(function(f) { return Object.assign({}, f, { budget: e.target.value }); }); }} style={inpSt} placeholder="0.00" /></div>}
+      </div>
+      <div style={{ marginBottom: 12 }}><label style={lb}>Picture — shows as the card background on the list</label>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          {formData.image_url && <div style={{ width: 120, height: 52, borderRadius: 8, border: '0.5px solid #e0d8cc', backgroundImage: 'url(' + formData.image_url + ')', backgroundSize: 'cover', backgroundPosition: 'center' }} />}
+          <label style={{ background: '#fff', border: '0.5px solid #c9aa71', borderRadius: 8, padding: '6px 14px', fontSize: 12, color: '#7a6a4f', cursor: picBusy ? 'default' : 'pointer', fontWeight: 600 }}>{picBusy ? 'Uploading…' : (formData.image_url ? 'Change picture' : 'Upload picture')}
+            <input type="file" accept="image/*" disabled={picBusy} style={{ display: 'none' }} onChange={pickPicture} />
+          </label>
+          {formData.image_url && !picBusy && <button type="button" onClick={function() { setFormData(function(f) { return Object.assign({}, f, { image_url: '' }); }); }} style={{ background: 'none', border: 'none', color: '#a04545', fontSize: 12, cursor: 'pointer', padding: 0 }}>Remove</button>}
+          {picErr && <span style={{ fontSize: 12, color: '#c0392b' }}>{picErr}</span>}
+        </div>
       </div>
       <div style={{ marginBottom: 12 }}><label style={lb}>Icon</label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -18488,7 +18528,7 @@ function IdeasView({ navigate }) {
   var [filterStatus, setFilterStatus] = useState('Active');
   var [showAdd, setShowAdd] = useState(false);
   var [editing, setEditing] = useState(false);
-  var emptyForm = { title: '', status: 'Exploring', submitted_by: '', icon: '', notes: '', blockers: '', gaps: '', budget: '' };
+  var emptyForm = { title: '', status: 'Exploring', submitted_by: '', icon: '', image_url: '', notes: '', blockers: '', gaps: '', budget: '' };
   var [form, setForm] = useState(emptyForm);
   var [editForm, setEditForm] = useState({});
   var [saving, setSaving] = useState(false);
@@ -18557,7 +18597,7 @@ function IdeasView({ navigate }) {
     e.preventDefault();
     if (!form.title) return;
     setSaving(true);
-    var payload = { title: form.title, status: form.status, submitted_by: form.submitted_by || null, icon: form.icon || null, notes: form.notes || null, blockers: form.blockers || null, gaps: form.gaps || null, budget: form.budget ? parseFloat(form.budget) : null };
+    var payload = { title: form.title, status: form.status, submitted_by: form.submitted_by || null, icon: form.icon || null, image_url: form.image_url || null, notes: form.notes || null, blockers: form.blockers || null, gaps: form.gaps || null, budget: form.budget ? parseFloat(form.budget) : null };
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Ideas'), {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -18759,7 +18799,7 @@ function IdeasView({ navigate }) {
                       style={{ cursor: 'pointer', background: '#fff', border: '0.5px solid #e6dfd3', borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 4px rgba(60,45,20,0.06)', transition: 'box-shadow 0.15s, transform 0.15s', display: 'flex', flexDirection: 'column' }}
                       onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 6px 16px rgba(60,45,20,0.14)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
                       onMouseLeave={function(e) { e.currentTarget.style.boxShadow = '0 1px 4px rgba(60,45,20,0.06)'; e.currentTarget.style.transform = 'none'; }}>
-                      <div style={{ height: 78, background: 'linear-gradient(135deg, ' + tint[0] + ', ' + tint[1] + ')', position: 'relative' }}>
+                      <div style={{ height: 78, background: idea.image_url ? 'url(' + idea.image_url + ') center / cover no-repeat' : 'linear-gradient(135deg, ' + tint[0] + ', ' + tint[1] + ')', position: 'relative' }}>
                         <span style={{ position: 'absolute', left: 14, bottom: -18, width: 44, height: 44, borderRadius: '50%', background: '#fff', border: '0.5px solid #e6dfd3', boxShadow: '0 1px 4px rgba(60,45,20,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: gold }}>
                           <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: IDEA_ICONS[ideaIconKey(idea)] }} />
                         </span>
@@ -18801,7 +18841,7 @@ function IdeasView({ navigate }) {
                         )}
                       </div>
                     </div>
-                    <button onClick={function() { setEditing(true); setEditForm({ title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', icon: selected.icon || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' }); }}
+                    <button onClick={function() { setEditing(true); setEditForm({ title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', icon: selected.icon || '', image_url: selected.image_url || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' }); }}
                         style={{ background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '7px 18px', fontSize: 13, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600, flexShrink: 0 }}>Edit</button>
                   </div>
 
@@ -18819,7 +18859,7 @@ function IdeasView({ navigate }) {
                             navigator.clipboard.readText().then(function(txt) {
                               txt = String(txt || '').replace(/\r\n/g, '\n').trim();
                               if (!txt) { alert('Clipboard is empty'); return; }
-                              var f = { title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', icon: selected.icon || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' };
+                              var f = { title: selected.title, status: selected.status, submitted_by: selected.submitted_by || '', icon: selected.icon || '', image_url: selected.image_url || '', notes: selected.notes || '', blockers: selected.blockers || '', gaps: selected.gaps || '', budget: selected.budget || '' };
                               var secs = { overview: [], blockers: [], gaps: [] }, cur = null, head = [], any = false;
                               txt.split('\n').forEach(function(line) {
                                 var m = line.trim().toLowerCase().replace(/[:\s]+$/, '');

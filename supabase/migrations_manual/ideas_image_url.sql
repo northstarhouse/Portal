@@ -1,0 +1,1 @@
+ALTER TABLE "Ideas" ADD COLUMN IF NOT EXISTS image_url text;
