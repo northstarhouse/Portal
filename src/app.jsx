@@ -18187,6 +18187,59 @@ function IdeaAttachmentsSection({ ideaId }) {
   );
 }
 
+// Small formatted-text helpers for idea comments and updates (bold, italic, underline, bullets, numbers).
+// Text is stored as simple HTML; older plain-text entries still display correctly.
+var RICH_OK = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, BR: 1, P: 1, DIV: 1 };
+function richToHtml(t) {
+  t = t || '';
+  if (/<(b|strong|i|em|u|ul|ol|li|br|p|div)[\s>\/]/i.test(t)) return t;
+  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+}
+function richClean(t) {
+  var src = document.createElement('div');
+  src.innerHTML = richToHtml(t);
+  function walk(node, out) {
+    Array.prototype.forEach.call(node.childNodes, function(ch) {
+      if (ch.nodeType === 3) { out.appendChild(document.createTextNode(ch.nodeValue)); return; }
+      if (ch.nodeType !== 1) return;
+      if (RICH_OK[ch.tagName]) { var el = document.createElement(ch.tagName.toLowerCase()); walk(ch, el); out.appendChild(el); }
+      else walk(ch, out);
+    });
+  }
+  var dst = document.createElement('div');
+  walk(src, dst);
+  return dst.innerHTML;
+}
+function richIsEmpty(t) { var d = document.createElement('div'); d.innerHTML = richToHtml(t); return !d.textContent.trim(); }
+function RichBody({ text, style }) {
+  return <div className="rich-body" style={style} dangerouslySetInnerHTML={{ __html: richClean(text) }} />;
+}
+function RichMini({ value, onChange, placeholder, minHeight, autoFocus }) {
+  var ref = React.useRef(null);
+  React.useEffect(function() {
+    if (ref.current) { ref.current.innerHTML = richToHtml(value); if (autoFocus) ref.current.focus(); }
+  }, []);
+  function exec(cmd) { ref.current.focus(); document.execCommand(cmd, false, null); onChange(ref.current.innerHTML); }
+  var tb = { background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 5, padding: '1px 9px', fontSize: 12, cursor: 'pointer', color: '#444', lineHeight: 1.6, minWidth: 28 };
+  return (
+    <div style={{ border: '0.5px solid #e0d8cc', borderRadius: 7, overflow: 'hidden', background: '#fff' }}>
+      <style>{'.rich-mini:empty:before{content:attr(data-placeholder);color:#aaa;pointer-events:none}.rich-body ul,.rich-mini ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol,.rich-mini ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li,.rich-mini li{margin:1px 0}.rich-body p,.rich-body div{margin:0}'}</style>
+      <div style={{ display: 'flex', gap: 4, padding: '4px 8px', borderBottom: '0.5px solid #f0ebe2', background: '#faf8f4' }}>
+        <button type="button" title="Bold" onMouseDown={function(e) { e.preventDefault(); exec('bold'); }} style={Object.assign({}, tb, { fontWeight: 700 })}>B</button>
+        <button type="button" title="Italic" onMouseDown={function(e) { e.preventDefault(); exec('italic'); }} style={Object.assign({}, tb, { fontStyle: 'italic' })}>I</button>
+        <button type="button" title="Underline" onMouseDown={function(e) { e.preventDefault(); exec('underline'); }} style={Object.assign({}, tb, { textDecoration: 'underline' })}>U</button>
+        <button type="button" title="Bulleted list" onMouseDown={function(e) { e.preventDefault(); exec('insertUnorderedList'); }} style={tb}>• List</button>
+        <button type="button" title="Numbered list" onMouseDown={function(e) { e.preventDefault(); exec('insertOrderedList'); }} style={tb}>1. List</button>
+      </div>
+      <div ref={ref} className="rich-mini" contentEditable={true} suppressContentEditableWarning={true}
+        onInput={function() { onChange(ref.current.innerHTML); }}
+        onPaste={function(e) { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); }}
+        data-placeholder={placeholder || ''}
+        style={{ minHeight: minHeight || 60, padding: '8px 10px', fontSize: 13, outline: 'none', fontFamily: 'system-ui, sans-serif', lineHeight: 1.6 }} />
+    </div>
+  );
+}
+
 // Multiple, individually-dated, individually-editable update entries for one
 // idea -- replaces the old single free-text "updates" column. Each entry has
 // its own Edit button (enters edit mode for just that entry, date + text
@@ -18202,6 +18255,8 @@ function IdeaUpdatesSection({ ideaId }) {
   var [editDate, setEditDate] = useState('');
   var [savingEditId, setSavingEditId] = useState(null);
   var [deletingId, setDeletingId] = useState(null);
+  var [me, setMe] = useState('');
+  useEffect(function() { whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
 
   function load() {
     fetch(SUPABASE_URL + '/rest/v1/idea_updates?idea_id=eq.' + ideaId + '&select=*&order=update_date.desc,created_at.desc', {
@@ -18224,12 +18279,12 @@ function IdeaUpdatesSection({ ideaId }) {
   }
 
   function handleSaveNew() {
-    if (!newText.trim() || savingNew) return;
+    if (richIsEmpty(newText) || savingNew) return;
     setSavingNew(true);
     fetch(SUPABASE_URL + '/rest/v1/idea_updates', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ idea_id: ideaId, update_date: newDate, text: newText.trim() })
+      body: JSON.stringify({ idea_id: ideaId, update_date: newDate, text: richClean(newText) })
     }).then(function(r) {
       setSavingNew(false);
       if (!r.ok) { alert('Failed to save update.'); return; }
@@ -18245,12 +18300,12 @@ function IdeaUpdatesSection({ ideaId }) {
   }
 
   function handleSaveEdit(id) {
-    if (!editText.trim() || savingEditId) return;
+    if (richIsEmpty(editText) || savingEditId) return;
     setSavingEditId(id);
     fetch(SUPABASE_URL + '/rest/v1/idea_updates?id=eq.' + id, {
       method: 'PATCH',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ update_date: editDate, text: editText.trim() })
+      body: JSON.stringify({ update_date: editDate, text: richClean(editText) })
     }).then(function(r) {
       setSavingEditId(null);
       if (!r.ok) { alert('Failed to save update.'); return; }
@@ -18282,9 +18337,10 @@ function IdeaUpdatesSection({ ideaId }) {
       {adding && (
         <div style={{ background: '#fff', border: '1px solid #cfe4cf', borderRadius: 8, padding: 10, marginBottom: 10 }}>
           <input type="date" value={newDate} onChange={function(e) { setNewDate(e.target.value); }} style={Object.assign({}, inpSt, { marginBottom: 6, maxWidth: 180 })} />
-          <textarea autoFocus value={newText} onChange={function(e) { setNewText(e.target.value); }} rows={3} style={Object.assign({}, inpSt, { resize: 'vertical', marginBottom: 8 })} placeholder="What's new…" />
+          <div style={{ fontSize: 12, color: '#5a8a5a', marginBottom: 5 }}>Posting as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></div>
+          <div style={{ marginBottom: 8 }}><RichMini value={newText} onChange={setNewText} placeholder="What's new…" minHeight={72} autoFocus={true} /></div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={handleSaveNew} disabled={savingNew || !newText.trim()} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (savingNew || !newText.trim()) ? 0.5 : 1 }}>{savingNew ? 'Saving…' : 'Save'}</button>
+            <button onClick={handleSaveNew} disabled={savingNew || richIsEmpty(newText)} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (savingNew || richIsEmpty(newText)) ? 0.5 : 1 }}>{savingNew ? 'Saving…' : 'Save'}</button>
             <button onClick={function() { setAdding(false); }} style={{ background: 'none', border: '1px solid #cfe4cf', borderRadius: 7, padding: '6px 14px', fontSize: 12, color: '#666', cursor: 'pointer' }}>Cancel</button>
           </div>
         </div>
@@ -18302,9 +18358,9 @@ function IdeaUpdatesSection({ ideaId }) {
               return (
                 <div key={item.id} style={{ background: '#fff', border: '1px solid #cfe4cf', borderRadius: 8, padding: 10 }}>
                   <input type="date" value={editDate} onChange={function(e) { setEditDate(e.target.value); }} style={Object.assign({}, inpSt, { marginBottom: 6, maxWidth: 180 })} />
-                  <textarea autoFocus value={editText} onChange={function(e) { setEditText(e.target.value); }} rows={3} style={Object.assign({}, inpSt, { resize: 'vertical', marginBottom: 8 })} />
+                  <div style={{ marginBottom: 8 }}><RichMini value={editText} onChange={setEditText} minHeight={72} autoFocus={true} /></div>
                   <div style={{ display: 'flex', gap: 8 }}>
-                    <button onClick={function() { handleSaveEdit(item.id); }} disabled={savingEditId === item.id || !editText.trim()} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (savingEditId === item.id || !editText.trim()) ? 0.5 : 1 }}>{savingEditId === item.id ? 'Saving…' : 'Save'}</button>
+                    <button onClick={function() { handleSaveEdit(item.id); }} disabled={savingEditId === item.id || richIsEmpty(editText)} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (savingEditId === item.id || richIsEmpty(editText)) ? 0.5 : 1 }}>{savingEditId === item.id ? 'Saving…' : 'Save'}</button>
                     <button onClick={function() { setEditingId(null); }} style={{ background: 'none', border: '1px solid #cfe4cf', borderRadius: 7, padding: '6px 14px', fontSize: 12, color: '#666', cursor: 'pointer' }}>Cancel</button>
                   </div>
                 </div>
@@ -18319,7 +18375,7 @@ function IdeaUpdatesSection({ ideaId }) {
                     <button onClick={function() { handleDelete(item.id); }} disabled={deletingId === item.id} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 11, padding: 0 }}>{deletingId === item.id ? 'Deleting…' : 'Delete'}</button>
                   </div>
                 </div>
-                <div style={{ fontSize: 13.5, color: '#3a4a3a', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{item.text}</div>
+                <RichBody text={item.text} style={{ fontSize: 13.5, color: '#3a4a3a', lineHeight: 1.6 }} />
               </div>
             );
           })}
@@ -18336,6 +18392,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
   var [text, setText] = useState('');
   var [me, setMe] = useState('');
   var [saving, setSaving] = useState(false);
+  var [ek, setEk] = useState(0);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
 
   useEffect(function() { whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
@@ -18343,18 +18400,18 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
     fetch(SUPABASE_URL + '/rest/v1/idea_comments?idea_id=eq.' + ideaId + '&select=*&order=created_at.asc', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setItems(Array.isArray(rows) ? rows : []); }).catch(function() { setItems([]); });
   }
-  useEffect(function() { setItems(null); setText(''); load(); }, [ideaId]);
+  useEffect(function() { setItems(null); setText(''); setEk(function(k) { return k + 1; }); load(); }, [ideaId]);
 
   function post() {
-    var t = text.trim();
-    if (!t || saving) return;
+    var t = richClean(text);
+    if (richIsEmpty(text) || saving) return;
     if (!me) { alert('We could not tell who you are. Please sign in again.'); return; }
     setSaving(true);
     fetch(SUPABASE_URL + '/rest/v1/idea_comments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, author: me, text: t }) })
       .then(function(r) {
         setSaving(false);
         if (!r.ok) { alert('Could not post your comment. Please try again.'); return; }
-        setText('');
+        setText(''); setEk(function(k) { return k + 1; });
         logActivity(me + ' commented on "' + ideaTitle + '"', 'idea_comment');
         load();
       }).catch(function() { setSaving(false); alert('Could not post your comment: network error.'); });
@@ -18381,15 +18438,15 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
                     <div><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span> <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
                     {mine && <button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#a04545', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button>}
                   </div>
-                  <div style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{c.text}</div>
+                  <RichBody text={c.text} style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6 }} />
                 </div>
               );
             })}
           </div>}
-      <textarea value={text} onChange={function(e) { setText(e.target.value); }} rows={2} placeholder={me ? 'Comment as ' + me + '…' : 'Add a comment…'}
-        style={{ width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
+      <div style={{ fontSize: 12, color: '#8a7a62', marginBottom: 5 }}>Commenting as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></div>
+      <RichMini key={ek} value={text} onChange={setText} placeholder="Add a comment…" minHeight={56} />
       <div style={{ marginTop: 6 }}>
-        <button onClick={post} disabled={saving || !text.trim()} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (saving || !text.trim()) ? 0.5 : 1 }}>{saving ? 'Posting…' : 'Post comment'}</button>
+        <button onClick={post} disabled={saving || richIsEmpty(text)} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (saving || richIsEmpty(text)) ? 0.5 : 1 }}>{saving ? 'Posting…' : 'Post comment'}</button>
       </div>
     </div>
   );
