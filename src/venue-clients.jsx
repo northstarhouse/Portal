@@ -1345,10 +1345,11 @@ export function venueYearSummary(clients) {
   const net = c => { const sched = c.schedule || []; const total = c.total != null ? c.total : sum(sched, s => s.cents); return Math.max(0, total - sum(sched.filter(s => s.deposit), s => s.cents)); };
   const empire = booked.filter(c => /^\s*empire club/i.test(c.name || '')).length;
   const fixed = BOOKED_FIXED[Number(year)];
-  // Income: where the venue team gives the year's rental revenue (gross, refundable deposits included) use it plus any Portal-only bookings; otherwise the Portal's paid events without deposits.
+  const count = fixed ? fixed.reduce((t, v) => t + v, 0) + empire : booked.length;
+  // Income without the refundable deposits. Where the venue team gives the year's gross rental revenue, it is that minus $800 for each event (plus any Portal-only bookings, minus their own deposits); otherwise the Portal's paid events without deposits.
   const portalOnly = (clients || []).filter(c => !c.hb && c.total > 0 && c.eventDate && c.eventDate.slice(0, 4) === year);
-  const income = BOOKED_REVENUE[Number(year)] != null ? BOOKED_REVENUE[Number(year)] * 100 + sum(portalOnly, c => c.total) : sum(booked, net);
-  return { year, count: fixed ? fixed.reduce((t, v) => t + v, 0) + empire : booked.length, income };
+  const income = BOOKED_REVENUE[Number(year)] != null ? (BOOKED_REVENUE[Number(year)] - 800 * count) * 100 + sum(portalOnly, net) : sum(booked, net);
+  return { year, count, income };
 }
 
 export function ClientStats({ clients, allClients, onClose }) {
