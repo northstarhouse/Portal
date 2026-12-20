@@ -10,6 +10,7 @@ const field = { width: '100%', boxSizing: 'border-box', padding: '9px 12px', bor
 const pillBtn = (filled) => ({ background: filled ? GOLD : '#fff', color: filled ? '#fff' : GOLD, border: '1px solid ' + GOLD, borderRadius: 8, padding: '7px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' });
 const fmt = (iso) => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 
+const KF_CATEGORIES = ['First Floor Restoration', 'Second Floor Construction', 'Garden', 'Grounds', 'Venue Terms', 'Public Events', 'Internal Organization', 'History', 'Conservancy', 'Volunteers', 'Documents'];
 export function KnownFactsView() {
   const [rows, setRows] = React.useState(null);
   const [err, setErr] = React.useState('');
@@ -22,7 +23,8 @@ export function KnownFactsView() {
   const load = () => kfSend('GET', 'known_facts?select=*&order=created_at.desc').then(setRows).catch(e => { setErr(e.message); setRows([]); });
   React.useEffect(() => { load(); }, []);
 
-  const cats = Array.from(new Set((rows || []).map(r => r.category).filter(Boolean))).sort();
+  // The fixed category list, in this order; any older free-typed category already on a fact is kept at the end so it still filters and edits.
+  const cats = KF_CATEGORIES.concat(Array.from(new Set((rows || []).map(r => r.category).filter(c => c && !KF_CATEGORIES.includes(c)))).sort());
   const needle = q.trim().toLowerCase();
   const shown = (rows || []).filter(r => (!cat || r.category === cat) && (!needle || JSON.stringify([r.title, r.body, r.category, r.link]).toLowerCase().includes(needle)));
 
@@ -51,9 +53,8 @@ export function KnownFactsView() {
         <textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} placeholder="Type or paste anything you know and want on record…" rows={5} style={{ ...field, resize: 'vertical', lineHeight: 1.5 }} />
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10, marginTop: 10 }}>
           <input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} placeholder="Title (optional)" style={field} />
-          <input value={f.category} onChange={e => setF({ ...f, category: e.target.value })} placeholder="Category (optional)" list="kf-cats" style={field} />
+          <select value={f.category} onChange={e => setF({ ...f, category: e.target.value })} style={field}><option value="">Category (optional)</option>{cats.map(c => <option key={c} value={c}>{c}</option>)}</select>
           <input value={f.link} onChange={e => setF({ ...f, link: e.target.value })} placeholder="Link (optional)" style={field} />
-          <datalist id="kf-cats">{cats.map(c => <option key={c} value={c} />)}</datalist>
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
           <button type="button" onClick={save} disabled={busy || !f.body.trim()} style={{ ...pillBtn(true), opacity: busy || !f.body.trim() ? 0.5 : 1 }}>{editId ? 'Save changes' : 'Add fact'}</button>
@@ -64,7 +65,7 @@ export function KnownFactsView() {
 
       <div style={{ display: 'flex', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search known facts…" style={{ ...field, flex: 1, minWidth: 220 }} />
-        {cats.length > 0 && <select value={cat} onChange={e => setCat(e.target.value)} style={{ ...field, width: 'auto' }}><option value="">All categories</option>{cats.map(c => <option key={c} value={c}>{c}</option>)}</select>}
+        <select value={cat} onChange={e => setCat(e.target.value)} style={{ ...field, width: 'auto' }}><option value="">All categories</option>{cats.map(c => <option key={c} value={c}>{c}</option>)}</select>
       </div>
 
       {rows === null ? <div style={{ color: '#aaa' }}>Loading…</div> : shown.length === 0 ? <div style={{ color: '#999', fontSize: 14, padding: 16 }}>{rows.length ? 'Nothing matches.' : 'No facts yet. Drop the first one above.'}</div> : (
