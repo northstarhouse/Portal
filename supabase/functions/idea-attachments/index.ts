@@ -156,6 +156,33 @@ async function convertToPdf(filename: string, bytes: Uint8Array, mimeType: strin
   }
 }
 
+// ---------- Per-initiative folders in NSH Archives > Documents ----------
+// Each idea/initiative gets its own folder at NSH Archives > Documents > Ideas & Initiatives > <title> (#id), holding a snapshot of what
+// was first submitted (Initial Submission doc) and a copy of every attachment. Folders are found by the idea's id, so a later title change
+// never creates a second folder.
+const ARCHIVE_DOCUMENTS_ROOT_FOLDER_ID = "1AGCE-jvZxgytP63lLjvdUYAkB-aOuTMO"; // same "Archival Documents" root the archive uploads use
+async function resolveInitiativeFolder(ideaId: string, title: string, token: string) {
+  const parentId = await driveFindOrCreateFolder("Ideas & Initiatives", ARCHIVE_DOCUMENTS_ROOT_FOLDER_ID, token);
+  const q = `'${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has { key='ideaId' and value='${ideaId}' }`;
+  const found = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=files(id)`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!found.ok) throw new Error(`Initiative folder lookup failed: ${found.status} ${await found.text()}`);
+  const list = (await found.json()).files || [];
+  if (list.length) return list[0].id as string;
+  const clean = String(title || "Untitled").replace(/[\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim().slice(0, 90) || "Untitled";
+  const created = await fetch("https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: `${clean} (#${ideaId})`, mimeType: "application/vnd.google-apps.folder", parents: [parentId], appProperties: { ideaId } }),
+  });
+  if (!created.ok) throw new Error(`Initiative folder create failed: ${created.status} ${await created.text()}`);
+  return (await created.json()).id as string;
+}
+async function driveHasNamed(name: string, folderId: string, token: string) {
+  const q = `name='${name.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and '${folderId}' in parents and trashed=false`;
+  const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=files(id)`, { headers: { Authorization: `Bearer ${token}` } });
+  return r.ok && ((await r.json()).files || []).length > 0;
+}
+
 function base64ToBytes(b64: string): Uint8Array {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
@@ -186,6 +213,35 @@ Deno.serve(async (req) => {
     if (req.method !== "POST") return json({ error: "Unsupported method" }, 405);
 
     const body = await req.json();
+    if (body.action === "initiative") {
+      const ideaId = String(body.ideaId || "");
+      if (!/^\d{1,9}$/.test(ideaId)) return json({ error: "ideaId is required" }, 400);
+      const token = await getDriveAccessToken();
+      const folderId = await resolveInitiativeFolder(ideaId, String(body.title || ""), token);
+      let summary = "skipped", copied = "skipped";
+      if (body.summaryHtml && !(await driveHasNamed("Initial Submission", folderId, token))) {
+        await driveUploadFile("Initial Submission", new TextEncoder().encode(String(body.summaryHtml)), "text/html", folderId, token, { mimeType: "application/vnd.google-apps.document" });
+        summary = "created";
+      }
+      if (body.copyFileId) {
+        const attFolder = await resolveAttachmentsFolder(token);
+        const fileId = String(body.copyFileId);
+        if (!/^[A-Za-z0-9_-]{10,}$/.test(fileId)) return json({ error: "bad copyFileId" }, 400);
+        const metaRes = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,name,parents&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!metaRes.ok) return json({ error: "File not found" }, 404);
+        const meta = await metaRes.json();
+        // Only files that live in the idea attachments folder can be copied.
+        if (!Array.isArray(meta.parents) || !meta.parents.includes(attFolder)) return json({ error: "Not an idea attachment" }, 403);
+        const name = String(body.copyName || meta.name || "attachment");
+        if (await driveHasNamed(name, folderId, token)) copied = "exists";
+        else {
+          const cp = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/copy?supportsAllDrives=true&fields=id`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ name, parents: [folderId] }) });
+          if (!cp.ok) throw new Error(`Attachment copy failed: ${cp.status} ${await cp.text()}`);
+          copied = "copied";
+        }
+      }
+      return json({ success: true, folderId, folderUrl: `https://drive.google.com/drive/folders/${folderId}`, summary, copied });
+    }
     const { filename, mimeType, base64 } = body;
     if (!filename || !mimeType || !base64) return json({ error: "filename, mimeType, and base64 are required" }, 400);
 

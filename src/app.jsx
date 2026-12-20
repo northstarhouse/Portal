@@ -18114,7 +18114,20 @@ function IdeaGiftsSection({ ideaId, title }) {
   );
 }
 
-function IdeaAttachmentsSection({ ideaId }) {
+// Keeps the idea's Drive folder (NSH Archives > Documents > Ideas & Initiatives) up to date: the Initial Submission doc when the idea is created,
+// and a copy of each attachment as it is added. Runs quietly in the background; a failure never blocks saving.
+function ideaFolderSync(payload) {
+  return fetch(SUPABASE_URL + '/functions/v1/idea-attachments', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action: 'initiative' }, payload)) })
+    .then(function(r) { return r.json(); }).catch(function() { return null; });
+}
+function ideaSummaryHtml(i) {
+  var esc = function(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>'); };
+  var sec = function(h, t) { return t ? '<h2>' + h + '</h2><p>' + esc(t) + '</p>' : ''; };
+  return '<html><body><h1>' + esc(i.title) + '</h1>'
+    + '<p><b>Status:</b> ' + esc(i.status || '') + (i.submitted_by ? '<br><b>Submitted by:</b> ' + esc(i.submitted_by) : '') + (i.budget ? '<br><b>Budget:</b> $' + esc(i.budget) : '') + '<br><b>Saved:</b> ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</p>'
+    + sec('Notes', i.notes) + sec('Blockers', i.blockers) + sec('Gaps', i.gaps) + '</body></html>';
+}
+function IdeaAttachmentsSection({ ideaId, ideaTitle }) {
   var { useState, useEffect, useRef } = React;
   var gold = '#c9aa71';
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
@@ -18141,7 +18154,7 @@ function IdeaAttachmentsSection({ ideaId }) {
             if (!res.success) { reject(new Error(res.error || 'Upload failed')); return; }
             var by = ''; try { by = localStorage.getItem('nsh-app-email') || ''; } catch (e) {}
             return fetch(SUPABASE_URL + '/rest/v1/idea_attachments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, name: res.converted ? file.name.replace(/\.(docx?|odt|rtf)$/i, '') + '.pdf' : file.name, file_id: res.fileId, mime_type: res.mimeType || mime, uploaded_by: by }) })
-              .then(function(r2) { if (!r2.ok) throw new Error('Saved the file but could not record it.'); resolve(); });
+              .then(function(r2) { if (!r2.ok) throw new Error('Saved the file but could not record it.'); ideaFolderSync({ ideaId: ideaId, title: ideaTitle, copyFileId: res.fileId, copyName: res.converted ? file.name.replace(/\.(docx?|odt|rtf)$/i, '') + '.pdf' : file.name }); resolve(); });
           }).catch(reject);
       };
       reader.onerror = function() { reject(new Error('Could not read ' + file.name + '.')); };
@@ -18654,6 +18667,7 @@ function IdeasView({ navigate }) {
       if (!r.ok) { return r.json().then(function(e) { alert('Error: ' + (e.message || JSON.stringify(e))); setSaving(false); }); }
       return r.json().then(function(rows) {
         setSaving(false);
+        if (rows && rows[0] && rows[0].id) ideaFolderSync({ ideaId: rows[0].id, title: payload.title, summaryHtml: ideaSummaryHtml(payload) });
         logActivity('New idea submitted: ' + payload.title + (payload.submitted_by ? ' (by ' + payload.submitted_by + ')' : ''), 'idea_submitted');
         setForm(emptyForm); setShowAdd(false);
         var newStatus = payload.status;
@@ -18966,7 +18980,7 @@ function IdeasView({ navigate }) {
                   </div>
 
                   <IdeaGiftsSection ideaId={selected.id} title={selected.title} />
-                  <IdeaAttachmentsSection ideaId={selected.id} />
+                  <IdeaAttachmentsSection ideaId={selected.id} ideaTitle={selected.title} />
 
                   <div style={{ marginTop: 28, display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6 }}>
                     <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Updates and Discussions</div>
