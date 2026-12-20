@@ -1800,7 +1800,7 @@ function HomeView({ navigate, navigateOp }) {
                   </div>
                   <div style={{ fontSize: 12, color: "#777", marginTop: 2 }}>{dayStr}{timeStr !== 'All day' ? ' · ' + timeStr : ''}</div>
                 </div>
-                {label && <span style={{ fontSize: 12, background: labelBg, color: dotColor, borderRadius: 20, fontWeight: 500, flexShrink: 0, width: 90, textAlign: 'center', display: 'inline-block', padding: '2px 0' }}>{label}</span>}
+                {label && <span style={{ fontSize: 12, background: labelBg, color: dotColor, borderRadius: 20, fontWeight: 500, flexShrink: 0, width: 112, textAlign: 'center', display: 'inline-block', padding: '2px 0' }}>{label}</span>}
               </div>
             );
           })}
