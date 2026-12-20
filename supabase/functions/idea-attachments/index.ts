@@ -157,12 +157,12 @@ async function convertToPdf(filename: string, bytes: Uint8Array, mimeType: strin
 }
 
 // ---------- Per-initiative folders in NSH Archives > Documents ----------
-// Each idea/initiative gets its own folder at NSH Archives > Documents > Ideas & Initiatives > <title> (#id), holding a snapshot of what
+// Each idea/initiative gets its own folder at NSH Archives > Documents > _Ideas & Initiatives (the leading underscore keeps it out of the Hub upload category list) > <title> (#id), holding a snapshot of what
 // was first submitted (Initial Submission doc) and a copy of every attachment. Folders are found by the idea's id, so a later title change
 // never creates a second folder.
-const ARCHIVE_DOCUMENTS_ROOT_FOLDER_ID = "1AGCE-jvZxgytP63lLjvdUYAkB-aOuTMO"; // same "Archival Documents" root the archive uploads use
+const ARCHIVE_DOCUMENTS_ROOT_FOLDER_ID = "1N9mnKscP4fAs8qSY7QOZEmm4JfQUnBP2"; // NSH Archives > Documents (the Documents root the Volunteer Hub upload uses)
 async function resolveInitiativeFolder(ideaId: string, title: string, token: string) {
-  const parentId = await driveFindOrCreateFolder("Ideas & Initiatives", ARCHIVE_DOCUMENTS_ROOT_FOLDER_ID, token);
+  const parentId = await driveFindOrCreateFolder("_Ideas & Initiatives", ARCHIVE_DOCUMENTS_ROOT_FOLDER_ID, token);
   const q = `'${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has { key='ideaId' and value='${ideaId}' }`;
   const found = await fetch(`https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=files(id)`, { headers: { Authorization: `Bearer ${token}` } });
   if (!found.ok) throw new Error(`Initiative folder lookup failed: ${found.status} ${await found.text()}`);
