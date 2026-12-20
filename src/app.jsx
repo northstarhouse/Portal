@@ -9165,7 +9165,7 @@ function DevCommView() {
     var missingNames = boardMembers.filter(function(m) { return !m.email; }).map(function(m) { return m.name; });
     if (!recipients.length) {
       setSendingVoteId(null);
-      setVoteNotifResult({ ok: false, text: 'No board member emails on file yet — add them above first.', forRowId: item.row_id });
+      setVoteNotifResult({ ok: false, text: 'No team member emails on file yet — add them above first.', forRowId: item.row_id });
       return;
     }
     var isVoteItem = boardIsVote(item);
@@ -9188,7 +9188,7 @@ function DevCommView() {
     }).then(function(r) { return r.ok; }).catch(function() { return false; }).then(function(ok) {
       setSendingVoteId(null);
       var parts = [];
-      parts.push(ok ? ('Sent to ' + recipients.length + ' board member' + (recipients.length > 1 ? 's' : '') + '.') : 'Failed to send.');
+      parts.push(ok ? ('Sent to ' + recipients.length + ' team member' + (recipients.length > 1 ? 's' : '') + '.') : 'Failed to send.');
       if (missingNames.length) parts.push('No email on file for: ' + missingNames.join(', ') + '.');
       setVoteNotifResult({ ok: ok, text: parts.join(' '), forRowId: item.row_id });
     });
@@ -9471,7 +9471,7 @@ function DevCommView() {
               </button>
               {voteNotifConfirmItem && (
                 <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: 14, width: 260, textAlign: 'left' }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#2a2a2a', marginBottom: 6 }}>Send to {boardMembers.filter(function(m) { return m.email; }).length} board member{boardMembers.filter(function(m) { return m.email; }).length !== 1 ? 's' : ''}?</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#2a2a2a', marginBottom: 6 }}>Send to {boardMembers.filter(function(m) { return m.email; }).length} team member{boardMembers.filter(function(m) { return m.email; }).length !== 1 ? 's' : ''}?</div>
                   <div style={{ fontSize: 11, color: '#777', marginBottom: 8 }}>"{voteNotifConfirmItem.title}"</div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 10, maxHeight: 120, overflowY: 'auto' }}>
                     {boardMembers.filter(function(m) { return m.email; }).map(function(m) {
