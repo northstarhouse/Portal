@@ -8195,6 +8195,24 @@ function BoardView() {
     return allVoted || pastDue;
   }
 
+  // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
+  function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
+  function setOwnStatus(item, status) {
+    if (!iSubmitted(item) || boardIsVote(item)) return;
+    setClosingId(item.row_id);
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
+      method: 'PATCH',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: status })
+    }).then(function(r) {
+      setClosingId(null);
+      if (!r.ok) { alert('Could not update this item. Please try again.'); return; }
+      setItems(function(prev) { return prev.map(function(i) { return i.row_id === item.row_id ? Object.assign({}, i, { status: status }) : i; }); });
+      setSelected(function(p) { return p && p.row_id === item.row_id ? Object.assign({}, p, { status: status }) : p; });
+      logActivity('Board Communication: ' + (myName || 'Someone') + (status === 'Closed' ? ' closed "' : ' reopened "') + item.title + '"', 'board_vote');
+    }).catch(function() { setClosingId(null); alert('Could not update this item: network error.'); });
+  }
+
   function closeVote(item) {
     setClosingId(item.row_id);
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
@@ -8509,6 +8527,12 @@ function BoardView() {
               <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 18, color: gold, fontWeight: 700, lineHeight: 1 }}>→</span>
                 <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}>View Attachment</a>
+              </div>
+            )}
+
+            {!boardIsVote(selected) && iSubmitted(selected) && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
               </div>
             )}
 
@@ -9248,6 +9272,24 @@ function DevCommView() {
     return allVoted || pastDue;
   }
 
+  // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
+  function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
+  function setOwnStatus(item, status) {
+    if (!iSubmitted(item) || boardIsVote(item)) return;
+    setClosingId(item.row_id);
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Dev Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
+      method: 'PATCH',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: status })
+    }).then(function(r) {
+      setClosingId(null);
+      if (!r.ok) { alert('Could not update this item. Please try again.'); return; }
+      setItems(function(prev) { return prev.map(function(i) { return i.row_id === item.row_id ? Object.assign({}, i, { status: status }) : i; }); });
+      setSelected(function(p) { return p && p.row_id === item.row_id ? Object.assign({}, p, { status: status }) : p; });
+      devLog((myName || 'Someone') + (status === 'Closed' ? ' closed "' : ' reopened "') + item.title + '"', 'board_vote');
+    }).catch(function() { setClosingId(null); alert('Could not update this item: network error.'); });
+  }
+
   function closeVote(item) {
     setClosingId(item.row_id);
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Dev Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
@@ -9584,6 +9626,11 @@ function DevCommView() {
               </div>
             )}
 
+            {!boardIsVote(selected) && iSubmitted(selected) && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
               <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
             </div>
