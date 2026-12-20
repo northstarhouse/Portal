@@ -21,6 +21,7 @@ import { VenueFollowingView } from './venue-following.jsx';
 import { InquiryFlagNotes } from './flag-notes.jsx';
 import { docentVenueReplyText } from './template-samples.jsx';
 import { AuctionItemsPanel } from './auction-items.jsx';
+import { loadMentionPeople, findMentions, plainText, mentionQuery, matchPeople, MentionList, MentionTextarea } from './mentions.jsx';
 import HubEventsCommittee from './hub/entry.jsx';
 import HubReimbursements from './hub/reimbursement-entry.jsx';
 import RsvpPanel, { heads as rsvpHeads } from './hub/pages/RsvpPanel.jsx';
@@ -7964,6 +7965,8 @@ function BoardView() {
   const [adminPwError, setAdminPwError] = React.useState(false);
   const [closingId, setClosingId] = React.useState(null);
   const [boardMembers, setBoardMembers] = React.useState([]);
+  // People you can @mention in comments here (this group only).
+  var mentionPeople = boardMembers.filter(function(m) { return m.email; }).map(function(m) { return { name: m.name, first: m.name, email: m.email }; });
   const [memberEmailDrafts, setMemberEmailDrafts] = React.useState({});
   const [savingMemberEmails, setSavingMemberEmails] = React.useState(false);
   const [sendingVoteId, setSendingVoteId] = React.useState(null);
@@ -8032,6 +8035,7 @@ function BoardView() {
       setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); });
       var was = replyTo; setReplyTo(null);
       logActivity(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
+      notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'board' });
       refreshVotes();
     }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
   }
@@ -8628,7 +8632,7 @@ function BoardView() {
                             {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
                           </select>
                         </div>}
-                    <textarea value={voteForm.note} onChange={function(e) { setVoteForm(function(f) { return Object.assign({}, f, { note: e.target.value }); }); }} rows={replyTo ? 3 : 4} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={replyTo ? 'Write your reply…' : 'Write your response…'} />
+                    <MentionTextarea value={voteForm.note} people={mentionPeople} onValue={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} rows={replyTo ? 3 : 4} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={replyTo ? 'Write your reply…' : 'Write your response…'} />
                     <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || !String(voteForm.note || '').trim()}
                       style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || !String(voteForm.note || '').trim()) ? 0.5 : 1 }}>
                       {voteSaving ? 'Posting…' : (replyTo ? 'Post Reply' : 'Post')}
@@ -8711,7 +8715,7 @@ function BoardView() {
                       })}
                     </div>
                   </div>
-                  <textarea value={voteForm.note} onChange={function(e) { setVoteForm(function(f) { return Object.assign({}, f, { note: e.target.value }); }); }} rows={2} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={voteForm.choice === 'Notes or Request Changes in Place of Vote' ? 'Your notes…' : 'Note (optional)…'} />
+                  <MentionTextarea value={voteForm.note} people={mentionPeople} onValue={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} rows={2} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={voteForm.choice === 'Notes or Request Changes in Place of Vote' ? 'Your notes…' : 'Note (optional)…'} />
                   <button onClick={handleVoteSubmit} disabled={voteSaving || !voteForm.voter || !voteForm.choice || (voteForm.choice === 'Notes or Request Changes in Place of Vote' && !voteForm.note.trim())}
                     style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !voteForm.voter || !voteForm.choice || (voteForm.choice === 'Notes or Request Changes in Place of Vote' && !voteForm.note.trim())) ? 0.5 : 1 }}>
                     {voteSaving ? 'Saving…' : 'Submit Vote'}
@@ -9042,6 +9046,8 @@ function DevCommView() {
   const [adminPwError, setAdminPwError] = React.useState(false);
   const [closingId, setClosingId] = React.useState(null);
   const [boardMembers, setBoardMembers] = React.useState([]);
+  // People you can @mention in comments here (this group only).
+  var mentionPeople = boardMembers.filter(function(m) { return m.email; }).map(function(m) { return { name: m.name, first: m.name, email: m.email }; });
   var BOARD_MEMBERS = boardMembers.map(function(m) { return m.name; });
   var devLog = function(description, action) { logActivity('Dev Communication: ' + String(description).replace(/^New board /, 'New dev '), String(action).replace('board_vote', 'dev_item')); }; // comments, replies and new items show in the activity log
   const [memberEmailDrafts, setMemberEmailDrafts] = React.useState({});
@@ -9112,6 +9118,7 @@ function DevCommView() {
       setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); });
       var was = replyTo; setReplyTo(null);
       devLog(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
+      notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'dev-comm' });
       refreshVotes();
     }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
   }
@@ -9727,7 +9734,7 @@ function DevCommView() {
                             {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
                           </select>
                         </div>}
-                    <textarea value={voteForm.note} onChange={function(e) { setVoteForm(function(f) { return Object.assign({}, f, { note: e.target.value }); }); }} rows={replyTo ? 3 : 4} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={replyTo ? 'Write your reply…' : 'Write your response…'} />
+                    <MentionTextarea value={voteForm.note} people={mentionPeople} onValue={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} rows={replyTo ? 3 : 4} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={replyTo ? 'Write your reply…' : 'Write your response…'} />
                     <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || !String(voteForm.note || '').trim()}
                       style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || !String(voteForm.note || '').trim()) ? 0.5 : 1 }}>
                       {voteSaving ? 'Posting…' : (replyTo ? 'Post Reply' : 'Post')}
@@ -9810,7 +9817,7 @@ function DevCommView() {
                       })}
                     </div>
                   </div>
-                  <textarea value={voteForm.note} onChange={function(e) { setVoteForm(function(f) { return Object.assign({}, f, { note: e.target.value }); }); }} rows={2} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={voteForm.choice === 'Notes or Request Changes in Place of Vote' ? 'Your notes…' : 'Note (optional)…'} />
+                  <MentionTextarea value={voteForm.note} people={mentionPeople} onValue={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} rows={2} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={voteForm.choice === 'Notes or Request Changes in Place of Vote' ? 'Your notes…' : 'Note (optional)…'} />
                   <button onClick={handleVoteSubmit} disabled={voteSaving || !voteForm.voter || !voteForm.choice || (voteForm.choice === 'Notes or Request Changes in Place of Vote' && !voteForm.note.trim())}
                     style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !voteForm.voter || !voteForm.choice || (voteForm.choice === 'Notes or Request Changes in Place of Vote' && !voteForm.note.trim())) ? 0.5 : 1 }}>
                     {voteSaving ? 'Saving…' : 'Submit Vote'}
@@ -18319,14 +18326,38 @@ function richIsEmpty(t) { var d = document.createElement('div'); d.innerHTML = r
 function RichBody({ text, style }) {
   return <div className="rich-body" style={style} dangerouslySetInnerHTML={{ __html: richClean(text) }} />;
 }
-function RichMini({ value, onChange, placeholder, minHeight, autoFocus }) {
+function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }) {
   var ref = React.useRef(null);
+  var [menu, setMenu] = React.useState(null); // @mention picker: { items, idx }
+  // Looks at the text just before the caret; when it is an "@word", offers matching people.
+  function checkMention() {
+    if (!people || !people.length) return;
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.isCollapsed || !sel.anchorNode || sel.anchorNode.nodeType !== 3 || !ref.current || !ref.current.contains(sel.anchorNode)) { setMenu(null); return; }
+    var q = mentionQuery(sel.anchorNode.nodeValue.slice(0, sel.anchorOffset));
+    if (q === null) { setMenu(null); return; }
+    var items = matchPeople(people, q);
+    setMenu(items.length ? { items: items, idx: 0 } : null);
+  }
+  function pickMention(p) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !sel.anchorNode || sel.anchorNode.nodeType !== 3) { setMenu(null); return; }
+    var node = sel.anchorNode, off = sel.anchorOffset, before = node.nodeValue.slice(0, off);
+    var at = before.lastIndexOf('@');
+    if (at < 0) { setMenu(null); return; }
+    var r = document.createRange(); r.setStart(node, at); r.setEnd(node, off);
+    sel.removeAllRanges(); sel.addRange(r);
+    document.execCommand('insertText', false, '@' + p.name + ' ');
+    setMenu(null); onChange(ref.current.innerHTML);
+  }
   React.useEffect(function() {
     if (ref.current) { ref.current.innerHTML = richToHtml(value); if (autoFocus) ref.current.focus(); }
   }, []);
   function exec(cmd) { ref.current.focus(); document.execCommand(cmd, false, null); onChange(ref.current.innerHTML); }
   var tb = { background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 5, padding: '1px 9px', fontSize: 12, cursor: 'pointer', color: '#444', lineHeight: 1.6, minWidth: 28 };
   return (
+    <div style={{ position: 'relative' }}>
+    {menu && <MentionList items={menu.items} idx={menu.idx} onPick={pickMention} />}
     <div style={{ border: '0.5px solid #e0d8cc', borderRadius: 7, overflow: 'hidden', background: '#fff' }}>
       <style>{'.rich-mini:empty:before{content:attr(data-placeholder);color:#aaa;pointer-events:none}.rich-body ul,.rich-mini ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol,.rich-mini ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li,.rich-mini li{margin:1px 0}.rich-body p,.rich-body div{margin:0}'}</style>
       <div style={{ display: 'flex', gap: 4, padding: '4px 8px', borderBottom: '0.5px solid #f0ebe2', background: '#faf8f4' }}>
@@ -18337,10 +18368,20 @@ function RichMini({ value, onChange, placeholder, minHeight, autoFocus }) {
         <button type="button" title="Numbered list" onMouseDown={function(e) { e.preventDefault(); exec('insertOrderedList'); }} style={tb}>1. List</button>
       </div>
       <div ref={ref} className="rich-mini" contentEditable={true} suppressContentEditableWarning={true}
-        onInput={function() { onChange(ref.current.innerHTML); }}
+        onInput={function() { onChange(ref.current.innerHTML); checkMention(); }}
+        onClick={checkMention}
+        onBlur={function() { setTimeout(function() { setMenu(null); }, 120); }}
+        onKeyDown={function(e) {
+          if (!menu) return;
+          if (e.key === 'ArrowDown') { e.preventDefault(); setMenu({ items: menu.items, idx: (menu.idx + 1) % menu.items.length }); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setMenu({ items: menu.items, idx: (menu.idx + menu.items.length - 1) % menu.items.length }); }
+          else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickMention(menu.items[menu.idx]); }
+          else if (e.key === 'Escape') { setMenu(null); }
+        }}
         onPaste={function(e) { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData || window.clipboardData).getData('text/plain')); }}
         data-placeholder={placeholder || ''}
         style={{ minHeight: minHeight || 60, padding: '8px 10px', fontSize: 13, outline: 'none', fontFamily: 'system-ui, sans-serif', lineHeight: 1.6 }} />
+    </div>
     </div>
   );
 }
@@ -18504,6 +18545,8 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
   var [replyText, setReplyText] = useState('');
   var [rek, setRek] = useState(0);
   var [replySaving, setReplySaving] = useState(false);
+  var [people, setPeople] = useState([]);
+  useEffect(function() { loadMentionPeople(cachedSbFetch).then(setPeople); }, []);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
   // Pictures come from the volunteer records, matched on first name (comments store the first name). Active volunteers win a tie.
   useEffect(function() {
@@ -18543,6 +18586,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
         busy(false);
         if (!r.ok) { alert('Could not post your ' + (parentId ? 'reply' : 'comment') + '. Please try again.'); return; }
         logActivity(me + (parentId ? ' replied to ' + (parentAuthor || 'a comment') + ' on "' : ' commented on "') + ideaTitle + '"', 'idea_comment');
+        notifyMentions({ html: richClean(html), people: people, me: me, title: ideaTitle, where: 'ideas' });
         done(); load();
       }).catch(function() { busy(false); alert('Could not post: network error.'); });
   }
@@ -18606,7 +18650,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
                       {replyTo === root.id && (
                         <div>
                           <div style={{ fontSize: 12, color: '#8a7a62', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 7 }}>{bubble(me, 24)}<span>Replying to <b style={{ color: '#2a2a2a' }}>{root.author}</b> as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></span></div>
-                          <RichMini key={rek} value={replyText} onChange={setReplyText} placeholder="Write a reply…" minHeight={48} autoFocus={true} />
+                          <RichMini key={rek} value={replyText} onChange={setReplyText} placeholder="Write a reply… (@ to mention)" minHeight={48} autoFocus={true} people={people} />
                           <div style={{ marginTop: 6, display: 'flex', gap: 8 }}>
                             <button onClick={function() { postReply(root); }} disabled={replySaving || richIsEmpty(replyText)} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '5px 13px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (replySaving || richIsEmpty(replyText)) ? 0.5 : 1 }}>{replySaving ? 'Posting…' : 'Post reply'}</button>
                             <button onClick={function() { setReplyTo(null); setReplyText(''); setRek(function(k) { return k + 1; }); }} style={{ background: 'none', border: '1px solid #e0d8cc', borderRadius: 7, padding: '5px 13px', fontSize: 12, color: '#777', cursor: 'pointer' }}>Cancel</button>
@@ -18620,7 +18664,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
             })}
           </div>}
       <div style={{ fontSize: 12, color: '#8a7a62', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 7 }}>{bubble(me, 24)}<span>Commenting as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></span></div>
-      <RichMini key={ek} value={text} onChange={setText} placeholder="Add a comment…" minHeight={56} />
+      <RichMini key={ek} value={text} onChange={setText} placeholder="Add a comment… (@ to mention)" minHeight={56} people={people} />
       <div style={{ marginTop: 6 }}>
         <button onClick={post} disabled={saving || richIsEmpty(text)} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (saving || richIsEmpty(text)) ? 0.5 : 1 }}>{saving ? 'Posting…' : 'Post comment'}</button>
       </div>
@@ -33192,6 +33236,31 @@ function titleCase(t) {
   if (/[<&]/.test(t)) return t
   const w = String(t).split(' ')
   return w.map((x, i) => (!x || (i > 0 && i < w.length - 1 && SMALL_WORDS.has(x.toLowerCase())) ? x : x.charAt(0).toUpperCase() + x.slice(1))).join(' ')
+}
+
+// Emails each person @-mentioned in a comment (never the author). where = 'ideas' | 'dev-comm' | 'board'.
+function notifyMentions(opts) {
+  var me = String(opts.me || '').trim().toLowerCase();
+  var hit = findMentions(opts.html, opts.people).filter(function(p) { return p.first.trim().toLowerCase() !== me && p.name.trim().toLowerCase() !== me; });
+  hit.forEach(function(p) {
+    var excerpt = plainText(opts.html); if (excerpt.length > 320) excerpt = excerpt.slice(0, 320).replace(/\s+\S*$/, '') + '…';
+    var safe = excerpt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    var url = PORTAL_URL + '#' + opts.where;
+    var html = buildBoardNotificationEmailHtml({
+      headline: 'You Were Mentioned',
+      subtext: opts.me + ' mentioned you in a comment on "' + String(opts.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '":\n"' + safe + '"',
+      buttonText: 'Click Here to View & Respond',
+      buttonUrl: url,
+      note: 'Sign in with your email and password'
+    });
+    var text = opts.me + ' mentioned you in a comment on "' + opts.title + '":\n\n' + excerpt + '\n\nView & respond: ' + url + '\n\nSign in with your email and password';
+    fetch(SUPABASE_URL + '/functions/v1/send-email', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: [p.email], subject: opts.me + ' Mentioned You: ' + opts.title, body: text, html: html })
+    }).catch(function() {});
+  });
+  return hit.length;
 }
 
 function buildBoardNotificationEmailHtml(opts) {
