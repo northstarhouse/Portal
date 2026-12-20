@@ -18117,7 +18117,11 @@ function IdeaAttachmentsSection({ ideaId }) {
       .catch(function(ex) { setErr((ex && ex.message) || 'Upload failed'); })
       .then(function() { setBusy(false); load(); });
   }
+  var myEmail = ''; try { myEmail = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {}
+  // Only the person who uploaded a file can remove it. Files from before uploads were tracked (no uploader on record) can be removed by anyone.
+  function canRemove(r) { var by = String(r.uploaded_by || '').trim().toLowerCase(); return !by || (!!myEmail && by === myEmail); }
   function remove(r) {
+    if (!canRemove(r)) return;
     if (!confirm('Remove "' + r.name + '" from this idea? The file itself stays in the Drive folder.')) return;
     fetch(SUPABASE_URL + '/rest/v1/idea_attachments?id=eq.' + r.id, { method: 'DELETE', headers: H }).then(function() { load(); });
   }
@@ -18147,7 +18151,7 @@ function IdeaAttachmentsSection({ ideaId }) {
             <span style={{ fontSize: 10, fontWeight: 700, color: gold, border: '0.5px solid ' + gold, borderRadius: 5, padding: '2px 5px', flexShrink: 0 }}>{icon(r.mime_type || '')}</span>
             <button onClick={function() { open(r); }} title="Open in the Portal" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6f5b3a', fontSize: 14, textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'underline', textDecorationColor: '#e2d3b4' }}>{r.name}</button>
             <span style={{ color: '#9a8f7c', fontSize: 11, flexShrink: 0 }}>{String(r.created_at || '').slice(0, 10)}</span>
-            <button onClick={function() { remove(r); }} title="Remove from this idea" style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 15, padding: 0 }}>×</button>
+            {canRemove(r) && <button onClick={function() { remove(r); }} title="Remove from this idea" style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 15, padding: 0 }}>×</button>}
           </div>
         );
       })}
