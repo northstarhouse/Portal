@@ -8098,9 +8098,9 @@ function BoardView() {
       subtext: subtextLine,
       buttonText: buttonLine,
       buttonUrl: PORTAL_URL + '#board',
-      note: 'Sign in with your Volunteer Hub email and password'
+      note: ''
     });
-    var text = item.title + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#board\n\nSign in with your Volunteer Hub email and password';
+    var text = item.title + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#board';
     fetch(SUPABASE_URL + '/functions/v1/send-email', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
@@ -9178,9 +9178,9 @@ function DevCommView() {
       subtext: subtextLine,
       buttonText: buttonLine,
       buttonUrl: PORTAL_URL + '#dev-comm',
-      note: 'Sign in with your Volunteer Hub email and password'
+      note: ''
     });
-    var text = item.title + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#dev-comm\n\nSign in with your email and password';
+    var text = item.title + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#dev-comm';
     fetch(SUPABASE_URL + '/functions/v1/send-email', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
@@ -33251,9 +33251,9 @@ function notifyMentions(opts) {
       subtext: opts.me + ' mentioned you in a comment on "' + String(opts.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '":\n"' + safe + '"',
       buttonText: 'Click Here to View & Respond',
       buttonUrl: url,
-      note: 'Sign in with your email and password'
+      note: ''
     });
-    var text = opts.me + ' mentioned you in a comment on "' + opts.title + '":\n\n' + excerpt + '\n\nView & respond: ' + url + '\n\nSign in with your email and password';
+    var text = opts.me + ' mentioned you in a comment on "' + opts.title + '":\n\n' + excerpt + '\n\nView & respond: ' + url + '';
     fetch(SUPABASE_URL + '/functions/v1/send-email', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
