@@ -18828,8 +18828,8 @@ function IdeasView({ navigate }) {
               <div>
                 <div style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 16, padding: isMobile ? '18px 16px' : '26px 30px', marginBottom: 16 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: isMobile ? 14 : 24, flexWrap: isMobile ? 'wrap' : 'nowrap' }}>
-                    <div style={{ width: isMobile ? 72 : 104, height: isMobile ? 72 : 104, borderRadius: 22, background: '#f7efe0', color: gold, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <svg width={isMobile ? 40 : 58} height={isMobile ? 40 : 58} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: IDEA_ICONS[ideaIconKey(selected)] || IDEA_ICONS.idea }} />
+                    <div style={{ width: isMobile ? 72 : 104, height: isMobile ? 72 : 104, borderRadius: 22, background: selected.image_url ? 'url(' + selected.image_url + ') center / cover no-repeat' : '#f7efe0', color: gold, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
+                      {!selected.image_url && <svg width={isMobile ? 40 : 58} height={isMobile ? 40 : 58} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: IDEA_ICONS[ideaIconKey(selected)] || IDEA_ICONS.idea }} />}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: isMobile ? 24 : 32, fontWeight: 700, color: '#2c2418', lineHeight: 1.15 }}>{selected.title}</div>
