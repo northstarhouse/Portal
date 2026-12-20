@@ -1762,17 +1762,18 @@ function HomeView({ navigate, navigateOp }) {
             var title = (ev['SUMMARY'] || 'Untitled').replace(/\\,/g, ',').replace(/\\n/g, ' ');
             var tl = title.toLowerCase();
             var isConstruction = /construction/.test(tl);
-            var isDocent = !isConstruction && /docent/.test(tl);
-            var isEstate = !isDocent && !isConstruction && /estate|walk.?thr|sierra|\(j\)|tour/.test(tl);
+            var isWeekly = /research group/.test(tl);
+            var isDocent = !isConstruction && !isWeekly && /docent/.test(tl);
+            var isEstate = !isDocent && !isConstruction && !isWeekly && /estate|walk.?thr|sierra|\(j\)|tour/.test(tl);
             var isWedding = /wedding/.test(tl);
             var isCommittee = /committee/.test(tl);
             var isMeeting = /meeting/.test(tl);
             var isCreative = /creative|class/.test(tl);
             var isEvent = /event|party/.test(tl);
             var isGoals = /goal/.test(tl);
-            var dotColor = isConstruction ? '#6d4c41' : isDocent ? '#2e7d32' : isEstate ? '#c2185b' : isWedding ? '#b71c1c' : isCommittee ? '#e65100' : isMeeting ? '#f6c900' : isCreative ? '#00838f' : isEvent ? '#1565c0' : isGoals ? '#f57c00' : gold;
-            var label = isConstruction ? 'Construction' : isDocent ? 'Docent Tour' : isEstate ? 'Estate Tour' : isWedding ? 'Wedding' : isCommittee ? 'Committee' : isMeeting ? 'Meeting' : isCreative ? 'Creative' : isEvent ? 'Event' : isGoals ? 'Goals' : 'Other';
-            var labelBg = isConstruction ? '#efe6e0' : isDocent ? '#e8f5e9' : isEstate ? '#fce4ec' : isWedding ? '#ffebee' : isCommittee ? '#fff3e0' : isMeeting ? '#fff9c4' : isCreative ? '#e0f7fa' : isEvent ? '#e3f2fd' : isGoals ? '#fff8e1' : '#f0ebe2';
+            var dotColor = isWeekly ? '#5e35b1' : isConstruction ? '#6d4c41' : isDocent ? '#2e7d32' : isEstate ? '#c2185b' : isWedding ? '#b71c1c' : isCommittee ? '#e65100' : isMeeting ? '#f6c900' : isCreative ? '#00838f' : isEvent ? '#1565c0' : isGoals ? '#f57c00' : gold;
+            var label = isWeekly ? 'Weekly Program' : isConstruction ? 'Construction' : isDocent ? 'Docent Tour' : isEstate ? 'Estate Tour' : isWedding ? 'Wedding' : isCommittee ? 'Committee' : isMeeting ? 'Meeting' : isCreative ? 'Creative' : isEvent ? 'Event' : isGoals ? 'Goals' : 'Other';
+            var labelBg = isWeekly ? '#ede7f6' : isConstruction ? '#efe6e0' : isDocent ? '#e8f5e9' : isEstate ? '#fce4ec' : isWedding ? '#ffebee' : isCommittee ? '#fff3e0' : isMeeting ? '#fff9c4' : isCreative ? '#e0f7fa' : isEvent ? '#e3f2fd' : isGoals ? '#fff8e1' : '#f0ebe2';
             return (
               <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", marginBottom: 10, marginTop: newDay ? 16 : 0, background: isToday ? '#fffbf0' : 'transparent', border: isToday ? '0.5px solid #e8d9b0' : 'none', borderTop: newDay && !isToday ? '1.5px solid #d9cfba' : undefined, borderRadius: isToday ? 8 : 0, padding: isToday ? '8px 10px' : (newDay ? '14px 0 2px' : '2px 0') }}>
                 <div style={{ minWidth: 6, height: 6, borderRadius: "50%", background: dotColor, marginTop: 5, flexShrink: 0 }} />
