@@ -18424,6 +18424,11 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
   var [saving, setSaving] = useState(false);
   var [ek, setEk] = useState(0);
   var [pics, setPics] = useState({});
+  var [open, setOpen] = useState({});
+  var [replyTo, setReplyTo] = useState(null);
+  var [replyText, setReplyText] = useState('');
+  var [rek, setRek] = useState(0);
+  var [replySaving, setReplySaving] = useState(false);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
   // Pictures come from the volunteer records, matched on first name (comments store the first name). Active volunteers win a tie.
   useEffect(function() {
@@ -18452,46 +18457,88 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
   }
   useEffect(function() { setItems(null); setText(''); setEk(function(k) { return k + 1; }); load(); }, [ideaId]);
 
-  function post() {
-    var t = richClean(text);
-    if (richIsEmpty(text) || saving) return;
+  // Saves one comment (parentId null = a new comment, otherwise a reply in that comment's thread).
+  function submit(html, parentId, parentAuthor, busy, done) {
     if (!me) { alert('We could not tell who you are. Please sign in again.'); return; }
-    setSaving(true);
-    fetch(SUPABASE_URL + '/rest/v1/idea_comments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ idea_id: ideaId, author: me, content: t }) })
+    busy(true);
+    var body = { idea_id: ideaId, author: me, content: richClean(html) };
+    if (parentId) body.parent_id = parentId;
+    fetch(SUPABASE_URL + '/rest/v1/idea_comments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify(body) })
       .then(function(r) {
-        setSaving(false);
-        if (!r.ok) { alert('Could not post your comment. Please try again.'); return; }
-        setText(''); setEk(function(k) { return k + 1; });
-        logActivity(me + ' commented on "' + ideaTitle + '"', 'idea_comment');
-        load();
-      }).catch(function() { setSaving(false); alert('Could not post your comment: network error.'); });
+        busy(false);
+        if (!r.ok) { alert('Could not post your ' + (parentId ? 'reply' : 'comment') + '. Please try again.'); return; }
+        logActivity(me + (parentId ? ' replied to ' + (parentAuthor || 'a comment') + ' on "' : ' commented on "') + ideaTitle + '"', 'idea_comment');
+        done(); load();
+      }).catch(function() { busy(false); alert('Could not post: network error.'); });
+  }
+  function post() {
+    if (richIsEmpty(text) || saving) return;
+    submit(text, null, '', setSaving, function() { setText(''); setEk(function(k) { return k + 1; }); });
+  }
+  function postReply(root) {
+    if (richIsEmpty(replyText) || replySaving) return;
+    submit(replyText, root.id, root.author, setReplySaving, function() { setReplyText(''); setReplyTo(null); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); });
   }
   function remove(c) {
-    if (!window.confirm('Delete this comment?')) return;
-    fetch(SUPABASE_URL + '/rest/v1/idea_comments?id=eq.' + c.id, { method: 'DELETE', headers: H })
-      .then(function(r) { if (!r.ok) throw new Error(); setItems(function(p) { return (p || []).filter(function(x) { return x.id !== c.id; }); }); })
+    var kids = (items || []).filter(function(x) { return x.parent_id === c.id; });
+    if (!window.confirm(kids.length ? 'Delete this comment and its ' + kids.length + ' repl' + (kids.length === 1 ? 'y' : 'ies') + '?' : 'Delete this comment?')) return;
+    (kids.length ? fetch(SUPABASE_URL + '/rest/v1/idea_comments?parent_id=eq.' + c.id, { method: 'DELETE', headers: H }) : Promise.resolve())
+      .then(function() { return fetch(SUPABASE_URL + '/rest/v1/idea_comments?id=eq.' + c.id, { method: 'DELETE', headers: H }); })
+      .then(function(r) { if (!r.ok) throw new Error(); setItems(function(p) { return (p || []).filter(function(x) { return x.id !== c.id && x.parent_id !== c.id; }); }); })
       .catch(function() { alert('Could not delete. Please try again.'); });
   }
   function when(iso) { var d = new Date(iso); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+
+  // One comment: picture, name and time, the bubble, then Reply / View thread / Delete.
+  function oneComment(c, root, kidCount) {
+    var mine = me && String(c.author).toLowerCase() === me.toLowerCase();
+    var isRoot = c.id === root.id;
+    var link = { background: 'none', border: 'none', cursor: 'pointer', fontSize: 11, padding: 0, fontWeight: 600, color: '#8b6f43' };
+    return (
+      <div style={{ padding: '10px 14px', background: isRoot ? '#fafafa' : '#fff', border: isRoot ? 'none' : '0.5px solid #eee4d6', borderLeft: '4px solid #c9aa71', borderRadius: 4 }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+          {bubble(c.author, isRoot ? 36 : 30)}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: '#2a2a2a' }}>{c.author}<span style={{ fontWeight: 400, color: '#aaa' }}> · {when(c.created_at)}</span></div>
+            <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6, marginTop: 3, wordBreak: 'break-word' }} />
+            <div style={{ marginTop: 6, display: 'flex', gap: 14, alignItems: 'center' }}>
+              <button onClick={function() { setReplyTo(root.id); setReplyText(''); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); }} style={link}>Reply</button>
+              {isRoot && kidCount > 0 && <button onClick={function() { setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = !o[root.id]; return x; }); }} style={link}>{open[root.id] ? 'Hide thread' : 'View thread · ' + kidCount + (kidCount === 1 ? ' reply' : ' replies')}</button>}
+              {mine && <button onClick={function() { remove(c); }} style={Object.assign({}, link, { color: '#b3261e' })}>Delete</button>}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ marginTop: 16, background: '#faf8f5', border: '1px solid #e8e0d5', borderRadius: 10, padding: '12px 16px' }}>
       <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1, color: '#8a7a62', fontWeight: 700, marginBottom: 10 }}>Comments{items && items.length ? ' · ' + items.length : ''}</div>
       {items === null ? <div style={{ fontSize: 12, color: '#aaa' }}>Loading…</div>
         : items.length === 0 ? <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic', marginBottom: 10 }}>No comments yet.</div>
-        : <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 14 }}>
-            {items.map(function(c) {
-              var mine = me && String(c.author).toLowerCase() === me.toLowerCase();
+        : <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 14 }}>
+            {items.filter(function(c) { return !c.parent_id; }).map(function(root) {
+              var kids = items.filter(function(x) { return x.parent_id === root.id; });
+              var isOpen = !!open[root.id] || replyTo === root.id;
               return (
-                <div key={c.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-                  {bubble(c.author, 34)}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ marginBottom: 4 }}><span style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{c.author}</span> <span style={{ fontSize: 11, color: '#aaa', marginLeft: 6 }}>{when(c.created_at)}</span></div>
-                    <div style={{ display: 'inline-block', maxWidth: '100%', boxSizing: 'border-box', background: '#faf8f5', border: '1px solid #c9aa71', borderRadius: '4px 16px 16px 16px', padding: '10px 15px' }}>
-                      <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#3a3226', lineHeight: 1.6 }} />
+                <div key={root.id}>
+                  {oneComment(root, root, kids.length)}
+                  {isOpen && (
+                    <div style={{ marginLeft: 22, marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {kids.map(function(k) { return <div key={k.id}>{oneComment(k, root, 0)}</div>; })}
+                      {replyTo === root.id && (
+                        <div>
+                          <div style={{ fontSize: 12, color: '#8a7a62', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 7 }}>{bubble(me, 24)}<span>Replying to <b style={{ color: '#2a2a2a' }}>{root.author}</b> as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></span></div>
+                          <RichMini key={rek} value={replyText} onChange={setReplyText} placeholder="Write a reply…" minHeight={48} autoFocus={true} />
+                          <div style={{ marginTop: 6, display: 'flex', gap: 8 }}>
+                            <button onClick={function() { postReply(root); }} disabled={replySaving || richIsEmpty(replyText)} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '5px 13px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (replySaving || richIsEmpty(replyText)) ? 0.5 : 1 }}>{replySaving ? 'Posting…' : 'Post reply'}</button>
+                            <button onClick={function() { setReplyTo(null); setReplyText(''); setRek(function(k) { return k + 1; }); }} style={{ background: 'none', border: '1px solid #e0d8cc', borderRadius: 7, padding: '5px 13px', fontSize: 12, color: '#777', cursor: 'pointer' }}>Cancel</button>
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    {mine && <div style={{ marginTop: 3, paddingLeft: 4 }}><button onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', color: '#b08a8a', cursor: 'pointer', fontSize: 11, padding: 0 }}>Delete</button></div>}
-                  </div>
+                  )}
                 </div>
               );
             })}
