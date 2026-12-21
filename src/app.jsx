@@ -28933,6 +28933,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 return /^\d{4}-\d{2}-\d{2}$/.test(want) ? new Date(want + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
               })();
               var stepColor = { booked: '#2e7d32', soon: '#1565c0', good: '#4f7d4f', warn: '#c27a00', bad: '#b3261e' };
+              var titleGuide = ''; gSteps.forEach(function(st) { if (st.g) titleGuide = st.g; });
               return (
                 <React.Fragment key={sub.id}>
                 {newMonth && (
@@ -28957,7 +28958,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                     style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: '18px 22px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: 20, fontWeight: 600, color: isHandled ? '#aaa' : '#3a3226', fontFamily: "'Cardo', serif" }}>{preview + ' · ' + String(sub.form_name || '').replace(/\s*inquiry\s*$/i, '') + (wantDate ? ' · ' + wantDate : '')}</div>
+                        <div style={{ fontSize: 20, fontWeight: 600, color: isHandled ? '#aaa' : '#3a3226', fontFamily: "'Cardo', serif" }}>{preview + ' · ' + String(sub.form_name || '').replace(/\s*inquiry\s*$/i, '') + (wantDate ? ' · ' + wantDate : '') + (titleGuide ? ' | ' + titleGuide : '')}</div>
                         <div style={{ fontSize: 14, color: gold, marginTop: 6 }}>Inquired {fmtTs(sub.created_at)}{p.email && p.email !== preview && <span>{'  ·  ' + p.email}</span>}</div>
                       </div>
                       {awaitingForm && <span title={'Pre-booking form sent ' + prebookDate(formSentAt) + ' and not filled out yet'} style={{ flexShrink: 0, fontSize: 13, fontWeight: 600, padding: '4px 12px', borderRadius: 20, color: '#5e35b1', background: '#e6dbf5' }}>Form sent · not filled out</span>}
@@ -28976,7 +28977,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                               {st.k === 'bad' && <g><line x1="9" y1="9" x2="15" y2="15" /><line x1="15" y1="9" x2="9" y2="15" /></g>}
                             </svg>
                             <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, color: '#3a3226' }}>{st.t}{st.s && <span style={{ fontWeight: 500, color: (st.k === 'good' || st.k === 'booked') ? '#777' : col }}>{' - ' + st.s}</span>}{st.g && <span style={{ fontWeight: 600, color: '#3a3226' }}>{' | ' + st.g}</span>}</div>
+                              <div style={{ fontSize: 15, lineHeight: '20px', fontWeight: 600, color: '#3a3226' }}>{st.t}{st.s && <span style={{ fontWeight: 500, color: (st.k === 'good' || st.k === 'booked') ? '#777' : col }}>{' - ' + st.s}</span>}</div>
                             </div>
                           </div>
                         ); })}
