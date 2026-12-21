@@ -21322,6 +21322,19 @@ function SuFormResponses({ form, onlyId, panel }) {
       if (!res.ok) throw new Error('send failed');
       setSentLead(function(prev) { var n = Object.assign({}, prev); n[r.id] = true; return n; });
       setLeadCompose(null);
+      // 15 days later, put "Follow up with <lead> about <volunteer>" on the media@ to-do list (My Checklist).
+      try {
+        if ((localStorage.getItem('nsh-app-email') || '').trim().toLowerCase() === 'media@thenorthstarhouse.org' && !sessionStorage.getItem('nsh-view-as')) {
+          var leadNames = Array.from(new Set(built.areaEntries.map(function(e) { return e.lead; }).filter(Boolean)));
+          var due = new Date(); due.setDate(due.getDate() + 15);
+          var dueStr = due.getFullYear() + '-' + String(due.getMonth() + 1).padStart(2, '0') + '-' + String(due.getDate()).padStart(2, '0');
+          fetch(SUPABASE_URL + '/rest/v1/rpc/portal_my_checklist', {
+            method: 'POST',
+            headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ p_action: 'add', p_text: 'Follow up with ' + (leadNames.length ? leadNames.join(' and ') : 'the area lead') + ' about ' + built.name, p_due: dueStr })
+          }).catch(function() {});
+        }
+      } catch (e) {}
     }).catch(function() { setLeadCompose(Object.assign({}, v, { busy: false, err: 'The email could not be sent. Please try again.' })); });
   }
 
