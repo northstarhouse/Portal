@@ -386,12 +386,6 @@ export function MyChecklistCard({ full }) {
     );
     const inner = (
       <div style={{ fontFamily: FONT, color: TEXT }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
-          <span />
-          <button type="button" onClick={refresh} disabled={busy} title="Refresh" aria-label="Refresh" style={{ width: 34, height: 34, borderRadius: '50%', border: '1px solid #e0d8cc', background: '#fff', color: GOLD, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.5 : 1 }}>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
-          </button>
-        </div>
         <form onSubmit={add} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, padding: '6px 8px 6px 16px', marginBottom: 18, boxShadow: '0 1px 3px rgba(60,45,20,0.04)' }}>
           <span style={{ color: '#a8987a', fontSize: 18, lineHeight: 1 }}>+</span>
           <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 12, fontFamily: FONT, color: TEXT, background: 'transparent', padding: '8px 0' }} />
@@ -405,6 +399,9 @@ export function MyChecklistCard({ full }) {
             const on = filter === k, n = k === 'all' ? todoNow : k === 'email' ? nEmails : 0;
             return <button key={k} type="button" onClick={() => setFilter(k)} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (on ? GOLD : 'transparent'), marginBottom: -1, padding: '8px 2px', fontSize: 12, fontWeight: on ? 700 : 500, color: on ? '#2a2420' : '#7a6f5d', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 6 }}>{l}{n > 0 && <span style={{ fontSize: 10, fontWeight: 700, color: '#6b5a3a', background: '#f1e8d6', borderRadius: 999, padding: '1px 7px' }}>{n}</span>}</button>;
           })}
+          <button type="button" onClick={refresh} disabled={busy} title="Refresh" aria-label="Refresh" style={{ marginLeft: 'auto', alignSelf: 'center', width: 24, height: 24, borderRadius: '50%', border: '1px solid #e0d8cc', background: '#fff', color: GOLD, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, opacity: busy ? 0.5 : 1 }}>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
+          </button>
         </div>
         {<div style={{ margin: '12px 0 0' }}>
           <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide repeating items' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up'}</button>
