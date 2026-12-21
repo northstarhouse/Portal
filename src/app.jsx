@@ -28904,7 +28904,7 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
                 } else {
                   if (after) add('48-hour follow-up', '', 'good');
                   var tg = tour.guide_name ? guideLabel(tour.guide_name) : '';
-                  var withGuide = function(txt) { return tg && txt ? txt + ' \u00b7 with ' + tg : txt; };
+                  var withGuide = function(txt) { return tg && txt ? txt + ' | ' + tg : txt; };
                   if (key === 'requested') add('Tour requested', fmtTourWhen(tour), 'warn');
                   else if (key === 'cancelled') add('Tour cancelled', tour.date ? withGuide(fmtTourWhen(tour)) : '', 'bad');
                   else if (key === 'no_show') add('No-show', tour.date ? withGuide(fmtTourWhen(tour)) : '', 'bad');
