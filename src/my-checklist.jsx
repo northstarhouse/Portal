@@ -436,7 +436,7 @@ export function MyChecklistCard({ full }) {
           {showDone && <div style={Object.assign({}, card, { marginTop: 8 })}>{done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}</div>}
         </div>}
         {!full && <div style={{ marginTop: 14, fontSize: 12 }}><a href="#my-checklist" onClick={e => { e.preventDefault(); window.location.hash = 'my-checklist'; }} style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>See the whole checklist</a>{hiddenCount > 0 && <span style={{ color: MUTED }}> · {hiddenCount} more</span>}</div>}
-        {viewPanel}
+        {ReactDOM.createPortal(viewPanel, document.body)}
       </div>
     );
     if (full) return inner;
@@ -517,7 +517,7 @@ export function MyChecklistCard({ full }) {
         {showDone && done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}
       </div>}
       </>}
-      {viewPanel}
+      {ReactDOM.createPortal(viewPanel, document.body)}
     </div>
   );
 }
