@@ -18144,7 +18144,10 @@ function IdeaGiftsSection({ ideaId, title }) {
           </div>
         );
       })}
-      {(attached.length > 0 || out.length > 0) && (
+      {attached.length > 0 && out.length === 0 && !outOpen && (
+        <button onClick={function() { setOutOpen(true); setAddOut(true); }} style={{ marginTop: 10, background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: 'pointer', fontFamily: 'inherit' }}>+ Record money spent</button>
+      )}
+      {(out.length > 0 || outOpen) && (
         <div style={{ marginTop: 10, border: '0.5px solid #ecdcc3', borderRadius: 10, overflow: 'hidden' }}>
           <button onClick={function() { setOutOpen(!outOpen); }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', background: '#fbf8f1', border: 'none', cursor: 'pointer', fontSize: 14, color: '#2c2418', textAlign: 'left' }}>
             <span style={{ fontFamily: "'Cardo', Georgia, serif", fontWeight: 700, fontSize: 16 }}>Money Out</span>
@@ -18170,7 +18173,7 @@ function IdeaGiftsSection({ ideaId, title }) {
                   <input type="number" step="0.01" value={of.amount} onChange={function(e) { setOf(Object.assign({}, of, { amount: e.target.value })); }} placeholder="Amount" style={{ width: 90, padding: '6px 9px', border: '0.5px solid #d8cfbf', borderRadius: 7, fontSize: 13 }} />
                   <input type="date" value={of.date} onChange={function(e) { setOf(Object.assign({}, of, { date: e.target.value })); }} style={{ padding: '6px 9px', border: '0.5px solid #d8cfbf', borderRadius: 7, fontSize: 13 }} />
                   <button type="submit" disabled={ofSaving} style={{ background: gold, border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 13, color: '#fff', fontWeight: 700, cursor: 'pointer' }}>{ofSaving ? 'Saving…' : 'Save'}</button>
-                  <button type="button" onClick={function() { setAddOut(false); }} style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 13 }}>Cancel</button>
+                  <button type="button" onClick={function() { setAddOut(false); if (out.length === 0) setOutOpen(false); }} style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 13 }}>Cancel</button>
                 </form>
               ) : (
                 <button onClick={function() { setAddOut(true); }} style={{ marginTop: 8, background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600 }}>+ Log money out</button>
