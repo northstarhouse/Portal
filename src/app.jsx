@@ -8528,7 +8528,7 @@ function BoardView() {
           <div style={{ padding: isMobile ? '14px 16px' : '24px 28px', flex: 1 }}>
             <div style={{ background: '#fff', borderRadius: 0 }}>
             <div style={{ marginBottom: 24 }}>
-              <div style={{ marginBottom: 10 }}><BoardTypePill item={selected} /></div>
+              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><BoardTypePill item={selected} />{!boardIsVote(selected) && <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>}</div>
               <div style={{ fontSize: 22, fontWeight: 600, color: '#2a2a2a', marginBottom: 6 }}>{selected.title}</div>
                 <div style={{ fontSize: 12, color: '#777' }}>
                   {selected.created_at ? <span>Submitted {fmtSubmitted(selected.created_at)}</span> : null}
@@ -8536,11 +8536,6 @@ function BoardView() {
                   {selected.requested_by ? <span> · requested by {selected.requested_by}</span> : null}
                   {selected.due_date && !selected.response_timing ? <span> · Due {fmtDate(selected.due_date)}</span> : null}
                   {boardRespondText(selected) ? <span style={{ color: boardRespondOverdue(selected) ? '#c62828' : '#8a5a12', fontWeight: 600 }}> · {boardRespondText(selected)}{boardRespondOverdue(selected) ? ' — overdue' : ''}</span> : null}
-                  {!boardIsVote(selected) && (
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-                <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>
-              </div>
-            )}
 
             {boardIsRecorded(selected) ? (selected.meeting_date ? <span>Decided {fmtDate(selected.meeting_date)}</span> : null) : (selected.meeting_date && !selected.response_timing ? <span> · Meeting {fmtDate(selected.meeting_date)}</span> : null)}
                 </div>
@@ -8549,6 +8544,8 @@ function BoardView() {
             {selected.description && (
               <div dangerouslySetInnerHTML={{ __html: linkifyHtml(selected.description) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
             )}
+
+            <LinkedIdeaAttachments title={selected.title} />
 
             {selected.attachment_url && (
               <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -9648,7 +9645,7 @@ function DevCommView() {
           <div style={{ padding: isMobile ? '14px 16px' : '24px 28px', flex: 1 }}>
             <div style={{ background: '#fff', borderRadius: 0 }}>
             <div style={{ marginBottom: 24 }}>
-              <div style={{ marginBottom: 10 }}><BoardTypePill item={selected} /></div>
+              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><BoardTypePill item={selected} /><button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button></div>
               <div style={{ fontSize: 22, fontWeight: 600, color: '#2a2a2a', marginBottom: 6 }}>{selected.title}</div>
                 <div style={{ fontSize: 12, color: '#777' }}>
                   {selected.created_at ? <span>Submitted {fmtSubmitted(selected.created_at)}</span> : null}
@@ -9664,6 +9661,8 @@ function DevCommView() {
               <div dangerouslySetInnerHTML={{ __html: linkifyHtml(selected.description) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
             )}
 
+            <LinkedIdeaAttachments title={selected.title} />
+
             {selected.attachment_url && (
               <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 18, color: gold, fontWeight: 700, lineHeight: 1 }}>→</span>
@@ -9677,7 +9676,6 @@ function DevCommView() {
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 18 }}>
-              <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>
               <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
             </div>
 
@@ -18310,6 +18308,21 @@ function ideaSummaryHtml(i) {
     + '<p><b>Status:</b> ' + esc(i.status || '') + (i.category ? '<br><b>Category:</b> ' + esc(i.category) : '') + (i.submitted_by ? '<br><b>Submitted by:</b> ' + esc(i.submitted_by) : '') + (i.budget ? '<br><b>Budget:</b> $' + esc(i.budget) : '') + '<br><b>Saved:</b> ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</p>'
     + sec('Notes', i.notes) + sec('Blockers', i.blockers) + sec('Gaps', i.gaps) + '</body></html>';
 }
+// Shows the attachments of the Ideas & Initiatives entry with the same title (so a Board or Dev discussion that was also pushed to an initiative shows its files). Renders nothing when there is no such initiative.
+function LinkedIdeaAttachments({ title }) {
+  var { useState, useEffect } = React;
+  var [idea, setIdea] = useState(null);
+  useEffect(function() {
+    setIdea(null);
+    if (!title) return;
+    var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+    fetch(SUPABASE_URL + '/rest/v1/Ideas?title=eq.' + encodeURIComponent(title) + '&select=id,title&limit=1', { headers: H })
+      .then(function(r) { return r.json(); }).then(function(d) { setIdea(Array.isArray(d) && d[0] ? d[0] : null); }).catch(function() {});
+  }, [title]);
+  if (!idea) return null;
+  return <IdeaAttachmentsSection ideaId={idea.id} ideaTitle={idea.title} compact={true} />;
+}
+
 function IdeaAttachmentsSection({ ideaId, ideaTitle, compact }) {
   var { useState, useEffect, useRef } = React;
   var gold = '#c9aa71';
