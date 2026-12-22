@@ -18672,9 +18672,9 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
             <div style={{ fontSize: 12.5, fontWeight: 600, color: '#2a2a2a' }}>{c.author}<span style={{ fontWeight: 400, color: '#aaa' }}> · {when(c.created_at)}</span></div>
             <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6, marginTop: 3, wordBreak: 'break-word' }} />
             <div style={{ marginTop: 6, display: 'flex', gap: 14, alignItems: 'center' }}>
-              <button onClick={function() { setReplyTo(root.id); setReplyText(''); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); }} style={link}>Reply</button>
               {isRoot && kidCount > 0 && <button onClick={function() { setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = !o[root.id]; return x; }); }} style={link}>{open[root.id] ? 'Hide thread' : 'View thread · ' + kidCount + (kidCount === 1 ? ' reply' : ' replies')}</button>}
               {mine && <button onClick={function() { remove(c); }} style={Object.assign({}, link, { color: '#b3261e' })}>Delete</button>}
+              <button onClick={function() { setReplyTo(root.id); setReplyText(''); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); }} style={Object.assign({}, link, { marginLeft: 'auto' })}>Reply</button>
             </div>
           </div>
         </div>
