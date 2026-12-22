@@ -1,8 +1,8 @@
-var CACHE = 'nsh-v1797826722665';
+var CACHE = 'nsh-v1797922337304';
 var STATIC = [
   '/Portal/',
   '/Portal/index.html',
-  '/Portal/assets/app.js?v=1797826722665',
+  '/Portal/assets/app.js?v=1797922337304',
   '/Portal/assets/logo.png',
   '/Portal/assets/house-sketch.png',
   '/Portal/favicon.svg',

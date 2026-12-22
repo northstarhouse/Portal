@@ -1376,7 +1376,7 @@ export function ClientStats({ clients, allClients, onClose }) {
       const forms = (await get('nsh_forms?select=id,title')).filter(f => /inquiry/i.test(f.title || ''));
       const byId = {}; forms.forEach(f => { byId[f.id] = f.title; });
       const inq = forms.length ? await get('nsh_form_responses?select=form_id,created_at&order=created_at.desc&limit=5000&form_id=in.(' + forms.map(f => f.id).join(',') + ')') : [];
-      const tours = await get('estate_tours?select=status,date,toured_at,guide_name&limit=5000');
+      const tours = await get('estate_tours?select=status,date,toured_at,guide_name,visitor_email&limit=5000');
       if (!off) setExtra({ byId, inq: Array.isArray(inq) ? inq : [], tours: Array.isArray(tours) ? tours : [] });
     })();
     return () => { off = true; };
@@ -1499,7 +1499,52 @@ export function ClientStats({ clients, allClients, onClose }) {
         </>;
       })()}
       </div>
-      <div className="vc-statband vc-cs-last" style={{ background: '#f7f4ef', margin: '0 -22px -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
+      <div className="vc-statband" style={{ background: '#f7f4ef', margin: '0 -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
+      <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Tours vs Bookings, {thisYearNow}</div>
+      {!extra ? <div className="vc-muted">Loading…</div> : (() => {
+        // Everyone who toured from January to today, counted once (in the month of their first tour this year), and how many of them have booked.
+        // A visitor counts as booked when their email matches a paid booking, whichever month they toured or booked in.
+        const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+        const em = v => String(v || '').trim().toLowerCase();
+        const bookedEm = new Set();
+        bookedAll.forEach(c => [c.email].concat((c.contacts || []).map(x => x.email)).forEach(e => { if (em(e)) bookedEm.add(em(e)); }));
+        const yr = String(thisYearNow), nowMonth = Number(todayKey.slice(5, 7));
+        const done = extra.tours.filter(t => t.status === 'booked' && t.date && t.date.slice(0, 4) === yr && (!!t.toured_at || t.date < todayKey)).sort((a, b) => a.date.localeCompare(b.date));
+        const seen = {}, months = [];
+        for (let m = 1; m <= nowMonth; m++) months.push({ m, toured: 0, booked: 0 });
+        done.forEach((t, i) => {
+          const e = em(t.visitor_email), key = e || ('no-email-' + i);
+          if (seen[key]) return;
+          seen[key] = true;
+          const row = months[Number(t.date.slice(5, 7)) - 1];
+          if (!row) return;
+          row.toured++;
+          if (e && bookedEm.has(e)) row.booked++;
+        });
+        const toured = months.reduce((n, r) => n + r.toured, 0), booked = months.reduce((n, r) => n + r.booked, 0);
+        const pct = (b, t) => t ? (b / t * 100).toFixed(1) + '%' : '\u2014';
+        const bigTile = (label, value, green) => <div key={label}><div style={{ fontSize: 14, fontWeight: 600, color: '#7a7368' }}>{label}</div><div className="vc-cs-big" style={{ fontSize: 36, fontFamily: 'Cardo,serif', fontWeight: 700, color: green ? '#2e7d32' : '#2c2418', lineHeight: 1.1, marginTop: 8 }}>{value}</div></div>;
+        return <>
+          <div className="vc-cs-tiles" style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: '24px 20px' }}>
+            {bigTile('Visitors Toured', toured)}
+            {bigTile('Booked', booked, true)}
+            {bigTile('Tour to Booking Rate', pct(booked, toured))}
+          </div>
+          <div style={{ marginTop: 26 }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: '#7a7368', marginBottom: 6 }}>By month of tour, January to {MON[nowMonth - 1]}</div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
+              <thead><tr><th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Month</th><th style={th}>Toured</th><th style={th}>Booked</th><th style={th}>Rate</th></tr></thead>
+              <tbody>
+                {months.map(r => <tr key={r.m}><td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 600 }}>{MON[r.m - 1]}</td><td style={td}>{r.toured}</td><td style={td}>{r.booked}</td><td style={td}>{pct(r.booked, r.toured)}</td></tr>)}
+                <tr><td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>All year</td><td style={{ ...td, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{toured}</td><td style={{ ...td, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{booked}</td><td style={{ ...td, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{pct(booked, toured)}</td></tr>
+              </tbody>
+            </table>
+            <div className="vc-muted" style={{ marginTop: 10, fontSize: 12 }}>Each visitor is counted once, in the month of their first tour this year. A visitor counts as booked when their email matches a paid booking, so recent months can still rise as people decide.</div>
+          </div>
+        </>;
+      })()}
+      </div>
+      <div className="vc-statband vc-cs-last" style={{ background: '#fff', margin: '0 -22px -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
       <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Inquiries &amp; Lead Generation</div>
       {!extra ? <div className="vc-muted">Loading…</div> : <>
         <div style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 12 }}>
