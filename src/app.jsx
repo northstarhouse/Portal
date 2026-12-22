@@ -13230,6 +13230,13 @@ function SponsorsView({ navigate }) {
       setInkind(function(prev) { return [rows[0]].concat(prev); });
       setAllInKind(function(prev) { return prev.concat([rows[0]]); });
       clearCache('Sponsor In-Kind');
+      if (selected && selected.sponsor_expired_on && String(rows[0].date || '') > String(selected.sponsor_expired_on)) {
+        var renewed = Object.assign({}, selected, { sponsor_status: 'current', sponsor_expired_on: null, sponsor_followup_done_on: null });
+        fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?id=eq.' + selected.id, { method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ sponsor_status: 'current', sponsor_expired_on: null, sponsor_followup_done_on: null }) }).then(function() { clearCache('Sponsors'); });
+        setSponsors(function(prev) { return prev.map(function(sp) { return sp.id === renewed.id ? renewed : sp; }); });
+        setSelected(renewed);
+        syncSponsorToWebsite(renewed);
+      }
       setInkindForm({ description: '', date: new Date().toISOString().slice(0,10), value: '', contribution_type: '' });
       setShowInkindForm(false);
     }).catch(function(err) { alert('Error saving in-kind: ' + err.message); setInkindSaving(false); });
@@ -13649,7 +13656,8 @@ function SponsorsView({ navigate }) {
   function resolvedTab(s) {
     // has a contribution counting toward this sponsor year or next (given after the party) = Current
     var thisYear = String(new Date().getFullYear());
-    var gaveThisYear = allInKind.some(function(e) { return e.sponsor_id === s.id && sponsorYearOf(e) >= thisYear; });
+    var expOn = s.sponsor_expired_on;
+    var gaveThisYear = allInKind.some(function(e) { return e.sponsor_id === s.id && sponsorYearOf(e) >= thisYear && (!expOn || (e.date && String(e.date) > String(expOn))); });
     if (gaveThisYear) return 'current';
     if (s.sponsor_status) return s.sponsor_status;
     return 'current';
@@ -14090,6 +14098,41 @@ function SponsorsView({ navigate }) {
         </div>
         <button onClick={function() { setAddForm(Object.assign({}, emptyAddForm, { sponsor_status: tab === 'potential' ? 'potential' : null })); setShowAdd(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', fontFamily: DON_FONT, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>+ Add New Sponsor</button>
       </div>
+
+      {tab === 'sponsors' && !selected && sponsors !== null && (function() {
+        var todayS = new Date().toISOString().slice(0, 10);
+        function plusYr(d) { var x = new Date(d + 'T12:00:00Z'); x.setUTCFullYear(x.getUTCFullYear() + 1); return x.toISOString().slice(0, 10); }
+        function pretty(d) { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); }
+        var soonLimit = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+        var soon = [], follow = [];
+        sponsors.forEach(function(s) {
+          var st = s.sponsor_status || 'current';
+          var ds = sponsorEntries(s.id).map(function(e) { return e.date; }).filter(Boolean).sort();
+          var last = ds.length ? ds[ds.length - 1] : null;
+          if (st === 'current' && last) { var ex = plusYr(last); if (ex >= todayS && ex <= soonLimit) soon.push({ s: s, ex: ex }); }
+          if (st === 'past' && s.sponsor_expired_on && !s.sponsor_followup_done_on && (!last || String(last) <= String(s.sponsor_expired_on))) follow.push({ s: s, on: s.sponsor_expired_on });
+        });
+        soon.sort(function(a, b) { return a.ex < b.ex ? -1 : 1; });
+        follow.sort(function(a, b) { return a.on < b.on ? -1 : 1; });
+        if (!soon.length && !follow.length) return null;
+        function markDone(s) {
+          fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?id=eq.' + s.id, { method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ sponsor_followup_done_on: todayS }) }).then(function() { clearCache('Sponsors'); });
+          setSponsors(function(prev) { return prev.map(function(sp) { return sp.id === s.id ? Object.assign({}, sp, { sponsor_followup_done_on: todayS }) : sp; }); });
+        }
+        var row = { display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', fontSize: 12, color: '#444' };
+        return (
+          <div style={{ background: '#faf6ee', border: '0.5px solid #e6d9bd', borderLeft: '3px solid ' + gold, borderRadius: 8, padding: '10px 14px', marginBottom: 14 }}>
+            {follow.length > 0 && <div style={{ marginBottom: soon.length ? 8 : 0 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: gold, marginBottom: 3 }}>Expired: Follow Up About Renewing</div>
+              {follow.map(function(x) { return <div key={x.s.id} style={row}><span style={{ fontWeight: 600, color: '#2a2a2a', cursor: 'pointer' }} onClick={function() { selectSponsor(x.s); }}>{x.s['Business Name']}</span><span style={{ color: '#999' }}>expired {pretty(x.on)}</span><button type="button" onClick={function() { markDone(x.s); }} style={{ marginLeft: 'auto', background: '#fff', border: '1px solid #d8cdb9', borderRadius: 6, padding: '2px 9px', fontSize: 11, cursor: 'pointer', fontFamily: 'inherit', color: '#555' }}>Mark followed up</button></div>; })}
+            </div>}
+            {soon.length > 0 && <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: gold, marginBottom: 3 }}>Expiring in the Next 90 Days</div>
+              {soon.map(function(x) { return <div key={x.s.id} style={row}><span style={{ fontWeight: 600, color: '#2a2a2a', cursor: 'pointer' }} onClick={function() { selectSponsor(x.s); }}>{x.s['Business Name']}</span><span style={{ color: '#999' }}>expires {pretty(x.ex)}</span></div>; })}
+            </div>}
+          </div>
+        );
+      })()}
 
       <div style={{ display: 'block' }}>
         <div style={{ minWidth: 0 }}>
