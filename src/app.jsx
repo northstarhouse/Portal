@@ -19137,11 +19137,9 @@ function IdeasView({ navigate }) {
                           </div>
                         )}
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-                        <div style={{ width: isMobile ? '100%' : 360, maxWidth: '100%' }}><IdeaGiftsSection ideaId={selected.id} title={selected.title} compact={true} /></div>
-                      </div>
                     </div>
-                    {(selected.blockers || selected.gaps) && (
+                    {(selected.blockers || selected.gaps) ? (
+                    <div>
                       <div style={{ background: '#fbf5ea', border: '0.5px solid #ecdcc3', borderRadius: 14, padding: '16px 20px' }}>
                         {selected.blockers && (
                           <div style={{ marginBottom: selected.gaps ? 14 : 0 }}>
@@ -19156,6 +19154,10 @@ function IdeasView({ navigate }) {
                           </div>
                         )}
                       </div>
+                      <div style={{ marginTop: 14 }}><IdeaGiftsSection ideaId={selected.id} title={selected.title} compact={true} /></div>
+                    </div>
+                    ) : (
+                      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><div style={{ width: isMobile ? '100%' : 360, maxWidth: '100%' }}><IdeaGiftsSection ideaId={selected.id} title={selected.title} compact={true} /></div></div>
                     )}
                   </div>
 
