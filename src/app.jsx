@@ -18444,8 +18444,9 @@ function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }
 // idea -- replaces the old single free-text "updates" column. Each entry has
 // its own Edit button (enters edit mode for just that entry, date + text
 // both editable) rather than everything being always-editable inline.
-function IdeaUpdatesSection({ ideaId }) {
+function IdeaUpdatesSection({ ideaId, latestOnly }) {
   var [items, setItems] = useState(null);
+  var [showAll, setShowAll] = useState(false);
   var [adding, setAdding] = useState(false);
   var [newText, setNewText] = useState('');
   var [newDate, setNewDate] = useState(new Date().toISOString().slice(0, 10));
@@ -18552,7 +18553,7 @@ function IdeaUpdatesSection({ ideaId }) {
         <div style={{ fontSize: 13, color: '#8ba38b', fontStyle: 'italic' }}>No updates yet.</div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {items.map(function(item) {
+          {(latestOnly && !showAll ? items.slice(0, 1) : items).map(function(item) {
             var isEditing = editingId === item.id;
             if (isEditing) {
               return (
@@ -18579,6 +18580,7 @@ function IdeaUpdatesSection({ ideaId }) {
               </div>
             );
           })}
+          {latestOnly && items.length > 1 && <button onClick={function() { setShowAll(!showAll); }} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', padding: 0, color: '#2e7d32', cursor: 'pointer', fontSize: 11, fontWeight: 600 }}>{showAll ? 'Show only the latest' : 'View earlier updates (' + (items.length - 1) + ')'}</button>}
         </div>
       )}
     </div>
@@ -19137,6 +19139,7 @@ function IdeasView({ navigate }) {
                           </div>
                         )}
                       </div>
+                      <IdeaUpdatesSection ideaId={selected.id} latestOnly={true} />
                     </div>
                     {(selected.blockers || selected.gaps) ? (
                     <div>
@@ -19166,7 +19169,6 @@ function IdeasView({ navigate }) {
                   <div style={{ marginTop: 28, display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6 }}>
                     <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Updates and Discussions</div>
                   </div>
-                  <IdeaUpdatesSection ideaId={selected.id} />
                   <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />
                 </div>
 
