@@ -18172,7 +18172,7 @@ function IdeaGiftsSection({ ideaId, title, compact }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, borderBottom: (compact ? '1px' : '2px') + ' solid ' + gold, paddingBottom: compact ? 4 : 6, marginBottom: compact ? 6 : 10 }}>
         <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: compact ? 14 : 19, fontWeight: 700, color: '#2c2418' }}>Restricted Gifts</div>
         {attached.length > 0 && <div style={{ fontSize: compact ? 11 : 13, color: '#2e7d32', fontWeight: 700 }}>${total.toLocaleString()} received</div>}
-        <button onClick={function() { setPicking(!picking); }} style={{ marginLeft: 'auto', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600 }}>{picking ? 'Cancel' : '+ Attach gift'}</button>
+        <button title="Attach a restricted gift" aria-label="Attach a restricted gift" onClick={function() { setPicking(!picking); }} style={{ marginLeft: 'auto', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600 }}>{picking ? 'Cancel' : '+'}</button>
       </div>
       {picking && (
         <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
