@@ -18443,7 +18443,7 @@ function IdeaAttachmentsSection({ ideaId, ideaTitle, compact, boxed }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderBottom: (compact ? '1px solid ' : '2px solid ') + gold, paddingBottom: compact ? 4 : 6, marginBottom: compact ? 8 : 10 }}>
         <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: compact ? 14 : 19, fontWeight: 700, color: '#2c2418' }}>Attachments</div>
         {rows && rows.length > 0 && <div style={{ fontSize: 12, color: '#8a7e6b' }}>{rows.length} file{rows.length === 1 ? '' : 's'}</div>}
-        <button disabled={busy} onClick={function() { if (inputRef.current) inputRef.current.click(); }} style={{ marginLeft: 'auto', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: busy ? 'default' : 'pointer', fontWeight: 600 }}>{busy ? 'Uploading…' : '+ Add attachment'}</button>
+        <button disabled={busy} onClick={function() { if (inputRef.current) inputRef.current.click(); }} style={{ marginLeft: 'auto', background: 'none', border: 'none', borderRadius: 8, padding: '4px 0', fontSize: 12, color: '#7a6a4f', cursor: busy ? 'default' : 'pointer', fontWeight: 600 }}>{busy ? 'Uploading…' : '+ Add attachment'}</button>
         <input ref={inputRef} type="file" multiple onChange={pick} style={{ display: 'none' }} />
       </div>
       {err && <div style={{ fontSize: 12, color: '#c0392b', marginBottom: 6 }}>{err}</div>}
