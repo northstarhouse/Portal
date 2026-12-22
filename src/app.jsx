@@ -18125,7 +18125,7 @@ function PressView() {
   );
 }
 
-function IdeaGiftsSection({ ideaId, title }) {
+function IdeaGiftsSection({ ideaId, title, compact }) {
   var gold = '#c9aa71';
   var [out, setOut] = useState([]);
   var [outOpen, setOutOpen] = useState(false);
@@ -18168,10 +18168,10 @@ function IdeaGiftsSection({ ideaId, title }) {
   function nm(r) { return (r.donors && r.donors.formal_name) || 'Donor'; }
   function lbl(r) { return nm(r) + ' · $' + (parseFloat(r.amount) || 0).toLocaleString() + ' · ' + (r.date || '') + (r.event_name ? ' · ' + r.event_name : ''); }
   return (
-    <div style={{ marginTop: 22 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6, marginBottom: 10 }}>
-        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Restricted Gifts</div>
-        {attached.length > 0 && <div style={{ fontSize: 13, color: '#2e7d32', fontWeight: 700 }}>${total.toLocaleString()} received</div>}
+    <div style={{ marginTop: compact ? 0 : 22, fontSize: compact ? 12 : undefined }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, borderBottom: (compact ? '1px' : '2px') + ' solid ' + gold, paddingBottom: compact ? 4 : 6, marginBottom: compact ? 6 : 10 }}>
+        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: compact ? 14 : 19, fontWeight: 700, color: '#2c2418' }}>Restricted Gifts</div>
+        {attached.length > 0 && <div style={{ fontSize: compact ? 11 : 13, color: '#2e7d32', fontWeight: 700 }}>${total.toLocaleString()} received</div>}
         <button onClick={function() { setPicking(!picking); }} style={{ marginLeft: 'auto', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: 'pointer', fontWeight: 600 }}>{picking ? 'Cancel' : '+ Attach gift'}</button>
       </div>
       {picking && (
@@ -18183,10 +18183,10 @@ function IdeaGiftsSection({ ideaId, title }) {
           <button disabled={!pick} onClick={function() { setLink(pick, ideaId); }} style={{ background: pick ? gold : '#e8e0d5', border: 'none', borderRadius: 8, padding: '7px 16px', fontSize: 13, color: '#fff', cursor: pick ? 'pointer' : 'default', fontWeight: 700 }}>Attach</button>
         </div>
       )}
-      {attached.length === 0 && !picking && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>No restricted gifts attached yet.</div>}
+      {attached.length === 0 && !picking && <div style={{ fontSize: compact ? 11 : 13, color: '#aaa', fontStyle: 'italic' }}>No restricted gifts attached yet.</div>}
       {attached.map(function(r) {
         return (
-          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 12px', background: '#fbf8f1', border: '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: 6, fontSize: 14, color: '#3a3226' }}>
+          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: compact ? 6 : 10, flexWrap: compact ? 'wrap' : 'nowrap', padding: compact ? '5px 9px' : '8px 12px', background: '#fbf8f1', border: '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: 6, fontSize: compact ? 12 : 14, color: '#3a3226' }}>
             <span style={{ fontWeight: 700 }}>{nm(r)}</span>
             <span style={{ color: '#2e7d32', fontWeight: 700 }}>${(parseFloat(r.amount) || 0).toLocaleString()}</span>
             <span style={{ color: '#8a7e6b', fontSize: 12 }}>{r.date}{r.event_name ? ' · ' + r.event_name : ''}</span>
@@ -18200,7 +18200,7 @@ function IdeaGiftsSection({ ideaId, title }) {
       {(out.length > 0 || outOpen) && (
         <div style={{ marginTop: 10, border: '0.5px solid #ecdcc3', borderRadius: 10, overflow: 'hidden' }}>
           <button onClick={function() { setOutOpen(!outOpen); }} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', background: '#fbf8f1', border: 'none', cursor: 'pointer', fontSize: 14, color: '#2c2418', textAlign: 'left' }}>
-            <span style={{ fontFamily: "'Cardo', Georgia, serif", fontWeight: 700, fontSize: 16 }}>Money Out</span>
+            <span style={{ fontFamily: "'Cardo', Georgia, serif", fontWeight: 700, fontSize: compact ? 13 : 16 }}>Money Out</span>
             <span style={{ color: '#c62828', fontWeight: 700 }}>${spent.toLocaleString()} spent</span>
             {attached.length > 0 && <span style={{ color: left < 0 ? '#c62828' : '#2e7d32', fontWeight: 700, fontSize: 13 }}>${left.toLocaleString()} left of gifts</span>}
             <span style={{ marginLeft: 'auto', color: '#a08a5a', fontSize: 12 }}>{outOpen ? '▲' : '▼'}</span>
@@ -19137,6 +19137,9 @@ function IdeasView({ navigate }) {
                           </div>
                         )}
                       </div>
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+                        <div style={{ width: isMobile ? '100%' : 360, maxWidth: '100%' }}><IdeaGiftsSection ideaId={selected.id} title={selected.title} compact={true} /></div>
+                      </div>
                     </div>
                     {(selected.blockers || selected.gaps) && (
                       <div style={{ background: '#fbf5ea', border: '0.5px solid #ecdcc3', borderRadius: 14, padding: '16px 20px' }}>
@@ -19156,7 +19159,6 @@ function IdeasView({ navigate }) {
                     )}
                   </div>
 
-                  <IdeaGiftsSection ideaId={selected.id} title={selected.title} />
                   <IdeaAttachmentsSection ideaId={selected.id} ideaTitle={selected.title} />
 
                   <div style={{ marginTop: 28, display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6 }}>
