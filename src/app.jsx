@@ -18351,7 +18351,7 @@ function IdeaAttachmentsSection({ ideaId, ideaTitle }) {
 
 // Small formatted-text helpers for idea comments and updates (bold, italic, underline, bullets, numbers).
 // Text is stored as simple HTML; older plain-text entries still display correctly.
-var RICH_OK = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, BR: 1, P: 1, DIV: 1 };
+var RICH_OK = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, BR: 1, HR: 1, P: 1, DIV: 1 };
 function richToHtml(t) {
   t = t || '';
   if (/<(b|strong|i|em|u|ul|ol|li|br|p|div)[\s>\/]/i.test(t)) return t;
@@ -18409,7 +18409,7 @@ function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }
     <div style={{ position: 'relative' }}>
     {menu && <MentionList items={menu.items} idx={menu.idx} onPick={pickMention} />}
     <div style={{ border: '0.5px solid #e0d8cc', borderRadius: 7, overflow: 'hidden', background: '#fff' }}>
-      <style>{'.rich-mini:empty:before{content:attr(data-placeholder);color:#aaa;pointer-events:none}.rich-body ul,.rich-mini ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol,.rich-mini ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li,.rich-mini li{margin:1px 0}.rich-body p,.rich-body div{margin:0}'}</style>
+      <style>{'.rich-mini:empty:before{content:attr(data-placeholder);color:#aaa;pointer-events:none}.rich-body ul,.rich-mini ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol,.rich-mini ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li,.rich-mini li{margin:1px 0}.rich-body p,.rich-body div{margin:0}.rich-body hr{border:none;border-top:1px solid #d9cdb4;margin:14px 0}'}</style>
       <div style={{ display: 'flex', gap: 4, padding: '4px 8px', borderBottom: '0.5px solid #f0ebe2', background: '#faf8f4' }}>
         <button type="button" title="Bold" onMouseDown={function(e) { e.preventDefault(); exec('bold'); }} style={Object.assign({}, tb, { fontWeight: 700 })}>B</button>
         <button type="button" title="Italic" onMouseDown={function(e) { e.preventDefault(); exec('italic'); }} style={Object.assign({}, tb, { fontStyle: 'italic' })}>I</button>
