@@ -29489,6 +29489,8 @@ function FeatureRequestModal({ onClose }) {
   }
   // Anyone signed in can respond to a request (also after it is done). The reply is added to the request's list of responses.
   var [reply, setReply] = useState(null); // { id, text }
+  var [mentionPpl, setMentionPpl] = useState([]);
+  useEffect(function() { loadMentionPeople(cachedSbFetch).then(setMentionPpl); }, []);
   var [replyBusy, setReplyBusy] = useState(false);
   var [replyErr, setReplyErr] = useState('');
   var smallBtn = { background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '3px 11px', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
@@ -29509,6 +29511,7 @@ function FeatureRequestModal({ onClose }) {
       .then(function(x) {
         if (!x.ok) throw new Error('Could not save. Please try again.');
         logActivity('Responded to ' + (r.kind === 'bug' ? 'bug report' : 'feature request') + ': ' + (r.title || ''), 'feature_request_response');
+        notifyMentions({ html: text, people: mentionPpl, me: by, title: (r.kind === 'bug' ? 'bug report: ' : 'feature request: ') + (r.title || ''), where: 'home' });
         setReply(null); load();
       })
       .catch(function(err) { setReplyErr(err.message || 'Could not save.'); })
@@ -29628,7 +29631,7 @@ function FeatureRequestModal({ onClose }) {
                   </div>;
                 })}</div>}
                 {reply && reply.id === r.id && <div style={{ marginTop: 8 }}>
-                  <textarea autoFocus value={reply.text} onChange={function(e) { var v = e.target.value; setReply(function(o) { return Object.assign({}, o, { text: v }); }); }} rows={3} placeholder="Write your response…" style={Object.assign({}, field, { resize: 'vertical' })} aria-label="Response" />
+                  <MentionTextarea value={reply.text} onValue={function(v) { setReply(function(o) { return Object.assign({}, o, { text: v }); }); }} people={mentionPpl} rows={3} placeholder="Write your response… (@ to mention)" style={Object.assign({}, field, { resize: 'vertical' })} />
                   <div style={{ display: 'flex', gap: 8, marginTop: 6, justifyContent: 'flex-end', alignItems: 'center' }}>
                     {replyErr && <span style={{ fontSize: 12, color: '#b3402a', marginRight: 'auto' }}>{replyErr}</span>}
                     <button type="button" onClick={function() { setReply(null); setReplyErr(''); }} disabled={replyBusy} style={{ background: '#f0ece6', color: '#666', border: 'none', borderRadius: 8, padding: '7px 14px', fontSize: 12, cursor: 'pointer' }}>Cancel</button>
