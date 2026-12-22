@@ -18409,13 +18409,14 @@ function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }
     <div style={{ position: 'relative' }}>
     {menu && <MentionList items={menu.items} idx={menu.idx} onPick={pickMention} />}
     <div style={{ border: '0.5px solid #e0d8cc', borderRadius: 7, overflow: 'hidden', background: '#fff' }}>
-      <style>{'.rich-mini:empty:before{content:attr(data-placeholder);color:#aaa;pointer-events:none}.rich-body ul,.rich-mini ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol,.rich-mini ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li,.rich-mini li{margin:1px 0}.rich-body p,.rich-body div{margin:0}.rich-body hr{border:none;border-top:1px solid #d9cdb4;margin:14px 0}'}</style>
+      <style>{'.rich-mini:empty:before{content:attr(data-placeholder);color:#aaa;pointer-events:none}.rich-body ul,.rich-mini ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol,.rich-mini ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li,.rich-mini li{margin:1px 0}.rich-body p,.rich-body div{margin:0}.rich-body hr,.rich-mini hr{border:none;border-top:1px solid #d9cdb4;margin:14px 0}'}</style>
       <div style={{ display: 'flex', gap: 4, padding: '4px 8px', borderBottom: '0.5px solid #f0ebe2', background: '#faf8f4' }}>
         <button type="button" title="Bold" onMouseDown={function(e) { e.preventDefault(); exec('bold'); }} style={Object.assign({}, tb, { fontWeight: 700 })}>B</button>
         <button type="button" title="Italic" onMouseDown={function(e) { e.preventDefault(); exec('italic'); }} style={Object.assign({}, tb, { fontStyle: 'italic' })}>I</button>
         <button type="button" title="Underline" onMouseDown={function(e) { e.preventDefault(); exec('underline'); }} style={Object.assign({}, tb, { textDecoration: 'underline' })}>U</button>
         <button type="button" title="Bulleted list" onMouseDown={function(e) { e.preventDefault(); exec('insertUnorderedList'); }} style={tb}>• List</button>
         <button type="button" title="Numbered list" onMouseDown={function(e) { e.preventDefault(); exec('insertOrderedList'); }} style={tb}>1. List</button>
+        <button type="button" title="Insert a dividing line" onMouseDown={function(e) { e.preventDefault(); exec('insertHorizontalRule'); }} style={tb}>&#8212; Line</button>
       </div>
       <div ref={ref} className="rich-mini" contentEditable={true} suppressContentEditableWarning={true}
         onInput={function() { onChange(ref.current.innerHTML); checkMention(); }}
