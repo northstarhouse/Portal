@@ -18356,10 +18356,10 @@ function CopyThreadButton({ getData, style }) {
     }).then(function() { setState('Copied ✓'); setTimeout(function() { setState(''); }, 2200); })
       .catch(function() { setState('Could not copy'); setTimeout(function() { setState(''); }, 2200); });
   }
-  return <button onClick={go} title="Copy this whole thread with a prompt that pulls out action items and who took them on" style={Object.assign({ background: 'none', border: 'none', color: state === 'Could not copy' ? '#c0392b' : '#b3a68c', cursor: 'pointer', padding: 4, opacity: 0.6, lineHeight: 0 }, style || {})}>{state === 'Copied ✓'
+  return <button onClick={go} title="Copy this whole thread with a prompt that pulls out action items and who took them on (star)" style={Object.assign({ background: 'none', border: 'none', color: state === 'Could not copy' ? '#c0392b' : '#b3a68c', cursor: 'pointer', padding: 4, opacity: 0.6, lineHeight: 0 }, style || {})}>{state === 'Copied ✓'
     ? <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>
     : state === 'Could not copy' ? <span style={{ fontSize: 11, lineHeight: 1.2 }}>Could not copy</span>
-    : <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>}</button>;
+    : <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>}</button>;
 }
 
 // Shows the attachments of the Ideas & Initiatives entry with the same title (so a Board or Dev discussion that was also pushed to an initiative shows its files). Renders nothing when there is no such initiative.
