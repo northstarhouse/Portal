@@ -18310,7 +18310,7 @@ function ideaSummaryHtml(i) {
     + '<p><b>Status:</b> ' + esc(i.status || '') + (i.category ? '<br><b>Category:</b> ' + esc(i.category) : '') + (i.submitted_by ? '<br><b>Submitted by:</b> ' + esc(i.submitted_by) : '') + (i.budget ? '<br><b>Budget:</b> $' + esc(i.budget) : '') + '<br><b>Saved:</b> ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</p>'
     + sec('Notes', i.notes) + sec('Blockers', i.blockers) + sec('Gaps', i.gaps) + '</body></html>';
 }
-function IdeaAttachmentsSection({ ideaId, ideaTitle }) {
+function IdeaAttachmentsSection({ ideaId, ideaTitle, compact }) {
   var { useState, useEffect, useRef } = React;
   var gold = '#c9aa71';
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
@@ -18372,18 +18372,18 @@ function IdeaAttachmentsSection({ ideaId, ideaTitle }) {
   function icon(m) { return /pdf/i.test(m) ? 'PDF' : /^image\//i.test(m) ? 'IMG' : /sheet|excel|csv/i.test(m) ? 'XLS' : /word|document/i.test(m) ? 'DOC' : 'FILE'; }
   var canShow = viewer && viewer.url && (/pdf/i.test(viewer.mime) || /^image\//i.test(viewer.mime) || /^text\//i.test(viewer.mime));
   return (
-    <div style={{ marginTop: 22 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6, marginBottom: 10 }}>
-        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Attachments</div>
+    <div style={{ marginTop: compact ? 14 : 22 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderBottom: (compact ? '1px solid ' : '2px solid ') + gold, paddingBottom: compact ? 4 : 6, marginBottom: compact ? 8 : 10 }}>
+        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: compact ? 14 : 19, fontWeight: 700, color: '#2c2418' }}>Attachments</div>
         {rows && rows.length > 0 && <div style={{ fontSize: 12, color: '#8a7e6b' }}>{rows.length} file{rows.length === 1 ? '' : 's'}</div>}
         <button disabled={busy} onClick={function() { if (inputRef.current) inputRef.current.click(); }} style={{ marginLeft: 'auto', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 12px', fontSize: 12, color: '#7a6a4f', cursor: busy ? 'default' : 'pointer', fontWeight: 600 }}>{busy ? 'Uploading…' : '+ Add attachment'}</button>
         <input ref={inputRef} type="file" multiple onChange={pick} style={{ display: 'none' }} />
       </div>
       {err && <div style={{ fontSize: 12, color: '#c0392b', marginBottom: 6 }}>{err}</div>}
-      {rows && rows.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>No attachments yet.</div>}
+      {rows && rows.length === 0 && <div style={{ fontSize: compact ? 12 : 13, color: '#aaa', fontStyle: 'italic' }}>No attachments yet.</div>}
       {(rows || []).map(function(r) {
         return (
-          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 12px', background: '#fbf8f1', border: '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: 6, fontSize: 14, color: '#3a3226' }}>
+          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: compact ? '4px 10px' : '7px 12px', background: '#fbf8f1', border: '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: compact ? 4 : 6, fontSize: compact ? 12 : 14, color: '#3a3226' }}>
             <span style={{ fontSize: 10, fontWeight: 700, color: gold, border: '0.5px solid ' + gold, borderRadius: 5, padding: '2px 5px', flexShrink: 0 }}>{icon(r.mime_type || '')}</span>
             <button onClick={function() { open(r); }} title="Open in the Portal" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6f5b3a', fontSize: 14, textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'underline', textDecorationColor: '#e2d3b4' }}>{r.name}</button>
             <span style={{ color: '#9a8f7c', fontSize: 11, flexShrink: 0 }}>{String(r.created_at || '').slice(0, 10)}</span>
@@ -19204,6 +19204,7 @@ function IdeasView({ navigate }) {
                         )}
                       </div>
                       <IdeaUpdatesSection ideaId={selected.id} latestOnly={true} />
+                      <IdeaAttachmentsSection ideaId={selected.id} ideaTitle={selected.title} compact={true} />
                     </div>
                     {(selected.blockers || selected.gaps) ? (
                     <div>
