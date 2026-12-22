@@ -3428,7 +3428,7 @@ function EventsView({ navigate, initialTab }) {
 }
 
 // Photos re-cropped closer so everyone looks the same size in the little circles (Drive file id -> our own copy).
-var PHOTO_CROPS = { '1xF0_rsFVszfyG94fov3RvQ4plvI9Caxc': 'assets/avatars/derek-cheeseman.jpg' };
+var PHOTO_CROPS = { '1xF0_rsFVszfyG94fov3RvQ4plvI9Caxc': 'assets/avatars/derek-cheeseman.jpg', '13eZ6lJbcNZRPObh29OR4a91mBPsCso3v': 'assets/avatars/kaelen-jennings.jpg' };
 function driveImg(url) {
   if (!url) return null;
   var i = url.indexOf("/d/");
