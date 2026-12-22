@@ -13485,8 +13485,12 @@ function SponsorsView({ navigate }) {
       var content = row.content || {};
       var list = Array.isArray(content.sponsors) ? content.sponsors.slice() : [];
       var key = name.trim().toLowerCase();
-      var idx = list.findIndex(function(s) { return (s.name || '').trim().toLowerCase() === key; });
+      // Find this sponsor's card by the sponsor it belongs to first, so renaming a sponsor here renames its card
+      // instead of adding a second one; fall back to the name for cards made before they carried the id.
+      var idx = sponsor.id == null ? -1 : list.findIndex(function(s) { return s.sponsor_id != null && String(s.sponsor_id) === String(sponsor.id); });
+      if (idx < 0) idx = list.findIndex(function(s) { return (s.name || '').trim().toLowerCase() === key; });
       var patch = { name: name };
+      if (sponsor.id != null) patch.sponsor_id = sponsor.id;
       if (logoUrl) patch.logo = logoUrl;
       if (website) { patch.website = website; patch.websiteLabel = websiteLabelFor(website); }
       if (overview) patch.description = overview;
