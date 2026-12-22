@@ -8207,6 +8207,13 @@ function BoardView() {
   function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
   var [pushing, setPushing] = React.useState(false);
   var [pushedTitle, setPushedTitle] = React.useState('');
+  var [linkedInit, setLinkedInit] = React.useState('');
+  React.useEffect(function() {
+    setLinkedInit('');
+    var t = selected && selected.title; if (!t) return;
+    fetch(SUPABASE_URL + '/rest/v1/Ideas?title=eq.' + encodeURIComponent(t) + '&select=id&limit=1', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(d) { if (Array.isArray(d) && d[0]) setLinkedInit(t); }).catch(function() {});
+  }, [selected && selected.title, pushedTitle]);
   function pushToInitiative() {
     if (!selected || pushing) return;
     if (!window.confirm('Push "' + selected.title + '" to Ideas & Initiatives as an active initiative? Its conversation is copied across.')) return;
@@ -8528,7 +8535,7 @@ function BoardView() {
           <div style={{ padding: isMobile ? '14px 16px' : '24px 28px', flex: 1 }}>
             <div style={{ background: '#fff', borderRadius: 0 }}>
             <div style={{ marginBottom: 24 }}>
-              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><BoardTypePill item={selected} />{!boardIsVote(selected) && <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>}</div>
+              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><BoardTypePill item={selected} />{!boardIsVote(selected) && <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title || linkedInit === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : (pushedTitle === selected.title || linkedInit === selected.title) ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>}</div>
               <div style={{ fontSize: 22, fontWeight: 600, color: '#2a2a2a', marginBottom: 6 }}>{selected.title}</div>
                 <div style={{ fontSize: 12, color: '#777' }}>
                   {selected.created_at ? <span>Submitted {fmtSubmitted(selected.created_at)}</span> : null}
@@ -9431,6 +9438,13 @@ function DevCommView() {
 
   var [pushing, setPushing] = React.useState(false);
   var [pushedTitle, setPushedTitle] = React.useState('');
+  var [linkedInit, setLinkedInit] = React.useState('');
+  React.useEffect(function() {
+    setLinkedInit('');
+    var t = selected && selected.title; if (!t) return;
+    fetch(SUPABASE_URL + '/rest/v1/Ideas?title=eq.' + encodeURIComponent(t) + '&select=id&limit=1', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(d) { if (Array.isArray(d) && d[0]) setLinkedInit(t); }).catch(function() {});
+  }, [selected && selected.title, pushedTitle]);
   function pushToInitiative() {
     if (!selected || pushing) return;
     if (!window.confirm('Push "' + selected.title + '" to Ideas & Initiatives as an active initiative? Its conversation is copied across.')) return;
@@ -9650,7 +9664,7 @@ function DevCommView() {
           <div style={{ padding: isMobile ? '14px 16px' : '24px 28px', flex: 1 }}>
             <div style={{ background: '#fff', borderRadius: 0 }}>
             <div style={{ marginBottom: 24 }}>
-              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><BoardTypePill item={selected} /><button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button></div>
+              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><BoardTypePill item={selected} /><button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title || linkedInit === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : (pushedTitle === selected.title || linkedInit === selected.title) ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button></div>
               <div style={{ fontSize: 22, fontWeight: 600, color: '#2a2a2a', marginBottom: 6 }}>{selected.title}</div>
                 <div style={{ fontSize: 12, color: '#777' }}>
                   {selected.created_at ? <span>Submitted {fmtSubmitted(selected.created_at)}</span> : null}
