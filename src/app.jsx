@@ -8538,7 +8538,7 @@ function BoardView() {
                   {boardRespondText(selected) ? <span style={{ color: boardRespondOverdue(selected) ? '#c62828' : '#8a5a12', fontWeight: 600 }}> · {boardRespondText(selected)}{boardRespondOverdue(selected) ? ' — overdue' : ''}</span> : null}
                   {!boardIsVote(selected) && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-                <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.6 : 1 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>
+                <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>
               </div>
             )}
 
@@ -9677,7 +9677,7 @@ function DevCommView() {
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 18 }}>
-              <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.6 : 1 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>
+              <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>
               <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
             </div>
 
