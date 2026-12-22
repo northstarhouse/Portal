@@ -8592,13 +8592,8 @@ function BoardView() {
               })()
             ) : !boardIsVote(selected) ? (
               <div>
-                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>Conversation · {itemVotes(selected).length}</span>
-                  <span style={{ textTransform: 'none', letterSpacing: 0 }}><CopyThreadButton getData={function() {
-                    var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
-                    var by = {}; all.forEach(function(v) { by[v.id] = v; });
-                    return { kind: 'discussion', title: selected.title, description: selected.description, comments: all.filter(function(v) { return String(v.note || '').trim(); }).map(function(v) { return { author: v.voter, ts: v.timestamp, html: v.note, replyTo: v.reply_to && by[v.reply_to] ? by[v.reply_to].voter : '' }; }) };
-                  }} /></span>
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>
+                  Conversation · {itemVotes(selected).length}
                 </div>
                 {(function() {
                   var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
@@ -8664,6 +8659,11 @@ function BoardView() {
                     </button>
                   </div>
                 )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}><CopyThreadButton getData={function() {
+                    var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
+                    var by = {}; all.forEach(function(v) { by[v.id] = v; });
+                    return { kind: 'discussion', title: selected.title, description: selected.description, comments: all.filter(function(v) { return String(v.note || '').trim(); }).map(function(v) { return { author: v.voter, ts: v.timestamp, html: v.note, replyTo: v.reply_to && by[v.reply_to] ? by[v.reply_to].voter : '' }; }) };
+                  }} /></div>
               </div>
             ) : isRevealed(selected) ? (
               <div>
@@ -9716,13 +9716,8 @@ function DevCommView() {
               })()
             ) : !boardIsVote(selected) ? (
               <div>
-                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>Conversation · {itemVotes(selected).length}</span>
-                  <span style={{ textTransform: 'none', letterSpacing: 0 }}><CopyThreadButton getData={function() {
-                    var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
-                    var by = {}; all.forEach(function(v) { by[v.id] = v; });
-                    return { kind: 'discussion', title: selected.title, description: selected.description, comments: all.filter(function(v) { return String(v.note || '').trim(); }).map(function(v) { return { author: v.voter, ts: v.timestamp, html: v.note, replyTo: v.reply_to && by[v.reply_to] ? by[v.reply_to].voter : '' }; }) };
-                  }} /></span>
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>
+                  Conversation · {itemVotes(selected).length}
                 </div>
                 {(function() {
                   var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
@@ -9788,6 +9783,11 @@ function DevCommView() {
                     </button>
                   </div>
                 )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}><CopyThreadButton getData={function() {
+                    var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
+                    var by = {}; all.forEach(function(v) { by[v.id] = v; });
+                    return { kind: 'discussion', title: selected.title, description: selected.description, comments: all.filter(function(v) { return String(v.note || '').trim(); }).map(function(v) { return { author: v.voter, ts: v.timestamp, html: v.note, replyTo: v.reply_to && by[v.reply_to] ? by[v.reply_to].voter : '' }; }) };
+                  }} /></div>
               </div>
             ) : isRevealed(selected) ? (
               <div>
@@ -18356,7 +18356,10 @@ function CopyThreadButton({ getData, style }) {
     }).then(function() { setState('Copied ✓'); setTimeout(function() { setState(''); }, 2200); })
       .catch(function() { setState('Could not copy'); setTimeout(function() { setState(''); }, 2200); });
   }
-  return <button onClick={go} title="Copy this whole thread with a prompt that pulls out action items and who took them on" style={Object.assign({ background: 'none', border: 'none', color: '#b3a68c', fontSize: 11, fontWeight: 500, cursor: 'pointer', padding: 0, opacity: 0.7 }, style || {})}>{state || 'Copy thread'}</button>;
+  return <button onClick={go} title="Copy this whole thread with a prompt that pulls out action items and who took them on" style={Object.assign({ background: 'none', border: 'none', color: state === 'Could not copy' ? '#c0392b' : '#b3a68c', cursor: 'pointer', padding: 4, opacity: 0.6, lineHeight: 0 }, style || {})}>{state === 'Copied ✓'
+    ? <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>
+    : state === 'Could not copy' ? <span style={{ fontSize: 11, lineHeight: 1.2 }}>Could not copy</span>
+    : <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></svg>}</button>;
 }
 
 // Shows the attachments of the Ideas & Initiatives entry with the same title (so a Board or Dev discussion that was also pushed to an initiative shows its files). Renders nothing when there is no such initiative.
@@ -19297,15 +19300,15 @@ function IdeasView({ navigate }) {
 
                   <div style={{ marginTop: 28, display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6 }}>
                     <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Updates and Discussions</div>
-                    <span style={{ marginLeft: 'auto' }}><CopyThreadButton getData={function() {
+                  </div>
+                  <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}><CopyThreadButton getData={function() {
                       return fetch(SUPABASE_URL + '/rest/v1/idea_comments?idea_id=eq.' + selected.id + '&select=*&order=created_at.asc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
                         .then(function(r) { return r.json(); }).then(function(rows) {
                           rows = Array.isArray(rows) ? rows : []; var by = {}; rows.forEach(function(c) { by[c.id] = c; });
                           return { kind: 'initiative', title: selected.title, description: selected.notes, comments: rows.map(function(c) { return { author: c.author, ts: c.created_at, html: c.content, replyTo: c.parent_id && by[c.parent_id] ? by[c.parent_id].author : '' }; }) };
                         });
-                    }} /></span>
-                  </div>
-                  <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />
+                    }} /></div>
                 </div>
 
                 {selected.status === 'Active' && (
