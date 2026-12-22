@@ -18418,8 +18418,8 @@ function IdeaAttachmentsSection({ ideaId, ideaTitle, compact }) {
       .then(function() { setBusy(false); load(); });
   }
   var myEmail = ''; try { myEmail = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {}
-  // Only the person who uploaded a file can remove it. Files from before uploads were tracked (no uploader on record) can be removed by anyone.
-  function canRemove(r) { var by = String(r.uploaded_by || '').trim().toLowerCase(); return !by || (!!myEmail && by === myEmail); }
+  // Attachments can't be deleted from the Portal.
+  function canRemove(r) { return false; }
   function remove(r) {
     if (!canRemove(r)) return;
     if (!confirm('Remove "' + r.name + '" from this idea? The file itself stays in the Drive folder.')) return;
