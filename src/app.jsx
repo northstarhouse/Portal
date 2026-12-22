@@ -8204,6 +8204,19 @@ function BoardView() {
 
   // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
   function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
+  var [pushing, setPushing] = React.useState(false);
+  var [pushedTitle, setPushedTitle] = React.useState('');
+  function pushToInitiative() {
+    if (!selected || pushing) return;
+    if (!window.confirm('Push "' + selected.title + '" to Ideas & Initiatives as an active initiative? Its conversation is copied across.')) return;
+    setPushing(true);
+    var who = myFullName || myName || '';
+    pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected) })
+      .then(function(res) {
+        if (res.exists) { alert('This is already on Ideas & Initiatives.'); setPushing(false); return; }
+        return sbInsert('Board-Votes', { topicId: selected.title, voter: who || 'Board', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
+      }).catch(function(err) { alert('Error: ' + (err && err.message || err)); setPushing(false); });
+  }
   function setOwnStatus(item, status) {
     if (!iSubmitted(item) || boardIsVote(item)) return;
     setClosingId(item.row_id);
@@ -8522,7 +8535,13 @@ function BoardView() {
                   {selected.requested_by ? <span> · requested by {selected.requested_by}</span> : null}
                   {selected.due_date && !selected.response_timing ? <span> · Due {fmtDate(selected.due_date)}</span> : null}
                   {boardRespondText(selected) ? <span style={{ color: boardRespondOverdue(selected) ? '#c62828' : '#8a5a12', fontWeight: 600 }}> · {boardRespondText(selected)}{boardRespondOverdue(selected) ? ' — overdue' : ''}</span> : null}
-                  {boardIsRecorded(selected) ? (selected.meeting_date ? <span>Decided {fmtDate(selected.meeting_date)}</span> : null) : (selected.meeting_date && !selected.response_timing ? <span> · Meeting {fmtDate(selected.meeting_date)}</span> : null)}
+                  {!boardIsVote(selected) && (
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+                <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.6 : 1 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>
+              </div>
+            )}
+
+            {boardIsRecorded(selected) ? (selected.meeting_date ? <span>Decided {fmtDate(selected.meeting_date)}</span> : null) : (selected.meeting_date && !selected.response_timing ? <span> · Meeting {fmtDate(selected.meeting_date)}</span> : null)}
                 </div>
             </div>
 
@@ -9406,6 +9425,20 @@ function DevCommView() {
     }).catch(function(err) { alert('Error: ' + err); setTopicSaving(false); });
   }
 
+  var [pushing, setPushing] = React.useState(false);
+  var [pushedTitle, setPushedTitle] = React.useState('');
+  function pushToInitiative() {
+    if (!selected || pushing) return;
+    if (!window.confirm('Push "' + selected.title + '" to Ideas & Initiatives as an active initiative? Its conversation is copied across.')) return;
+    setPushing(true);
+    var who = myFullName || myName || '';
+    pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected) })
+      .then(function(res) {
+        if (res.exists) { alert('This is already on Ideas & Initiatives.'); setPushing(false); return; }
+        return sbInsert('Dev-Votes', { topicId: selected.title, voter: who || 'Dev team', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
+      }).catch(function(err) { alert('Error: ' + (err && err.message || err)); setPushing(false); });
+  }
+
   // Copies this item to Board Communication as a Discussion and notes it in the thread. Does not close the dev item.
   var [escalating, setEscalating] = React.useState(false);
   var [escalatedTitle, setEscalatedTitle] = React.useState('');
@@ -9641,7 +9674,8 @@ function DevCommView() {
                 <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
               </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 18 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 18 }}>
+              <button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.6 : 1 }}>{pushing ? 'Pushing…' : pushedTitle === selected.title ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button>
               <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
             </div>
 
@@ -18238,6 +18272,31 @@ function IdeaGiftsSection({ ideaId, title, compact }) {
 
 // Keeps the idea's Drive folder (NSH Archives > Documents > Ideas & Initiatives) up to date: the Initial Submission doc when the idea is created,
 // and a copy of each attachment as it is added. Runs quietly in the background; a failure never blocks saving.
+// "Push to Initiative": turns a Board or Dev discussion into an Active initiative on Ideas & Initiatives and copies its thread across.
+// opts: { title, description, submittedBy, comments: [{ voter, note, timestamp }] }. Resolves { exists: true } if an idea with that title is already there.
+function pushDiscussionToInitiative(o) {
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+  function plain(h) { var d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>|<\/(div|p|li)>/gi, '\n'); return (d.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); }
+  return fetch(SUPABASE_URL + '/rest/v1/Ideas?select=id&title=eq.' + encodeURIComponent(o.title), { headers: H })
+    .then(function(r) { return r.json(); })
+    .then(function(found) {
+      if (Array.isArray(found) && found.length) return { exists: true };
+      var payload = { title: o.title, status: 'Active', submitted_by: o.submittedBy || null, notes: plain(o.description) || null };
+      return fetch(SUPABASE_URL + '/rest/v1/Ideas', { method: 'POST', headers: Object.assign({}, H, { Prefer: 'return=representation' }), body: JSON.stringify(payload) })
+        .then(function(r) { return r.ok ? r.json() : r.json().then(function(e) { throw new Error(e.message || 'Could not create the initiative.'); }); })
+        .then(function(rows) {
+          var id = rows && rows[0] && rows[0].id;
+          if (!id) throw new Error('Could not create the initiative.');
+          var comments = (o.comments || []).filter(function(c) { return c.note && String(c.note).trim(); }).map(function(c) { return { idea_id: id, author: c.voter || 'Team', content: richToHtml(plain(c.note)), created_at: c.timestamp || undefined, parent_id: null }; });
+          var done = comments.length ? fetch(SUPABASE_URL + '/rest/v1/idea_comments', { method: 'POST', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify(comments) }) : Promise.resolve();
+          return done.then(function() {
+            ideaFolderSync({ ideaId: id, title: o.title, year: new Date().getFullYear(), category: '', summaryHtml: ideaSummaryHtml(payload) });
+            logActivity('Pushed to Ideas & Initiatives: ' + o.title, 'idea_submitted');
+            return { id: id };
+          });
+        });
+    });
+}
 function ideaFolderSync(payload) {
   return fetch(SUPABASE_URL + '/functions/v1/idea-attachments', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ action: 'initiative' }, payload)) })
     .then(function(r) { return r.json(); }).catch(function() { return null; });
