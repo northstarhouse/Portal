@@ -8219,10 +8219,10 @@ function BoardView() {
     if (!window.confirm('Push "' + selected.title + '" to Ideas & Initiatives as an active initiative? Its conversation is copied across.')) return;
     setPushing(true);
     var who = myFullName || myName || '';
-    pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected) })
+    pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected), side: 'b' })
       .then(function(res) {
         if (res.exists) { alert('This is already on Ideas & Initiatives.'); setPushing(false); return; }
-        return sbInsert('Board-Votes', { topicId: selected.title, voter: who || 'Board', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
+        return sbInsert('Board-Votes', { topicId: selected.title, voter: who || 'Board', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false, mirror_key: 'x:push' }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
       }).catch(function(err) { alert('Error: ' + (err && err.message || err)); setPushing(false); });
   }
   function setOwnStatus(item, status) {
@@ -9450,10 +9450,10 @@ function DevCommView() {
     if (!window.confirm('Push "' + selected.title + '" to Ideas & Initiatives as an active initiative? Its conversation is copied across.')) return;
     setPushing(true);
     var who = myFullName || myName || '';
-    pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected) })
+    pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected), side: 'd' })
       .then(function(res) {
         if (res.exists) { alert('This is already on Ideas & Initiatives.'); setPushing(false); return; }
-        return sbInsert('Dev-Votes', { topicId: selected.title, voter: who || 'Dev team', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
+        return sbInsert('Dev-Votes', { topicId: selected.title, voter: who || 'Dev team', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false, mirror_key: 'x:push' }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
       }).catch(function(err) { alert('Error: ' + (err && err.message || err)); setPushing(false); });
   }
 
@@ -18311,7 +18311,7 @@ function pushDiscussionToInitiative(o) {
         .then(function(rows) {
           var id = rows && rows[0] && rows[0].id;
           if (!id) throw new Error('Could not create the initiative.');
-          var comments = (o.comments || []).filter(function(c) { return c.note && String(c.note).trim(); }).map(function(c) { return { idea_id: id, author: c.voter || 'Team', content: richToHtml(plain(c.note)), created_at: c.timestamp || undefined, parent_id: null }; });
+          var comments = (o.comments || []).filter(function(c) { return c.note && String(c.note).trim(); }).map(function(c) { return { idea_id: id, author: c.voter || 'Team', content: richToHtml(plain(c.note)), created_at: c.timestamp || undefined, parent_id: null, mirror_key: (o.side || 'b') + ':' + c.id }; });
           var done = comments.length ? fetch(SUPABASE_URL + '/rest/v1/idea_comments', { method: 'POST', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify(comments) }) : Promise.resolve();
           return done.then(function() {
             ideaFolderSync({ ideaId: id, title: o.title, year: new Date().getFullYear(), category: '', summaryHtml: ideaSummaryHtml(payload) });
@@ -18464,9 +18464,9 @@ function IdeaAttachmentsSection({ ideaId, ideaTitle, compact, boxed }) {
       {rows && rows.length === 0 && <div style={{ fontSize: compact ? 12 : 13, color: '#aaa', fontStyle: 'italic' }}>No attachments yet.</div>}
       {(rows || []).map(function(r) {
         return (
-          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: compact ? '4px 10px' : '7px 12px', background: boxed ? '#fff' : '#fbf8f1', border: boxed ? '0.5px solid #e4e0d8' : '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: compact ? 4 : 6, fontSize: compact ? 12 : 14, color: '#3a3226' }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: boxed ? '#8a8a8a' : gold, border: '0.5px solid ' + (boxed ? '#c9c9c9' : gold), borderRadius: 5, padding: '2px 5px', flexShrink: 0 }}>{icon(r.mime_type || '')}</span>
-            <button onClick={function() { open(r); }} title="Open in the Portal" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: boxed ? '#3a3226' : '#6f5b3a', fontSize: 14, textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: boxed ? 'none' : 'underline', textDecorationColor: '#e2d3b4' }}>{r.name}</button>
+          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: compact ? '4px 10px' : '7px 12px', background: '#fff', border: '0.5px solid #e4e0d8', borderRadius: 10, marginBottom: compact ? 4 : 6, fontSize: compact ? 12 : 14, color: '#3a3226' }}>
+            <span style={{ fontSize: 10, fontWeight: 700, color: '#8a8a8a', border: '0.5px solid #c9c9c9', borderRadius: 5, padding: '2px 5px', flexShrink: 0 }}>{icon(r.mime_type || '')}</span>
+            <button onClick={function() { open(r); }} title="Open in the Portal" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#3a3226', fontSize: 14, textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'none' }}>{r.name}</button>
             <span style={{ color: '#9a8f7c', fontSize: 11, flexShrink: 0 }}>{String(r.created_at || '').slice(0, 10)}</span>
             {canRemove(r) && <button onClick={function() { remove(r); }} title="Remove from this idea" style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 15, padding: 0 }}>×</button>}
           </div>
