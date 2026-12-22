@@ -18374,10 +18374,10 @@ function LinkedIdeaAttachments({ title }) {
       .then(function(r) { return r.json(); }).then(function(d) { setIdea(Array.isArray(d) && d[0] ? d[0] : null); }).catch(function() {});
   }, [title]);
   if (!idea) return null;
-  return <IdeaAttachmentsSection ideaId={idea.id} ideaTitle={idea.title} compact={true} />;
+  return <IdeaAttachmentsSection ideaId={idea.id} ideaTitle={idea.title} compact={true} boxed={true} />;
 }
 
-function IdeaAttachmentsSection({ ideaId, ideaTitle, compact }) {
+function IdeaAttachmentsSection({ ideaId, ideaTitle, compact, boxed }) {
   var { useState, useEffect, useRef } = React;
   var gold = '#c9aa71';
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
@@ -18439,7 +18439,7 @@ function IdeaAttachmentsSection({ ideaId, ideaTitle, compact }) {
   function icon(m) { return /pdf/i.test(m) ? 'PDF' : /^image\//i.test(m) ? 'IMG' : /sheet|excel|csv/i.test(m) ? 'XLS' : /word|document/i.test(m) ? 'DOC' : 'FILE'; }
   var canShow = viewer && viewer.url && (/pdf/i.test(viewer.mime) || /^image\//i.test(viewer.mime) || /^text\//i.test(viewer.mime));
   return (
-    <div style={{ marginTop: compact ? 14 : 22 }}>
+    <div style={boxed ? { marginTop: 14, marginBottom: 30, border: '0.5px solid #d9d2c3', borderRadius: 10, padding: '10px 14px 8px', background: '#fff' } : { marginTop: compact ? 14 : 22 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderBottom: (compact ? '1px solid ' : '2px solid ') + gold, paddingBottom: compact ? 4 : 6, marginBottom: compact ? 8 : 10 }}>
         <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: compact ? 14 : 19, fontWeight: 700, color: '#2c2418' }}>Attachments</div>
         {rows && rows.length > 0 && <div style={{ fontSize: 12, color: '#8a7e6b' }}>{rows.length} file{rows.length === 1 ? '' : 's'}</div>}
@@ -18450,9 +18450,9 @@ function IdeaAttachmentsSection({ ideaId, ideaTitle, compact }) {
       {rows && rows.length === 0 && <div style={{ fontSize: compact ? 12 : 13, color: '#aaa', fontStyle: 'italic' }}>No attachments yet.</div>}
       {(rows || []).map(function(r) {
         return (
-          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: compact ? '4px 10px' : '7px 12px', background: '#fbf8f1', border: '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: compact ? 4 : 6, fontSize: compact ? 12 : 14, color: '#3a3226' }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: gold, border: '0.5px solid ' + gold, borderRadius: 5, padding: '2px 5px', flexShrink: 0 }}>{icon(r.mime_type || '')}</span>
-            <button onClick={function() { open(r); }} title="Open in the Portal" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#6f5b3a', fontSize: 14, textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: 'underline', textDecorationColor: '#e2d3b4' }}>{r.name}</button>
+          <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: compact ? '4px 10px' : '7px 12px', background: boxed ? '#fff' : '#fbf8f1', border: boxed ? '0.5px solid #e4e0d8' : '0.5px solid #ecdcc3', borderRadius: 10, marginBottom: compact ? 4 : 6, fontSize: compact ? 12 : 14, color: '#3a3226' }}>
+            <span style={{ fontSize: 10, fontWeight: 700, color: boxed ? '#8a8a8a' : gold, border: '0.5px solid ' + (boxed ? '#c9c9c9' : gold), borderRadius: 5, padding: '2px 5px', flexShrink: 0 }}>{icon(r.mime_type || '')}</span>
+            <button onClick={function() { open(r); }} title="Open in the Portal" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: boxed ? '#3a3226' : '#6f5b3a', fontSize: 14, textAlign: 'left', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: boxed ? 'none' : 'underline', textDecorationColor: '#e2d3b4' }}>{r.name}</button>
             <span style={{ color: '#9a8f7c', fontSize: 11, flexShrink: 0 }}>{String(r.created_at || '').slice(0, 10)}</span>
             {canRemove(r) && <button onClick={function() { remove(r); }} title="Remove from this idea" style={{ background: 'none', border: 'none', color: '#a08a5a', cursor: 'pointer', fontSize: 15, padding: 0 }}>×</button>}
           </div>
