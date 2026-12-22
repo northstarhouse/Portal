@@ -20742,8 +20742,10 @@ function ResponseComments({ r, form, all, setAll, panel }) {
   var [kind, setKind] = useState('comment');
   var [me, setMe] = useState('');
   var [saving, setSaving] = useState(false);
+  var [people, setPeople] = useState([]);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
   useEffect(function() { whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
+  useEffect(function() { loadMentionPeople(cachedSbFetch).then(setPeople); }, []);
   // Team photos for the comment bubbles: first name -> Picture URL from the Volunteer Hub (active people win a tie).
   var [pics, setPics] = useState({});
   useEffect(function() {
@@ -20774,6 +20776,7 @@ function ResponseComments({ r, form, all, setAll, panel }) {
         setSaving(false); setText(''); setKind('comment');
         setAll(function(p) { return (p || []).concat(rows); });
         logActivity(me + (kind === 'question' ? ' asked a question' : ' commented') + ' on a "' + (form.title || 'form') + '" submission', 'form_response_comment');
+        notifyMentions({ html: t, people: people, me: me, title: (form.title || 'a form') + ' submission', where: 'form-responses' });
       }).catch(function() { setSaving(false); alert('Could not post. Has the form_response_comments table been set up (supabase/migrations_manual/form_response_comments.sql)?'); });
   }
   function remove(c) {
@@ -20821,7 +20824,7 @@ function ResponseComments({ r, form, all, setAll, panel }) {
               );
             })}
           </div>}
-          <textarea value={text} onChange={function(e) { setText(e.target.value); }} rows={2} placeholder={(kind === 'question' ? 'Ask a question' : 'Comment') + (me ? ' as ' + me : '') + '…'}
+          <MentionTextarea value={text} onValue={setText} people={people} rows={2} placeholder={(kind === 'question' ? 'Ask a question' : 'Comment') + (me ? ' as ' + me : '') + '… (@ to mention)'}
             style={{ width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 13, background: '#fff', boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
           <div style={{ marginTop: 6, display: 'flex', gap: 6, alignItems: 'center' }}>
             {chip('comment', 'Comment')}{chip('question', 'Question')}
@@ -33270,7 +33273,7 @@ function titleCase(t) {
   return w.map((x, i) => (!x || (i > 0 && i < w.length - 1 && SMALL_WORDS.has(x.toLowerCase())) ? x : x.charAt(0).toUpperCase() + x.slice(1))).join(' ')
 }
 
-// Emails each person @-mentioned in a comment (never the author). where = 'ideas' | 'dev-comm' | 'board'.
+// Emails each person @-mentioned in a comment (never the author). where = the page hash to open: 'ideas' | 'dev-comm' | 'board' | 'form-responses'.
 function notifyMentions(opts) {
   var me = String(opts.me || '').trim().toLowerCase();
   var hit = findMentions(opts.html, opts.people).filter(function(p) { return p.first.trim().toLowerCase() !== me && p.name.trim().toLowerCase() !== me; });
