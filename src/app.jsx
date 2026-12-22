@@ -13,6 +13,7 @@ import { ConstantContactView } from './constant-contact.jsx';
 import { PersonalViewsView, PV_SHORTCUT_LABELS } from './personal-views.jsx';
 import { HumanResourcesView } from './human-resources.jsx';
 import { MyChecklistCard, isChecklistOwner } from './my-checklist.jsx';
+import { PersonChecklistCard } from './person-checklist.jsx';
 import { GiftInquiriesView } from './gift-inquiries.jsx';
 import { FormInputView } from './form-input.jsx';
 function MyChecklistPage() { return isChecklistOwner() ? <MyChecklistCard full /> : <div style={{ fontSize: 13, color: '#888' }}>This page is only for the media account.</div>; }
@@ -1743,7 +1744,7 @@ function HomeView({ navigate, navigateOp }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 340px', gap: 16, marginBottom: 16 }}>
         <div style={{ minWidth: 0 }}>
-        {isChecklistOwner() && <MyChecklistCard />}
+        {isChecklistOwner() ? <MyChecklistCard /> : (function() { var vw = false; try { vw = !!sessionStorage.getItem('nsh-view-as'); } catch (e) {} return vw ? null : <PersonChecklistCard />; })()}
         <div style={{ background: "#fff", border: "0.5px solid #e0d8cc", borderRadius: 10, padding: "16px 18px" }}>
           <div style={{ fontSize: 12, fontWeight: 500, color: gold, marginBottom: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
             <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
@@ -8175,6 +8176,7 @@ function BoardView() {
         return (b.row_id || 0) - (a.row_id || 0);
       });
       setItems(sorted);
+      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'board') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) setSelected(hitT); } } catch (e) {}
       setVotes([]);
       fetchVotesForItems(itemsData).then(function(votesData) {
         if (!Array.isArray(votesData)) {
@@ -8552,6 +8554,7 @@ function BoardView() {
               <div dangerouslySetInnerHTML={{ __html: linkifyHtml(selected.description) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
             )}
 
+            <ThreadActions source="board" sourceKey={selected.title} title={selected.title} where="board" linkTitle={true} />
             <LinkedIdeaAttachments title={selected.title} />
 
             {selected.attachment_url && (
@@ -9284,6 +9287,7 @@ function DevCommView() {
         return (b.row_id || 0) - (a.row_id || 0);
       });
       setItems(sorted);
+      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'dev') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) setSelected(hitT); } } catch (e) {}
       setVotes([]);
       fetchVotesForItems(itemsData).then(function(votesData) {
         if (!Array.isArray(votesData)) {
@@ -9680,6 +9684,7 @@ function DevCommView() {
               <div dangerouslySetInnerHTML={{ __html: linkifyHtml(selected.description) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
             )}
 
+            <ThreadActions source="dev" sourceKey={selected.title} title={selected.title} where="dev-comm" linkTitle={true} />
             <LinkedIdeaAttachments title={selected.title} />
 
             {selected.attachment_url && (
@@ -18376,6 +18381,116 @@ function CopyThreadButton({ getData, style }) {
     : <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></svg>}</button>;
 }
 
+// Action items: each one is its own line, assigned to whoever is @'d. They show on that person's checklist (Overview) until they tick them off.
+// A Board / Dev discussion that has an initiative with the same title shares that initiative's list.
+function ThreadActions({ source, sourceKey, title, where, linkTitle }) {
+  var { useState, useEffect } = React;
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+  var [rows, setRows] = useState(null);
+  var [ideaId, setIdeaId] = useState(source === 'idea' ? String(sourceKey) : null);
+  var [text, setText] = useState('');
+  var [due, setDue] = useState('');
+  var [people, setPeople] = useState([]);
+  var [me, setMe] = useState('');
+  var [saving, setSaving] = useState(false);
+  var [err, setErr] = useState('');
+  var [showDone, setShowDone] = useState(false);
+  useEffect(function() { loadMentionPeople(cachedSbFetch).then(setPeople); whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
+  // which initiative (if any) this belongs to
+  useEffect(function() {
+    if (source === 'idea') { setIdeaId(String(sourceKey)); return; }
+    setIdeaId(null);
+    if (!linkTitle || !title) return;
+    fetch(SUPABASE_URL + '/rest/v1/Ideas?title=eq.' + encodeURIComponent(title) + '&select=id&limit=1', { headers: H })
+      .then(function(r) { return r.json(); }).then(function(d) { if (Array.isArray(d) && d[0]) setIdeaId(String(d[0].id)); }).catch(function() {});
+  }, [source, sourceKey, title]);
+  function q() {
+    var t = '"' + String(title || sourceKey).replace(/"/g, '') + '"';
+    var parts = [];
+    if (ideaId) parts.push('and(source.eq.idea,source_key.eq.' + ideaId + ')');
+    parts.push('and(source.in.(board,dev),source_key.eq.' + t + ')');
+    if (!ideaId) parts.push('and(source.eq.' + source + ',source_key.eq.' + '"' + String(sourceKey).replace(/"/g, '') + '")');
+    return 'or=(' + encodeURIComponent(parts.join(',')) + ')';
+  }
+  function load() {
+    fetch(SUPABASE_URL + '/rest/v1/thread_actions?select=*&order=created_at.asc&' + q(), { headers: H })
+      .then(function(r) { return r.json(); }).then(function(d) { setRows(Array.isArray(d) ? d : []); }).catch(function() { setRows([]); });
+  }
+  useEffect(function() { setRows(null); load(); }, [source, sourceKey, title, ideaId]);
+  function add(e) {
+    e.preventDefault();
+    var body = text.trim(); if (!body || saving) return;
+    var hit = findMentions(body, people);
+    var ownSource = ideaId ? 'idea' : source, ownKey = ideaId ? ideaId : String(sourceKey);
+    var base = { source: ownSource, source_key: ownKey, source_title: title, body: body, due_date: due || null, created_by: me || null };
+    var recs = hit.length ? hit.map(function(p) { return Object.assign({}, base, { assignee: p.name, assignee_email: p.email }); }) : [base];
+    setSaving(true); setErr('');
+    fetch(SUPABASE_URL + '/rest/v1/thread_actions', { method: 'POST', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify(recs) })
+      .then(function(r) { if (!r.ok) throw new Error('save'); })
+      .then(function() {
+        setText(''); setDue(''); load();
+        if (hit.length) notifyMentions({ html: body, people: people, me: me || 'Someone', title: title, where: where, headline: 'You Have a New Action Item', lead: ' assigned you an action item on', subjectLead: ' Gave You an Action Item: ' });
+      })
+      .catch(function() { setErr('Could not add that action item.'); })
+      .then(function() { setSaving(false); });
+  }
+  function toggle(a) {
+    var nowDone = !a.done;
+    setRows(function(prev) { return (prev || []).map(function(x) { return x.id === a.id ? Object.assign({}, x, { done: nowDone }) : x; }); });
+    fetch(SUPABASE_URL + '/rest/v1/thread_actions?id=eq.' + a.id, { method: 'PATCH', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify({ done: nowDone, done_at: nowDone ? new Date().toISOString() : null, done_by: nowDone ? (me || null) : null }) }).then(load);
+  }
+  function remove(a) {
+    if (!confirm('Delete this action item?')) return;
+    setRows(function(prev) { return (prev || []).filter(function(x) { return x.id !== a.id; }); });
+    fetch(SUPABASE_URL + '/rest/v1/thread_actions?id=eq.' + a.id, { method: 'DELETE', headers: H }).then(load);
+  }
+  var today = new Date().toLocaleDateString('en-CA');
+  var open = (rows || []).filter(function(x) { return !x.done; }), done = (rows || []).filter(function(x) { return x.done; });
+  function fmt(d) { return d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; }
+  function line(a, first) {
+    var od = a.due_date && !a.done && a.due_date < today;
+    var body = a.assignee ? String(a.body).replace(new RegExp('@' + a.assignee.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '').trim() || a.body : a.body;
+    return (
+      <div key={a.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', borderTop: first ? 'none' : '1px solid #efe9dd' }}>
+        <button type="button" onClick={function() { toggle(a); }} aria-label={a.done ? 'Mark not done' : 'Mark done'} style={{ width: 16, height: 16, flexShrink: 0, marginTop: 1, borderRadius: 4, border: '1.5px solid ' + (a.done ? '#7d6039' : '#b9ad95'), background: a.done ? '#7d6039' : '#fff', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          {a.done && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>}
+        </button>
+        <div style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
+          <div style={{ fontSize: 12, color: a.done ? '#9a8f7c' : '#2a2a2a', textDecoration: a.done ? 'line-through' : 'none', lineHeight: 1.45 }}>{body}</div>
+          <div style={{ fontSize: 11, color: '#8a7e6b', marginTop: 2 }}>
+            {a.assignee ? <span style={{ fontWeight: 600, color: '#6f5b3a' }}>{a.assignee}</span> : <span style={{ fontStyle: 'italic' }}>Not assigned</span>}
+            {a.due_date && <span style={{ color: od ? '#b3261e' : '#8a7e6b', fontWeight: od ? 600 : 400 }}>{' · ' + (od ? 'Overdue since ' : 'Due ') + fmt(a.due_date)}</span>}
+            {a.done && a.done_by && <span>{' · done by ' + a.done_by}</span>}
+          </div>
+        </div>
+        {a.created_by && me && a.created_by === me && <button type="button" onClick={function() { remove(a); }} title="Delete" aria-label="Delete" style={{ background: 'none', border: 'none', color: '#c9bfae', cursor: 'pointer', fontSize: 17, lineHeight: 1, padding: '0 2px' }}>×</button>}
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 14, marginBottom: 6, border: '0.5px solid #d9d2c3', borderRadius: 10, padding: '10px 14px 10px', background: '#fff' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderBottom: '1px solid ' + '#c9aa71', paddingBottom: 4, marginBottom: 6 }}>
+        <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 14, fontWeight: 700, color: '#2c2418' }}>Action Items</div>
+        {rows && open.length > 0 && <div style={{ fontSize: 12, color: '#8a7e6b' }}>{open.length} open</div>}
+      </div>
+      {rows && rows.length === 0 && <div style={{ fontSize: 12, color: '#aaa', fontStyle: 'italic', padding: '4px 0' }}>No action items yet.</div>}
+      {open.map(function(a, i) { return line(a, i === 0); })}
+      {done.length > 0 && <div style={{ borderTop: '1px solid #efe9dd', marginTop: 4 }}>
+        <button type="button" onClick={function() { setShowDone(function(x) { return !x; }); }} style={{ background: 'none', border: 'none', color: '#8a7e6b', fontSize: 11, cursor: 'pointer', padding: '6px 0' }}>{showDone ? '▼' : '▶'} Completed ({done.length})</button>
+        {showDone && done.map(function(a, i) { return line(a, i === 0); })}
+      </div>}
+      {err && <div style={{ fontSize: 12, color: '#c0392b', margin: '4px 0' }}>{err}</div>}
+      <form onSubmit={add} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 8, flexWrap: 'wrap' }}>
+        <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+          <MentionTextarea value={text} onValue={setText} people={people} rows={1} placeholder="Add an action item. Type @ to assign it to someone" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid #e3dccd', borderRadius: 8, padding: '7px 10px', fontSize: 12, fontFamily: 'inherit', resize: 'vertical', outline: 'none' }} />
+        </div>
+        <input type="date" value={due} onChange={function(e) { setDue(e.target.value); }} title="Due date (optional)" style={{ border: '1px solid #e3dccd', borderRadius: 8, padding: '6px 8px', fontSize: 12, color: '#6b6152', background: '#fff' }} />
+        <button type="submit" disabled={saving || !text.trim()} style={{ background: '#f3efe6', color: '#7a6f5d', border: 'none', borderRadius: 8, padding: '7px 16px', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: saving || !text.trim() ? 0.6 : 1 }}>Add</button>
+      </form>
+    </div>
+  );
+}
+
 // Shows the attachments of the Ideas & Initiatives entry with the same title (so a Board or Dev discussion that was also pushed to an initiative shows its files). Renders nothing when there is no such initiative.
 function LinkedIdeaAttachments({ title }) {
   var { useState, useEffect } = React;
@@ -19285,6 +19400,7 @@ function IdeasView({ navigate }) {
                         )}
                       </div>
                       <IdeaUpdatesSection ideaId={selected.id} latestOnly={true} />
+                      <ThreadActions source="idea" sourceKey={String(selected.id)} title={selected.title} where="ideas" />
                       <IdeaAttachmentsSection ideaId={selected.id} ideaTitle={selected.title} compact={true} />
                     </div>
                     {(selected.blockers || selected.gaps) ? (
@@ -33509,17 +33625,17 @@ function notifyMentions(opts) {
     var safe = excerpt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     var url = PORTAL_URL + '#' + opts.where;
     var html = buildBoardNotificationEmailHtml({
-      headline: 'You Were Mentioned',
-      subtext: opts.me + ' mentioned you in a comment on "' + String(opts.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '":\n"' + safe + '"',
+      headline: opts.headline || 'You Were Mentioned',
+      subtext: opts.me + (opts.lead || ' mentioned you in a comment on') + ' "' + String(opts.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '":\n"' + safe + '"',
       buttonText: 'Click Here to View & Respond',
       buttonUrl: url,
       note: ''
     });
-    var text = opts.me + ' mentioned you in a comment on "' + opts.title + '":\n\n' + excerpt + '\n\nView & respond: ' + url + '';
+    var text = opts.me + (opts.lead || ' mentioned you in a comment on') + ' "' + opts.title + '":\n\n' + excerpt + '\n\nView & respond: ' + url + '';
     fetch(SUPABASE_URL + '/functions/v1/send-email', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: [p.email], subject: opts.me + ' Mentioned You: ' + opts.title, body: text, html: html })
+      body: JSON.stringify({ to: [p.email], subject: opts.subjectLead ? opts.me + opts.subjectLead + opts.title : opts.me + ' Mentioned You: ' + opts.title, body: text, html: html })
     }).catch(function() {});
   });
   return hit.length;

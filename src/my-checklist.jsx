@@ -4,6 +4,7 @@
 // the database function portal_my_checklist also refuses every other session.
 // The layout, sizes and colors follow the Volunteer Hub's MediaChecklistCard (the Hub's CSS variables are written out below),
 // so the two read the same. Keep the two in step.
+import { callTasks, TaskRow } from './person-checklist.jsx';
 const MC_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co';
 const MC_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
 const GOLD = '#886c44';
@@ -120,6 +121,15 @@ export function MyChecklistCard({ full }) {
     repAct('add', { p_text: repText.trim(), p_days: repDays });
     setRepText(''); setRepDays([2, 4]);
   }
+  const [tasks, setTasks] = React.useState([]); // action items, @mentions, replies and open Board / Dev discussions for whoever is signed in
+  React.useEffect(() => {
+    const ld = () => callTasks('list').then(r => setTasks(r.filter(x => x.kind !== 'mine'))).catch(() => {});
+    ld();
+    const on = () => { if (document.visibilityState === 'visible') ld(); };
+    document.addEventListener('visibilitychange', on); window.addEventListener('focus', on);
+    return () => { document.removeEventListener('visibilitychange', on); window.removeEventListener('focus', on); };
+  }, []);
+  const toggleTask = t => { setTasks(prev => prev.map(x => x.key === t.key ? Object.assign({}, x, { done: !x.done }) : x)); callTasks('toggle', { p_key: t.key }).then(r => setTasks(r.filter(x => x.kind !== 'mine'))).catch(() => {}); };
   const [expanded, setExpanded] = React.useState(!!full); // starts closed; click the header to pop it open
 
   const run = React.useCallback((action, args, optimistic) => {
@@ -158,11 +168,12 @@ export function MyChecklistCard({ full }) {
     ['Coming up', notEmail.filter(i => i.due_date && i.due_date > weekEnd && i.due_date < laterStart)],
   ];
   // Fixed card size: only the most urgent few show, so the card never grows or scrolls; the full list is in the Volunteer Hub.
-  const LIMIT = full ? 100000 : 4;
+  const LIMIT = full ? 100000 : 8;
   const totalNow = groups.reduce((t, g) => t + g[1].length, 0);
   const isUrgent = () => true;
   // Tasks due 30+ days out ("later") are left off the list and the count.
-  const todoNow = all.filter(i => !i.done && !(i.due_date && i.due_date >= laterStart)).length;
+  const tasksOpen = tasks.filter(t => !t.done), tasksDone = tasks.filter(t => t.done);
+  const todoNow = all.filter(i => !i.done && !(i.due_date && i.due_date >= laterStart)).length + tasksOpen.length;
   let budget = LIMIT;
   const visibleGroups = groups.filter(g => isUrgent(g[0])).map(([label, list]) => { const take = list.slice(0, Math.max(0, budget)); budget -= take.length; return [label, list, take]; });
 
@@ -203,7 +214,7 @@ export function MyChecklistCard({ full }) {
 
   const tag = (label, color, bg) => <span style={{ fontSize: 11.5, fontWeight: 600, color: color || GOLD, background: bg || '#f1ebdf', borderRadius: 999, padding: '2px 10px', marginRight: 6, whiteSpace: 'nowrap' }}>{label}</span>;
   const field = { border: '1px solid #e3dccd', borderRadius: 12, padding: '12px 16px', fontSize: 15, background: '#fff', color: TEXT, outline: 'none', fontFamily: FONT, boxSizing: 'border-box' };
-  const circle = (on, onClick) => <button type="button" onClick={onClick} aria-label={on ? 'Mark not done' : 'Mark done'} style={{ width: 24, height: 24, borderRadius: '50%', border: '2px solid ' + (on ? '#7d6039' : '#c9b48c'), background: on ? '#7d6039' : '#fff', color: '#fff', cursor: 'pointer', padding: 0, flexShrink: 0, marginTop: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{on && <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 12.5 10 17.5 19 7"/></svg>}</button>;
+  const circle = (on, onClick) => <button type="button" onClick={onClick} aria-label={on ? 'Mark not done' : 'Mark done'} style={{ width: 18, height: 18, borderRadius: 4, border: '1.5px solid ' + (on ? '#7d6039' : '#b9ad95'), background: on ? '#7d6039' : '#fff', color: '#fff', cursor: 'pointer', padding: 0, flexShrink: 0, marginTop: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{on && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="5 12.5 10 17.5 19 7"/></svg>}</button>;
   const xBtn = (it) => <button onClick={() => remove(it)} title={it.source ? 'Dismiss' : 'Delete'} aria-label={it.source ? 'Dismiss' : 'Delete'} style={{ background: 'none', border: 'none', color: '#c9bfae', cursor: 'pointer', fontSize: 20, lineHeight: 1, padding: '0 4px' }}>×</button>;
 
   function Goals({ d }) {
@@ -308,15 +319,13 @@ export function MyChecklistCard({ full }) {
   {
     const money = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const sentence = t => { const x = String(t || '').toLowerCase(); return x.charAt(0).toUpperCase() + x.slice(1); };
-    const byLabel = {}; groups.forEach(([l, list]) => { byLabel[l] = list; });
-    const attention = [].concat(byLabel['Emails to answer'] || [], byLabel['Forms to review'] || [], byLabel['Overdue'] || [], byLabel['No date'] || []);
-    const weekList = byLabel['This week'] || [], comingList = byLabel['Coming up'] || [];
-    // The small card on the Overview shows only the few most urgent items; the full page shows everything.
-    let bud = full ? 1e9 : LIMIT;
-    const take = l => { const t = l.slice(0, Math.max(0, bud)); bud -= t.length; return t; };
-    const attentionT = take(attention), weekT = take(weekList), comingT = full ? comingList : take(comingList);
-    const hiddenCount = (attention.length - attentionT.length) + (weekList.length - weekT.length) + (comingList.length - comingT.length);
-    const nOverdue = (byLabel['Overdue'] || []).length, nEmails = all.filter(i => !i.done && i.source === 'email').length;
+    // One flat list: starred emails and forms first, then dated items soonest first, then undated ones; thread tasks mixed in by the same rules.
+    const flat = [].concat(
+      groups.reduce((acc, g) => acc.concat(g[1]), []).map(it => ({ k: 'm', it, due: it.due_date || '', pri: it.source === 'email' || it.source === 'form' ? 0 : it.due_date ? 1 : 2 })),
+      tasksOpen.map(t => ({ k: 't', t, due: t.due || '', pri: t.due ? 1 : 2 }))
+    ).sort((x, y) => x.pri - y.pri || (x.due || '9999').localeCompare(y.due || '9999'));
+    const flatT = flat.slice(0, full ? 1e9 : LIMIT);
+    const hiddenCount = flat.length - flatT.length;
     const card = { background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 3px rgba(60,45,20,0.04)' };
     const primary = { background: GOLD, color: '#fff', border: 'none', borderRadius: 10, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textDecoration: 'none', whiteSpace: 'nowrap' };
     const outline = { background: '#fff', color: '#7a5f38', border: '1px solid #e0d8cc', borderRadius: 10, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textDecoration: 'none', whiteSpace: 'nowrap' };
@@ -394,17 +403,13 @@ export function MyChecklistCard({ full }) {
           <button type="button" onClick={() => { setRepsOpen(true); setFilter('weekly'); }} title="Set up a task that comes back on chosen days every week" style={{ background: '#fff', color: '#7a5f38', border: '1px solid #c9b48c', borderRadius: 999, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }}>↻ Weekly task</button>
           <button type="submit" style={primary}>Add</button>
         </form>
-        <div style={{ display: 'flex', gap: 22, flexWrap: 'wrap', borderBottom: '1px solid #e6dfd3', marginBottom: 4 }}>
-          {chips.map(([k, l]) => {
-            const on = filter === k, n = k === 'all' ? todoNow : k === 'email' ? nEmails : 0;
-            return <button key={k} type="button" onClick={() => setFilter(k)} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (on ? GOLD : 'transparent'), marginBottom: -1, padding: '8px 2px', fontSize: 12, fontWeight: on ? 700 : 500, color: on ? '#2a2420' : '#7a6f5d', cursor: 'pointer', fontFamily: FONT, display: 'flex', alignItems: 'center', gap: 6 }}>{l}{n > 0 && <span style={{ fontSize: 10, fontWeight: 700, color: '#6b5a3a', background: '#f1e8d6', borderRadius: 999, padding: '1px 7px' }}>{n}</span>}</button>;
-          })}
-          <button type="button" onClick={refresh} disabled={busy} title="Refresh" aria-label="Refresh" style={{ marginLeft: 'auto', alignSelf: 'center', width: 24, height: 24, borderRadius: '50%', border: '1px solid #e0d8cc', background: '#fff', color: GOLD, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, opacity: busy ? 0.5 : 1 }}>
+        {<div style={{ margin: '12px 0 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide repeating items' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up'}</button>
+          <button type="button" onClick={refresh} disabled={busy} title="Refresh" aria-label="Refresh" style={{ width: 24, height: 24, borderRadius: '50%', border: '1px solid #e0d8cc', background: '#fff', color: GOLD, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, opacity: busy ? 0.5 : 1 }}>
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
           </button>
-        </div>
-        {<div style={{ margin: '12px 0 0' }}>
-          <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide repeating items' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up'}</button>
+          </div>
           {repsOpen && <div style={{ marginTop: 10, border: '1px solid #ece6da', borderRadius: 14, padding: '14px 16px', background: '#fff' }}>
             {reps === null && <div style={{ fontSize: 12, color: MUTED }}>Loading…</div>}
             {reps && reps.length === 0 && <div style={{ fontSize: 12, color: MUTED, fontStyle: 'italic', marginBottom: 10 }}>No repeating items yet.</div>}
@@ -427,13 +432,11 @@ export function MyChecklistCard({ full }) {
         </div>}
         {err && <div style={{ color: '#c0392b', fontSize: 12, marginTop: 10 }}>{err}</div>}
         {items === null && <div style={{ fontSize: 12, color: MUTED, marginTop: 14 }}>Loading…</div>}
-        {items !== null && totalNow === 0 && <div style={{ fontSize: 12, color: MUTED, fontStyle: 'italic', marginTop: 14 }}>Nothing on your list. Nice.</div>}
-        {attentionT.length > 0 && <>{heading('Needs attention', null, null, true)}{renderList(attentionT, 'attn')}</>}
-        {weekT.length > 0 && <>{heading('This week', weekList.length, full ? 'Sorted by due date' : '')}{renderList(weekT, 'week')}</>}
-        {comingT.length > 0 && <>{heading('Coming up', comingList.length, 'Sorted by due date')}{renderList(comingT, 'soon')}</>}
-        {full && done.length > 0 && <div style={{ marginTop: 22 }}>
-          <button type="button" onClick={() => setShowDone(x => !x)} style={linkBtn}>{showDone ? 'Hide' : 'Show'} finished ({done.length})</button>
-          {showDone && <div style={Object.assign({}, card, { marginTop: 8 })}>{done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}</div>}
+        {items !== null && flat.length === 0 && <div style={{ fontSize: 12, color: MUTED, fontStyle: 'italic', marginTop: 14 }}>Nothing on your list. Nice.</div>}
+        {flatT.length > 0 && <div style={Object.assign({}, card, { marginTop: 14 })}>{flatT.map((x, i) => x.k === 'm' ? nrow(x.it, i) : <div key={x.t.key} style={{ padding: '0 16px', borderTop: i ? '1px solid #f0ebe2' : 'none' }}><TaskRow t={x.t} first onToggle={() => toggleTask(x.t)} /></div>)}</div>}
+        {(done.length + tasksDone.length > 0) && <div style={{ marginTop: 22 }}>
+          <button type="button" onClick={() => setShowDone(x => !x)} style={linkBtn}>{showDone ? '▼' : '▶'} Completed ({done.length + tasksDone.length})</button>
+          {showDone && <div style={Object.assign({}, card, { marginTop: 8 })}>{done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}{tasksDone.map(t => <div key={t.key} style={{ padding: '0 16px', borderTop: '1px solid #f0ebe2' }}><TaskRow t={t} first onToggle={() => toggleTask(t)} /></div>)}</div>}
         </div>}
         {!full && <div style={{ marginTop: 14, fontSize: 12 }}><a href="#my-checklist" onClick={e => { e.preventDefault(); window.location.hash = 'my-checklist'; }} style={{ color: GOLD, fontWeight: 600, textDecoration: 'none' }}>See the whole checklist</a>{hiddenCount > 0 && <span style={{ color: MUTED }}> · {hiddenCount} more</span>}</div>}
         {ReactDOM.createPortal(viewPanel, document.body)}
