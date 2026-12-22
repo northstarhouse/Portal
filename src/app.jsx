@@ -8592,8 +8592,13 @@ function BoardView() {
               })()
             ) : !boardIsVote(selected) ? (
               <div>
-                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>
-                  Conversation · {itemVotes(selected).length}
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span>Conversation · {itemVotes(selected).length}</span>
+                  <span style={{ textTransform: 'none', letterSpacing: 0 }}><CopyThreadButton getData={function() {
+                    var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
+                    var by = {}; all.forEach(function(v) { by[v.id] = v; });
+                    return { kind: 'discussion', title: selected.title, description: selected.description, comments: all.filter(function(v) { return String(v.note || '').trim(); }).map(function(v) { return { author: v.voter, ts: v.timestamp, html: v.note, replyTo: v.reply_to && by[v.reply_to] ? by[v.reply_to].voter : '' }; }) };
+                  }} /></span>
                 </div>
                 {(function() {
                   var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
@@ -9711,8 +9716,13 @@ function DevCommView() {
               })()
             ) : !boardIsVote(selected) ? (
               <div>
-                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>
-                  Conversation · {itemVotes(selected).length}
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span>Conversation · {itemVotes(selected).length}</span>
+                  <span style={{ textTransform: 'none', letterSpacing: 0 }}><CopyThreadButton getData={function() {
+                    var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
+                    var by = {}; all.forEach(function(v) { by[v.id] = v; });
+                    return { kind: 'discussion', title: selected.title, description: selected.description, comments: all.filter(function(v) { return String(v.note || '').trim(); }).map(function(v) { return { author: v.voter, ts: v.timestamp, html: v.note, replyTo: v.reply_to && by[v.reply_to] ? by[v.reply_to].voter : '' }; }) };
+                  }} /></span>
                 </div>
                 {(function() {
                   var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
@@ -18308,6 +18318,47 @@ function ideaSummaryHtml(i) {
     + '<p><b>Status:</b> ' + esc(i.status || '') + (i.category ? '<br><b>Category:</b> ' + esc(i.category) : '') + (i.submitted_by ? '<br><b>Submitted by:</b> ' + esc(i.submitted_by) : '') + (i.budget ? '<br><b>Budget:</b> $' + esc(i.budget) : '') + '<br><b>Saved:</b> ' + new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</p>'
     + sec('Notes', i.notes) + sec('Blockers', i.blockers) + sec('Gaps', i.gaps) + '</body></html>';
 }
+// "Copy thread": puts the whole discussion on the clipboard behind a short prompt, ready to paste into Claude to get a dated update with action items and who took them on.
+function threadToPlain(html) {
+  var d = document.createElement('div');
+  d.innerHTML = String(html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li)>/gi, '\n').replace(/<li>/gi, '• ').replace(/<hr\s*\/?>/gi, '\n---\n');
+  return (d.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+}
+function threadStamp(ts) {
+  var d = new Date(ts); if (isNaN(d)) return '';
+  return d.toLocaleString('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+function buildThreadCopy(o) {
+  var today = new Date().toLocaleDateString('en-US', { timeZone: 'America/Los_Angeles', month: 'long', day: 'numeric', year: 'numeric' });
+  var out = 'Read the discussion below and write a short update for the ' + (o.kind || 'initiative') + ' log, dated ' + today + '. Plain text, no headings, brief. Include:\n' +
+    '1. Where things stand, in one or two sentences.\n' +
+    '2. Decisions made.\n' +
+    '3. Action items. For each one say what needs to happen and who specifically took it on or was asked to do it. Name a person only if they said they would do it or were clearly assigned it; otherwise write "owner not yet named".\n' +
+    '4. Open questions.\n' +
+    'Use only what is in the discussion. Do not invent owners, dates or decisions.\n\n' +
+    '=== ' + (o.title || '') + ' ===\n';
+  var desc = threadToPlain(o.description);
+  if (desc) out += '\nDescription:\n' + desc + '\n';
+  out += '\nDiscussion (oldest first):\n';
+  (o.comments || []).forEach(function(c) {
+    out += '\n--- ' + (c.author || 'Someone') + ', ' + threadStamp(c.ts) + (c.replyTo ? ' (reply to ' + c.replyTo + ')' : '') + ' ---\n' + threadToPlain(c.html) + '\n';
+  });
+  return out;
+}
+function CopyThreadButton({ getData, style }) {
+  var { useState } = React;
+  var [state, setState] = useState('');
+  function go() {
+    setState('…');
+    Promise.resolve(getData()).then(function(o) {
+      var text = buildThreadCopy(o);
+      return (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text) : Promise.reject());
+    }).then(function() { setState('Copied ✓'); setTimeout(function() { setState(''); }, 2200); })
+      .catch(function() { setState('Could not copy'); setTimeout(function() { setState(''); }, 2200); });
+  }
+  return <button onClick={go} title="Copy this whole thread with a prompt that pulls out action items and who took them on" style={Object.assign({ background: 'none', border: 'none', color: '#b3a68c', fontSize: 11, fontWeight: 500, cursor: 'pointer', padding: 0, opacity: 0.7 }, style || {})}>{state || 'Copy thread'}</button>;
+}
+
 // Shows the attachments of the Ideas & Initiatives entry with the same title (so a Board or Dev discussion that was also pushed to an initiative shows its files). Renders nothing when there is no such initiative.
 function LinkedIdeaAttachments({ title }) {
   var { useState, useEffect } = React;
@@ -19246,6 +19297,13 @@ function IdeasView({ navigate }) {
 
                   <div style={{ marginTop: 28, display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6 }}>
                     <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Updates and Discussions</div>
+                    <span style={{ marginLeft: 'auto' }}><CopyThreadButton getData={function() {
+                      return fetch(SUPABASE_URL + '/rest/v1/idea_comments?idea_id=eq.' + selected.id + '&select=*&order=created_at.asc', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+                        .then(function(r) { return r.json(); }).then(function(rows) {
+                          rows = Array.isArray(rows) ? rows : []; var by = {}; rows.forEach(function(c) { by[c.id] = c; });
+                          return { kind: 'initiative', title: selected.title, description: selected.notes, comments: rows.map(function(c) { return { author: c.author, ts: c.created_at, html: c.content, replyTo: c.parent_id && by[c.parent_id] ? by[c.parent_id].author : '' }; }) };
+                        });
+                    }} /></span>
                   </div>
                   <IdeaCommentsSection ideaId={selected.id} ideaTitle={selected.title} />
                 </div>
