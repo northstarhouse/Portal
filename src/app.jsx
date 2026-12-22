@@ -3427,12 +3427,15 @@ function EventsView({ navigate, initialTab }) {
   );
 }
 
+// Photos re-cropped closer so everyone looks the same size in the little circles (Drive file id -> our own copy).
+var PHOTO_CROPS = { '1xF0_rsFVszfyG94fov3RvQ4plvI9Caxc': 'assets/avatars/derek-cheeseman.jpg' };
 function driveImg(url) {
   if (!url) return null;
   var i = url.indexOf("/d/");
   if (i === -1) return url;
   var rest = url.substring(i + 3);
   var id = rest.split("/")[0].split("?")[0];
+  if (PHOTO_CROPS[id]) return PHOTO_CROPS[id];
   return "https://drive.google.com/thumbnail?id=" + id + "&sz=w200";
 }
 
