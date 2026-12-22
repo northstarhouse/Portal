@@ -7951,6 +7951,7 @@ function BoardView() {
   var isMobile = React.useContext(MobileCtx);
   const [items, setItems] = React.useState([]);
   const [votes, setVotes] = React.useState([]);
+  const [ckey, setCkey] = React.useState(0);
   const [selected, setSelected] = React.useState(null);
   const [showAdd, setShowAdd] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
@@ -8027,7 +8028,7 @@ function BoardView() {
 
   function postComment(e) {
     if (e && e.preventDefault) e.preventDefault();
-    var who = myName || voteForm.voter, text = String(voteForm.note || '').trim();
+    var who = myName || voteForm.voter, text = richIsEmpty(voteForm.note) ? '' : richClean(voteForm.note);
     if (!who || !text || voteSaving) return;
     setVoteSaving(true);
     var row = { topicId: selected.title, voter: who, choice: 'Response', note: text, changed_in_meeting: false };
@@ -8035,7 +8036,7 @@ function BoardView() {
     sbInsert('Board-Votes', row).then(function(rows) {
       setVoteSaving(false);
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
-      setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); });
+      setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
       logActivity(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'board' });
@@ -8613,10 +8614,10 @@ function BoardView() {
                         {boardAvatar(c.voter, isReply ? 30 : 36)}
                         <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
-                        <div style={{ fontSize: 13, color: '#444', marginTop: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.note}</div>
-                        <div style={{ marginTop: 5, display: 'flex', gap: 12 }}>
-                          {canPost && <button type="button" onClick={function() { setReplyTo(c); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Reply</button>}
+                        <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
+                        <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                          {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
                         </div>
                         </div>
                         </div>
@@ -8644,7 +8645,7 @@ function BoardView() {
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
                       {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
-                    {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{replyTo.note}</div>}
+                    {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
                     {myName
                       ? <div style={{ fontSize: 12, color: '#777', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>{boardAvatar(myName, 26)}<span>Posting as <strong style={{ color: '#2a2a2a' }}>{myName}</strong> (signed in). Everyone can see who wrote this.</span></div>
                       : <div style={{ marginBottom: 12 }}>
@@ -8654,9 +8655,9 @@ function BoardView() {
                             {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
                           </select>
                         </div>}
-                    <MentionTextarea value={voteForm.note} people={mentionPeople} onValue={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} rows={replyTo ? 3 : 4} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={replyTo ? 'Write your reply…' : 'Write your response…'} />
-                    <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || !String(voteForm.note || '').trim()}
-                      style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || !String(voteForm.note || '').trim()) ? 0.5 : 1 }}>
+                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
+                      style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
                       {voteSaving ? 'Posting…' : (replyTo ? 'Post Reply' : 'Post')}
                     </button>
                   </div>
@@ -9051,6 +9052,7 @@ function DevCommView() {
   var isMobile = React.useContext(MobileCtx);
   const [items, setItems] = React.useState([]);
   const [votes, setVotes] = React.useState([]);
+  const [ckey, setCkey] = React.useState(0);
   const [selected, setSelected] = React.useState(null);
   const [showAdd, setShowAdd] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
@@ -9129,7 +9131,7 @@ function DevCommView() {
 
   function postComment(e) {
     if (e && e.preventDefault) e.preventDefault();
-    var who = myName || voteForm.voter, text = String(voteForm.note || '').trim();
+    var who = myName || voteForm.voter, text = richIsEmpty(voteForm.note) ? '' : richClean(voteForm.note);
     if (!who || !text || voteSaving) return;
     setVoteSaving(true);
     var row = { topicId: selected.title, voter: who, choice: 'Response', note: text, changed_in_meeting: false };
@@ -9137,7 +9139,7 @@ function DevCommView() {
     sbInsert('Dev-Votes', row).then(function(rows) {
       setVoteSaving(false);
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
-      setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); });
+      setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
       devLog(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'dev-comm' });
@@ -9730,10 +9732,10 @@ function DevCommView() {
                         {boardAvatar(c.voter, isReply ? 30 : 36)}
                         <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
-                        <div style={{ fontSize: 13, color: '#444', marginTop: 3, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{c.note}</div>
-                        <div style={{ marginTop: 5, display: 'flex', gap: 12 }}>
-                          {canPost && <button type="button" onClick={function() { setReplyTo(c); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Reply</button>}
+                        <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
+                        <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                          {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
                         </div>
                         </div>
                         </div>
@@ -9761,7 +9763,7 @@ function DevCommView() {
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
                       {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
-                    {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{replyTo.note}</div>}
+                    {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
                     {myName
                       ? <div style={{ fontSize: 12, color: '#777', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>{boardAvatar(myName, 26)}<span>Posting as <strong style={{ color: '#2a2a2a' }}>{myName}</strong> (signed in). Everyone can see who wrote this.</span></div>
                       : <div style={{ marginBottom: 12 }}>
@@ -9771,9 +9773,9 @@ function DevCommView() {
                             {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
                           </select>
                         </div>}
-                    <MentionTextarea value={voteForm.note} people={mentionPeople} onValue={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} rows={replyTo ? 3 : 4} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={replyTo ? 'Write your reply…' : 'Write your response…'} />
-                    <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || !String(voteForm.note || '').trim()}
-                      style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || !String(voteForm.note || '').trim()) ? 0.5 : 1 }}>
+                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
+                      style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
                       {voteSaving ? 'Posting…' : (replyTo ? 'Post Reply' : 'Post')}
                     </button>
                   </div>
@@ -18463,7 +18465,10 @@ function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }
     setMenu(null); onChange(ref.current.innerHTML);
   }
   React.useEffect(function() {
-    if (ref.current) { ref.current.innerHTML = richToHtml(value); if (autoFocus) ref.current.focus(); }
+    if (ref.current) {
+      ref.current.innerHTML = richToHtml(value);
+      if (autoFocus) { ref.current.focus(); try { var rg = document.createRange(); rg.selectNodeContents(ref.current); rg.collapse(false); var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(rg); } catch (e) {} }
+    }
   }, []);
   function exec(cmd) { ref.current.focus(); document.execCommand(cmd, false, null); onChange(ref.current.innerHTML); }
   var tb = { background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 5, padding: '1px 9px', fontSize: 12, cursor: 'pointer', color: '#444', lineHeight: 1.6, minWidth: 28 };
@@ -18658,6 +18663,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
   var [open, setOpen] = useState({});
   var [replyTo, setReplyTo] = useState(null);
   var [replyText, setReplyText] = useState('');
+  var [replyAuthor, setReplyAuthor] = useState('');
   var [rek, setRek] = useState(0);
   var [replySaving, setReplySaving] = useState(false);
   var [people, setPeople] = useState([]);
@@ -18711,7 +18717,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
   }
   function postReply(root) {
     if (richIsEmpty(replyText) || replySaving) return;
-    submit(replyText, root.id, root.author, setReplySaving, function() { setReplyText(''); setReplyTo(null); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); });
+    submit(replyText, root.id, replyAuthor || root.author, setReplySaving, function() { setReplyText(''); setReplyTo(null); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); });
   }
   function remove(c) {
     if (!me || String(c.author || '').trim().toLowerCase() !== me.trim().toLowerCase()) return; // only the person who wrote it can delete it
@@ -18737,9 +18743,8 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
             <div style={{ fontSize: 12.5, fontWeight: 600, color: '#2a2a2a' }}>{c.author}<span style={{ fontWeight: 400, color: '#aaa' }}> · {when(c.created_at)}</span></div>
             <RichBody text={c.content != null ? c.content : c.text} style={{ fontSize: 13.5, color: '#444', lineHeight: 1.6, marginTop: 3, wordBreak: 'break-word' }} />
             <div style={{ marginTop: 6, display: 'flex', gap: 14, alignItems: 'center' }}>
-              {isRoot && kidCount > 0 && <button onClick={function() { setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = !o[root.id]; return x; }); }} style={link}>{open[root.id] ? 'Hide thread' : 'View thread · ' + kidCount + (kidCount === 1 ? ' reply' : ' replies')}</button>}
-              {mine && <button onClick={function() { remove(c); }} style={Object.assign({}, link, { color: '#b3261e' })}>Delete</button>}
-              <button onClick={function() { setReplyTo(root.id); setReplyText(''); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); }} style={Object.assign({}, link, { marginLeft: 'auto' })}>Reply</button>
+                            {mine && <button onClick={function() { remove(c); }} style={Object.assign({}, link, { color: '#b3261e' })}>Delete</button>}
+              <button onClick={function() { setReplyTo(root.id); setReplyAuthor(c.author); setReplyText('@' + c.author + ' '); setRek(function(k) { return k + 1; }); setOpen(function(o) { var x = Object.assign({}, o); x[root.id] = true; return x; }); }} style={Object.assign({}, link, { marginLeft: 'auto' })}>Reply</button>
             </div>
           </div>
         </div>
@@ -18755,7 +18760,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
         : <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 14 }}>
             {items.filter(function(c) { return !c.parent_id; }).map(function(root) {
               var kids = items.filter(function(x) { return x.parent_id === root.id; });
-              var isOpen = !!open[root.id] || replyTo === root.id;
+              var isOpen = true;
               return (
                 <div key={root.id}>
                   {oneComment(root, root, kids.length)}
@@ -18764,7 +18769,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
                       {kids.map(function(k) { return <div key={k.id}>{oneComment(k, root, 0)}</div>; })}
                       {replyTo === root.id && (
                         <div>
-                          <div style={{ fontSize: 12, color: '#8a7a62', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 7 }}>{bubble(me, 24)}<span>Replying to <b style={{ color: '#2a2a2a' }}>{root.author}</b> as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></span></div>
+                          <div style={{ fontSize: 12, color: '#8a7a62', marginBottom: 6, display: 'flex', alignItems: 'center', gap: 7 }}>{bubble(me, 24)}<span>Replying to <b style={{ color: '#2a2a2a' }}>{replyAuthor || root.author}</b> as <b style={{ color: '#2a2a2a' }}>{me || '…'}</b></span></div>
                           <RichMini key={rek} value={replyText} onChange={setReplyText} placeholder="Write a reply… (@ to mention)" minHeight={48} autoFocus={true} people={people} />
                           <div style={{ marginTop: 6, display: 'flex', gap: 8 }}>
                             <button onClick={function() { postReply(root); }} disabled={replySaving || richIsEmpty(replyText)} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '5px 13px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: (replySaving || richIsEmpty(replyText)) ? 0.5 : 1 }}>{replySaving ? 'Posting…' : 'Post reply'}</button>
