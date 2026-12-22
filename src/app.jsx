@@ -18933,7 +18933,7 @@ function IdeasView({ navigate }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 24, alignItems: 'start' }}>
       <div style={{ minWidth: 0 }}>
       {!selected && <div style={{ background: '#faf6ee', border: '0.5px solid #e6d9bd', borderLeft: '3px solid ' + accent, borderRadius: 8, padding: '10px 14px', marginBottom: 14 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', color: accent, marginBottom: 5 }}>Before We Commit to an Initiative</div>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.04em', color: accent, marginBottom: 5 }}>Three Stages of Organizational Commitment</div>
         {[['Agreement on purpose', 'We collectively understand why we want to do this.'], ['Agreement on direction', 'We collectively understand what we want to accomplish.'], ['Commitment to execution', 'We are prepared to provide the authority, funding and resources necessary to accomplish it.']].map(function(x, i) {
           return <div key={i} style={{ fontSize: 12, color: '#555', lineHeight: 1.5 }}><b style={{ color: '#2a2a2a' }}>{i + 1}. {x[0]}:</b> {x[1]}</div>;
         })}
