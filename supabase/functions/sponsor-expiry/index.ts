@@ -1,8 +1,9 @@
-// Daily sponsor expiry (cron; see migrations_manual/sponsor_expiry.sql).
-// A sponsor's year runs from their most recent gift. On the same day one year later the sponsor is moved to Past
+// Sponsor expiry for ONE sponsor, run by that sponsor's own one-time cron job (see migrations_manual/sponsor_expiry.sql):
+// entering a gift sets the sponsor's expiry date (latest gift + 1 year) and schedules a job for that day. Nothing runs daily.
+// A sponsor's year runs from their most recent gift. On the day it ends the sponsor is moved to Past
 // (all their info is kept, for renewal), taken off the public website's Sponsors page, and development@ gets an email.
 // Renewing (a new gift entered in the Portal) puts them back to Current and back on the website.
-// POST {}  ·  POST { dry_run: true } lists what would happen without changing or sending anything.
+// POST { sponsor_id }  ·  add dry_run: true to list what would happen without changing or sending anything.
 const pacificToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const longDate = (date: string) => new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const GOLD = '#886c44';
@@ -41,8 +42,12 @@ Deno.serve(async (req) => {
   const today = pacificToday();
   const out: any[] = [];
   try {
-    const sponsors = await rest('Sponsors?select=*&or=(sponsor_status.is.null,sponsor_status.eq.current)');
-    const gifts = await rest(encodeURIComponent('Sponsor In-Kind') + '?select=sponsor_id,date,value,description&order=date.desc&limit=5000');
+    const sid = Number(body.sponsor_id);
+    if (!sid) return json({ error: 'sponsor_id is required' }, 400);
+    const sponsors = await rest(`Sponsors?select=*&id=eq.${sid}&or=(sponsor_status.is.null,sponsor_status.eq.current)`);
+    // a sponsor that is already Past (or gone) has nothing left to do: drop this job
+    if (!(sponsors || []).length) { if (!dry) await rest('rpc/unschedule_sponsor_expiry', { method: 'POST', body: JSON.stringify({ p_id: sid }) }).catch(() => {}); return json({ ok: true, today, skipped: 'sponsor is not current' }); }
+    const gifts = await rest(encodeURIComponent('Sponsor In-Kind') + '?select=sponsor_id,date,value,description&sponsor_id=eq.' + sid + '&order=date.desc');
     const due = [];
     for (const s of sponsors || []) {
       const mine = (gifts || []).filter((g: any) => g.sponsor_id === s.id && g.date);
@@ -81,6 +86,8 @@ Deno.serve(async (req) => {
         await rest('site_content?page_key=eq.sponsors', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ content: { ...content, sponsors: list } }) });
       }
     }
+    // the job has done its work; a newer gift would have rescheduled it already, so only remove it when it fired for real
+    if (!dry && due.length) await rest('rpc/unschedule_sponsor_expiry', { method: 'POST', body: JSON.stringify({ p_id: sid }) }).catch(() => {});
     return json({ ok: true, today, dry_run: dry, results: out });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
