@@ -18168,7 +18168,7 @@ function IdeaGiftsSection({ ideaId, title, compact }) {
   function nm(r) { return (r.donors && r.donors.formal_name) || 'Donor'; }
   function lbl(r) { return nm(r) + ' · $' + (parseFloat(r.amount) || 0).toLocaleString() + ' · ' + (r.date || '') + (r.event_name ? ' · ' + r.event_name : ''); }
   return (
-    <div style={{ marginTop: compact ? 0 : 22, fontSize: compact ? 12 : undefined }}>
+    <div style={compact ? { fontSize: 12, border: '0.5px solid #e0d3b8', borderRadius: 10, padding: '8px 12px', background: '#fff' } : { marginTop: 22 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: compact ? 8 : 12, borderBottom: (compact ? '1px' : '2px') + ' solid ' + gold, paddingBottom: compact ? 4 : 6, marginBottom: compact ? 6 : 10 }}>
         <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: compact ? 14 : 19, fontWeight: 700, color: '#2c2418' }}>Restricted Gifts</div>
         {attached.length > 0 && <div style={{ fontSize: compact ? 11 : 13, color: '#2e7d32', fontWeight: 700 }}>${total.toLocaleString()} received</div>}
