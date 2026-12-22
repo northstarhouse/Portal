@@ -29767,14 +29767,14 @@ function VendorNotes({ vendor, notes, onChange }) {
 // Tools > "Add a vendor recommendation": the vendor list in every client guide (venue.northstarhouse.org/guidebook) comes from the
 // venue_vendors table, so a vendor added here appears in the guides right away. Removing one hides it from the guides.
 function VendorToolModal({ onClose }) {
-  var blank = { category: '', newCategory: '', name: '', website: '', phone: '', instagram: '', email: '' };
+  var blank = { category: '', newCategory: '', name: '', website: '', phone: '', instagram: '', email: '', starred: false };
   var [vendors, setVendors] = useState(null);
   var [f, setF] = useState(blank);
   var [busy, setBusy] = useState(false);
   var [msg, setMsg] = useState(null);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
   function load() {
-    fetch(SUPABASE_URL + '/rest/v1/venue_vendors?select=*&active=eq.true&order=category_order.asc,category.asc,sort_order.asc,name.asc&limit=1000', { headers: H })
+    fetch(SUPABASE_URL + '/rest/v1/venue_vendors?select=*&active=eq.true&order=category_order.asc,category.asc,starred.desc,sort_order.asc,name.asc&limit=1000', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setVendors(Array.isArray(rows) ? rows : []); }).catch(function() { setVendors([]); });
   }
   useEffect(load, []);
@@ -29807,7 +29807,7 @@ function VendorToolModal({ onClose }) {
     setBusy(true); setMsg(null);
     whoIsSignedIn().then(function(name) {
       return fetch(SUPABASE_URL + '/rest/v1/venue_vendors', { method: 'POST', headers: Object.assign({}, H, { Prefer: 'return=minimal' }),
-        body: JSON.stringify({ category: catName, category_order: catOrder, name: f.name.trim(), website: site || null, phone: f.phone.trim() || null, instagram: f.instagram.trim() || null, email: f.email.trim() || null, sort_order: sort, added_by: name || null }) });
+        body: JSON.stringify({ category: catName, category_order: catOrder, name: f.name.trim(), website: site || null, phone: f.phone.trim() || null, instagram: f.instagram.trim() || null, email: f.email.trim() || null, starred: !!f.starred, sort_order: sort, added_by: name || null }) });
     }).then(function(r) {
       if (!r.ok) throw new Error('Could not save. Please try again.');
       logActivity('Added ' + f.name.trim() + ' to the vendor list (' + catName + ')', 'vendor_added');
@@ -29815,6 +29815,10 @@ function VendorToolModal({ onClose }) {
       setF(Object.assign({}, blank, { category: f.category === NEW ? catName : f.category }));
       load();
     }).catch(function(err) { setMsg({ bad: true, text: err.message || 'Could not save.' }); }).finally(function() { setBusy(false); });
+  }
+  function toggleStar(v) {
+    fetch(SUPABASE_URL + '/rest/v1/venue_vendors?id=eq.' + v.id, { method: 'PATCH', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify({ starred: !v.starred }) })
+      .then(function(r) { if (r.ok) load(); else setMsg({ bad: true, text: 'Could not change the star on ' + v.name + '.' }); });
   }
   function remove(v) {
     if (!window.confirm('Take ' + v.name + ' off the vendor list? It disappears from the client guides.')) return;
@@ -29847,6 +29851,7 @@ function VendorToolModal({ onClose }) {
             <label style={Object.assign({}, label, { flex: 1 })}>Instagram (optional)<input value={f.instagram} onChange={function(e) { set('instagram', e.target.value); }} placeholder="@handle" style={field} /></label>
           </div>
           <label style={label}>Email (optional)<input type="email" value={f.email} onChange={function(e) { set('email', e.target.value); }} style={field} /></label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: '#555', marginBottom: 12, cursor: 'pointer' }}><input type="checkbox" checked={!!f.starred} onChange={function(e) { set('starred', e.target.checked); }} /><span style={{ color: gold }}>&#9733;</span> Star this vendor (shows first in its category)</label>
           {msg && <div style={{ fontSize: 13, marginBottom: 12, color: msg.bad ? '#b3402a' : '#2e7d32' }}>{msg.text}</div>}
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button type="submit" disabled={busy || !vendors} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: busy || !vendors ? 0.7 : 1 }}>{busy ? 'Adding…' : 'Add to the vendor list'}</button>
@@ -29863,8 +29868,11 @@ function VendorToolModal({ onClose }) {
                   return (
                     <div key={v.id} style={{ fontSize: 12, color: '#555', padding: '4px 0', borderTop: '0.5px solid #f3eee6' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                        <span>{v.name}</span>
-                        <a onClick={function() { remove(v); }} style={{ cursor: 'pointer', color: '#c0392b', fontSize: 11, fontWeight: 600, flexShrink: 0 }}>Remove</a>
+                        <span>{v.starred && <span style={{ color: gold, marginRight: 4 }}>&#9733;</span>}{v.name}</span>
+                        <span style={{ display: 'flex', gap: 12, flexShrink: 0 }}>
+                          <a onClick={function() { toggleStar(v); }} title={v.starred ? 'Take the star off' : 'Star this vendor to show it first'} style={{ cursor: 'pointer', color: gold, fontSize: 11, fontWeight: 600 }}>{v.starred ? 'Unstar' : '\u2606 Star'}</a>
+                          <a onClick={function() { remove(v); }} style={{ cursor: 'pointer', color: '#c0392b', fontSize: 11, fontWeight: 600 }}>Remove</a>
+                        </span>
                       </div>
                       <VendorNotes vendor={v} notes={vendorNotes} onChange={loadNotes} />
                     </div>
