@@ -9903,12 +9903,10 @@ function DevCommView() {
             )}
             {iSubmitted(selected) && <TopicAttach table="Dev Voting Items" item={selected} onSaved={function(url) { setItems(function(prev) { return prev.map(function(i) { return i.row_id === selected.row_id ? Object.assign({}, i, { attachment_url: url }) : i; }); }); setSelected(function(p) { return p ? Object.assign({}, p, { attachment_url: url }) : p; }); }} />}
 
-            {!boardIsVote(selected) && iSubmitted(selected) && (
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-                <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
-              </div>
-            )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 18 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
+              {!boardIsVote(selected) && iSubmitted(selected) && (
+                  <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
+              )}
               <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
             </div>
 
