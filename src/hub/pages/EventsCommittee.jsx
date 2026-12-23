@@ -774,13 +774,12 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', borderBottom: '0.5px solid var(--border-light)' }}>
           <div style={{ fontSize: 14, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif" }}>Planning sections</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {planEditing && <span style={{ fontSize: 11, color: 'var(--muted)' }}>Changes save automatically</span>}
-            <button className={planEditing ? 'btn-gold' : 'btn-ghost'} style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setPlanEditing(v => !v)}>{planEditing ? 'Done' : 'Edit'}</button>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>Click anything to edit. Changes save automatically</span>
           </div>
         </div>
         {PLANNING_SECTIONS.map((s, i) => {
           const isOpen = expandedSection === s.key;
-          const editHere = planEditing || !!secEditing[s.key];
+          const editHere = true; // click straight into any field; no Edit button
           return (
             <div key={s.key} id={'ec-sec-' + s.key} style={{ scrollMarginTop: 80, borderBottom: i < PLANNING_SECTIONS.length - 1 || isOpen ? '0.5px solid var(--border-light)' : 'none' }}>
               <div onClick={() => setExpandedSection(isOpen ? null : s.key)}
@@ -794,12 +793,6 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
               </div>
               {isOpen && (
                 <div className={editHere ? '' : 'sheet-readonly planning-final' + (s.key === 'checklist' ? ' checklist-final' : '')} style={{ padding: '4px 16px 18px' }}>
-                  {s.key !== 'after' && !planEditing && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 10, padding: '6px 0 4px' }}>
-                      {secEditing[s.key] && <span style={{ fontSize: 11, color: 'var(--muted)' }}>Changes save automatically</span>}
-                      <button className={secEditing[s.key] ? 'btn-gold' : 'btn-ghost'} style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setSecEditing(m => ({ ...m, [s.key]: !m[s.key] }))}>{secEditing[s.key] ? 'Done' : 'Edit'}</button>
-                    </div>
-                  )}
                   {s.key === 'preplanning' && <PreplanningTab ev={ev} onUpdate={onUpdate} volunteers={volunteers} onRsvpChange={setRsvpOnly} />}
                   {s.key === 'attendance' && <AttendanceTab ev={ev} volunteers={volunteers} />}
                   {s.key === 'committeenotes' && <CommitteeNotes ev={ev} onUpdate={onUpdate} />}
