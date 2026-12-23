@@ -145,16 +145,12 @@ function ChannelFiles({ row, onFiles }) {
       <input ref={inputRef} type="file" multiple style={{ display: 'none' }} onChange={pick} />
       <button type="button" className="btn-ghost" disabled={busy} onClick={() => inputRef.current && inputRef.current.click()} style={{ fontSize: 11, padding: '3px 10px' }}>{busy ? 'Uploading…' : '+ Attach'}</button>
       {err && <span style={{ fontSize: 11, color: '#b3261e' }}>{err}</span>}
-      {files.length > 0 && (
-        <div style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 22 }}>
-          {files.map((f, i) => (
-            <div key={f.url + i} style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
-              <button type="button" onClick={() => setView(f)} title={f.name} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--gold)', fontSize: 12, textAlign: 'left', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📄 {f.name}</button>
-              <button type="button" onClick={() => onFiles(files.filter((_, j) => j !== i))} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0, flexShrink: 0 }}>✕</button>
-            </div>
-          ))}
-        </div>
-      )}
+      {files.map((f, i) => (
+        <span key={f.url + i} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <button type="button" onClick={() => setView(f)} title={f.name} style={{ fontSize: 11, fontWeight: 600, padding: '2px 10px', border: '1px solid var(--gold)', background: '#fff', color: 'var(--gold)', borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap' }}>{files.length > 1 ? 'View Press Release ' + (i + 1) : 'View Press Release'}</button>
+          <button type="button" onClick={() => onFiles(files.filter((_, j) => j !== i))} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0 }}>✕</button>
+        </span>
+      ))}
       {view && <FileViewer file={view} onClose={() => setView(null)} />}
     </>
   );

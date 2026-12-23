@@ -3133,18 +3133,14 @@ function EventsView({ navigate, initialTab }) {
                               {attachingKey === c.name + '|' + x.idx ? 'Uploading…' : '+ Attach'}
                               <input type="file" multiple style={{ display: 'none' }} disabled={attachingKey === c.name + '|' + x.idx} onChange={function(e) { var f = e.target.files; attachToItem(c.name, x.idx, f); e.target.value = ''; }} />
                             </label>
-                            {(x.item.files || []).length > 0 && (
-                              <div style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 28, marginTop: 4 }}>
-                                {(x.item.files || []).map(function(f, fi) {
-                                  return (
-                                    <div key={f.url + fi} style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%', textTransform: 'none', letterSpacing: 0 }}>
-                                      <button type="button" onClick={function() { setViewFile({ k: c.name + '|' + x.idx, name: f.name, url: f.url }); }} title={f.name} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: gold, fontSize: 12, fontWeight: 400, textAlign: 'left', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{'\uD83D\uDCC4 ' + f.name}</button>
-                                      <button type="button" onClick={function() { setItemFiles(c.name, x.idx, (x.item.files || []).filter(function(_, j) { return j !== fi; })); }} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0, flexShrink: 0 }}>{'\u2715'}</button>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
+                            {(x.item.files || []).map(function(f, fi, all) {
+                              return (
+                                <span key={f.url + fi} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 8, textTransform: 'none', letterSpacing: 0 }}>
+                                  <button type="button" onClick={function() { setViewFile({ k: c.name + '|' + x.idx, name: f.name, url: f.url }); }} title={f.name} style={{ fontSize: 11, fontWeight: 600, padding: '2px 10px', border: '1px solid ' + gold, background: '#fff', color: gold, borderRadius: 999, cursor: 'pointer', whiteSpace: 'nowrap' }}>{all.length > 1 ? 'View Press Release ' + (fi + 1) : 'View Press Release'}</button>
+                                  <button type="button" onClick={function() { setItemFiles(c.name, x.idx, (x.item.files || []).filter(function(_, j) { return j !== fi; })); }} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0 }}>{'\u2715'}</button>
+                                </span>
+                              );
+                            })}
                             {viewFile && viewFile.k === c.name + '|' + x.idx && (function() {
                               var m = String(viewFile.url || '').match(/\/d\/([\w-]+)/) || String(viewFile.url || '').match(/[?&]id=([\w-]+)/);
                               var id = m ? m[1] : '';
