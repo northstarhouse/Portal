@@ -8761,16 +8761,16 @@ function BoardView() {
               <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(richClean(selected.description)) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
             )}
 
-            <ThreadActions source="board" sourceKey={selected.title} title={selected.title} where="board" linkTitle={true} />
             <LinkedIdeaAttachments title={selected.title} />
 
             {selected.attachment_url && (
               <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 18, color: gold, fontWeight: 700, lineHeight: 1 }}>→</span>
-                <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}>View Attachment</a>
+                <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a>
               </div>
             )}
             {iSubmitted(selected) && <TopicAttach table="Board Voting Items" item={selected} onSaved={function(url) { setItems(function(prev) { return prev.map(function(i) { return i.row_id === selected.row_id ? Object.assign({}, i, { attachment_url: url }) : i; }); }); setSelected(function(p) { return p ? Object.assign({}, p, { attachment_url: url }) : p; }); }} />}
+
+            <ThreadActions source="board" sourceKey={selected.title} title={selected.title} where="board" linkTitle={true} />
 
             {!boardIsVote(selected) && iSubmitted(selected) && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
@@ -9892,16 +9892,16 @@ function DevCommView() {
               <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(richClean(selected.description)) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
             )}
 
-            <ThreadActions source="dev" sourceKey={selected.title} title={selected.title} where="dev-comm" linkTitle={true} />
             <LinkedIdeaAttachments title={selected.title} />
 
             {selected.attachment_url && (
               <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 18, color: gold, fontWeight: 700, lineHeight: 1 }}>→</span>
-                <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}>View Attachment</a>
+                <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a>
               </div>
             )}
             {iSubmitted(selected) && <TopicAttach table="Dev Voting Items" item={selected} onSaved={function(url) { setItems(function(prev) { return prev.map(function(i) { return i.row_id === selected.row_id ? Object.assign({}, i, { attachment_url: url }) : i; }); }); setSelected(function(p) { return p ? Object.assign({}, p, { attachment_url: url }) : p; }); }} />}
+
+            <ThreadActions source="dev" sourceKey={selected.title} title={selected.title} where="dev-comm" linkTitle={true} />
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
               {!boardIsVote(selected) && iSubmitted(selected) && (
