@@ -271,7 +271,7 @@ function buildPortalEmail(client, onlyEmail) {
     + p('We encourage you to bookmark this page and refer to it throughout your planning process. Our goal is to make your experience with North Star House as organized, accessible and enjoyable as possible.')
     + p('Should you have any questions or need assistance accessing your portal, please don&rsquo;t hesitate to reach out.')
     + p('We&rsquo;re looking forward to celebrating with you in ' + escMail(yr) + ' and appreciate the opportunity to be part of your special occasion!')
-    + p('Warmly,<br>The North Star House Team')
+    + p('<strong style="color:#2a2420;">Warmly,<br>The North Star House Team</strong>')
     + '</div></div></div>';
   const text = hello + '\n\nAs we prepare for an exciting new year at North Star House, we\u2019re pleased to introduce our updated client portal! We\u2019ve made several improvements to simplify the planning process, improve communication and provide a central location for everything related to your upcoming event.\n\nWhat You Can Do in Your Client Portal\n\n'
     + feats.map((f) => f[0] + ': ' + f[1]).join('\n\n')
