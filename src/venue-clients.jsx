@@ -260,6 +260,7 @@ function buildPortalEmail(client, onlyEmail) {
     + '<h1 style="margin:0 0 24px;font-size:30px;font-weight:400;color:#2a2420;">Your Updated Client Portal</h1><div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>'
     + p('Hello,')
     + p('As we prepare for an exciting new year at North Star House, we&rsquo;re pleased to introduce our updated client portal! We&rsquo;ve made several improvements to simplify the planning process, improve communication and provide a central location for everything related to your upcoming event.')
+    + '<div style="border-top:2px solid #886c44;margin:6px 0 20px;"></div>'
     + h('What You Can Do in Your Client Portal')
     + feats.map((f) => p('<strong style="color:#2a2420;">' + f[0] + ':</strong> ' + f[1])).join('')
     + h('Accessing Your New Client Portal')
