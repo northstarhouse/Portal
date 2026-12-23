@@ -88,6 +88,7 @@ export function StarredEmailsView({ navigate }) {
               <button onClick={e => { e.stopPropagation(); pick(m); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Reply</button>
               <button onClick={e => { e.stopPropagation(); setHandled(m, !m.handled_at); }} style={{ background: '#fff', color: m.handled_at ? '#888' : '#2e7d32', border: '0.5px solid #d9cfbe', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{m.handled_at ? 'Undo' : '✓ Done'}</button>
             </div>
+            </div>
           ))}
         </div>
         {open && (
