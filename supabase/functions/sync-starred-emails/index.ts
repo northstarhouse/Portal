@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
     const days = Math.min(Math.max(parseInt(body.days, 10) || 30, 1), 365)
     const token = await gmailToken()
     const auth = { Authorization: `Bearer ${token}` }
-    const q = `is:starred -in:trash -in:spam newer_than:${days}d`
+    const q = `is:starred -in:trash -in:spam -from:${MAILBOX} newer_than:${days}d` // notes you emailed to yourself are left out
     const list = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=40&q=${encodeURIComponent(q)}`, { headers: auth }).then((r) => r.json())
     if (list.error) throw new Error(`Gmail: ${list.error.message || JSON.stringify(list.error)}`)
     const ids: string[] = (list.messages || []).map((m: { id: string }) => m.id)
@@ -114,8 +114,7 @@ Deno.serve(async (req) => {
     ])
     const todoSeen = new Set((Array.isArray(todoRows) ? todoRows : []).map((r: { source_ref: string }) => r.source_ref))
     const msgSeen = new Set((Array.isArray(msgRows) ? msgRows : []).map((r: { gmail_id: string }) => r.gmail_id))
-    const selfSent = new Set((Array.isArray(msgRows) ? msgRows : []).filter((r: { from_email: string | null }) => (r.from_email || '').toLowerCase() === MAILBOX.toLowerCase()).map((r: { gmail_id: string }) => r.gmail_id))
-    const fresh = ids.filter((i) => (!todoSeen.has(i) && !selfSent.has(i)) || !msgSeen.has(i)).slice(0, 25)
+    const fresh = ids.filter((i) => !todoSeen.has(i) || !msgSeen.has(i)).slice(0, 25)
     let added = 0
     for (const id of fresh) {
       const m = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers: auth }).then((r) => r.json())
@@ -123,6 +122,7 @@ Deno.serve(async (req) => {
       const subject = header(m, 'Subject').trim() || '(no subject)'
       const f = fromParts(header(m, 'From'))
       const text = findBody(m.payload, 'text/plain') || htmlToText(findBody(m.payload, 'text/html'))
+      if (f.email === MAILBOX.toLowerCase()) continue // notes to yourself are not mail to answer: neither a message nor a to-do
       if (!msgSeen.has(id)) {
         await sb('/rest/v1/media_messages?on_conflict=gmail_id', {
           method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
@@ -133,9 +133,7 @@ Deno.serve(async (req) => {
           }),
         })
       }
-      // an email you sent yourself (starred as a note-to-self) never needs a reply
-      const fromSelf = f.email === MAILBOX.toLowerCase()
-      if (!todoSeen.has(id) && !fromSelf) {
+      if (!todoSeen.has(id)) {
         const who = (f.name || f.email).slice(0, 60)
         const res = await sb('/rest/v1/media_checklist', {
           method: 'POST', headers: { Prefer: 'return=minimal' },

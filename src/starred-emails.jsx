@@ -27,7 +27,9 @@ export function StarredEmailsView({ navigate }) {
   React.useEffect(() => { load(); sync(); const iv = setInterval(sync, 300000); return () => clearInterval(iv); }, []);
 
   React.useEffect(() => { const k = e => { if (e.key === 'Escape') setOpenId(null); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
-  const incoming = (rows || []).filter(m => m.direction === 'incoming');
+  const SELF = 'media@thenorthstarhouse.org';
+  // notes you emailed to yourself are not mail to answer, so they never list here
+  const incoming = (rows || []).filter(m => m.direction === 'incoming' && String(m.from_email || '').toLowerCase() !== SELF);
   const shown = incoming.filter(m => showHandled || !m.handled_at);
   const open = incoming.find(m => m.id === openId) || null;
   const thread = open ? (rows || []).filter(m => m.thread_id && m.thread_id === open.thread_id).sort((a, b) => String(a.received_at).localeCompare(String(b.received_at))) : [];
@@ -76,10 +78,15 @@ export function StarredEmailsView({ navigate }) {
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
         <div style={{ ...card, flex: '1 1 100%', overflow: 'hidden' }}>
           {shown.map(m => (
-            <div key={m.id} onClick={() => pick(m)} style={{ padding: '11px 14px', borderTop: '0.5px solid #f0ebe2', cursor: 'pointer', background: openId === m.id ? '#faf5ee' : '#fff', opacity: m.handled_at ? 0.55 : 1 }}>
+            <div key={m.id} onClick={() => pick(m)} style={{ padding: '11px 14px', borderTop: '0.5px solid #f0ebe2', cursor: 'pointer', background: openId === m.id ? '#faf5ee' : '#fff', display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ flex: 1, minWidth: 0, opacity: m.handled_at ? 0.55 : 1 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{who(m)}</span><span style={{ fontSize: 11, color: '#aaa', whiteSpace: 'nowrap' }}>{when(m.received_at)}</span></div>
               <div style={{ fontSize: 12, color: '#555', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.subject || '(no subject)'}</div>
               {m.handled_at && <div style={{ fontSize: 10, color: '#2e7d32', marginTop: 2 }}>✓ Handled</div>}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+              <button onClick={e => { e.stopPropagation(); pick(m); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Reply</button>
+              <button onClick={e => { e.stopPropagation(); setHandled(m, !m.handled_at); }} style={{ background: '#fff', color: m.handled_at ? '#888' : '#2e7d32', border: '0.5px solid #d9cfbe', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>{m.handled_at ? 'Undo' : '✓ Done'}</button>
             </div>
           ))}
         </div>
