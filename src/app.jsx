@@ -960,6 +960,29 @@ var NSH_DEV_OK = false;
 var NSH_DEV_CHECKED = false; // true once the Fundraising-tag check has finished, so a #dev-comm link is not bounced to Overview while it is still running
 var NSH_HALEY_ONLY = { 'personal-views': true, 'starred-emails': true, 'my-checklist': true, 'portal-access': true };
 function nshIsHaley() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright'; }
+// Where an Activity row takes you when clicked: { page, before } (before = a small set-up step, like picking the client to open),
+// or null when there is no sensible page (or this person cannot see it).
+function activityTarget(a) {
+  if (!a) return null;
+  var d = a.detail && typeof a.detail === 'object' ? a.detail : {}, act = String(a.action || ''), page = null, before = null;
+  function venue(tab, clientId) { page = 'venue'; before = function() { try { sessionStorage.setItem('nsh-venue-tab', tab); } catch (e) {} if (clientId) window.__nshOpenClient = clientId; }; }
+  if (act === 'form_submission' && d.response_id && (d.form_id === PRE_BOOKING_FORM_ID || d.form_id === PRE_BOOKING_FORM_ID_EVENT)) venue('clients', d.response_id);
+  else if (/^(contract_|prebooking_|client_portal_email|portal_access_sent|extra_hours_added|payment_dates_recalculated)/.test(act)) venue('clients', d.response_id || null);
+  else if (/^tour_(requested|status_updated|notes_updated|request_archived)$/.test(act)) venue('inquiries', null);
+  else if (/^tour_/.test(act)) page = 'estate-tours';
+  else if (/^(ticket_purchase|brick_purchase|donation)$/.test(act)) page = 'website-payments';
+  else if (/^(waitlist_join|rsvp|event_rsvp|event_email_sent|event_overview_updated|whm_)/.test(act)) page = 'event-overviews';
+  else if (/^committee_/.test(act)) page = 'events';
+  else if (/^(donation_added|thank_you_emailed)$/.test(act)) page = 'donors';
+  else if (/^(volunteer_added|volunteer_edited|profile_updated)$/.test(act)) page = 'volunteers';
+  else if (/^idea_/.test(act)) page = 'ideas';
+  else if (/^board_/.test(act)) page = 'board';
+  else if (/^dev_item_/.test(act)) page = 'dev-comm';
+  else if (/^quarterly_/.test(act)) page = 'quarterly';
+  else if (act === 'sponsor_deleted') page = 'sponsors';
+  if (!page || nshHides(page)) return null;
+  return { page: page, before: before };
+}
 function nshHides(id) { return !!NSH_HIDDEN[id] || (!!NSH_FINANCE_ONLY[id] && !nshFinanceOK()) || (!!NSH_HALEY_ONLY[id] && !nshIsHaley()) || (id === 'dev-comm' && !NSH_DEV_OK); }
 function nshSetHidden(sections) {
   var m = {};
@@ -1312,7 +1335,7 @@ function TopBarTools({ navigate }) {
   if (!email) { try { email = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {} }
 
   useEffect(function() {
-    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,description,created_at&description=not.ilike.Checkout*error*&order=created_at.desc&limit=8', { headers: H })
+    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,description,created_at,action,detail&description=not.ilike.Checkout*error*&order=created_at.desc&limit=8', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setActs(Array.isArray(rows) ? rows : []); }).catch(function() { setActs([]); });
   }, []);
   useEffect(function() {
@@ -1401,8 +1424,11 @@ function TopBarTools({ navigate }) {
               {acts === null && <div style={{ padding: '10px 16px 14px', fontSize: 13, color: '#aaa' }}>Loading…</div>}
               {acts && acts.length === 0 && <div style={{ padding: '10px 16px 14px', fontSize: 13, color: '#aaa' }}>Nothing new.</div>}
               {(acts || []).map(function(a) {
+                var tgt = activityTarget(a);
                 return (
-                  <div key={a.id} style={{ padding: '9px 16px', borderTop: '0.5px solid #f1ebe0' }}>
+                  <div key={a.id} title={tgt ? 'Open' : undefined} onClick={tgt ? function() { if (tgt.before) tgt.before(); go(tgt.page); } : undefined}
+                    onMouseEnter={tgt ? function(e) { e.currentTarget.style.background = '#faf8f4'; } : undefined} onMouseLeave={tgt ? function(e) { e.currentTarget.style.background = ''; } : undefined}
+                    style={{ padding: '9px 16px', borderTop: '0.5px solid #f1ebe0', cursor: tgt ? 'pointer' : 'default' }}>
                     <div style={{ fontSize: 13, color: '#2c2418', lineHeight: 1.45 }}>{a.description}</div>
                     <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{ago(a.created_at)}</div>
                   </div>
@@ -1825,8 +1851,9 @@ function HomeView({ navigate, navigateOp }) {
             var when = mins === null ? '' : mins < 1 ? 'just now' : mins < 60 ? mins + 'm ago' : mins < 1440 ? Math.round(mins / 60) + 'h ago' : ts.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             var tagStyle = a.tag && ACTIVITY_TAG_COLORS[a.tag];
             var isHandled = a.action === 'voicemail_handled' || a.resolved === true;
+            var tgt = activityTarget(a);
             return (
-              <div key={a.id || i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: i === activity.length - 1 ? 0 : 10 }}>
+              <div key={a.id || i} title={tgt ? 'Open' : undefined} onClick={tgt ? function() { if (tgt.before) tgt.before(); navigate(tgt.page); } : undefined} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: i === activity.length - 1 ? 0 : 10, cursor: tgt ? 'pointer' : 'default' }}>
                 {isHandled ? (
                   <svg width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="#2e7d32" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: 4, flexShrink: 0 }}><polyline points="20 6 9 17 4 12"/></svg>
                 ) : (
@@ -22989,6 +23016,7 @@ function ActivityLogView({ navigate }) {
                     var when = ts ? ts.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + ts.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
                     var tagStyle = a.tag && ACTIVITY_TAG_COLORS[a.tag];
                     var isHandled = a.action === 'voicemail_handled' || a.resolved === true;
+                    var tgt = activityTarget(a);
                     return (
                       <div key={a.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderBottom: ai < g.items.length - 1 ? '0.5px solid #f5f0e8' : 'none' }}>
                         {isHandled ? (
@@ -23007,7 +23035,7 @@ function ActivityLogView({ navigate }) {
                               ) : (
                                 tagStyle && <span onClick={function() { setEditingTagId(a.id); }} title="Click to change tag" style={{ fontSize: 10, fontWeight: 700, background: tagStyle.bg, color: tagStyle.color, borderRadius: 10, padding: '2px 8px', flexShrink: 0, cursor: 'pointer' }}>{a.tag}</span>
                               )}
-                              <span>{boldBeforeColon(a.description)}</span>
+                              <span title={tgt ? 'Open' : undefined} onClick={tgt ? function() { if (tgt.before) tgt.before(); navigate(tgt.page); } : undefined} style={tgt ? { cursor: 'pointer' } : undefined}>{boldBeforeColon(a.description)}</span>
                               {a.volunteer_name && !/^a portal user$/i.test(a.volunteer_name) && <span style={{ fontSize: 11, color: '#9a8f7c', whiteSpace: 'nowrap' }}>· by {String(a.volunteer_name).replace(/\s+/g, ' ').trim()}</span>}
                               {a.action === 'form_submission' && a.detail && a.detail.response_id && (a.detail.form_id === PRE_BOOKING_FORM_ID || a.detail.form_id === PRE_BOOKING_FORM_ID_EVENT) && (
                                 <a onClick={function() { window.__nshOpenClient = a.detail.response_id; try { sessionStorage.setItem('nsh-venue-tab', 'clients'); } catch (e) {} navigate('venue'); }} style={{ color: gold, textDecoration: 'underline', cursor: 'pointer', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>View client ↗</a>
