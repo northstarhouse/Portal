@@ -8280,7 +8280,7 @@ function BoardView() {
     var path = Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     fetch(SUPABASE_URL + '/storage/v1/object/board-attachments/' + path, {
       method: 'POST',
-      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'true' },
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': file.type || 'application/octet-stream' },
       body: file
     }).then(function(r) {
       return r.text().then(function(text) {
@@ -9391,7 +9391,7 @@ function DevCommView() {
     var path = Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     fetch(SUPABASE_URL + '/storage/v1/object/board-attachments/' + path, {
       method: 'POST',
-      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': file.type || 'application/octet-stream', 'x-upsert': 'true' },
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': file.type || 'application/octet-stream' },
       body: file
     }).then(function(r) {
       return r.text().then(function(text) {
