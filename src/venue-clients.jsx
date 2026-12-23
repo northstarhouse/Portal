@@ -264,8 +264,9 @@ function buildPortalEmail(client, onlyEmail) {
     + h('What You Can Do in Your Client Portal')
     + feats.map((f) => p('<strong style="color:#2a2420;">' + f[0] + ':</strong> ' + f[1])).join('')
     + h('Accessing Your New Client Portal')
-    + '<div style="margin:6px 0 24px;padding:16px;background:#fff;border:1px solid #e5ddcf;text-align:center;"><div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#888;margin-bottom:6px;">Your venue code is</div><div style="font-family:Helvetica,Arial,sans-serif;font-size:24px;font-weight:bold;letter-spacing:3px;color:#2a2420;">' + escMail(code) + '</div></div>'
-    + '<a href="' + CLIENT_PORTAL_URL + '" style="display:inline-block;background:#886c44;color:#fff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-weight:bold;font-size:15px;padding:16px 32px;margin:0 0 26px;">Access Your Client Portal</a>'
+    + '<div style="border:2px solid #886c44;padding:22px 18px 8px;margin:0 0 24px;text-align:center;background:#fdfbf7;">'
+    + '<div style="margin:0 0 20px;padding:16px;background:#fff;border:1px solid #e5ddcf;text-align:center;"><div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#888;margin-bottom:6px;">Your venue code is</div><div style="font-family:Helvetica,Arial,sans-serif;font-size:24px;font-weight:bold;letter-spacing:3px;color:#2a2420;">' + escMail(code) + '</div></div>'
+    + '<a href="' + CLIENT_PORTAL_URL + '" style="display:inline-block;background:#886c44;color:#fff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-weight:bold;font-size:15px;padding:16px 32px;margin:0 0 18px;">Access Your Client Portal</a></div>'
     + p('We encourage you to bookmark this page and refer to it throughout your planning process. Our goal is to make your experience with North Star House as organized, accessible and enjoyable as possible.')
     + p('Should you have any questions or need assistance accessing your portal, please don&rsquo;t hesitate to reach out.')
     + p('We&rsquo;re looking forward to celebrating with you in ' + escMail(yr) + ' and appreciate the opportunity to be part of your special occasion!')
