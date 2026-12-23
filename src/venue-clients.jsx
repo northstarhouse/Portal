@@ -154,7 +154,7 @@ export function buildVenueClient(sub, live = null, today = venueDateKey(), nativ
     // pre-booking submission, or the questionnaire once the event is within 60 days. A payment that is simply coming up is not.
     const daysOut = eventDate ? dayCount(today, eventDate) : null;
     const needsAction = overdue || kind === 'signature' || kind === 'booking' || kind === 'paperwork' || (kind === 'survey' && daysOut !== null && daysOut <= 60);
-    tasks.push({ key: sub.id + '-' + key, title, due, detail, kind, overdue, urgent: needsAction, rank: key === 'booking' || key.startsWith('countersign-') ? -2 : kind === 'paperwork' ? -1 : overdue ? 0 : kind === 'signature' || kind === 'booking' || kind === 'paperwork' ? 1 : soon ? 2 : 3 });
+    tasks.push({ key: sub.id + '-' + key, title, due, detail, kind, overdue, urgent: needsAction, rank: kind === 'paperwork' ? -4 : key === 'booking' || key.startsWith('countersign-') ? -2 : overdue ? 0 : kind === 'signature' || kind === 'booking' || kind === 'paperwork' ? 1 : soon ? 2 : 3 });
   }
   for (const payment of duePayments) task('payment-' + schedule.indexOf(payment), 'Collect ' + amount(payment.cents, payment.currency), payment.due, payment.label, 'payment');
   if (nativeAgreement && nativeAgreement.status === 'expired') task('contract-revision','Soft hold expired: release the date',null,'Not signed within 7 days. Release the hold, or send a revised agreement if they still want the date','booking');
