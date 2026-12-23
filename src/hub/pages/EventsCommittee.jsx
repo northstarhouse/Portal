@@ -474,6 +474,7 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
   const [expandedSection, setExpandedSection] = useState(null);
   // Planning sections read as a finished sheet until someone presses Edit; shift sign-ups still work either way.
   const [planEditing, setPlanEditing] = useState(false);
+  const [mktEdit, setMktEdit] = useState(false); // Marketing & Promotion reads as a finished sheet until you click it
   const [secEditing, setSecEditing] = useState({}); // which opened planning sections have their own Edit switched on
   const flyerInputRef = useRef(null);
 
@@ -811,7 +812,10 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                   {s.key === 'marketing' && marketingNA ? (
                     <div style={{ fontSize: 13, color: 'var(--muted)' }}>Marked not applicable. Untick the box below to plan marketing for this event.</div>
                   ) : (s.key === 'marketing') && (
-                    <AreasTab event={ev} session={session} volunteer={volunteer} initialArea={s.area} alwaysEdit={editHere} editing={editHere} />
+                    <div className={mktEdit ? '' : 'sheet-readonly planning-final'} onClick={mktEdit ? undefined : () => setMktEdit(true)} title={mktEdit ? undefined : 'Click to edit'} style={mktEdit ? undefined : { cursor: 'pointer' }}>
+                      {mktEdit && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}><button type="button" className="btn-gold" style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setMktEdit(false)}>Done</button></div>}
+                      <AreasTab event={ev} session={session} volunteer={volunteer} initialArea={s.area} alwaysEdit={mktEdit} editing={mktEdit} />
+                    </div>
                   )}
                   {s.key === 'marketing' && (
                     <label className="edit-only" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 13, margin: '14px 0 4px', cursor: 'pointer' }}>
@@ -1245,7 +1249,7 @@ function useMe() {
 const dutyCount = (t) => { const c = dutyPeople(t); return c.assignedIds.length + c.people.length; };
 const dutyTarget = (t) => Math.max(1, Number(t.target) || 1);
 const canSignUpDuty = (t, me) => !!me && !t.done && t.signup !== false && dutyCount(t) < dutyTarget(t) && !dutyPeople(t).assignedIds.some(i => String(i) === String(me.id));
-function DutyWho({ t, volunteers, onPatch, onSignUp }) {
+function DutyWho({ t, volunteers, onPatch, onSignUp, compact }) {
   const roster = volunteers || [];
   const cur = dutyPeople(t);
   const total = cur.assignedIds.length + cur.people.length;
@@ -1254,6 +1258,16 @@ function DutyWho({ t, volunteers, onPatch, onSignUp }) {
   const value = primaryId != null ? String(primaryId) : primaryPerson ? 'p:' + primaryPerson.id : '';
   const sorted = [...roster].sort((a, b) => volFullName(a).localeCompare(volFullName(b)));
   const known = primaryId == null || roster.some(x => String(x.id) === String(primaryId));
+  if (compact) {
+    // Quiet view: who has it, and a Sign up button when there is room. Clicking the item opens the full controls.
+    const names = [...cur.assignedIds.map(id => { const x = roster.find(r => String(r.id) === String(id)); return x ? volFullName(x) : null; }), ...cur.people.map(p => p.name)].filter(Boolean);
+    return (
+      <div className="ec-who" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+        {names.length > 0 && <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 600 }}>{names[0]}{names.length > 1 ? ' +' + (names.length - 1) : ''}</span>}
+        {onSignUp && <button type="button" className="final-ok" title="Put your name on this" onClick={onSignUp} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 12px', whiteSpace: 'nowrap', background: '#e07b2a', color: '#fff', border: 'none', borderRadius: 999, cursor: 'pointer' }}>Sign up</button>}
+      </div>
+    );
+  }
   function change(e) {
     const v = e.target.value;
     if (!v) { if (primaryId != null) onPatch({ assignedIds: cur.assignedIds.slice(1) }); else if (primaryPerson) onPatch({ people: cur.people.slice(1) }); return; }
@@ -2646,7 +2660,7 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
           const isOpen = expandedId === t.id;
           return (
             <div key={t.id}>
-              <ItemRow done={t.done} onDelete={() => deleteItem(t.id)} accent={t.priority ? TASK_PRIORITY[t.priority].color : null} onAccent={() => cycleItemPriority(t.id)} accentTitle={(t.priority ? TASK_PRIORITY[t.priority].label : 'No priority') + ' — click this left edge to change (none, medium, high)'}>
+              <ItemRow done={t.done} onDelete={isOpen ? () => deleteItem(t.id) : undefined} accent={t.priority ? TASK_PRIORITY[t.priority].color : null} onAccent={() => cycleItemPriority(t.id)} accentTitle={(t.priority ? TASK_PRIORITY[t.priority].label : 'No priority') + ' — click this left edge to change (none, medium, high)'}>
                 <CheckCircle checked={!!(t.done)} half={(t.updates || []).length > 0} onChange={() => toggleItem(t.id)} />
                 <button onClick={() => startExpand(t)} title="Edit item"
                   style={{ flex: 1, textAlign: 'left', background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
@@ -2667,13 +2681,13 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
                 </button>
                 {!t.done && <button type="button" className="final-ok" title="Add a progress update" onClick={() => { setUpdateFor(updateFor === t.id ? null : t.id); setUpdateText(''); }}
                   style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '4px 10px', whiteSpace: 'nowrap', background: updateFor === t.id ? 'var(--gold)' : '#fff', color: updateFor === t.id ? '#fff' : 'var(--gold)', border: '1px solid var(--gold)', borderRadius: 999, cursor: 'pointer' }}>Update</button>}
-                <select className="input ec-cat" value={t.category || ''} onChange={e => patchItem(t.id, { category: e.target.value, ...(e.target.value === 'Marketing' && !t.assignee ? mkWho('Marketing') : {}) })} title="Category" style={{ width: 118, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}>
+                {isOpen && <select className="input ec-cat" value={t.category || ''} onChange={e => patchItem(t.id, { category: e.target.value, ...(e.target.value === 'Marketing' && !t.assignee ? mkWho('Marketing') : {}) })} title="Category" style={{ width: 118, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}>
                   <option value="">General</option>
                   {CHECKLIST_CATEGORIES.filter(c => c !== 'General').map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-                <DutyWho t={t} volunteers={volunteers} onPatch={pt => patchDutyPeople(t, pt)} onSignUp={canSignUpDuty(t, me) ? () => patchDutyPeople(t, { assignedIds: [...dutyPeople(t).assignedIds, me.id] }) : null} />
+                </select>}
+                <DutyWho compact={!isOpen} t={t} volunteers={volunteers} onPatch={pt => patchDutyPeople(t, pt)} onSignUp={canSignUpDuty(t, me) ? () => patchDutyPeople(t, { assignedIds: [...dutyPeople(t).assignedIds, me.id] }) : null} />
                 {t.done && <span style={{ width: 152, flexShrink: 0, fontSize: 12, fontWeight: 600, color: '#2e7d32', paddingLeft: 8 }}>Done</span>}
-                {!t.done && !((t.timing === 'before' || (!t.timing && t.due)) && t.due) && <select className="input ec-when" value={t.timing || (t.due ? 'before' : '')} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}
+                {isOpen && !t.done && !((t.timing === 'before' || (!t.timing && t.due)) && t.due) && <select className="input ec-when" value={t.timing || (t.due ? 'before' : '')} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px', appearance: 'auto' }}
                   onChange={e => { const v = e.target.value; patchItem(t.id, { timing: v, due: v === 'before' ? (t.timing === 'dayof' ? '' : (t.due || '')) : dueForTiming(v, ev.date) }); }}>
                   <option value="">When?</option>
                   <option value="asap">As soon as possible</option>
@@ -2684,7 +2698,7 @@ function ChecklistTab({ ev, onUpdate, volunteers, showMarketing, emailOnly, onCl
                   <option value="dayof">Day of event</option>
                   <option value="before">Pick a date</option>
                 </select>}
-                {!t.done && (t.timing || (t.due ? 'before' : '')) === 'before' && <input className="input ec-when" type="date" value={t.due || ''} title="Clear the date to pick a different timing" onChange={e => patchItem(t.id, { due: e.target.value })} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px' }} />}
+                {isOpen && !t.done && (t.timing || (t.due ? 'before' : '')) === 'before' && <input className="input ec-when" type="date" value={t.due || ''} title="Clear the date to pick a different timing" onChange={e => patchItem(t.id, { due: e.target.value })} style={{ width: 152, flexShrink: 0, fontSize: 12, padding: '5px 8px' }} />}
               </ItemRow>
               {updateFor === t.id && (
                 <div style={{ padding: '8px 0 12px 43px', display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
