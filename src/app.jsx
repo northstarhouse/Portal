@@ -2277,6 +2277,7 @@ function EventsView({ navigate, initialTab }) {
 
   // Files attached to a checklist item (the press release): uploaded to Drive, kept on the item as { name, url }.
   var [attachingKey, setAttachingKey] = useState(null);
+  var [viewFile, setViewFile] = useState(null);
   function setItemFiles(eventName, idx, files) {
     var meta = findCardMeta(eventName);
     var list = (meta && Array.isArray(meta.checklist)) ? meta.checklist.slice() : [];
@@ -3127,19 +3128,39 @@ function EventsView({ navigate, initialTab }) {
                           {x.item.label}
                         </label>
                         {x.item.key === 'ch:Create Press Release' && (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 10 }}>
-                            <label style={{ background: '#fff', border: '1px solid #e0d8cc', borderRadius: 7, padding: '3px 10px', fontSize: 11, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: gold, cursor: 'pointer' }}>
+                          <span style={{ display: 'contents' }}>
+                            <label style={{ marginLeft: 10, background: '#fff', border: '1px solid #e0d8cc', borderRadius: 7, padding: '3px 10px', fontSize: 11, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: gold, cursor: 'pointer' }}>
                               {attachingKey === c.name + '|' + x.idx ? 'Uploading…' : '+ Attach'}
                               <input type="file" multiple style={{ display: 'none' }} disabled={attachingKey === c.name + '|' + x.idx} onChange={function(e) { var f = e.target.files; attachToItem(c.name, x.idx, f); e.target.value = ''; }} />
                             </label>
-                            {(x.item.files || []).map(function(f, fi) {
+                            {(x.item.files || []).length > 0 && (
+                              <div style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 28, marginTop: 4 }}>
+                                {(x.item.files || []).map(function(f, fi) {
+                                  return (
+                                    <div key={f.url + fi} style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%', textTransform: 'none', letterSpacing: 0 }}>
+                                      <button type="button" onClick={function() { setViewFile({ k: c.name + '|' + x.idx, name: f.name, url: f.url }); }} title={f.name} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: gold, fontSize: 12, fontWeight: 400, textAlign: 'left', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{'\uD83D\uDCC4 ' + f.name}</button>
+                                      <button type="button" onClick={function() { setItemFiles(c.name, x.idx, (x.item.files || []).filter(function(_, j) { return j !== fi; })); }} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0, flexShrink: 0 }}>{'\u2715'}</button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            {viewFile && viewFile.k === c.name + '|' + x.idx && (function() {
+                              var m = String(viewFile.url || '').match(/\/d\/([\w-]+)/) || String(viewFile.url || '').match(/[?&]id=([\w-]+)/);
+                              var id = m ? m[1] : '';
                               return (
-                                <span key={f.url + fi} style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                                  <a href={f.url} target="_blank" rel="noreferrer" style={{ color: gold }}>{f.name}</a>
-                                  <button type="button" onClick={function() { setItemFiles(c.name, x.idx, (x.item.files || []).filter(function(_, j) { return j !== fi; })); }} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0 }}>✕</button>
-                                </span>
+                                <div onClick={function() { setViewFile(null); }} style={{ position: 'fixed', inset: 0, zIndex: 100000, background: 'rgba(30,25,20,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20, textTransform: 'none', letterSpacing: 0, fontWeight: 400 }}>
+                                  <div onClick={function(e) { e.stopPropagation(); }} style={{ background: '#fff', borderRadius: 10, width: 'min(900px, 100%)', height: 'min(88vh, 900px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 12px 40px rgba(0,0,0,.3)' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderBottom: '0.5px solid #eee' }}>
+                                      <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: '#2a2a2a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{viewFile.name}</div>
+                                      <a href={viewFile.url} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: gold }}>Open in Drive \u2197</a>
+                                      <button type="button" onClick={function() { setViewFile(null); }} style={{ background: '#fff', border: '0.5px solid #d9cdb4', borderRadius: 6, fontSize: 12, padding: '3px 12px', cursor: 'pointer', color: '#2a2a2a' }}>Close</button>
+                                    </div>
+                                    {id ? <iframe title={viewFile.name} src={'https://drive.google.com/file/d/' + id + '/preview'} style={{ flex: 1, border: 0, width: '100%' }} /> : <div style={{ padding: 20, fontSize: 13 }}>This file can't be previewed here. <a href={viewFile.url} target="_blank" rel="noreferrer" style={{ color: gold }}>Open it in Drive</a></div>}
+                                  </div>
+                                </div>
                               );
-                            })}
+                            })()}
                           </span>
                         )}
                         </div>

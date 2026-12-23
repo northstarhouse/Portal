@@ -647,14 +647,6 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, fontFamily: "'Cardo','Georgia',serif" }}>Planning progress</div>
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{doneT} of {total} tasks complete</div>
-      </div>
-      <div style={{ height: 6, background: 'var(--light)', borderRadius: 4, marginBottom: 24, overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: `${pct}%`, background: 'var(--gold)', borderRadius: 4 }} />
-      </div>
-
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
         <div className="card" style={{ padding: 16 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>

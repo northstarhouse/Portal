@@ -105,10 +105,28 @@ export function ChamberDraftButton({ ev }) {
 const CHANNEL_LABELS = { 'Go Nevada County Calendar - Community Blast': 'Community Calendar', 'Facebook Event Page': 'Facebook Event Listing', 'NSH Facebook Page': 'Facebook Page', 'NSH Instagram Page': 'Instagram Page', 'NSH Newsletter': 'Newsletter', 'Send Email Blast': 'Event Email Blast', 'YubaNet (Press Release Only)': 'YubaNet - Send Press Release' };
 export const channelLabel = (c) => CHANNEL_LABELS[c] || c;
 const PRESS_CHANNEL = 'Create Press Release';
+// Opens an attached file right here (Drive's own preview) instead of a new tab.
+function driveId(url) { const m = String(url || '').match(/\/d\/([\w-]+)/) || String(url || '').match(/[?&]id=([\w-]+)/); return m ? m[1] : ''; }
+function FileViewer({ file, onClose }) {
+  const id = driveId(file.url);
+  return (
+    <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 100000, background: 'rgba(30,25,20,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+      <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 10, width: 'min(900px, 100%)', height: 'min(88vh, 900px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 12px 40px rgba(0,0,0,.3)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 14px', borderBottom: '0.5px solid var(--border-light)' }}>
+          <div style={{ flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</div>
+          <a href={file.url} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: 'var(--gold)' }}>Open in Drive ↗</a>
+          <button type="button" className="btn-ghost" onClick={onClose} style={{ fontSize: 12, padding: '3px 12px' }}>Close</button>
+        </div>
+        {id ? <iframe title={file.name} src={'https://drive.google.com/file/d/' + id + '/preview'} style={{ flex: 1, border: 0, width: '100%' }} /> : <div style={{ padding: 20, fontSize: 13 }}>This file can't be previewed here. <a href={file.url} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)' }}>Open it in Drive</a></div>}
+      </div>
+    </div>
+  );
+}
 // Attach button (and the attached files) next to a channel box, used for the press release.
 function ChannelFiles({ row, onFiles }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [view, setView] = useState(null);
   const inputRef = useRef(null);
   const files = Array.isArray(row.files) ? row.files : [];
   async function pick(e) {
@@ -123,17 +141,22 @@ function ChannelFiles({ row, onFiles }) {
     setBusy(false);
   }
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+    <>
       <input ref={inputRef} type="file" multiple style={{ display: 'none' }} onChange={pick} />
       <button type="button" className="btn-ghost" disabled={busy} onClick={() => inputRef.current && inputRef.current.click()} style={{ fontSize: 11, padding: '3px 10px' }}>{busy ? 'Uploading…' : '+ Attach'}</button>
-      {files.map((f, i) => (
-        <span key={f.url + i} style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <a href={f.url} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)' }}>{f.name}</a>
-          <button type="button" onClick={() => onFiles(files.filter((_, j) => j !== i))} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0 }}>✕</button>
-        </span>
-      ))}
       {err && <span style={{ fontSize: 11, color: '#b3261e' }}>{err}</span>}
-    </span>
+      {files.length > 0 && (
+        <div style={{ flexBasis: '100%', display: 'flex', flexDirection: 'column', gap: 4, paddingLeft: 22 }}>
+          {files.map((f, i) => (
+            <div key={f.url + i} style={{ display: 'flex', alignItems: 'center', gap: 6, maxWidth: '100%' }}>
+              <button type="button" onClick={() => setView(f)} title={f.name} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--gold)', fontSize: 12, textAlign: 'left', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>📄 {f.name}</button>
+              <button type="button" onClick={() => onFiles(files.filter((_, j) => j !== i))} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0, flexShrink: 0 }}>✕</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {view && <FileViewer file={view} onClose={() => setView(null)} />}
+    </>
   );
 }
 // Listed in column order (the checklist fills the left column first): the calendars and social pages on the left, email/blog/flyer at the top of the right, the extras and the Chamber at the end.
