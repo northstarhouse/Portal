@@ -601,6 +601,24 @@ function AreaFormSection({ fields, data, onFieldChange, volunteers, readOnly, lo
 
 // ---------- Top-level Areas tab ----------
 
+// Saving merges into what is in the database right now: only the fields (and, for Marketing, only the channel boxes) this
+// person actually changed since the page last loaded are written. Boxes ticked elsewhere meanwhile (the Marketing Master
+// Checklist, another person) are kept instead of being overwritten by an older copy on this screen.
+const same = (a, b) => JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+function mergeChanges(fresh, mine, base) {
+  const out = { ...(fresh || {}) };
+  for (const k of Object.keys(mine || {})) {
+    if (k === 'channels' && mine.channels && typeof mine.channels === 'object') {
+      const ch = { ...((fresh || {}).channels || {}) };
+      for (const c of Object.keys(mine.channels)) {
+        if (!same(mine.channels[c], ((base || {}).channels || {})[c])) ch[c] = mine.channels[c];
+      }
+      out.channels = ch;
+    } else if (!same(mine[k], (base || {})[k])) out[k] = mine[k];
+  }
+  return out;
+}
+
 // editing / embedded: when a parent owns the Edit button (Volunteers, Staffing & Vendors share one), it passes editing and
 // this tab hides its own tabs and buttons.
 export default function AreasTab({ event, session, volunteer, initialArea, editing: editingProp, embedded, alwaysEdit, clickEdit }) {
@@ -621,10 +639,25 @@ export default function AreasTab({ event, session, volunteer, initialArea, editi
   const rowsRef = useRef(null);
   rowsRef.current = rows;
   const persistRef = useRef(null);
+  const baseRef = useRef({});
+  const savingRef = useRef(false);
+  const remember = (list) => { const b = {}; (list || []).forEach(r => { b[r.area_key] = { pre: r.pre_data || {}, post: r.post_data || {} }; }); baseRef.current = b; };
 
   useEffect(() => {
-    fetchAreaData(event.id).then(setRows);
+    fetchAreaData(event.id).then(r => { remember(r); setRows(r); });
     fetchAllActiveVolunteers().then(v => setVolunteersDir(Array.isArray(v) ? v : [])).catch(() => setVolunteersDir([]));
+  }, [event.id]);
+
+  // Pick up changes made elsewhere (the Marketing Master Checklist, another person) while nothing here is waiting to save.
+  useEffect(() => {
+    const refresh = () => {
+      if (dirtyRef.current || savingRef.current) return;
+      fetchAreaData(event.id).then(r => { if (!dirtyRef.current && !savingRef.current) { remember(r); setRows(r); } }).catch(() => {});
+    };
+    const t = setInterval(refresh, 15000);
+    const vis = () => { if (!document.hidden) refresh(); };
+    document.addEventListener('visibilitychange', vis); window.addEventListener('focus', refresh);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); window.removeEventListener('focus', refresh); };
   }, [event.id]);
 
   function persist(auto) {
@@ -634,9 +667,19 @@ export default function AreasTab({ event, session, volunteer, initialArea, editi
     dirtyRef.current = false;
     setSaving(true);
     const fullName = `${volunteer?.['First Name'] || ''} ${volunteer?.['Last Name'] || ''}`.trim();
-    return saveArea(event.id, key, { ownerName: current.owner_name, preData: current.pre_data, postData: current.post_data, authUserId: session.user.id }).then(res => {
+    savingRef.current = true;
+    return fetchAreaData(event.id).then(freshRows => {
+      const fr = freshRows.find(r => r.area_key === key);
+      const base = baseRef.current[key] || { pre: {}, post: {} };
+      const pre = fr ? mergeChanges(fr.pre_data, current.pre_data, base.pre) : current.pre_data;
+      const post = fr ? mergeChanges(fr.post_data, current.post_data, base.post) : current.post_data;
+      return saveArea(event.id, key, { ownerName: current.owner_name, preData: pre, postData: post, authUserId: session.user.id }).then(res => ({ res, pre, post }));
+    }).catch(() => ({ res: { error: 'save failed' } })).then(({ res, pre, post }) => {
+      savingRef.current = false;
       setSaving(false);
       if (res.success) {
+        baseRef.current = { ...baseRef.current, [key]: { pre: pre || {}, post: post || {} } };
+        if (!dirtyRef.current) setRows(prev => (prev || []).map(r => r.area_key === key ? { ...r, pre_data: pre, post_data: post } : r));
         setSaved(true);
         if (!auto) {
           setEditing(false);
