@@ -158,9 +158,9 @@ function ChannelFiles({ row, onFiles }) {
 // Listed in column order (the checklist fills the left column first): the calendars and social pages on the left, email/blog/flyer at the top of the right, the extras and the Chamber at the end.
 export const MARKETING_CHANNELS = [
   'Website', 'YubaNet Calendar', 'Arts Council Calendar', 'KVMR Calendar', 'Union Event Calendar',
-  'Facebook Event Page', 'NSH Facebook Page', 'NSH Instagram Page', 'Next Door',
+  'Facebook Event Page', 'NSH Facebook Page', 'NSH Instagram Page', 'Next Door', 'Grass Valley Chamber Newsletter',
   'Make Flyer', 'Create Press Release', 'Blog', 'NSH Newsletter', 'Send Email Blast',
-  'Nevada County Peeps', 'Grass Valley Peeps', 'Lake Wildwood Page', 'YubaNet (Press Release Only)', 'Grass Valley Chamber Newsletter',
+  'Nevada County Peeps', 'Grass Valley Peeps', 'Lake Wildwood Page', 'YubaNet (Press Release Only)',
 ];
 const EXPENSE_CATEGORIES = ['Food & Beverage', 'Entertainment / Speakers', 'Supplies / Decor', 'Marketing / Printing', 'Permits / Licenses / Insurance', 'Cleaning / Security', 'Other'];
 const INCOME_SOURCES = ['Ticket Sales', 'Alcohol or food sales', 'House Merch', 'Donations', 'Other'];
@@ -397,7 +397,7 @@ function Field({ field, value, onChange, volunteers, readOnly }) {
   if (field.type === 'channelChecklist') {
     const m = v || {};
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoFlow: 'column', gridTemplateRows: 'repeat(' + Math.max(1, MARKETING_CHANNELS.indexOf('Make Flyer')) + ', auto)', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoFlow: 'column', gridTemplateRows: 'repeat(' + Math.ceil(MARKETING_CHANNELS.length / 2) + ', auto)', gap: 6 }}>
         {MARKETING_CHANNELS.map(c => {
           const row = m[c] || { done: false, date: '' };
           return (

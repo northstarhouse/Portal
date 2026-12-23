@@ -3140,6 +3140,8 @@ function EventsView({ navigate, initialTab }) {
             {shown.map(function(c) {
               var chans = [];
               (c.checklist || []).forEach(function(item, idx) { if (String(item.key || '').indexOf('ch:') === 0) chans.push({ item: item, idx: idx }); });
+              var chOrder = ['Website', 'YubaNet Calendar', 'Arts Council Calendar', 'KVMR Calendar', 'Union Event Calendar', 'Facebook Event Page', 'NSH Facebook Page', 'NSH Instagram Page', 'Next Door', 'Grass Valley Chamber Newsletter', 'Make Flyer', 'Create Press Release', 'Blog', 'NSH Newsletter', 'Send Email Blast', 'Nevada County Peeps', 'Grass Valley Peeps', 'Lake Wildwood Page', 'YubaNet (Press Release Only)'];
+              chans.sort(function(x, y) { var i = chOrder.indexOf(String(x.item.key).slice(3)), j = chOrder.indexOf(String(y.item.key).slice(3)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
               var doneN = chans.filter(function(x) { return x.item.done; }).length;
               return (
                 <div key={c.name} style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, padding: '16px 20px 14px', marginBottom: 16 }}>
@@ -3147,7 +3149,7 @@ function EventsView({ navigate, initialTab }) {
                     <div style={{ fontFamily: 'Cardo, serif', fontSize: 18, fontWeight: 700, color: '#2a2a2a' }}>{c.name}<span style={{ fontFamily: 'inherit', fontSize: 12, fontWeight: 500, color: '#999', marginLeft: 10 }}>{c.date ? new Date(c.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date set'}</span></div>
                     <div style={{ fontSize: 11, color: '#aaa' }}>{doneN}/{chans.length} done</div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gridAutoFlow: isMobile ? 'row' : 'column', gridTemplateRows: isMobile ? 'none' : 'repeat(' + (function() { var k = chans.findIndex(function(z) { return z.item.key === 'ch:Make Flyer'; }); return k > 0 ? k : Math.ceil(chans.length / 2); })() + ', auto)', gap: '12px 24px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gridAutoFlow: isMobile ? 'row' : 'column', gridTemplateRows: isMobile ? 'none' : 'repeat(' + Math.ceil(chans.length / 2) + ', auto)', gap: '12px 24px' }}>
                     {chans.map(function(x) {
                       return (
                         <div key={x.idx} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}><label style={labelSt}>
