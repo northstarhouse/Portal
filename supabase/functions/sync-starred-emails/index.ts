@@ -3,6 +3,7 @@
 // Reads the mailbox through the same Google service account the venue inbox sync uses (domain-wide delegation,
 // gmail.readonly), acting as the mailbox below. Each starred email is added once (gmail_id is unique), so ticking an item
 // off in the Portal is final: it is not added again while the email stays starred.
+// Emails sent from the mailbox itself (notes to self) get no checklist item, and items have no due date.
 // Called by the Portal when the to-do list or the Starred Emails page opens, and every few minutes while it stays open.
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -109,12 +110,12 @@ Deno.serve(async (req) => {
     }
     const [todoRows, msgRows] = await Promise.all([
       sb(`/rest/v1/media_checklist?select=source_ref&source=eq.email&source_ref=in.(${inList(ids)})`).then((r) => r.json()).catch(() => []),
-      sb(`/rest/v1/media_messages?select=gmail_id&gmail_id=in.(${inList(ids)})`).then((r) => r.json()).catch(() => []),
+      sb(`/rest/v1/media_messages?select=gmail_id,from_email&gmail_id=in.(${inList(ids)})`).then((r) => r.json()).catch(() => []),
     ])
     const todoSeen = new Set((Array.isArray(todoRows) ? todoRows : []).map((r: { source_ref: string }) => r.source_ref))
     const msgSeen = new Set((Array.isArray(msgRows) ? msgRows : []).map((r: { gmail_id: string }) => r.gmail_id))
-    const fresh = ids.filter((i) => !todoSeen.has(i) || !msgSeen.has(i)).slice(0, 25)
-    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
+    const selfSent = new Set((Array.isArray(msgRows) ? msgRows : []).filter((r: { from_email: string | null }) => (r.from_email || '').toLowerCase() === MAILBOX.toLowerCase()).map((r: { gmail_id: string }) => r.gmail_id))
+    const fresh = ids.filter((i) => (!todoSeen.has(i) && !selfSent.has(i)) || !msgSeen.has(i)).slice(0, 25)
     let added = 0
     for (const id of fresh) {
       const m = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers: auth }).then((r) => r.json())
@@ -132,13 +133,15 @@ Deno.serve(async (req) => {
           }),
         })
       }
-      if (!todoSeen.has(id)) {
+      // an email you sent yourself (starred as a note-to-self) never needs a reply
+      const fromSelf = f.email === MAILBOX.toLowerCase()
+      if (!todoSeen.has(id) && !fromSelf) {
         const who = (f.name || f.email).slice(0, 60)
         const res = await sb('/rest/v1/media_checklist', {
           method: 'POST', headers: { Prefer: 'return=minimal' },
           body: JSON.stringify({
             text: `Reply: ${subject}${who ? ' (from ' + who + ')' : ''}`.slice(0, 300),
-            due_date: today, source: 'email', source_ref: id,
+            source: 'email', source_ref: id,
             details: { gmail_link: `https://mail.google.com/mail/u/0/#all/${m.threadId || id}`, from: who, subject },
           }),
         })
