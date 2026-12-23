@@ -311,6 +311,7 @@ const REPORT_TABS = [
   { key: 'pnl', label: 'Profit & Loss' },
   { key: 'feedback', label: 'Feedback' },
   { key: 'eventlist', label: '2027 Event List' },
+  { key: 'mktmaster', label: 'Marketing Master Checklist' },
 ];
 function ReportsMenu({ session, volunteer, onFinalized }) {
   const [menuOpen, setMenuOpen] = useState(false);
