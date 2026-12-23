@@ -265,7 +265,7 @@ function buildPortalEmail(client, onlyEmail) {
     + feats.map((f) => p('<strong style="color:#2a2420;">' + f[0] + ':</strong> ' + f[1])).join('')
     + '<div style="border:2px solid #886c44;padding:26px 20px 12px;margin:0 0 24px;text-align:center;background:#fdfbf7;">'
     + '<h2 style="margin:0 0 18px;font-family:Georgia,\'Times New Roman\',serif;font-size:19px;font-weight:400;color:#2a2420;text-align:center;">Accessing Your New Client Portal</h2>'
-    + '<div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#888;margin-bottom:6px;">Your venue code is</div><div style="font-family:Helvetica,Arial,sans-serif;font-size:26px;font-weight:bold;letter-spacing:3px;color:#2a2420;margin:0 0 22px;">' + escMail(code) + '</div>'
+    + '<div style="margin:0 0 22px;padding:16px;background:#fff;border:1px solid #e5ddcf;text-align:center;"><div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#888;margin-bottom:6px;">Your venue code is</div><div style="font-family:Helvetica,Arial,sans-serif;font-size:26px;font-weight:bold;letter-spacing:3px;color:#2a2420;">' + escMail(code) + '</div></div>'
     + '<a href="' + CLIENT_PORTAL_URL + '" style="display:inline-block;background:#886c44;color:#fff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-weight:bold;font-size:15px;padding:16px 32px;margin:0 0 18px;">Access Your Client Portal</a></div>'
     + p('We encourage you to bookmark this page and refer to it throughout your planning process. Our goal is to make your experience with North Star House as organized, accessible and enjoyable as possible.')
     + p('Should you have any questions or need assistance accessing your portal, please don&rsquo;t hesitate to reach out.')
