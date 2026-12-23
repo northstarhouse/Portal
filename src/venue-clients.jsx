@@ -794,7 +794,7 @@ function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onSaveAns
     const H = { apikey: PB_KEY, Authorization: 'Bearer ' + PB_KEY };
     const get = url => fetch(PB_URL + url, { headers: H }).then(r => r.ok ? r.json() : []).catch(() => []);
     Promise.all([
-      get('/rest/v1/estate_tours?select=date,status,prebooking_form_sent_at&status=eq.booked&order=date.desc&limit=5&or=' + encodeURIComponent('(' + emails.map(e => 'visitor_email.ilike.' + e).join(',') + ')')),
+      get('/rest/v1/estate_tours?select=date,status,guide_name,prebooking_form_sent_at&status=eq.booked&order=date.desc&limit=5&or=' + encodeURIComponent('(' + emails.map(e => 'visitor_email.ilike.' + e).join(',') + ')')),
       get('/rest/v1/prebooking_form_sends?select=sent_at&order=sent_at.desc&limit=1&or=' + encodeURIComponent('(' + emails.map(e => 'email.ilike.' + e).join(',') + ')')),
       get('/rest/v1/prebooking_manual_sends?select=sent_at&order=sent_at.desc&limit=1&or=' + encodeURIComponent('(' + emails.map(e => 'email.ilike.' + e).join(',') + ')')),
       get('/rest/v1/nsh_form_responses?select=created_at&form_id=eq.' + FEEDBACK_FORM + '&order=created_at.desc&limit=1&or=' + encodeURIComponent('(' + emails.map(e => 'answers->>' + FEEDBACK_EMAIL_FIELD + '.ilike.' + e).join(',') + ')')),
@@ -841,7 +841,7 @@ function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onSaveAns
         </div> : <p className="vc-muted" style={{margin:'8px 0 0'}}>Upload opens on the event day.</p>}
   </div> : null;
   const tourPast = !!tl.tour && tl.tour.date <= today;
-  step('Toured venue', tourPast, tl.tour ? (tourPast ? dateLabel(tl.tour.date) : 'Tour booked ' + dateLabel(tl.tour.date)) : (tl.loaded ? 'No tour on file' : ''));
+  step('Toured venue', tourPast, tl.tour ? (tourPast ? dateLabel(tl.tour.date) : 'Tour booked ' + dateLabel(tl.tour.date)) + (tl.tour.guide_name ? ' \u00b7 ' + tl.tour.guide_name : '') : (tl.loaded ? 'No tour on file' : ''));
   step(/wedding/i.test(client.type||'')?'Received Client Guide and Pre-Booking Form':'Received Pre-Booking Form', !!tl.sentAt || !!client.sub?.created_at, tl.sentAt ? 'Sent ' + dateLabel(tl.sentAt) : (tl.loaded ? 'Send date not on file' : ''));
   const hasForm = !!client.sub?.answers && Object.keys(client.sub.answers).some(k => !k.startsWith('__'));
   step('Filled out Pre-Booking Form', !!client.sub?.created_at, client.sub?.created_at ? dateLabel(client.sub.created_at) : '', null, false, hasForm ? <><PreBookingFormView client={client} open={true} setOpen={setFormOpen}/>{!client.nativeAgreement&&!client.hb&&!client.isPast&&<RequestDetailsButton client={client}/>}</> : null);
