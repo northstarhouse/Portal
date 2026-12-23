@@ -8702,7 +8702,7 @@ function BoardView() {
             </div>
 
             {selected.description && (
-              <div dangerouslySetInnerHTML={{ __html: linkifyHtml(selected.description) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
+              <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(richClean(selected.description)) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
             )}
 
             <ThreadActions source="board" sourceKey={selected.title} title={selected.title} where="board" linkTitle={true} />
@@ -9163,7 +9163,7 @@ function BoardView() {
                 <div style={{ fontSize: 11, color: '#999', marginTop: 4 }}>{boardItemType(topicForm).hint}</div>
               </div>
               <div style={bGrp}><label style={bLbl}>Title *</label><input required value={topicForm.title} onChange={function(e) { setTopicForm(function(f) { return Object.assign({}, f, { title: e.target.value }); }); }} style={bInp} placeholder="Item title…" /></div>
-              <div style={bGrp}><label style={bLbl}>Description</label><RichEditor value={topicForm.description} onChange={function(html) { setTopicForm(function(f) { return Object.assign({}, f, { description: html }); }); }} placeholder="Background, details, context…" /></div>
+              <div style={bGrp}><label style={bLbl}>Description</label><RichMini value={topicForm.description} minHeight={90} onChange={function(html) { setTopicForm(function(f) { return Object.assign({}, f, { description: html }); }); }} placeholder="Background, details, context…" /></div>
               <div style={bGrp}>
                 <label style={bLbl}>Attachment</label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, padding: '8px 12px', border: '0.5px solid #e0d8cc', borderRadius: 8, cursor: 'pointer', background: '#fff', fontSize: 12 }}>
@@ -9832,7 +9832,7 @@ function DevCommView() {
             </div>
 
             {selected.description && (
-              <div dangerouslySetInnerHTML={{ __html: linkifyHtml(selected.description) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
+              <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(richClean(selected.description)) }} style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }} />
             )}
 
             <ThreadActions source="dev" sourceKey={selected.title} title={selected.title} where="dev-comm" linkTitle={true} />
@@ -10275,7 +10275,7 @@ function DevCommView() {
                 <div style={{ fontSize: 11, color: '#999', marginTop: 4 }}>{boardItemType(topicForm).hint}</div>
               </div>
               <div style={bGrp}><label style={bLbl}>Title *</label><input required value={topicForm.title} onChange={function(e) { setTopicForm(function(f) { return Object.assign({}, f, { title: e.target.value }); }); }} style={bInp} placeholder="Item title…" /></div>
-              <div style={bGrp}><label style={bLbl}>Description</label><RichEditor value={topicForm.description} onChange={function(html) { setTopicForm(function(f) { return Object.assign({}, f, { description: html }); }); }} placeholder="Background, details, context…" /></div>
+              <div style={bGrp}><label style={bLbl}>Description</label><RichMini value={topicForm.description} minHeight={90} onChange={function(html) { setTopicForm(function(f) { return Object.assign({}, f, { description: html }); }); }} placeholder="Background, details, context…" /></div>
               <div style={bGrp}>
                 <label style={bLbl}>Attachment</label>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, padding: '8px 12px', border: '0.5px solid #e0d8cc', borderRadius: 8, cursor: 'pointer', background: '#fff', fontSize: 12 }}>
@@ -18784,6 +18784,7 @@ function richClean(t) {
   return dst.innerHTML;
 }
 function richIsEmpty(t) { var d = document.createElement('div'); d.innerHTML = richToHtml(t); return !d.textContent.trim(); }
+var RICH_CSS = '.rich-body ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li{margin:1px 0}.rich-body hr{border:none;border-top:1px solid #d9cdb4;margin:14px 0}';
 function RichBody({ text, style }) {
   return <div className="rich-body" style={style} dangerouslySetInnerHTML={{ __html: richClean(text) }} />;
 }
