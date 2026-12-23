@@ -19426,8 +19426,6 @@ function IdeasView({ navigate }) {
                     )}
                   </div>
 
-                  <IdeaAttachmentsSection ideaId={selected.id} ideaTitle={selected.title} />
-
                   <div style={{ marginTop: 28, display: 'flex', alignItems: 'center', gap: 12, borderBottom: '2px solid ' + gold, paddingBottom: 6 }}>
                     <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2c2418' }}>Updates and Discussions</div>
                   </div>
