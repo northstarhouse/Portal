@@ -25,6 +25,7 @@ export function taskView(t) {
   if (t.kind === 'action') return { title: clip(plain(t.text), 140), sub: ['Action item', t.who ? 'from ' + t.who : '', where].filter(Boolean).join(' · ') };
   if (t.kind === 'mention') return { title: (t.who || 'Someone') + ' mentioned you', sub: [where, clip(plain(t.text), 110)].filter(Boolean).join(' · ') };
   if (t.kind === 'reply') return { title: (t.who || 'Someone') + ' replied to you', sub: [where, clip(plain(t.text), 110)].filter(Boolean).join(' · ') };
+  if (t.kind === 'form') return { title: where, sub: 'Pre-booking form submitted' };
   if (t.kind === 'board') return { title: where, sub: 'Open Board discussion · stays until it is closed' };
   if (t.kind === 'dev') return { title: where, sub: 'Open Dev discussion · stays until it is closed' };
   return { title: plain(t.text), sub: '' };
@@ -33,6 +34,7 @@ export function taskView(t) {
 // Opens the page the task came from, and asks that page to open the thread.
 export function openTask(t) {
   if (!t.source) return;
+  if (t.source === 'venue') { try { window.__nshOpenClient = String(t.source_key); sessionStorage.setItem('nsh-venue-tab', 'clients'); } catch (e) {} window.location.hash = 'venue'; return; }
   try { if (t.source === 'idea') sessionStorage.setItem('nsh-open-idea', String(t.source_key)); else sessionStorage.setItem('nsh-open-thread', JSON.stringify({ source: t.source, key: t.source_key })); } catch (e) {}
   window.location.hash = t.source === 'idea' ? 'ideas' : t.source === 'board' ? 'board' : 'dev-comm';
 }
