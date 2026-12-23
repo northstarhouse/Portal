@@ -525,9 +525,10 @@ function StaffingField({ roles, onChange, volunteers, readOnly }) {
   );
 }
 
-function AreaFormSection({ fields, data, onFieldChange, volunteers, readOnly }) {
+// look: the plain read-only sheet look, but every field still works (click straight into it) -- used where there is no Edit button.
+function AreaFormSection({ fields, data, onFieldChange, volunteers, readOnly, look }) {
   return (
-    <fieldset disabled={!!readOnly} className={'sheet-fieldset' + (readOnly ? ' sheet-readonly' : '')} style={{ display: 'flex', flexDirection: 'column', gap: readOnly ? 0 : 16 }}>
+    <fieldset disabled={!!readOnly} className={'sheet-fieldset' + (readOnly || look ? ' sheet-readonly' : '') + (look && !readOnly ? ' sheet-clickable' : '')} style={{ display: 'flex', flexDirection: 'column', gap: readOnly || look ? 0 : 16 }}>
       {fields.map(f => (
         <div key={f.key} className="sheet-field">
           {f.type !== 'staffing' && <div className="label">{f.label}</div>}
@@ -548,7 +549,7 @@ function AreaFormSection({ fields, data, onFieldChange, volunteers, readOnly }) 
 
 // editing / embedded: when a parent owns the Edit button (Volunteers, Staffing & Vendors share one), it passes editing and
 // this tab hides its own tabs and buttons.
-export default function AreasTab({ event, session, volunteer, initialArea, editing: editingProp, embedded, alwaysEdit }) {
+export default function AreasTab({ event, session, volunteer, initialArea, editing: editingProp, embedded, alwaysEdit, clickEdit }) {
   areaEvent = event;
   const [rows, setRows] = useState(null);
   const [volunteersDir, setVolunteersDir] = useState([]);
@@ -558,7 +559,7 @@ export default function AreasTab({ event, session, volunteer, initialArea, editi
   const [saved, setSaved] = useState(false);
   const [editingState, setEditingState] = useState(false);
   const controlled = editingProp !== undefined;
-  const editing = alwaysEdit ? true : (controlled ? editingProp : editingState);
+  const editing = alwaysEdit || clickEdit ? true : (controlled ? editingProp : editingState);
   const setEditing = controlled ? () => {} : setEditingState;
   // While editing (say, one person typing during a meeting) changes save by themselves a moment after they stop typing.
   const dirtyRef = useRef(false);
@@ -640,7 +641,7 @@ export default function AreasTab({ event, session, volunteer, initialArea, editi
         </div>
       )}
 
-      {embedded ? (editing && <div style={{ fontSize: 12, color: saved && !saving ? '#2e7d32' : 'var(--muted)', marginBottom: 8 }}>{saving ? 'Saving…' : saved ? 'All changes saved ✓' : 'Changes save automatically'}</div>) : (
+      {clickEdit ? null : embedded ? (editing && <div style={{ fontSize: 12, color: saved && !saving ? '#2e7d32' : 'var(--muted)', marginBottom: 8 }}>{saving ? 'Saving…' : saved ? 'All changes saved ✓' : 'Changes save automatically'}</div>) : (
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
         {/* The Pre-Event / Post-Event tabs only show for areas that have a post-event section. */}
         {schema.post && schema.post.length > 0 ? <div style={{ display: 'flex', gap: 22, borderBottom: '1px solid var(--border-light)' }}>
@@ -655,7 +656,7 @@ export default function AreasTab({ event, session, volunteer, initialArea, editi
       )}
 
       {fields.length === 0 && <div style={{ fontSize: 13, color: 'var(--muted)', padding: '10px 0' }}>Nothing to fill in here.</div>}
-      <AreaFormSection fields={fields} data={data} onFieldChange={updateField} volunteers={volunteersDir} readOnly={!editing} />
+      <AreaFormSection fields={fields} data={data} onFieldChange={updateField} volunteers={volunteersDir} readOnly={!editing} look={!!clickEdit} />
 
       {editing && !embedded && !alwaysEdit && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 20 }}>

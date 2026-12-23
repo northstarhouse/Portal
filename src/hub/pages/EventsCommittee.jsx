@@ -812,13 +812,10 @@ function OverviewTab({ ev, onUpdate, onEdit, onDelete, volunteers, session, volu
                   {s.key === 'marketing' && marketingNA ? (
                     <div style={{ fontSize: 13, color: 'var(--muted)' }}>Marked not applicable. Untick the box below to plan marketing for this event.</div>
                   ) : (s.key === 'marketing') && (
-                    <div className={mktEdit ? '' : 'sheet-readonly planning-final'} onClick={mktEdit ? undefined : () => setMktEdit(true)} title={mktEdit ? undefined : 'Click to edit'} style={mktEdit ? undefined : { cursor: 'pointer' }}>
-                      {mktEdit && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}><button type="button" className="btn-gold" style={{ fontSize: 12, padding: '5px 14px' }} onClick={() => setMktEdit(false)}>Done</button></div>}
-                      <AreasTab event={ev} session={session} volunteer={volunteer} initialArea={s.area} alwaysEdit={mktEdit} editing={mktEdit} />
-                    </div>
+                    <AreasTab event={ev} session={session} volunteer={volunteer} initialArea={s.area} alwaysEdit={editHere} editing={editHere} clickEdit />
                   )}
                   {s.key === 'marketing' && (
-                    <label className="edit-only" style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 13, margin: '14px 0 4px', cursor: 'pointer' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, fontSize: 13, margin: '14px 0 4px', cursor: 'pointer' }}>
                       <input type="checkbox" checked={marketingNA} onChange={e => toggleMarketingNA(e.target.checked)} style={{ accentColor: 'var(--gold)', width: 16, height: 16 }} />
                       Marketing is not applicable for this event
                     </label>
