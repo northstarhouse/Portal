@@ -658,6 +658,22 @@ export async function fetchEventCardImage(eventName) {
   return Array.isArray(rows) && rows[0] ? rows[0].image_url || null : null;
 }
 
+// Uploads one file for an event's marketing (the press release) to Drive and returns { name, url }.
+export async function uploadMarketingFile(eventName, file) {
+  const base64 = await fileToBase64(file);
+  const ext = (file.name.match(/\.[a-zA-Z0-9]+$/) || [''])[0];
+  const safeName = eventName.replace(/[^a-zA-Z0-9 _-]/g, '').trim() || 'Event';
+  const filename = `${safeName} Press Release ${Date.now()}${ext}`;
+  const res = await fetch(`${URL}/functions/v1/upload-archive-file`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${KEY}` },
+    body: JSON.stringify({ filename, mimeType: file.type || 'application/octet-stream', base64, kind: 'general', subfolder: 'Press Releases', makePublic: true, driveDescription: `Press release for ${eventName}` }),
+  });
+  const data = await res.json();
+  if (!data.success) throw new Error(data.error || 'Upload failed');
+  return { name: file.name, url: data.url };
+}
+
 // Uploads a flyer image to the same Drive folder/edge function Portal's
 // Event Overviews page uses, then upserts it onto this event's
 // event_overview_cards row (on_conflict=event_name, so first upload creates

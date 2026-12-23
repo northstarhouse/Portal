@@ -2275,6 +2275,51 @@ function EventsView({ navigate, initialTab }) {
     upsertCardMeta(eventName, { checklist: list });
   }
 
+  // Files attached to a checklist item (the press release): uploaded to Drive, kept on the item as { name, url }.
+  var [attachingKey, setAttachingKey] = useState(null);
+  function setItemFiles(eventName, idx, files) {
+    var meta = findCardMeta(eventName);
+    var list = (meta && Array.isArray(meta.checklist)) ? meta.checklist.slice() : [];
+    if (!list[idx]) return;
+    var next = Object.assign({}, list[idx]);
+    if (files.length) next.files = files; else delete next.files;
+    list[idx] = next;
+    upsertCardMeta(eventName, { checklist: list });
+  }
+  function attachToItem(eventName, idx, fileList) {
+    var picked = Array.prototype.slice.call(fileList || []);
+    if (!picked.length) return;
+    var key = eventName + '|' + idx;
+    setAttachingKey(key);
+    var meta = findCardMeta(eventName);
+    var have = (meta && meta.checklist && meta.checklist[idx] && meta.checklist[idx].files) || [];
+    var added = [];
+    picked.reduce(function(chain, file) {
+      return chain.then(function() {
+        return new Promise(function(resolve, reject) {
+          var reader = new FileReader();
+          reader.onload = function() {
+            var ext = (file.name.match(/\.[a-zA-Z0-9]+$/) || [''])[0];
+            var safeName = eventName.replace(/[^a-zA-Z0-9 _-]/g, '').trim() || 'Event';
+            fetch(SUPABASE_URL + '/functions/v1/upload-archive-file', {
+              method: 'POST',
+              headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ filename: safeName + ' Press Release ' + Date.now() + ext, mimeType: file.type || 'application/octet-stream', base64: reader.result.split(',')[1], kind: 'general', subfolder: 'Press Releases', makePublic: true, driveDescription: 'Press release for ' + eventName })
+            }).then(function(r) { return r.json(); }).then(function(data) {
+              if (!data.success) return reject(new Error(data.error || 'unknown error'));
+              added.push({ name: file.name, url: data.url }); resolve();
+            }).catch(reject);
+          };
+          reader.onerror = function() { reject(new Error('Failed to read file.')); };
+          reader.readAsDataURL(file);
+        });
+      });
+    }, Promise.resolve()).then(function() {
+      setAttachingKey(null);
+      setItemFiles(eventName, idx, have.concat(added));
+    }).catch(function(err) { setAttachingKey(null); alert('Upload error: ' + err.message); });
+  }
+
   function addChecklistItem(eventName, label) {
     if (!label.trim()) return;
     var meta = findCardMeta(eventName);
@@ -3077,10 +3122,27 @@ function EventsView({ navigate, initialTab }) {
                   <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gridAutoFlow: isMobile ? 'row' : 'column', gridTemplateRows: isMobile ? 'none' : 'repeat(' + Math.ceil(chans.length / 2) + ', auto)', gap: '12px 24px' }}>
                     {chans.map(function(x) {
                       return (
-                        <label key={x.idx} style={labelSt}>
+                        <div key={x.idx} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}><label style={labelSt}>
                           <input type="checkbox" checked={!!x.item.done} onChange={function() { toggleChecklistItem(c.name, x.idx); }} style={{ width: 18, height: 18, accentColor: '#c4c4c4', cursor: 'pointer', flexShrink: 0 }} />
                           {x.item.label}
                         </label>
+                        {x.item.key === 'ch:Create Press Release' && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 10 }}>
+                            <label style={{ background: '#fff', border: '1px solid #e0d8cc', borderRadius: 7, padding: '3px 10px', fontSize: 11, fontWeight: 600, letterSpacing: 0, textTransform: 'none', color: gold, cursor: 'pointer' }}>
+                              {attachingKey === c.name + '|' + x.idx ? 'Uploading…' : '+ Attach'}
+                              <input type="file" multiple style={{ display: 'none' }} disabled={attachingKey === c.name + '|' + x.idx} onChange={function(e) { var f = e.target.files; attachToItem(c.name, x.idx, f); e.target.value = ''; }} />
+                            </label>
+                            {(x.item.files || []).map(function(f, fi) {
+                              return (
+                                <span key={f.url + fi} style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                  <a href={f.url} target="_blank" rel="noreferrer" style={{ color: gold }}>{f.name}</a>
+                                  <button type="button" onClick={function() { setItemFiles(c.name, x.idx, (x.item.files || []).filter(function(_, j) { return j !== fi; })); }} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0 }}>✕</button>
+                                </span>
+                              );
+                            })}
+                          </span>
+                        )}
+                        </div>
                       );
                     })}
                   </div>

@@ -7,7 +7,7 @@
 // and saved to a single `events_committee_areas` table row per (event, area)
 // instead of the old app's localStorage + event_forms dual-write.
 import { useEffect, useRef, useState } from 'react';
-import { fetchAreaData, saveArea, logActivity, fetchAllActiveVolunteers } from '../lib/db.js';
+import { fetchAreaData, saveArea, logActivity, fetchAllActiveVolunteers, uploadMarketingFile } from '../lib/db.js';
 
 export const AREA_DEFAULTS = [
   { key: 'programs', label: 'Activities & Programs', role: 'Programs', defaultOwner: 'Gerrie Kopec' },
@@ -104,6 +104,38 @@ export function ChamberDraftButton({ ev }) {
 // Shown name for a channel. The stored key stays as is (events already have it checked off under that key).
 const CHANNEL_LABELS = { 'Go Nevada County Calendar - Community Blast': 'Community Calendar', 'Facebook Event Page': 'Facebook Event Listing', 'NSH Facebook Page': 'Facebook Page', 'NSH Instagram Page': 'Instagram Page', 'NSH Newsletter': 'Newsletter', 'Send Email Blast': 'Event Email Blast', 'YubaNet (Press Release Only)': 'YubaNet - Send Press Release' };
 export const channelLabel = (c) => CHANNEL_LABELS[c] || c;
+const PRESS_CHANNEL = 'Create Press Release';
+// Attach button (and the attached files) next to a channel box, used for the press release.
+function ChannelFiles({ row, onFiles }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const inputRef = useRef(null);
+  const files = Array.isArray(row.files) ? row.files : [];
+  async function pick(e) {
+    const list = Array.from(e.target.files || []); e.target.value = '';
+    if (!list.length || !areaEvent) return;
+    setBusy(true); setErr('');
+    try {
+      const added = [];
+      for (const f of list) added.push(await uploadMarketingFile(areaEvent.name, f));
+      onFiles([...files, ...added]);
+    } catch (x) { setErr(String((x && x.message) || x)); }
+    setBusy(false);
+  }
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <input ref={inputRef} type="file" multiple style={{ display: 'none' }} onChange={pick} />
+      <button type="button" className="btn-ghost" disabled={busy} onClick={() => inputRef.current && inputRef.current.click()} style={{ fontSize: 11, padding: '3px 10px' }}>{busy ? 'Uploading…' : '+ Attach'}</button>
+      {files.map((f, i) => (
+        <span key={f.url + i} style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <a href={f.url} target="_blank" rel="noreferrer" style={{ color: 'var(--gold)' }}>{f.name}</a>
+          <button type="button" onClick={() => onFiles(files.filter((_, j) => j !== i))} title="Remove" style={{ background: 'none', border: 'none', color: '#bbb', cursor: 'pointer', fontSize: 12, padding: 0 }}>✕</button>
+        </span>
+      ))}
+      {err && <span style={{ fontSize: 11, color: '#b3261e' }}>{err}</span>}
+    </span>
+  );
+}
 // Listed in column order (the checklist fills the left column first): the calendars and social pages on the left, email/blog/flyer at the top of the right, the extras and the Chamber at the end.
 export const MARKETING_CHANNELS = [
   'Website', 'Go Nevada County Calendar - Community Blast', 'YubaNet Calendar', 'Arts Council Calendar', 'KVMR Calendar', 'Union Event Calendar',
@@ -350,10 +382,13 @@ function Field({ field, value, onChange, volunteers, readOnly }) {
         {MARKETING_CHANNELS.map(c => {
           const row = m[c] || { done: false, date: '' };
           return (
-            <label key={c} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
-              <input type="checkbox" checked={!!row.done} onChange={e => onChange({ ...m, [c]: { ...row, done: e.target.checked } })} style={{ accentColor: 'var(--gold)' }} />
-              {channelLabel(c)}{c === CHAMBER_CHANNEL && <ChamberDraftButton ev={areaEvent} />}
-            </label>
+            <div key={c} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer' }}>
+                <input type="checkbox" checked={!!row.done} onChange={e => onChange({ ...m, [c]: { ...row, done: e.target.checked } })} style={{ accentColor: 'var(--gold)' }} />
+                {channelLabel(c)}{c === CHAMBER_CHANNEL && <ChamberDraftButton ev={areaEvent} />}
+              </label>
+              {c === PRESS_CHANNEL && <ChannelFiles row={row} onFiles={files => onChange({ ...m, [c]: { ...row, files } })} />}
+            </div>
           );
         })}
       </div>
