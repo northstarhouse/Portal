@@ -2670,9 +2670,13 @@ function EventsView({ navigate, initialTab }) {
             {tab === 'overview' ? 'Click an event for ticket sales, its marketing checklist, and expenses'
               : tab === 'pnl' ? 'Earnings & expenses by event, pulled from the Events operational area'
               : tab === 'feedback' ? 'Guest and volunteer feedback by event'
+              : tab === 'mktmaster' ? 'Every marketing step still to do, across all upcoming events'
               : 'Plans built in Planning, saved for reuse'}
           </div>
         </div>
+        <PortalToolsMenu label="Tools" items={[
+          { label: 'Marketing Master Checklist', title: 'Every marketing step still to do, grouped by step, across all upcoming events', onClick: function() { setTab('mktmaster'); } }
+        ]} />
         {tab === 'pnl' && (
           <button onClick={function() { setShowAddEarning(function(s) { return !s; }); setShowAddExpense(false); }} style={{ fontSize: 12, background: showAddEarning ? '#f5f0ea' : gold, color: showAddEarning ? '#666' : '#fff', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', fontWeight: 500 }}>{showAddEarning ? 'Cancel' : '+ Log Earning'}</button>
         )}
@@ -3047,6 +3051,63 @@ function EventsView({ navigate, initialTab }) {
           );
         })()
       )}
+
+      {tab === 'mktmaster' && (function() {
+        var nowKey = (function() { var n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); })();
+        var soonKey = mktDueDate(nowKey, -3);
+        var groups = {}, order = [], totalOpen = 0, evCount = 0;
+        upcomingCards.forEach(function(c) {
+          if (c.marketingNA || c.status === 'Cancelled' || c.status === 'cancelled') return;
+          var list = Array.isArray(c.checklist) ? c.checklist : [];
+          var any = false;
+          list.forEach(function(item, idx) {
+            if (item.done) return;
+            var key = (item.label || '') + '|' + (item.days == null ? '' : item.days) + '|' + (item.when || '');
+            if (!groups[key]) { groups[key] = { key: key, label: item.label, days: item.days, when: item.when || '', rows: [] }; order.push(key); }
+            groups[key].rows.push({ c: c, idx: idx, due: item.days != null ? mktDueDate(c.date, item.days) : '' });
+            totalOpen++; any = true;
+          });
+          if (any) evCount++;
+        });
+        var list = order.map(function(k) { return groups[k]; }).sort(function(a, b) {
+          var ad = a.rows.map(function(r) { return r.due; }).filter(Boolean).sort()[0] || '9999';
+          var bd = b.rows.map(function(r) { return r.due; }).filter(Boolean).sort()[0] || '9999';
+          return ad.localeCompare(bd) || String(a.label).localeCompare(String(b.label));
+        });
+        var fmtD = function(k) { return k ? new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
+        return (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+              <div style={{ fontFamily: 'Cardo, serif', fontSize: 20, fontWeight: 700, color: gold }}>Marketing Master Checklist</div>
+              <div style={{ fontSize: 12, color: '#888' }}>{totalOpen} step{totalOpen === 1 ? '' : 's'} open across {evCount} upcoming event{evCount === 1 ? '' : 's'}</div>
+            </div>
+            {list.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic', padding: '20px 0' }}>Nothing open. Every upcoming event's marketing steps are done.</div>}
+            {list.map(function(g) {
+              return (
+                <div key={g.key} style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 12, marginBottom: 14, overflow: 'hidden' }}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, padding: '11px 16px', background: '#faf5ee', borderBottom: '0.5px solid #ece3d4' }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a' }}>{g.label}</div>
+                    <div style={{ fontSize: 11, color: '#999', whiteSpace: 'nowrap' }}>{g.days != null ? g.days + ' day' + (g.days === 1 ? '' : 's') + ' before' : g.when} · {g.rows.length} open</div>
+                  </div>
+                  {g.rows.sort(function(a, b) { return String(a.c.date).localeCompare(String(b.c.date)); }).map(function(r, i) {
+                    var late = r.due && r.due < nowKey, soon = r.due && !late && r.due <= soonKey;
+                    return (
+                      <div key={r.c.name} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 16px', borderTop: i ? '0.5px solid #f3eee5' : 'none' }}>
+                        <input type="checkbox" checked={false} onChange={function() { toggleChecklistItem(r.c.name, r.idx); }} title="Mark done" style={{ width: 16, height: 16, accentColor: gold, cursor: 'pointer', flexShrink: 0 }} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div onClick={function() { setSelectedEvent(r.c.name); setTab('overview'); }} style={{ fontSize: 13, color: '#2a2a2a', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.c.name}</div>
+                          <div style={{ fontSize: 11, color: '#999' }}>{r.c.date ? new Date(r.c.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date set'}</div>
+                        </div>
+                        {r.due && <span style={{ fontSize: 11, whiteSpace: 'nowrap', fontWeight: late || soon ? 700 : 500, color: late ? '#b3261e' : soon ? '#b45309' : '#888' }}>{late ? 'Late \u00b7 ' : 'Due '}{fmtD(r.due)}</span>}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {tab === 'overview' && (
         selectedEventCard ? (function() {
