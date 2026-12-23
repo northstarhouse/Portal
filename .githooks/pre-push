@@ -1,0 +1,12 @@
+#!/bin/sh
+# Blocks a push when the Portal and the Volunteer Hub have drifted apart on the shared pages
+# (Events Committee, Event Overviews). Fix it by running the two sync scripts, committing both repos, then push again.
+root="$(git rev-parse --show-toplevel)"
+base="$(dirname "$root")"
+portal="$base/north-star-portal"
+hub="$base/volunteerhub"
+[ -d "$portal" ] && [ -d "$hub" ] || exit 0
+bad=0
+node "$portal/scripts/sync-hub-events-committee.mjs" --check >/dev/null 2>&1 || { echo "PUSH BLOCKED: the Portal's copy of the Hub's Events Committee is out of date. Run: node north-star-portal/scripts/sync-hub-events-committee.mjs, rebuild the Portal, commit."; bad=1; }
+node "$hub/scripts/sync-portal-event-overviews.mjs" --check >/dev/null 2>&1 || { echo "PUSH BLOCKED: the Hub's Event Overviews is out of date with the Portal. Run: node volunteerhub/scripts/sync-portal-event-overviews.mjs, build the Hub, commit."; bad=1; }
+exit $bad
