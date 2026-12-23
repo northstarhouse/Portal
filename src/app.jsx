@@ -3636,6 +3636,35 @@ function sbUpdate(table, firstName, lastName, row) {
   }).then(r => r.json());
 }
 
+// Board / Dev topics: the person who submitted one can add (or swap) its attachment afterwards.
+// No overwrite upload here: that storage folder only accepts new files.
+function TopicAttach({ table, item, onSaved }) {
+  var [busy, setBusy] = React.useState(false);
+  function pick(e) {
+    var file = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    var path = Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+    fetch(SUPABASE_URL + '/storage/v1/object/board-attachments/' + path, { method: 'POST', headers: Object.assign({ 'Content-Type': file.type || 'application/octet-stream' }, H), body: file })
+      .then(function(r) { return r.text().then(function(t) { if (!r.ok) throw new Error('Upload failed (' + r.status + '): ' + t); }); })
+      .then(function() {
+        var url = SUPABASE_URL + '/storage/v1/object/public/board-attachments/' + path;
+        return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent(table) + '?row_id=eq.' + encodeURIComponent(item.row_id), { method: 'PATCH', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ attachment_url: url }) })
+          .then(function(r) { if (!r.ok) throw new Error('The file uploaded but could not be saved on the topic. Please try again.'); onSaved(url); });
+      })
+      .catch(function(err) { alert(err.message || 'Could not attach the file.'); })
+      .then(function() { setBusy(false); });
+  }
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <label style={{ cursor: busy ? 'default' : 'pointer', fontSize: 11.5, color: '#8a7e6b', textDecoration: 'underline' }}>
+        {busy ? 'Uploading…' : item.attachment_url ? 'Replace attachment' : '+ Attach a file'}
+        <input type="file" disabled={busy} onChange={pick} style={{ display: 'none' }} />
+      </label>
+    </div>
+  );
+}
 function sbPatchById(table, id, row) {
   return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent(table) + '?id=eq.' + encodeURIComponent(id), {
     method: 'PATCH',
@@ -8741,6 +8770,7 @@ function BoardView() {
                 <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}>View Attachment</a>
               </div>
             )}
+            {iSubmitted(selected) && <TopicAttach table="Board Voting Items" item={selected} onSaved={function(url) { setItems(function(prev) { return prev.map(function(i) { return i.row_id === selected.row_id ? Object.assign({}, i, { attachment_url: url }) : i; }); }); setSelected(function(p) { return p ? Object.assign({}, p, { attachment_url: url }) : p; }); }} />}
 
             {!boardIsVote(selected) && iSubmitted(selected) && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
@@ -9871,6 +9901,7 @@ function DevCommView() {
                 <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}>View Attachment</a>
               </div>
             )}
+            {iSubmitted(selected) && <TopicAttach table="Dev Voting Items" item={selected} onSaved={function(url) { setItems(function(prev) { return prev.map(function(i) { return i.row_id === selected.row_id ? Object.assign({}, i, { attachment_url: url }) : i; }); }); setSelected(function(p) { return p ? Object.assign({}, p, { attachment_url: url }) : p; }); }} />}
 
             {!boardIsVote(selected) && iSubmitted(selected) && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
