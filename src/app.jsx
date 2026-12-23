@@ -9885,7 +9885,7 @@ function DevCommView() {
                   {selected.requested_by ? <span> · requested by {selected.requested_by}</span> : null}
                   {selected.due_date && !selected.response_timing ? <span> · Due {fmtDate(selected.due_date)}</span> : null}
                   {boardRespondText(selected, true) ? <span style={{ color: boardRespondOverdue(selected) ? '#c62828' : '#8a5a12', fontWeight: 600 }}> · {boardRespondText(selected, true)}{boardRespondOverdue(selected) ? ' — overdue' : ''}</span> : null}
-                  {boardIsRecorded(selected) ? (selected.meeting_date ? <span>Decided {fmtDate(selected.meeting_date)}</span> : null) : (selected.meeting_date && !selected.response_timing ? <span> · Meeting {fmtDate(selected.meeting_date)}</span> : null)}
+                  {boardIsRecorded(selected) ? (selected.meeting_date ? <span>Decided {fmtDate(selected.meeting_date)}</span> : null) : null}
                 </div>
             </div>
 
