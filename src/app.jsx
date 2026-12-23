@@ -2059,6 +2059,12 @@ function EventsView({ navigate, initialTab }) {
     }).then(function(r) { return r.json(); }).then(function(rows) {
       setOverviewCards(Array.isArray(rows) ? rows : []);
     }).catch(function() { setOverviewCards([]); });
+    // Keep the cards current while this page stays open (ticks made in the Marketing section, or by someone else).
+    var cardsTimer = setInterval(function() {
+      if (document.hidden) return;
+      fetch(SUPABASE_URL + '/rest/v1/event_overview_cards?select=*', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+        .then(function(r) { return r.json(); }).then(function(rows) { if (Array.isArray(rows)) setOverviewCards(rows); }).catch(function() {});
+    }, 15000);
     fetch(SUPABASE_URL + '/rest/v1/events_committee?select=*', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
     }).then(function(r) { return r.json(); }).then(function(rows) {
@@ -2078,6 +2084,7 @@ function EventsView({ navigate, initialTab }) {
     }).then(function(r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(rows) {
       setTicketOrders(Array.isArray(rows) ? rows : []);
     }).catch(function() { setTicketOrders([]); });
+    return function() { clearInterval(cardsTimer); };
   }, []);
 
   useEffect(function() {
@@ -2267,12 +2274,31 @@ function EventsView({ navigate, initialTab }) {
     reader.readAsDataURL(file);
   }
 
+  // Checklist edits are applied to the copy that is in the database right now, so a screen that has been open for a while can't
+  // write old ticks back over newer ones (the Marketing section's boxes are linked to these items).
+  function editChecklistFresh(eventName, item, apply) {
+    var meta0 = findCardMeta(eventName);
+    var fallback = (meta0 && Array.isArray(meta0.checklist)) ? meta0.checklist.slice() : [];
+    function go(list) {
+      var j = -1;
+      list.forEach(function(x, i) { if (j === -1 && item && ((item.key && x.key === item.key) || (!item.key && !x.key && x.label === item.label))) j = i; });
+      if (j === -1) return;
+      var out = apply(list.slice(), j);
+      if (out) upsertCardMeta(eventName, { checklist: out });
+    }
+    fetch(SUPABASE_URL + '/rest/v1/event_overview_cards?select=checklist&event_name=eq.' + encodeURIComponent((meta0 && meta0.event_name) || eventName) + '&limit=1', {
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+    }).then(function(r) { return r.json(); }).then(function(rows) {
+      go(Array.isArray(rows) && rows[0] && Array.isArray(rows[0].checklist) ? rows[0].checklist : fallback);
+    }).catch(function() { go(fallback); });
+  }
+
   function toggleChecklistItem(eventName, idx) {
     var meta = findCardMeta(eventName);
-    var list = (meta && Array.isArray(meta.checklist)) ? meta.checklist.slice() : [];
-    if (!list[idx]) return;
-    list[idx] = Object.assign({}, list[idx], { done: !list[idx].done });
-    upsertCardMeta(eventName, { checklist: list });
+    var cur = (meta && Array.isArray(meta.checklist)) ? meta.checklist[idx] : null;
+    if (!cur) return;
+    var want = !cur.done;
+    editChecklistFresh(eventName, cur, function(list, j) { list[j] = Object.assign({}, list[j], { done: want }); return list; });
   }
 
   // Files attached to a checklist item (the press release): uploaded to Drive, kept on the item as { name, url }.
@@ -2280,12 +2306,13 @@ function EventsView({ navigate, initialTab }) {
   var [viewFile, setViewFile] = useState(null);
   function setItemFiles(eventName, idx, files) {
     var meta = findCardMeta(eventName);
-    var list = (meta && Array.isArray(meta.checklist)) ? meta.checklist.slice() : [];
-    if (!list[idx]) return;
-    var next = Object.assign({}, list[idx]);
-    if (files.length) next.files = files; else delete next.files;
-    list[idx] = next;
-    upsertCardMeta(eventName, { checklist: list });
+    var cur = (meta && Array.isArray(meta.checklist)) ? meta.checklist[idx] : null;
+    if (!cur) return;
+    editChecklistFresh(eventName, cur, function(list, j) {
+      var next = Object.assign({}, list[j]);
+      if (files.length) next.files = files; else delete next.files;
+      list[j] = next; return list;
+    });
   }
   function attachToItem(eventName, idx, fileList) {
     var picked = Array.prototype.slice.call(fileList || []);
@@ -2339,9 +2366,9 @@ function EventsView({ navigate, initialTab }) {
 
   function removeChecklistItem(eventName, idx) {
     var meta = findCardMeta(eventName);
-    var list = (meta && Array.isArray(meta.checklist)) ? meta.checklist.slice() : [];
-    list.splice(idx, 1);
-    upsertCardMeta(eventName, { checklist: list });
+    var cur = (meta && Array.isArray(meta.checklist)) ? meta.checklist[idx] : null;
+    if (!cur) return;
+    editChecklistFresh(eventName, cur, function(list, j) { list.splice(j, 1); return list; });
   }
 
   function createNewEvent(e) {
