@@ -13,6 +13,11 @@ const RULES: Record<string, Rule> = {
   "7bad29bb-eb90-495d-b4fd-9ebc0f3f34ff": { title: "Women's History Month Partner Event", team: "Fundraising", heading: "New Women's History Month Event" },
 };
 
+// Commemorative brick order form on the website. Only orders where the buyer chose "pay by check" email the team
+// (orders that go on to PayPal are recorded by the payment itself).
+const BRICK_FORM = "4ae24bac-f327-44fe-bb63-0db137df952f";
+const BRICK_TEAM = "Fundraising";
+
 async function rest(path: string) {
   const r = await fetch(`${URL_}/rest/v1/${path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
   if (!r.ok) throw new Error(`${path}: ${r.status} ${await r.text()}`);
@@ -67,6 +72,29 @@ async function notifyComment(commentId: string | number) {
   return Response.json({ ok: true, sent_to: to.length });
 }
 
+async function notifyBrickCheck(resp: any) {
+  const a = resp.answers || {};
+  if (String(a.payment_method || "").toLowerCase() !== "check") return Response.json({ ok: true, skipped: "brick order is going to PayPal" });
+  const to = await teamEmails(BRICK_TEAM);
+  if (!to.length) return Response.json({ ok: true, skipped: "no one on the team has an email" });
+  const name = show(a.full_name) || "Someone";
+  const size = show(a.brick_size);
+  const amount = show(a.amount);
+  const lines = [1, 2, 3, 4, 5].map((i) => show(a["line_" + i])).filter(Boolean);
+  const link = "https://northstarhouse.github.io/Portal/#brick-orders";
+  const rows: [string, string][] = [["Name", name], ["Email", show(a.email)], ["Brick", [size, amount].filter(Boolean).join(" · ")], ["Engraving", lines.join(" / ")]];
+  const html = `<p style="margin:0 0 16px;"><b>${esc(name)}</b> chose to <b>pay by check</b> for a commemorative brick. Watch for the check at PO Box 1538, then enter the order in the Portal.</p>`
+    + `<table role="presentation" style="border-collapse:collapse;width:100%;margin:0 0 8px;">${rows.filter((r) => r[1]).map((r) => `<tr><td style="padding:8px 12px 8px 0;vertical-align:top;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#8a7a62;width:30%;border-top:1px solid #e5ddcf;">${esc(r[0])}</td><td style="padding:8px 0;vertical-align:top;font-family:Helvetica,Arial,sans-serif;font-size:14px;color:#2a2a2a;border-top:1px solid #e5ddcf;">${esc(r[1])}</td></tr>`).join("")}</table>`;
+  const text = `${name} chose to pay by check for a commemorative brick (${[size, amount].filter(Boolean).join(", ")}).\n\n` + rows.filter((r) => r[1]).map((r) => `${r[0]}: ${r[1]}`).join("\n") + "\n\nWatch for the check at PO Box 1538, then enter the order in the Portal: " + link;
+  const res = await fetch(`${URL_}/functions/v1/send-email`, {
+    method: "POST",
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ to, subject: `Brick order by check: ${name}${size ? " (" + size + ")" : ""}`, body: text, html: brandedEmail("Brick Order — Paying by Check", html, { text: "Open Brick Orders", url: link }), sender: "North Star House" }),
+  });
+  if (!res.ok) throw new Error(`send-email ${res.status}: ${await res.text()}`);
+  return Response.json({ ok: true, sent_to: to.length });
+}
+
 Deno.serve(async (req) => {
   try {
     const { response_id, comment_id, preview, preview_answers } = await req.json().catch(() => ({}));
@@ -74,6 +102,7 @@ Deno.serve(async (req) => {
     if (!response_id && !preview) return new Response(JSON.stringify({ error: "response_id required" }), { status: 400 });
     // preview: render the email for made-up answers and return it without sending anything
     const resp = preview ? { id: "preview", form_id: "7bad29bb-eb90-495d-b4fd-9ebc0f3f34ff", answers: preview_answers || {}, created_at: "" } : (await rest(`nsh_form_responses?select=id,form_id,answers,created_at&id=eq.${encodeURIComponent(response_id)}`))?.[0];
+    if (resp && resp.form_id === BRICK_FORM) return await notifyBrickCheck(resp);
     const rule = resp ? RULES[resp.form_id] : null;
     if (!resp || !rule) return Response.json({ ok: true, skipped: "no rule for this form" });
     const form = (await rest(`nsh_forms?select=title,fields&id=eq.${resp.form_id}`))?.[0];
