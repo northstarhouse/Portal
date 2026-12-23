@@ -32852,7 +32852,7 @@ function TreasurerView({ navigate }) {
     if (month !== 'all' && (p.paid_on || '').slice(5, 7) !== month) return false;
     if (source !== 'all' && p.source !== source) return false;
     if (q.trim()) {
-      var hay = [p.payer, p.detail, p.category, p.reference, p.method].join(' ').toLowerCase();
+      var hay = [p.payer, p.detail, p.category, p.reference, p.method === 'Unknown' ? 'Items at House' : p.method].join(' ').toLowerCase();
       if (hay.indexOf(q.trim().toLowerCase()) < 0) return false;
     }
     return true;
@@ -32994,7 +32994,7 @@ function TreasurerView({ navigate }) {
                   <td style={{ padding: '10px 9px', whiteSpace: 'nowrap' }}>{nice(p.paid_on)}</td>
                   <td style={{ padding: '10px 9px', fontWeight: 600, color: '#2a2420', maxWidth: 190 }}>{p.payer}</td>
                   <td style={{ padding: '10px 9px', color: '#6b5d4a', minWidth: 170, maxWidth: 300 }}>{p.category}{p.detail ? <div title={p.detail} style={{ fontSize: 12, color: '#999', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word', marginTop: 2 }}>{p.detail}</div> : null}</td>
-                                    <td style={{ padding: '10px 9px', color: '#6b5d4a', minWidth: 120, maxWidth: 210 }}>{p.method}{p.reference ? <div title={p.reference} style={{ fontSize: 11.5, color: '#aaa', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word', marginTop: 2 }}>{p.reference}</div> : null}</td>
+                                    <td style={{ padding: '10px 9px', color: '#6b5d4a', minWidth: 120, maxWidth: 210 }}>{p.method === 'Unknown' ? 'Items at House' : p.method}{p.reference ? <div title={p.reference} style={{ fontSize: 11.5, color: '#aaa', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word', marginTop: 2 }}>{p.reference}</div> : null}</td>
                   <td style={{ padding: '10px 9px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{money(p.amount)}</td>
                   <td style={{ padding: '10px 9px', textAlign: 'right', whiteSpace: 'nowrap', color: Number(p.fee) > 0 ? '#b3402a' : '#bbb' }}>{Number(p.fee) > 0 ? money(p.fee) : '—'}{Number(p.fee) > 0 && p.fee_estimated ? <div style={{ fontSize: 11, color: '#aaa' }}>(est.)</div> : null}</td>
                   <td style={{ padding: '10px 9px', textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>{money(netOf(p))}</td>
