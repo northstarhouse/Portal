@@ -241,22 +241,38 @@ function buildPortalEmail(client, onlyEmail) {
   const seen = new Set(), names = [];
   people.forEach((c) => { const f = firstOf(c.full_name); if (f && !seen.has(f.toLowerCase())) { seen.add(f.toLowerCase()); names.push(f); } });
   const who = joinAmp(names);
-  const wedding = client.type === 'Wedding';
-  const todo = 'make payments, upload your event insurance, ' + (wedding ? 'submit your brick wording, ' : '') + 'complete your pre-event questionnaire, and manage other details for your event';
-  const subject = 'Your North Star House client portal';
+  const yr = (String(client.eventDate || '').match(/^(\d{4})/) || [])[1] || '2027';
+  const subject = 'Introducing Your Updated North Star House Client Portal';
+  const feats = [
+    ['Manage Payments', 'View your payment schedule, check your remaining balance and make payments online.'],
+    ['Upload Event Insurance', 'Submit your certificate of insurance directly through the portal.'],
+    ['Complete Your Event Questionnaire', 'Provide important information about your event, vendors and arrangements.'],
+    ['View Upcoming Appointments', 'Access information about your scheduled venue walk-through and other planning appointments.'],
+    ['Manage Your Event Details', 'Review your event information and keep track of outstanding planning requirements.'],
+    ['Communicate With Our Team', 'Send messages and questions directly through the portal.'],
+    ['Personalize Your Legacy Brick', 'Submit your inscription details, if applicable.'],
+  ];
   const p = (t) => '<p style="margin:0 0 18px;font-family:Helvetica,Arial,sans-serif;font-size:15px;color:#555;line-height:1.6;text-align:left;">' + t + '</p>';
-  const html = '<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;">We have updated our venue booking system. Enter your venue code to open your client portal.</div>'
+  const h = (t) => '<h2 style="margin:8px 0 12px;font-family:Georgia,\'Times New Roman\',serif;font-size:19px;font-weight:400;color:#2a2420;text-align:left;">' + t + '</h2>';
+  const html = '<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;">Meet our updated client portal: payments, insurance, your questionnaire and more in one place.</div>'
     + '<div style="background:#e6ded0;padding:32px 16px;font-family:Georgia,\'Times New Roman\',serif;"><div style="max-width:560px;margin:0 auto;background:#fdfbf7;overflow:hidden;"><div style="height:14px;background:#886c44;"></div><div style="padding:44px 40px 36px;text-align:center;">'
     + '<div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:1px;color:#886c44;font-weight:bold;margin-bottom:14px;">North Star House</div>'
-    + '<h1 style="margin:0 0 24px;font-size:30px;font-weight:400;color:#2a2420;">Your Client Portal</h1><div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>'
-    + p('Hi ' + escMail(who) + ',')
-    + p('We&rsquo;ve updated our venue booking system! Please click the button below and enter your venue code to access your client portal.')
-    + '<div style="margin:6px 0 24px;padding:16px;background:#fff;border:1px solid #e5ddcf;text-align:center;"><div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#888;margin-bottom:6px;">Your venue code</div><div style="font-family:Helvetica,Arial,sans-serif;font-size:24px;font-weight:bold;letter-spacing:3px;color:#2a2420;">' + escMail(code) + '</div></div>'
+    + '<h1 style="margin:0 0 24px;font-size:30px;font-weight:400;color:#2a2420;">Your Updated Client Portal</h1><div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>'
+    + p('Hello,')
+    + p('As we prepare for an exciting new year at North Star House, we&rsquo;re pleased to introduce our updated client portal! We&rsquo;ve made several improvements to simplify the planning process, improve communication and provide a central location for everything related to your upcoming event.')
+    + h('What You Can Do in Your Client Portal')
+    + feats.map((f) => p('<strong style="color:#2a2420;">' + f[0] + ':</strong> ' + f[1])).join('')
+    + h('Accessing Your New Client Portal')
+    + '<div style="margin:6px 0 24px;padding:16px;background:#fff;border:1px solid #e5ddcf;text-align:center;"><div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#888;margin-bottom:6px;">Your venue code is</div><div style="font-family:Helvetica,Arial,sans-serif;font-size:24px;font-weight:bold;letter-spacing:3px;color:#2a2420;">' + escMail(code) + '</div></div>'
     + '<a href="' + CLIENT_PORTAL_URL + '" style="display:inline-block;background:#886c44;color:#fff;text-decoration:none;font-family:Helvetica,Arial,sans-serif;font-weight:bold;font-size:15px;padding:16px 32px;margin:0 0 26px;">Access Your Client Portal</a>'
-    + p('<strong>Please bookmark the portal page!</strong> This is where you&rsquo;ll ' + todo + '.')
-    + p('If you have any questions or trouble getting in, just reply to this email. We&rsquo;re happy to help!')
+    + p('We encourage you to bookmark this page and refer to it throughout your planning process. Our goal is to make your experience with North Star House as organized, accessible and enjoyable as possible.')
+    + p('Should you have any questions or need assistance accessing your portal, please don&rsquo;t hesitate to reach out.')
+    + p('We&rsquo;re looking forward to celebrating with you in ' + escMail(yr) + ' and appreciate the opportunity to be part of your special occasion!')
+    + p('Warmly,<br>The North Star House Team')
     + '</div></div></div>';
-  const text = 'Hi ' + who + ',\n\nWe\u2019ve updated our venue booking system! Please open the link below and enter your venue code to access your client portal.\n\nYour venue code: ' + code + '\n\nAccess your client portal: ' + CLIENT_PORTAL_URL + '\n\nPlease bookmark the portal page! This is where you\u2019ll ' + todo + '.\n\nIf you have any questions or trouble getting in, just reply to this email. We\u2019re happy to help!\n\nNorth Star House';
+  const text = 'Hello,\n\nAs we prepare for an exciting new year at North Star House, we\u2019re pleased to introduce our updated client portal! We\u2019ve made several improvements to simplify the planning process, improve communication and provide a central location for everything related to your upcoming event.\n\nWhat You Can Do in Your Client Portal\n\n'
+    + feats.map((f) => f[0] + ': ' + f[1]).join('\n\n')
+    + '\n\nAccessing Your New Client Portal\n\nYour venue code is: ' + code + '\n\nClick here to access your client portal: ' + CLIENT_PORTAL_URL + '\n\nWe encourage you to bookmark this page and refer to it throughout your planning process. Our goal is to make your experience with North Star House as organized, accessible and enjoyable as possible.\n\nShould you have any questions or need assistance accessing your portal, please don\u2019t hesitate to reach out.\n\nWe\u2019re looking forward to celebrating with you in ' + yr + ' and appreciate the opportunity to be part of your special occasion!\n\nWarmly,\nThe North Star House Team';
   return { to, names, who, code, subject, html, text };
 }
 
