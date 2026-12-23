@@ -16,7 +16,8 @@ const RULES: Record<string, Rule> = {
 // Commemorative brick order form on the website. Only orders where the buyer chose "pay by check" email the team
 // (orders that go on to PayPal are recorded by the payment itself).
 const BRICK_FORM = "4ae24bac-f327-44fe-bb63-0db137df952f";
-const BRICK_TEAM = "Fundraising";
+// Brick-by-check alerts go to the media inbox only (not the Fundraising team).
+const BRICK_ALERT_TO = ["media@thenorthstarhouse.org"];
 
 async function rest(path: string) {
   const r = await fetch(`${URL_}/rest/v1/${path}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
@@ -75,8 +76,7 @@ async function notifyComment(commentId: string | number) {
 async function notifyBrickCheck(resp: any) {
   const a = resp.answers || {};
   if (String(a.payment_method || "").toLowerCase() !== "check") return Response.json({ ok: true, skipped: "brick order is going to PayPal" });
-  const to = await teamEmails(BRICK_TEAM);
-  if (!to.length) return Response.json({ ok: true, skipped: "no one on the team has an email" });
+  const to = BRICK_ALERT_TO;
   const name = show(a.full_name) || "Someone";
   const size = show(a.brick_size);
   const amount = show(a.amount);
