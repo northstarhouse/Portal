@@ -1432,12 +1432,6 @@ export function ClientStats({ clients, allClients, onClose }) {
         <select value={year} onChange={e => setYear(Number(e.target.value))} aria-label="Year" style={{ border: '1px solid #886c44', borderRadius: 999, padding: '5px 14px', fontSize: 15, fontWeight: 700, color: '#4a3b24', background: '#fff', fontFamily: 'inherit', cursor: 'pointer' }}>{Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i).map(y => <option key={y} value={y}>{y}</option>)}</select>
         <span style={{ fontSize: 12.5, color: '#8a8478' }}>Paid, confirmed events dated in {year}</span>
       </div>
-      <div className="vc-statband" style={{ background: '#fbf6ea', margin: '0 -22px', padding: '22px 22px 24px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
-      <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />This calendar year · {thisYearNow}</div>
-      <div className="vc-cs-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '18px 32px' }}>
-        {[['Events booked', String(cyCount)], ['Total income booked (gross)', money(cyTotal)], ['Collected so far', money(cyPaid)]].map(function(t) { return <div key={t[0]}><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>{t[0]}</div><div className="vc-cs-big" style={{ fontSize: 34, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.2 }}>{t[1]}</div></div>; })}
-      </div>
-      </div>
       <div className="vc-statband" style={{ background: '#f7f4ef', margin: '0 -22px', padding: '30px 22px 32px', borderTop: '1px solid rgba(136,108,68,0.3)' }}>
       <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#886c44', display: 'flex', alignItems: 'center', gap: 12, marginTop: 0, marginBottom: 14 }}><StatStar />Bookings &amp; Revenue · {year}</div>
       <div className="vc-cs-grid" style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '26px 32px' }}>
