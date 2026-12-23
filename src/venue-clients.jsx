@@ -154,7 +154,7 @@ export function buildVenueClient(sub, live = null, today = venueDateKey(), nativ
     // pre-booking submission, or the questionnaire once the event is within 60 days. A payment that is simply coming up is not.
     const daysOut = eventDate ? dayCount(today, eventDate) : null;
     const needsAction = overdue || kind === 'signature' || kind === 'booking' || kind === 'paperwork' || (kind === 'survey' && daysOut !== null && daysOut <= 60);
-    tasks.push({ key: sub.id + '-' + key, title, due, detail, kind, overdue, urgent: needsAction, rank: kind === 'paperwork' ? -4 : key === 'booking' || key.startsWith('countersign-') ? -2 : overdue ? 0 : kind === 'signature' || kind === 'booking' || kind === 'paperwork' ? 1 : soon ? 2 : 3 });
+    tasks.push({ key: sub.id + '-' + key, title, due, detail, kind, overdue, urgent: needsAction, rank: key === 'booking' || key.startsWith('countersign-') ? -2 : kind === 'paperwork' ? -1 : overdue ? 0 : kind === 'signature' || kind === 'booking' || kind === 'paperwork' ? 1 : soon ? 2 : 3 });
   }
   for (const payment of duePayments) task('payment-' + schedule.indexOf(payment), 'Collect ' + amount(payment.cents, payment.currency), payment.due, payment.label, 'payment');
   if (nativeAgreement && nativeAgreement.status === 'expired') task('contract-revision','Soft hold expired: release the date',null,'Not signed within 7 days. Release the hold, or send a revised agreement if they still want the date','booking');
@@ -1682,7 +1682,7 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
   const dueSoon = upcomingClients.flatMap(c=>c.duePayments).filter(p=>p.due && p.due<=shiftDate(today,30));
   const matches = (filter==='past' ? pastClients : filter==='attention' ? allClients : upcomingClients).filter(c=>(filter!=='attention'||c.urgent.length>0)&&(!query || (c.name+' '+c.email+' '+c.eventDate).toLowerCase().includes(query.toLowerCase())));
   // "Most recent": every client, newest pre-booking form first.
-  const newFirst = (a,b)=>(b.agreementMissing?1:0)-(a.agreementMissing?1:0) || (b.isNewSubmission||b.needsCountersign?1:0)-(a.isNewSubmission||a.needsCountersign?1:0);
+  const newFirst = (a,b)=>(b.agreementMissing?1:0)-(a.agreementMissing?1:0) || (b.needsPaperwork?1:0)-(a.needsPaperwork?1:0) || (b.isNewSubmission||b.needsCountersign?1:0)-(a.isNewSubmission||a.needsCountersign?1:0);
   const recent = (filter==='recent' ? matches.slice().sort((a,b)=>newFirst(a,b) || String(b.sub&&b.sub.created_at||'').localeCompare(String(a.sub&&a.sub.created_at||''))) : matches.slice().sort(newFirst));
   const shown = (filter==='viewall'||filter==='recent'||filter==='past'||filter==='attention') ? recent : recent.slice(0,4);
   const open = c => setSelected(c.id);
