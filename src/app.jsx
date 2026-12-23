@@ -100,6 +100,25 @@ function whoNameForLog() {
 }
 const venueAgreementApi = createAgreementApi({baseUrl:SUPABASE_URL,apiKey:SUPABASE_KEY,staffToken:function(){try{return localStorage.getItem(APP_TOKEN_KEY);}catch(e){return null;}},actorName:whoNameForLog});
 
+var __sessionCheck = null;
+function checkSessionStillValid(origFetch, token) {
+  if (__sessionCheck) return __sessionCheck;
+  __sessionCheck = origFetch(SUPABASE_URL + '/rest/v1/rpc/has_valid_app_session', {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'x-app-token': token },
+    body: '{}'
+  }).then(function(r) { return r.ok ? r.json() : null; }).then(function(valid) {
+    // Only a clear "no" ends the session. A network hiccup or an odd answer leaves the person signed in.
+    if (valid === false) {
+      var current = null; try { current = localStorage.getItem(APP_TOKEN_KEY); } catch (e) {}
+      if (current === token) {
+        try { localStorage.removeItem(APP_TOKEN_KEY); } catch (e) {}
+        window.dispatchEvent(new Event('nsh:token-invalid'));
+      }
+    }
+  }).catch(function() {}).then(function() { setTimeout(function() { __sessionCheck = null; }, 5000); });
+  return __sessionCheck;
+}
 (function installFetchGate() {
   if (window.__nshFetchGated) return;
   window.__nshFetchGated = true;
@@ -117,10 +136,9 @@ const venueAgreementApi = createAgreementApi({baseUrl:SUPABASE_URL,apiKey:SUPABA
       }
       var method = (init && init.method && init.method.toUpperCase()) || 'GET';
       return origFetch(input, init).then(function(res) {
-        if (res && res.status === 401) {
-          try { localStorage.removeItem(APP_TOKEN_KEY); } catch (e) {}
-          window.dispatchEvent(new Event('nsh:token-invalid'));
-        }
+        // One request coming back 401 does not mean the saved sign-in is dead (a stray write or a table the
+        // person can't read gets 401 too). Ask the server whether the session is still good, and only then sign out.
+        if (res && res.status === 401 && token) checkSessionStillValid(origFetch, token);
         // After any write, clear the cache for that table so next read is fresh
         if (res && res.ok && (method === 'PATCH' || method === 'POST' || method === 'DELETE')) {
           var m = url.match(/\/rest\/v1\/([^?#]+)/);
