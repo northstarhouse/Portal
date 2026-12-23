@@ -2663,7 +2663,7 @@ function EventsView({ navigate, initialTab }) {
       <datalist id="events-hub-feedback-source-options">
         {feedbackSourceOptions.map(function(n) { return <option key={n} value={n} />; })}
       </datalist>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+      <div style={{ display: initialTab === 'mktmaster' ? 'none' : 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
         <button onClick={function() { navigate('admin'); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: gold, fontSize: 13, fontWeight: 500, padding: 0 }}>← Back</button>
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 11, color: '#aaa' }}>
@@ -3077,10 +3077,6 @@ function EventsView({ navigate, initialTab }) {
         var fmtD = function(k) { return k ? new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''; };
         return (
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
-              <div style={{ fontFamily: 'Cardo, serif', fontSize: 20, fontWeight: 700, color: gold }}>Marketing Master Checklist</div>
-              <div style={{ fontSize: 12, color: '#888' }}>{totalOpen} step{totalOpen === 1 ? '' : 's'} open across {evCount} upcoming event{evCount === 1 ? '' : 's'}</div>
-            </div>
             {list.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic', padding: '20px 0' }}>Nothing open. Every upcoming event's marketing steps are done.</div>}
             {list.map(function(g) {
               return (
