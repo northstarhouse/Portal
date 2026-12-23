@@ -355,7 +355,7 @@ export function MyChecklistCard({ full }) {
             {expandable && openId === it.id && <Goals d={d} />}
           </div>
           {it.source === 'email' && <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-            <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={primary}>Reply in Portal</a>
+            <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={outline}>Reply in Portal</a>
             {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={outline}>Gmail</a>}
           </div>}
           {it.source === 'form' && <button type="button" onClick={() => setViewing(it)} style={outline}>View</button>}
