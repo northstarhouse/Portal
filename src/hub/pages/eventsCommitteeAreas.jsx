@@ -157,7 +157,7 @@ function ChannelFiles({ row, onFiles }) {
 }
 // Listed in column order (the checklist fills the left column first): the calendars and social pages on the left, email/blog/flyer at the top of the right, the extras and the Chamber at the end.
 export const MARKETING_CHANNELS = [
-  'Website', 'Go Nevada County Calendar - Community Blast', 'YubaNet Calendar', 'Arts Council Calendar', 'KVMR Calendar', 'Union Event Calendar',
+  'Website', 'YubaNet Calendar', 'Arts Council Calendar', 'KVMR Calendar', 'Union Event Calendar',
   'Facebook Event Page', 'NSH Facebook Page', 'NSH Instagram Page', 'Next Door',
   'Make Flyer', 'Create Press Release', 'Blog', 'NSH Newsletter', 'Send Email Blast',
   'Nevada County Peeps', 'Grass Valley Peeps', 'Lake Wildwood Page', 'YubaNet (Press Release Only)', 'Grass Valley Chamber Newsletter',
@@ -397,7 +397,7 @@ function Field({ field, value, onChange, volunteers, readOnly }) {
   if (field.type === 'channelChecklist') {
     const m = v || {};
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoFlow: 'column', gridTemplateRows: 'repeat(' + Math.ceil(MARKETING_CHANNELS.length / 2) + ', auto)', gap: 6 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gridAutoFlow: 'column', gridTemplateRows: 'repeat(' + Math.max(1, MARKETING_CHANNELS.indexOf('Make Flyer')) + ', auto)', gap: 6 }}>
         {MARKETING_CHANNELS.map(c => {
           const row = m[c] || { done: false, date: '' };
           return (

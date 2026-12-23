@@ -3147,7 +3147,7 @@ function EventsView({ navigate, initialTab }) {
                     <div style={{ fontFamily: 'Cardo, serif', fontSize: 18, fontWeight: 700, color: '#2a2a2a' }}>{c.name}<span style={{ fontFamily: 'inherit', fontSize: 12, fontWeight: 500, color: '#999', marginLeft: 10 }}>{c.date ? new Date(c.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date set'}</span></div>
                     <div style={{ fontSize: 11, color: '#aaa' }}>{doneN}/{chans.length} done</div>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gridAutoFlow: isMobile ? 'row' : 'column', gridTemplateRows: isMobile ? 'none' : 'repeat(' + Math.ceil(chans.length / 2) + ', auto)', gap: '12px 24px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gridAutoFlow: isMobile ? 'row' : 'column', gridTemplateRows: isMobile ? 'none' : 'repeat(' + (function() { var k = chans.findIndex(function(z) { return z.item.key === 'ch:Make Flyer'; }); return k > 0 ? k : Math.ceil(chans.length / 2); })() + ', auto)', gap: '12px 24px' }}>
                     {chans.map(function(x) {
                       return (
                         <div key={x.idx} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap' }}><label style={labelSt}>
