@@ -167,6 +167,7 @@ export function buildVenueClient(sub, live = null, today = venueDateKey(), nativ
     if (venueLeft.length && clientsSigned) task('countersign-0', 'Venue countersignature', null, names(venueLeft), 'signature');
   }
   if (!hb && !nativeAgreement && !legacy) task('booking', 'New pre-booking submission', null, (eventDate ? 'Event ' + longDay(eventDate) + ' · ' : '') + 'Review it and prepare the agreement', 'booking');
+  if (!isPast && !legacy && !nativeAgreement && hb) { task('agreement', 'Agreement not on file', null, 'Prepare and send the agreement', 'agreement'); const t = tasks[tasks.length - 1]; t.urgent = true; t.rank = -3; }
   if (needsPaperwork) task('sm-paperwork', 'Review & Upload Site Manager Packet', null, 'Event was ' + longDay(eventDate) + ' · upload the FINAL paperwork', 'paperwork');
   if (!isPast && !surveyComplete) task('survey', surveySent ? 'Complete event questionnaire' : 'Event questionnaire', requirementsDue, surveySent ? 'Sent; awaiting required answers' : 'Not yet on file', 'survey');
   if (!isPast && !insuranceVerified) task('insurance', 'Confirm insurance on file', requirementsDue, 'Coverage not verified in the portal', 'insurance');
@@ -1648,7 +1649,7 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
     // A BYLT group owes the $300 rental fee (no deposit, no installments). Without a recorded schedule, show that $300 as due.
     let money300 = {};
     if (!c.payments) { const got=(c.manualPayments||[]).reduce((t,x)=>t+(x.cents||0),0), row={cents:30000,currency:c.currency||'USD',deposit:false,label:'BYLT rental fee',due:null,paid:got>=30000}; money300={payments:{synthetic:true},schedule:[row],duePayments:row.paid?[]:[row],total:30000,paid:got,balance:Math.max(0,30000-got)}; }
-    return {...c, ...money300, arrangement, tasks, urgent: tasks.filter(t=>t.urgent), isNewSubmission: tasks.some(t=>/-booking$/.test(t.key)), needsCountersign: tasks.some(t=>/-countersign-/.test(t.key))};
+    return {...c, ...money300, arrangement, tasks, urgent: tasks.filter(t=>t.urgent), isNewSubmission: tasks.some(t=>/-booking$/.test(t.key)), agreementMissing: !c.isPast && !c.legacy && !c.signatures, needsCountersign: tasks.some(t=>/-countersign-/.test(t.key))};
   };
   const [deletedIds,setDeletedIds] = React.useState([]);
   const clients = (submissions || []).filter(sub => !deletedIds.includes(sub.id)).map(sub => withArrangement(buildVenueClient(savedResponses[sub.id] ? {...sub,...savedResponses[sub.id]} : sub,events.find(e=>e.prebooking_form_response_id===sub.id),today,nativeVersions))).sort((a,b)=>(b.isNewSubmission?1:0)-(a.isNewSubmission?1:0) || (a.isNewSubmission&&b.isNewSubmission ? String(b.sub&&b.sub.created_at||'').localeCompare(String(a.sub&&a.sub.created_at||'')) : (a.eventDate || '9999').localeCompare(b.eventDate || '9999')));
@@ -1662,7 +1663,7 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
   const dueSoon = upcomingClients.flatMap(c=>c.duePayments).filter(p=>p.due && p.due<=shiftDate(today,30));
   const matches = (filter==='past' ? pastClients : filter==='attention' ? allClients : upcomingClients).filter(c=>(filter!=='attention'||c.urgent.length>0)&&(!query || (c.name+' '+c.email+' '+c.eventDate).toLowerCase().includes(query.toLowerCase())));
   // "Most recent": every client, newest pre-booking form first.
-  const newFirst = (a,b)=>(b.isNewSubmission||b.needsCountersign?1:0)-(a.isNewSubmission||a.needsCountersign?1:0);
+  const newFirst = (a,b)=>(b.agreementMissing?1:0)-(a.agreementMissing?1:0) || (b.isNewSubmission||b.needsCountersign?1:0)-(a.isNewSubmission||a.needsCountersign?1:0);
   const recent = (filter==='recent' ? matches.slice().sort((a,b)=>newFirst(a,b) || String(b.sub&&b.sub.created_at||'').localeCompare(String(a.sub&&a.sub.created_at||''))) : matches.slice().sort(newFirst));
   const shown = (filter==='viewall'||filter==='recent'||filter==='past'||filter==='attention') ? recent : recent.slice(0,4);
   const open = c => setSelected(c.id);
@@ -1730,7 +1731,7 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
         </article>;
       })}
     </section><aside className="vc-sidebar" aria-label="Client priorities">
-      <section className="vc-side-card priority"><h2 className="vc-side-title">Needs your attention <span className="vc-counter">{submissions===null?'—':urgent.length}</span></h2>{submissions===null?<p className="vc-muted">Loading priorities…</p>:urgent.length===0?<p className="vc-muted">No urgent items recorded.</p>:(allTasks?urgent:urgent.slice(0,6)).map(t=><button className="vc-task" key={t.key} onClick={()=>t.action?t.action():open(t.client)}><div className="vc-task-head">{t.title}</div><div className="vc-task-name">{t.client.name}</div><div className={'vc-task-date '+(t.overdue?'late':'')}>{t.due?(t.overdue?'Past due · ':'Due ')+dateLabel(t.due):t.detail}</div></button>)}{urgent.length>6&&<button className="vc-text-button" onClick={()=>setAllTasks(!allTasks)}>{allTasks?'Show fewer priorities':'See all '+urgent.length+' priorities ↓'}</button>}</section>
+      <section className="vc-side-card priority"><h2 className="vc-side-title">Needs your attention <span className="vc-counter">{submissions===null?'—':urgent.length}</span></h2>{submissions===null?<p className="vc-muted">Loading priorities…</p>:urgent.length===0?<p className="vc-muted">No urgent items recorded.</p>:(allTasks?urgent:urgent.slice(0,6)).map(t=><button className="vc-task" key={t.key} style={(t.kind==='agreement'||/-booking$/.test(t.key))?{background:'#f3ecfa',borderLeft:'3px solid #9a79cc',paddingLeft:10,borderBottomColor:'#d8c6ee'}:undefined} onClick={()=>t.action?t.action():open(t.client)}><div className="vc-task-head" style={(t.kind==='agreement'||/-booking$/.test(t.key))?{color:'#6a4a9c'}:undefined}>{t.title}</div><div className="vc-task-name">{t.client.name}</div><div className={'vc-task-date '+(t.overdue?'late':'')}>{t.due?(t.overdue?'Past due · ':'Due ')+dateLabel(t.due):t.detail}</div></button>)}{urgent.length>6&&<button className="vc-text-button" onClick={()=>setAllTasks(!allTasks)}>{allTasks?'Show fewer priorities':'See all '+urgent.length+' priorities ↓'}</button>}</section>
     </aside></div>
     </>}
     {statsOpen&&<ClientStats clients={upcomingClients} allClients={allClients} onClose={onCloseStats}/>}
