@@ -221,7 +221,7 @@ export function MyChecklistCard({ full }) {
     const leads = f.lead.split(/\s+and\s+/i).map(x => x.trim()).filter(Boolean);
     const firsts = leads.map(n => n.split(/\s+/)[0]);
     const hi = firsts.length > 1 ? firsts.slice(0, -1).join(', ') + ' and ' + firsts[firsts.length - 1] : (firsts[0] && !/^the$/i.test(firsts[0]) ? firsts[0] : 'there');
-    const text = 'Hi ' + hi + ',\n\nWe are following up on ' + f.who + ', who recently expressed interest in volunteering with North Star House. Have you had a chance to connect with them?\n\nPlease reply to this email with a quick update, such as whether you have spoken, what they will be helping with, and a start date if there is one, so we can add it to their onboarding record.\n\nThank you,\nThe North Star House Team';
+    const text = 'Hi ' + hi + ',\n\nWe are following up on ' + f.who + ', who recently expressed interest in volunteering with North Star House. Have you had a chance to connect with them?\n\nPlease reply to this email with a quick update, such as whether you have spoken and what the current status of things are so we can add it to their onboarding record.\n\nThank you,\nThe North Star House Team';
     setMail({ item: it, to: '', subject: 'Following up: ' + f.who + ' (volunteer interest)', text, busy: false, err: '', looking: true });
     try {
       const r = await fetch(MC_URL + '/rest/v1/operational_area_budgets?select=lead,lead_email', { headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY } });
