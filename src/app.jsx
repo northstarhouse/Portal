@@ -35156,6 +35156,8 @@ function notifyMentions(opts) {
   return hit.length;
 }
 
+// The checklist (a separate file) uses the same branded layout for its follow-up emails.
+window.__nshBrandedEmail = function(opts) { return buildBoardNotificationEmailHtml(Object.assign({ footerLinks: TEMPLATE_EMAIL_FOOTER_LINKS }, opts)); };
 function buildBoardNotificationEmailHtml(opts) {
   var headline = opts.headline;
   var subtext = opts.subtext;

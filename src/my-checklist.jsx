@@ -221,7 +221,7 @@ export function MyChecklistCard({ full }) {
     const leads = f.lead.split(/\s+and\s+/i).map(x => x.trim()).filter(Boolean);
     const firsts = leads.map(n => n.split(/\s+/)[0]);
     const hi = firsts.length > 1 ? firsts.slice(0, -1).join(', ') + ' and ' + firsts[firsts.length - 1] : (firsts[0] && !/^the$/i.test(firsts[0]) ? firsts[0] : 'there');
-    const text = 'Hi ' + hi + ',\n\nI am following up on ' + f.who + ', who recently showed interest in volunteering. Have you had a chance to reach out to them? Please let me know if there is anything you need from me.\n\nThank you,\nHaley\nNorth Star House';
+    const text = 'Hi ' + hi + ',\n\nWe are following up on ' + f.who + ', who recently expressed interest in volunteering with North Star House. Have you had a chance to connect with them?\n\nPlease reply to this email with a quick update, such as whether you have spoken, what they will be helping with, and a start date if there is one, so we can add it to their onboarding record.\n\nThank you,\nThe North Star House Team';
     setMail({ item: it, to: '', subject: 'Following up: ' + f.who + ' (volunteer interest)', text, busy: false, err: '', looking: true });
     try {
       const r = await fetch(MC_URL + '/rest/v1/operational_area_budgets?select=lead,lead_email', { headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY } });
@@ -236,10 +236,11 @@ export function MyChecklistCard({ full }) {
     if (!list.length) { setMail(Object.assign({}, m, { err: 'Add the lead\u2019s email address (no address is saved for them in Admin \u2192 Operational Budgets).' })); return; }
     if (list.some(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))) { setMail(Object.assign({}, m, { err: 'One of the email addresses is not valid.' })); return; }
     const esc = x => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const html = '<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#2a2420">' + m.text.split(/\n{2,}/).map(q => '<p style="margin:0 0 14px">' + esc(q.trim()).replace(/\n/g, '<br/>') + '</p>').join('') + '</div>';
+    const paras = '<div style="text-align:left;font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.7;color:#3a332a">' + m.text.split(/\n{2,}/).map(q => '<p style="margin:0 0 14px">' + esc(q.trim()).replace(/\n/g, '<br/>') + '</p>').join('') + '</div>';
+    const html = window.__nshBrandedEmail ? window.__nshBrandedEmail({ headline: 'Following Up on a New Volunteer', subtext: paras }) : paras;
     setMail(Object.assign({}, m, { busy: true, err: '' }));
     try {
-      const r = await fetch(MC_URL + '/functions/v1/send-email', { method: 'POST', headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: list, bcc: [OWNER], subject: m.subject, body: m.text, html }) });
+      const r = await fetch(MC_URL + '/functions/v1/send-email', { method: 'POST', headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: list, bcc: [OWNER], subject: m.subject, body: m.text, html, sender: 'North Star House', replyTo: 'info@northstarhouse.org' }) });
       if (!r.ok) throw new Error('send failed');
       toggleItem(m.item);
       setMail(null);
@@ -359,7 +360,7 @@ export function MyChecklistCard({ full }) {
               <button type="button" onClick={() => setMail(null)} disabled={mail.busy} style={{ background: '#f0ece6', color: '#666', border: 'none', borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Cancel</button>
               <button type="button" onClick={sendMail} disabled={mail.busy} style={{ background: 'linear-gradient(180deg, #8a6d3b 0%, #6b5230 100%)', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 700, cursor: mail.busy ? 'default' : 'pointer', opacity: mail.busy ? 0.6 : 1, fontFamily: FONT }}>{mail.busy ? 'Sending…' : 'Send email'}</button>
             </div>
-            <div style={{ fontSize: 11, color: '#999', marginTop: 10 }}>Sending marks this item done, and a copy goes to your inbox.</div>
+            <div style={{ fontSize: 11, color: '#999', marginTop: 10 }}>Sent from info@northstarhouse.org with the North Star House look. Replies go to info@. Sending marks this item done, and a copy goes to your inbox.</div>
           </div>
         </div>
       )}
