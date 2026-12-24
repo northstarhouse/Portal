@@ -427,19 +427,13 @@ export function MyChecklistCard({ full }) {
             </button>
             <input ref={dueRef} type="date" value={due} onChange={e => setDue(e.target.value)} tabIndex={-1} aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
           </span>
-          <button type="button" onClick={() => { setRepsOpen(true); setFilter('weekly'); }} title="Set up a task that comes back on chosen days every week" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 3px', fontFamily: headSerif, fontSize: 12, color: '#3a332a', whiteSpace: 'nowrap' }}>
+          <button type="button" onClick={() => { setRepsOpen(o => !o); setFilter('weekly'); }} title="Set up a task that comes back on chosen days every week" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 3px', fontFamily: headSerif, fontSize: 12, color: '#3a332a', whiteSpace: 'nowrap' }}>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6b5230" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 2 21 6 17 10" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><polyline points="7 22 3 18 7 14" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>
             <span>Repeat <span style={{ fontSize: 10 }}>▼</span></span>
           </button>
           <button type="submit" style={{ background: 'linear-gradient(180deg, #8a6d3b 0%, #6b5230 100%)', color: '#fff', border: 'none', borderRadius: 9, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(107,82,48,0.3)' }}>+ Add Task</button>
         </form>
         {<div style={{ margin: '12px 0 0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide repeating items' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up'}</button>
-          <button type="button" onClick={refresh} disabled={busy} title="Refresh" aria-label="Refresh" style={{ width: 24, height: 24, borderRadius: '50%', border: '1px solid #e0d8cc', background: '#fff', color: GOLD, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, opacity: busy ? 0.5 : 1 }}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/></svg>
-          </button>
-          </div>
           {repsOpen && <div style={{ marginTop: 10, border: '1px solid #ece6da', borderRadius: 14, padding: '14px 16px', background: '#fff' }}>
             {reps === null && <div style={{ fontSize: 12, color: MUTED }}>Loading…</div>}
             {reps && reps.length === 0 && <div style={{ fontSize: 12, color: MUTED, fontStyle: 'italic', marginBottom: 10 }}>No repeating items yet.</div>}
@@ -510,7 +504,6 @@ export function MyChecklistCard({ full }) {
         <button type="submit" style={{ background: 'linear-gradient(180deg, #9a7b4e 0%, #7d6039 100%)', color: '#fff', border: 'none', borderRadius: 12, padding: '0 26px', fontSize: 15, fontWeight: 700, cursor: 'pointer', flexShrink: 0, fontFamily: FONT, boxShadow: '0 2px 6px rgba(125,96,57,0.25)' }}>Add</button>
       </form>
       {full && <div style={{ marginBottom: 18 }}>
-        <button type="button" onClick={() => setRepsOpen(o => !o)} style={linkBtn}>{repsOpen ? 'Hide' : 'Repeating items'}{reps && reps.length ? ' (' + reps.length + ')' : ''}{!repsOpen && ' — set up items that come back every Tuesday, Thursday, or any days you pick'}</button>
         {repsOpen && <div style={{ marginTop: 10, border: '1px solid #ece6da', borderRadius: 14, padding: '14px 16px', background: '#fffdf9' }}>
           {reps === null && <div style={{ fontSize: 13, color: MUTED }}>Loading…</div>}
           {reps && reps.length === 0 && <div style={{ fontSize: 13, color: MUTED, fontStyle: 'italic', marginBottom: 10 }}>No repeating items yet.</div>}
