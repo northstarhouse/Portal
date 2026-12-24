@@ -418,7 +418,7 @@ export function MyChecklistCard({ full }) {
           <span style={{ fontFamily: headSerif, fontStyle: 'italic', fontSize: 11, color: '#3a332a', whiteSpace: 'nowrap' }}>{todoNow} remaining</span>
         </div>}
         <form onSubmit={add} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #b8935a', borderRadius: 12, padding: '3px 6px 3px 14px', marginBottom: 14, boxShadow: '0 1px 4px rgba(60,45,20,0.06)', flexWrap: 'wrap' }}>
-          <input value={text} onChange={e => setText(e.target.value)} placeholder="What needs to be done?" style={{ flex: '1 1 200px', minWidth: 0, border: 'none', outline: 'none', fontSize: 13, fontFamily: headSerif, fontStyle: text ? 'normal' : 'italic', color: TEXT, background: 'transparent', padding: '7px 0' }} />
+          <input value={text} onChange={e => setText(e.target.value)} placeholder="What needs to be done?" style={{ flex: '1 1 200px', minWidth: 0, border: 'none', outline: 'none', fontSize: 13, fontFamily: headSerif, fontStyle: 'normal', color: TEXT, background: 'transparent', padding: '7px 0' }} />
           <span style={{ width: 1, alignSelf: 'stretch', background: '#e6dfd3' }} />
           <span style={{ position: 'relative', display: 'inline-flex' }}>
             <button type="button" onClick={() => { const el = dueRef.current; if (el && el.showPicker) { try { el.showPicker(); } catch (e) { el.focus(); } } else if (el) el.focus(); }} title="Due date (optional)" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 3px', fontFamily: headSerif, fontSize: 12, color: '#3a332a', whiteSpace: 'nowrap' }}>
