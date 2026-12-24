@@ -412,10 +412,10 @@ export function MyChecklistCard({ full }) {
     const inner = (
       <div style={{ fontFamily: FONT, color: TEXT }}>
         {full && <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 14 }}>
-          <svg width="24" height="24" viewBox="0 0 40 40" fill="none" stroke="#8a6d3b" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 3 L22 18 L37 20 L22 22 L20 37 L18 22 L3 20 L18 18 Z" strokeWidth="1.3" /><path d="M9 9 L16.5 16.5 M31 9 L23.5 16.5 M9 31 L16.5 23.5 M31 31 L23.5 23.5" strokeWidth="1" /></svg>
-          <span style={{ fontFamily: headSerif, fontSize: 17, fontWeight: 700, color: '#2a2420', whiteSpace: 'nowrap' }}>My Checklist</span>
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="none" stroke="#8a6d3b" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 3 L22 18 L37 20 L22 22 L20 37 L18 22 L3 20 L18 18 Z" fill="#8a6d3b" strokeWidth="1.3" /><path d="M9 9 L16.5 16.5 M31 9 L23.5 16.5 M9 31 L16.5 23.5 M31 31 L23.5 23.5" strokeWidth="1" /></svg>
+          <span style={{ fontFamily: headSerif, fontSize: 15, fontWeight: 700, color: '#2a2420', whiteSpace: 'nowrap' }}>My Checklist</span>
           <span style={{ flex: 1, height: 1, background: '#a8864f', minWidth: 20 }} />
-          <span style={{ fontFamily: headSerif, fontStyle: 'italic', fontSize: 12, color: '#3a332a', whiteSpace: 'nowrap' }}>{todoNow} remaining</span>
+          <span style={{ fontFamily: headSerif, fontStyle: 'italic', fontSize: 11, color: '#3a332a', whiteSpace: 'nowrap' }}>{todoNow} remaining</span>
         </div>}
         <form onSubmit={add} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #b8935a', borderRadius: 12, padding: '3px 6px 3px 14px', marginBottom: 14, boxShadow: '0 1px 4px rgba(60,45,20,0.06)', flexWrap: 'wrap' }}>
           <input value={text} onChange={e => setText(e.target.value)} placeholder="What needs to be done?" style={{ flex: '1 1 200px', minWidth: 0, border: 'none', outline: 'none', fontSize: 13, fontFamily: headSerif, fontStyle: text ? 'normal' : 'italic', color: TEXT, background: 'transparent', padding: '7px 0' }} />
@@ -476,10 +476,10 @@ export function MyChecklistCard({ full }) {
     return (
       <div style={{ background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, boxShadow: '0 1px 3px rgba(60,45,20,0.04)', padding: expanded ? '14px 16px 16px' : '12px 16px', marginBottom: 16, fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
         <div onClick={() => setExpanded(x => !x)} style={{ display: 'flex', alignItems: 'center', gap: 16, cursor: 'pointer', userSelect: 'none', marginBottom: expanded ? 14 : 0 }}>
-          <svg width="24" height="24" viewBox="0 0 40 40" fill="none" stroke="#8a6d3b" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 3 L22 18 L37 20 L22 22 L20 37 L18 22 L3 20 L18 18 Z" strokeWidth="1.3" /><path d="M9 9 L16.5 16.5 M31 9 L23.5 16.5 M9 31 L16.5 23.5 M31 31 L23.5 23.5" strokeWidth="1" /></svg>
-          <span style={{ fontFamily: headSerif, fontSize: 17, fontWeight: 700, color: '#2a2420', whiteSpace: 'nowrap' }}>My Checklist</span>
+          <svg width="24" height="24" viewBox="0 0 40 40" fill="none" stroke="#8a6d3b" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 3 L22 18 L37 20 L22 22 L20 37 L18 22 L3 20 L18 18 Z" fill="#8a6d3b" strokeWidth="1.3" /><path d="M9 9 L16.5 16.5 M31 9 L23.5 16.5 M9 31 L16.5 23.5 M31 31 L23.5 23.5" strokeWidth="1" /></svg>
+          <span style={{ fontFamily: headSerif, fontSize: 15, fontWeight: 700, color: '#2a2420', whiteSpace: 'nowrap' }}>My Checklist</span>
           <span style={{ flex: 1, height: 1, background: '#a8864f', minWidth: 20 }} />
-          <span style={{ fontFamily: headSerif, fontStyle: 'italic', fontSize: 12, color: '#3a332a', whiteSpace: 'nowrap' }}>{todoNow} remaining</span>
+          <span style={{ fontFamily: headSerif, fontStyle: 'italic', fontSize: 11, color: '#3a332a', whiteSpace: 'nowrap' }}>{todoNow} remaining</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b5230" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>{expanded ? <polyline points="6 15 12 9 18 15" /> : <polyline points="6 9 12 15 18 9" />}</svg>
         </div>
         {expanded && inner}
