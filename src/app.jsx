@@ -29061,6 +29061,8 @@ function VenueRentalsView({ navigate, initialTab }) {
           )}
           {venueTab !== 'clients' && (
             <React.Fragment>
+              {(NSH_VENUE_OK || nshIsHaley()) && <button type="button" aria-label="Venue Communication" title="Venue Communication" onClick={function() { navigate('venue-comm'); }}
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: '9px 10px', background: 'none', border: '1px solid #e0d8cc', borderRadius: 8, color: '#886c44', cursor: 'pointer' }}><svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l9 4.5V4.5L6 9H4a1 1 0 0 0-1 1z"/><path d="M7 15l1.5 5h2.5l-1.2-4.2"/><path d="M18.5 9a4 4 0 0 1 0 6"/></svg></button>}
               <button type="button" aria-pressed={inquiriesColorCoding} onClick={toggleColorCoding}
                 aria-label="Color coding"
                 title={'Color coding: ' + (inquiriesColorCoding ? 'on' : 'off') + '. Color-codes this dashboard; saved only in this browser.'}
