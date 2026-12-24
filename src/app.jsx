@@ -2,7 +2,7 @@
 
 import { VenueClientDashboard, BookingsExport, venueYearSummary, buildVenueClient, venueDateKey, saveVenueInsuranceVerification, saveVenueManualPayments } from './venue-clients.jsx';
 import { createAgreementApi, AgreementSigningPage } from './venue-contracts.jsx';
-import { VenuePoliciesView } from './venue-policies.jsx';
+import { VenuePoliciesView, POLICY_FAQ_CATEGORIES } from './venue-policies.jsx';
 import { StarredEmailsView } from './starred-emails.jsx';
 import { EventListView } from './event-list.jsx';
 import { OrgGuideView } from './org-guide.jsx';
@@ -1064,6 +1064,7 @@ var NAV_ICONS = {
   'email-notices': '<rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/>',
   'send-portal-access': '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
   'dev-comm': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><polyline points="9 9 7 11 9 13"/><polyline points="13 9 15 11 13 13"/>',
+  'venue-comm': '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 12l4-3.5 4 3.5v3.5H8z"/>',
   'dev-log': '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
   'known-facts': '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
   'activity-log': '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
@@ -1103,6 +1104,8 @@ var NSH_FINANCE_ONLY = { 'website-payments': true, 'operational-budgets': true, 
 function nshFinanceOK() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright' || NSH_ME_NAME === 'wyn spiller'; }
 // Dev Communication is only for people tagged Fundraising on their volunteer record (set once the signed-in person is known).
 var NSH_DEV_OK = false;
+var NSH_VENUE_OK = false; // Venue Communication: people tagged Venue (and Haley)
+var NSH_VENUE_CHECKED = false;
 var NSH_DEV_CHECKED = false; // true once the Fundraising-tag check has finished, so a #dev-comm link is not bounced to Overview while it is still running
 var NSH_HALEY_ONLY = { 'personal-views': true, 'starred-emails': true, 'my-checklist': true, 'portal-access': true };
 function nshIsHaley() { return !NSH_ME_NAME || NSH_ME_NAME === 'haley wright'; }
@@ -1124,12 +1127,13 @@ function activityTarget(a) {
   else if (/^idea_/.test(act)) page = 'ideas';
   else if (/^board_/.test(act)) page = 'board';
   else if (/^dev_item_/.test(act)) page = 'dev-comm';
+  else if (/^venue_item_/.test(act)) page = 'venue-comm';
   else if (/^quarterly_/.test(act)) page = 'quarterly';
   else if (act === 'sponsor_deleted') page = 'sponsors';
   if (!page || nshHides(page)) return null;
   return { page: page, before: before };
 }
-function nshHides(id) { return !!NSH_HIDDEN[id] || (!!NSH_FINANCE_ONLY[id] && !nshFinanceOK()) || (!!NSH_HALEY_ONLY[id] && !nshIsHaley()) || (id === 'dev-comm' && !NSH_DEV_OK); }
+function nshHides(id) { return !!NSH_HIDDEN[id] || (!!NSH_FINANCE_ONLY[id] && !nshFinanceOK()) || (!!NSH_HALEY_ONLY[id] && !nshIsHaley()) || (id === 'dev-comm' && !NSH_DEV_OK) || (id === 'venue-comm' && !NSH_VENUE_OK && NSH_ME_NAME !== 'haley wright'); }
 function nshSetHidden(sections) {
   var m = {};
   (sections || []).forEach(function(sec) {
@@ -1153,6 +1157,7 @@ const modules = [
   { id: "sponsors", label: "Sponsors" },
   { id: "board", label: "Board Communication" },
   { id: "dev-comm", label: "Dev Communication", hidden: true },
+  { id: "venue-comm", label: "Venue Communication", hidden: true },
   { id: "meeting-reports", label: "Meeting & Board Reports" },
   { id: "strategy", label: "Strategic Goal Progress", hidden: true },
   { id: "venue", label: "Venue Rentals" },
@@ -1362,7 +1367,10 @@ function HomeHeader({ navigate, navigateOp, isMobile }) {
       }).catch(function() {});
   }, [meEmail, meName]);
   // Everyone tagged Fundraising (the dev team) always has Dev Communication as a shortcut.
-  var items = (NSH_DEV_OK && (NSH_SHORTCUTS || []).indexOf('dev-comm') === -1 ? (NSH_SHORTCUTS || []).concat(['dev-comm']) : (NSH_SHORTCUTS || [])).filter(function(id) { return PV_SHORTCUT_LABELS[id] && !nshHides(id); });
+  var baseSc = (NSH_DEV_OK && (NSH_SHORTCUTS || []).indexOf('dev-comm') === -1 ? (NSH_SHORTCUTS || []).concat(['dev-comm']) : (NSH_SHORTCUTS || []));
+  // Everyone tagged Venue always has Venue Communication as a shortcut too.
+  if (NSH_VENUE_OK && baseSc.indexOf('venue-comm') === -1) baseSc = baseSc.concat(['venue-comm']);
+  var items = baseSc.filter(function(id) { return PV_SHORTCUT_LABELS[id] && !nshHides(id); });
   var first = String(NSH_ME_NAME || '').split(' ')[0];
   first = first ? first.charAt(0).toUpperCase() + first.slice(1) : '';
   var serif = "'Cardo', Georgia, serif";
@@ -8257,7 +8265,7 @@ function boardRespondText(item, dev) {
   if (!item || !item.response_timing) return '';
   var fd = function(d) { return d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
   if (item.response_timing === 'asap') return 'Response needed ASAP';
-  if (item.response_timing === 'next_meeting') return 'Respond before the next ' + (dev ? 'dev' : 'board') + ' meeting' + (item.due_date ? ' (' + fd(item.due_date) + ')' : '');
+  if (item.response_timing === 'next_meeting') return 'Respond before the next ' + (dev ? (dev === 'venue' ? 'venue' : 'dev') : 'board') + ' meeting' + (item.due_date ? ' (' + fd(item.due_date) + ')' : '');
   if (item.response_timing === 'date' && item.due_date) return 'Respond by ' + fd(item.due_date);
   return '';
 }
@@ -10507,6 +10515,1149 @@ function DevCommView() {
                 <label style={bLbl}>{boardIsVote(topicForm) ? 'Vote needed' : 'Response needed'}</label>
                 <select value={topicForm.response_timing || ''} onChange={function(e) { var v = e.target.value; setTopicForm(function(f) { return Object.assign({}, f, { response_timing: v }); }); }} style={bInp}>
                   {BOARD_RESPONSE_TIMING.map(function(o) { return <option key={o.id} value={o.id}>{o.id === 'next_meeting' ? 'Before the next dev meeting' : o.label}</option>; })}
+                </select>
+                {topicForm.response_timing === 'date' && <input type="date" required value={topicForm.due_date} onChange={function(e) { setTopicForm(function(f) { return Object.assign({}, f, { due_date: e.target.value }); }); }} style={bInp} />}
+                
+              </div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+                <button type="submit" disabled={topicSaving} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px', fontSize: 12, fontWeight: 500, cursor: 'pointer', opacity: topicSaving ? 0.7 : 1 }}>{topicSaving ? 'Saving…' : 'Add Topic'}</button>
+                <button type="button" onClick={function() { setShowAdd(false); }} style={{ flex: 1, padding: 10, background: '#f5f0ea', border: 'none', borderRadius: 8, fontSize: 12, color: '#666', cursor: 'pointer', fontWeight: 500 }}>Cancel</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Venue Communication: an exact copy of Dev Communication for the venue team (volunteers tagged Venue). Its own tables; comments mirror to a same-titled Initiative or Board discussion.
+function VenueCommView() {
+  var isMobile = React.useContext(MobileCtx);
+  const [items, setItems] = React.useState([]);
+  const [votes, setVotes] = React.useState([]);
+  const [ckey, setCkey] = React.useState(0);
+  const [selected, setSelected] = React.useState(null);
+  const [showAdd, setShowAdd] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState(null);
+  const [topicForm, setTopicForm] = React.useState({ item_type: 'Vote', response_timing: '', title: '', description: '', attachment_url: '', submitted_by: '', due_date: '', meeting_date: '', allow_notes_vote: false });
+  const [voteForm, setVoteForm] = React.useState({ voter: '', choice: '', note: '' });
+  const [showPostMeeting, setShowPostMeeting] = React.useState(false);
+  const [voteSaving, setVoteSaving] = React.useState(false);
+  const [topicSaving, setTopicSaving] = React.useState(false);
+  const [attachUploading, setAttachUploading] = React.useState(false);
+  const [attachFileName, setAttachFileName] = React.useState('');
+  const [showAdmin, setShowAdmin] = React.useState(false);
+  const [adminAuthed, setAdminAuthed] = React.useState(true);
+  const [adminPwInput, setAdminPwInput] = React.useState('');
+  const [adminPwError, setAdminPwError] = React.useState(false);
+  const [closingId, setClosingId] = React.useState(null);
+  const [boardMembers, setBoardMembers] = React.useState([]);
+  // People you can @mention in comments here (this group only).
+  var mentionPeople = boardMembers.filter(function(m) { return m.email; }).map(function(m) { return { name: m.name, first: m.name, email: m.email }; });
+  var BOARD_MEMBERS = boardMembers.map(function(m) { return m.name; });
+  var venueLog = function(description, action) { logActivity('Venue Communication: ' + String(description).replace(/^New board /, 'New venue '), String(action).replace('board_vote', 'venue_item')); }; // comments, replies and new items show in the activity log
+  const [memberEmailDrafts, setMemberEmailDrafts] = React.useState({});
+  const [savingMemberEmails, setSavingMemberEmails] = React.useState(false);
+  const [sendingVoteId, setSendingVoteId] = React.useState(null);
+  const [voteNotifResult, setVoteNotifResult] = React.useState(null);
+  const [adminExpandedClosedId, setAdminExpandedClosedId] = React.useState(null);
+  const [voteNotifConfirmItem, setVoteNotifConfirmItem] = React.useState(null);
+  const [replyTo, setReplyTo] = React.useState(null);
+  const [typeFilter, setTypeFilter] = React.useState('all');
+  const [myName, setMyName] = React.useState('');
+  const [photos, setPhotos] = React.useState({});
+  // Round profile photos by first name, from the volunteer records.
+  React.useEffect(function() {
+    cachedSbFetch('2026 Volunteers', ['First Name', 'Picture URL', 'Status']).then(function(rows) {
+      var m = {};
+      (rows || []).forEach(function(v) { var n = String(v['First Name'] || '').trim(); if (n && v['Picture URL'] && (!m[n] || v.Status === 'Active')) m[n] = v['Picture URL']; });
+      setPhotos(m);
+    }).catch(function() {});
+  }, []);
+  function boardAvatar(name, px) {
+    var url = photos[name], base = { width: px, height: px, borderRadius: '50%', flexShrink: 0 };
+    if (url) return <img src={driveImg(url)} alt={name} style={Object.assign({ objectFit: 'cover' }, base)} />;
+    return <div style={Object.assign({ background: '#e8e0d5', color: '#8a7a62', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(px * 0.42), fontWeight: 700 }, base)}>{String(name || '?').charAt(0).toUpperCase()}</div>;
+  }
+
+  // Who is signed in: a board member by login email, otherwise the first name on their volunteer record.
+  React.useEffect(function() {
+    var email = '';
+    try { email = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {}
+    var bm = boardMembers.filter(function(m) { return m.email && String(m.email).trim().toLowerCase() === email; })[0];
+    if (bm) { setMyName(bm.name); return; }
+    whoIsSignedIn().then(function(n) { if (n) setMyName(n); });
+  }, [boardMembers]);
+
+  // New Item form: "Submitted by" is the signed-in person (full name); "Requested by" searches every
+  // name we know (all volunteer records plus board members).
+  const [allNames, setAllNames] = React.useState([]);
+  const [myFullName, setMyFullName] = React.useState('');
+  React.useEffect(function() {
+    var email = '';
+    try { email = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {}
+    cachedSbFetch('2026 Volunteers', ['First Name', 'Last Name', 'Email']).then(function(rows) {
+      var seen = {}, list = [], mine = '';
+      (rows || []).concat((boardMembers || []).map(function(m) { return { 'First Name': m.name, Email: m.email }; })).forEach(function(v) {
+        var n = (String(v['First Name'] || '').trim() + ' ' + String(v['Last Name'] || '').trim()).trim();
+        if (!n) return;
+        if (!mine && email && String(v.Email || '').trim().toLowerCase() === email) mine = n;
+        var k = n.toLowerCase(); if (seen[k]) return; seen[k] = 1; list.push(n);
+      });
+      list.sort(function(a, b) { return a.localeCompare(b); });
+      setAllNames(list);
+      var bm = (boardMembers || []).filter(function(m) { return m.email && String(m.email).trim().toLowerCase() === email; })[0];
+      setMyFullName(bm && bm.name && /\s/.test(bm.name) ? bm.name : (mine || (bm && bm.name) || ''));
+    }).catch(function() {});
+  }, [boardMembers]);
+
+  function postComment(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var who = myName || voteForm.voter, text = richIsEmpty(voteForm.note) ? '' : richClean(voteForm.note);
+    if (!who || !text || voteSaving) return;
+    setVoteSaving(true);
+    var row = { topicId: selected.title, voter: who, choice: 'Response', note: text, changed_in_meeting: false };
+    if (replyTo) row.reply_to = replyTo.id;
+    sbInsert('Venue-Votes', row).then(function(rows) {
+      setVoteSaving(false);
+      if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
+      setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); }); setCkey(function(k) { return k + 1; });
+      var was = replyTo; setReplyTo(null);
+      venueLog(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
+      notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'venue-comm' });
+      refreshVotes();
+    }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
+  }
+
+  function deleteComment(c) {
+    if (!window.confirm('Delete this comment' + (votes.some(function(v) { return v.reply_to === c.id; }) ? ' (replies to it will stay)' : '') + '?')) return;
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue-Votes') + '?id=eq.' + c.id, { method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { if (!r.ok) throw new Error(); setVotes(function(p) { return p.filter(function(v) { return v.id !== c.id; }); }); clearCache('Venue-Votes'); })
+      .catch(function() { alert('Could not delete — please try again.'); });
+  }
+
+  function loadBoardMembers() {
+    cachedSbFetch('2026 Volunteers', ['id', 'First Name', 'Last Name', 'Email', 'Team', 'Event Tags', 'Status']).then(function(vs) {
+      var rows = (Array.isArray(vs) ? vs : []).filter(function(v) { return String(v.Status || '').trim().toLowerCase() === 'active' && /venue/i.test(String(v['Team'] || '') + ' ' + String(v['Event Tags'] || '')); })
+        .map(function(v, i) { return { id: v.id, name: String(v['First Name'] || '').trim(), email: String(v.Email || '').trim() || null, sort_order: i }; })
+        .filter(function(m) { return m.name; });
+      setBoardMembers(rows);
+    }).catch(function() {});
+  }
+
+  function saveBoardMemberEmails() {
+    setSavingMemberEmails(true);
+    Promise.all(boardMembers.map(function(m) {
+      var email = (memberEmailDrafts[m.id] || '').trim();
+      if (email === (m.email || '')) return Promise.resolve();
+      return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('board_members') + '?id=eq.' + m.id, {
+        method: 'PATCH',
+        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email || null })
+      });
+    })).then(function() {
+      setSavingMemberEmails(false);
+      loadBoardMembers();
+    });
+  }
+
+  // Sends the standing "New Item for Board Review" email to every board
+  // member with an email on file. Manual, per-topic — mirrors the button
+  // shown in the reference screenshot (gold CTA + "Password is NSH" note).
+  function sendVoteNotification(item) {
+    setSendingVoteId(item.row_id);
+    setVoteNotifResult(null);
+    var recipients = boardMembers.filter(function(m) { return m.email; }).map(function(m) { return m.email; });
+    var missingNames = boardMembers.filter(function(m) { return !m.email; }).map(function(m) { return m.name; });
+    if (!recipients.length) {
+      setSendingVoteId(null);
+      setVoteNotifResult({ ok: false, text: 'No team member emails on file yet — add them above first.', forRowId: item.row_id });
+      return;
+    }
+    var isVoteItem = boardIsVote(item);
+    var typeLabel = boardItemType(item).label;
+    var subject = 'Venue Team ' + typeLabel + ': ' + item.title;
+    var subtextLine = isVoteItem ? 'A new item is up for a venue team vote. Please review the materials and submit your vote inside the portal.' : 'A new ' + typeLabel.toLowerCase() + ' has been posted for the venue team. Please take a look and respond inside the portal.';
+    var buttonLine = isVoteItem ? 'Click Here to Review Materials & Cast Vote' : 'Click Here to View & Respond';
+    var html = buildBoardNotificationEmailHtml({
+      headline: item.title,
+      subtext: subtextLine,
+      buttonText: buttonLine,
+      buttonUrl: PORTAL_URL + '#venue-comm',
+      note: ''
+    });
+    var text = item.title + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#venue-comm';
+    fetch(SUPABASE_URL + '/functions/v1/send-email', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to: recipients, bcc: [ADMIN_NOTIFY_BCC], subject: subject, body: text, html: html })
+    }).then(function(r) { return r.ok; }).catch(function() { return false; }).then(function(ok) {
+      setSendingVoteId(null);
+      var parts = [];
+      parts.push(ok ? ('Sent to ' + recipients.length + ' team member' + (recipients.length > 1 ? 's' : '') + '.') : 'Failed to send.');
+      if (missingNames.length) parts.push('No email on file for: ' + missingNames.join(', ') + '.');
+      setVoteNotifResult({ ok: ok, text: parts.join(' '), forRowId: item.row_id });
+    });
+  }
+
+  React.useEffect(function() { loadBoardMembers(); }, []);
+
+  function handleAttachUpload(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    setAttachFileName(file.name);
+    setAttachUploading(true);
+    var path = Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    fetch(SUPABASE_URL + '/storage/v1/object/board-attachments/' + path, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': file.type || 'application/octet-stream' },
+      body: file
+    }).then(function(r) {
+      return r.text().then(function(text) {
+        setAttachUploading(false);
+        if (!r.ok) { alert('Upload failed (' + r.status + '): ' + text); return; }
+        var url = SUPABASE_URL + '/storage/v1/object/public/board-attachments/' + path;
+        setTopicForm(function(f) { return Object.assign({}, f, { attachment_url: url }); });
+      });
+    }).catch(function(err) { setAttachUploading(false); alert('Upload error: ' + err.message); });
+  }
+
+  function sbFetchAll(table) {
+    var url = SUPABASE_URL + '/rest/v1/' + encodeURIComponent(table) + '?select=*';
+    return fetch(url, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } }).then(function(r) { return r.json(); });
+  }
+
+  function fetchVotesForItems(itemsData) {
+    var idSet = new Set(itemsData.map(function(i) { return i.title; }).filter(function(t) { return t; }));
+    var url = SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue-Votes') + '?select=*';
+    return fetch(url, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (!Array.isArray(data)) return data;
+        if (idSet.size === 0) return [];
+        return data.filter(function(v) { return idSet.has(String(v.topicId)); });
+      });
+  }
+
+  function load() {
+    setLoading(true);
+    setLoadError(null);
+    clearCache('Venue-Votes');
+    clearCache('Venue Voting Items');
+    cachedFetchAll('Venue Voting Items').then(function(itemsData) {
+      if (!Array.isArray(itemsData)) {
+        setLoadError('Venue Voting Items: ' + ((itemsData && itemsData.message) ? itemsData.message : JSON.stringify(itemsData)));
+        setLoading(false);
+        return;
+      }
+      var sorted = itemsData.sort(function(a, b) {
+        var da = a.created_at ? new Date(a.created_at).getTime() : 0;
+        var db = b.created_at ? new Date(b.created_at).getTime() : 0;
+        if (db !== da) return db - da;
+        return (b.row_id || 0) - (a.row_id || 0);
+      });
+      setItems(sorted);
+      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'venuecomm') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) setSelected(hitT); } } catch (e) {}
+      setVotes([]);
+      fetchVotesForItems(itemsData).then(function(votesData) {
+        if (!Array.isArray(votesData)) {
+          setLoadError('Board-Votes: ' + ((votesData && votesData.message) ? votesData.message : JSON.stringify(votesData)));
+          setLoading(false);
+          return;
+        }
+        setVotes(votesData);
+        setLoading(false);
+      }).catch(function(err) { setLoadError(err.message); setLoading(false); });
+    }).catch(function(err) { setLoadError(err.message); setLoading(false); });
+  }
+
+  React.useEffect(function() { load(); }, []);
+
+  function itemVotes(item) {
+    return votes.filter(function(v) { return v.topicId === item.title; });
+  }
+
+  function isRevealed(item) {
+    if (item.status === 'Closed') return true;
+    if (!boardIsVote(item)) return false; // open-ended items stay open until closed by hand; responses are always visible
+    var iv = itemVotes(item);
+    var allVoted = BOARD_MEMBERS.every(function(m) { return iv.some(function(v) { return v.voter === m; }); });
+    var pastDue = item.due_date && item.due_date <= new Date().toISOString().slice(0, 10);
+    return allVoted || pastDue;
+  }
+
+  // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
+  function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
+  function setOwnStatus(item, status) {
+    if (!iSubmitted(item) || boardIsVote(item)) return;
+    setClosingId(item.row_id);
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
+      method: 'PATCH',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ status: status })
+    }).then(function(r) {
+      setClosingId(null);
+      if (!r.ok) { alert('Could not update this item. Please try again.'); return; }
+      setItems(function(prev) { return prev.map(function(i) { return i.row_id === item.row_id ? Object.assign({}, i, { status: status }) : i; }); });
+      setSelected(function(p) { return p && p.row_id === item.row_id ? Object.assign({}, p, { status: status }) : p; });
+      venueLog((myName || 'Someone') + (status === 'Closed' ? ' closed "' : ' reopened "') + item.title + '"', 'board_vote');
+    }).catch(function() { setClosingId(null); alert('Could not update this item: network error.'); });
+  }
+
+  function closeVote(item) {
+    setClosingId(item.row_id);
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
+      method: 'PATCH',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' },
+      body: JSON.stringify({ status: 'Closed' })
+    }).then(function(r) { return r.json(); }).then(function() {
+      setItems(function(prev) { return prev.map(function(i) { return i.row_id === item.row_id ? Object.assign({}, i, { status: 'Closed' }) : i; }); });
+      setClosingId(null);
+    }).catch(function() { setClosingId(null); });
+  }
+
+  function deleteVotingItem(item) {
+    if (!window.confirm('Delete "' + item.title + '"? This also removes any votes already cast on it. This cannot be undone.')) return;
+    setClosingId(item.row_id);
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue-Votes') + '?topicId=eq.' + encodeURIComponent(item.title), {
+      method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+    }).then(function() {
+      return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
+        method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
+      });
+    }).then(function() {
+      setItems(function(prev) { return prev.filter(function(i) { return i.row_id !== item.row_id; }); });
+      setVotes(function(prev) { return prev.filter(function(v) { return v.topicId !== item.title; }); });
+      clearCache('Venue Voting Items');
+      clearCache('Venue-Votes');
+      setClosingId(null);
+    }).catch(function() { setClosingId(null); alert('Failed to delete — please try again.'); });
+  }
+
+  function isWon(item) {
+    var t = tally(item);
+    return t.yes > t.no && t.yes > 0;
+  }
+
+  function tally(item) {
+    var iv = itemVotes(item);
+    return {
+      yes: iv.filter(function(v) { return v.choice === 'Yes'; }).length,
+      no: iv.filter(function(v) { return v.choice === 'No'; }).length,
+      abstain: iv.filter(function(v) { return v.choice === 'Abstain'; }).length,
+      absent: iv.filter(function(v) { return v.choice === 'Not in attendance'; }).length
+    };
+  }
+
+  function refreshVotes() {
+    fetchVotesForItems(items).then(function(data) {
+      if (Array.isArray(data)) { setVotes(data); clearCache('Venue-Votes'); }
+    });
+  }
+
+  function handleVoteSubmit(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    var isVoteItem = boardIsVote(selected);
+    if (!voteForm.voter || (isVoteItem ? !voteForm.choice : !String(voteForm.note || '').trim())) return;
+    setVoteSaving(true);
+    var existing = votes.find(function(v) { return v.topicId === selected.title && v.voter === voteForm.voter; });
+    var today = new Date().toDateString();
+    var isInMeeting = selected.meeting_date && new Date(selected.meeting_date + 'T12:00:00').toDateString() === today;
+    var payload = { topicId: selected.title, voter: voteForm.voter, choice: isVoteItem ? voteForm.choice : 'Response', note: voteForm.note || null };
+    if (existing) {
+      var fullPayload = Object.assign({}, payload, { changed_in_meeting: isInMeeting ? true : (existing.changed_in_meeting || false) });
+      sbPatchById('Venue-Votes', existing.id, fullPayload).then(function() {
+        setVoteSaving(false);
+        setVoteForm({ voter: '', choice: '', note: '' });
+        venueLog(voteForm.voter + (isVoteItem ? ' changed their vote on "' : ' updated their response on "') + selected.title + '"', 'board_vote_changed');
+        refreshVotes();
+      });
+    } else {
+      sbInsert('Venue-Votes', Object.assign({}, payload, { changed_in_meeting: false })).then(function(rows) {
+        if (rows && rows.message) { alert('Error saving vote: ' + rows.message); setVoteSaving(false); return; }
+        setVoteSaving(false);
+        setVoteForm({ voter: '', choice: '', note: '' });
+        venueLog(voteForm.voter + (isVoteItem ? ' cast their vote on "' : ' responded to "') + selected.title + '"', 'board_vote_cast');
+        refreshVotes();
+      }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
+    }
+  }
+
+  function handleTopicSubmit(e) {
+    e.preventDefault();
+    if (!topicForm.title) return;
+    setTopicSaving(true);
+    sbInsert('Venue Voting Items', Object.assign({}, topicForm.item_type && topicForm.item_type !== 'Vote' ? { item_type: topicForm.item_type } : {}, topicForm.response_timing ? { response_timing: topicForm.response_timing } : {}, {
+      title: topicForm.title,
+      description: topicForm.description || null,
+      attachment_url: topicForm.attachment_url || null,
+      submitted_by: myFullName || myName || null,
+      requested_by: String(topicForm.requested_by || '').trim() || null,
+      due_date: topicForm.response_timing === 'date' ? (topicForm.due_date || null) : null,
+      meeting_date: nextBoardMeetingDate(),
+      allow_notes_vote: boardIsVote(topicForm) ? topicForm.allow_notes_vote : false,
+      status: 'Open'
+    })).then(function(rows) {
+      if (rows && rows.message) { alert('Error: ' + rows.message + (/item_type/.test(rows.message) ? '\n\nThe item-type column has not been added to the database yet.' : '')); setTopicSaving(false); return; }
+      setTopicSaving(false);
+      var subBy = myFullName || myName, reqBy = String(topicForm.requested_by || '').trim();
+      venueLog('New board ' + boardItemType(topicForm).label.toLowerCase() + ' opened: ' + topicForm.title + (subBy ? ' (by ' + subBy + ')' : '') + (reqBy ? ' (requested by ' + reqBy + ')' : ''), 'board_vote_opened');
+      setShowAdd(false);
+      setTopicForm({ item_type: 'Vote', title: '', description: '', attachment_url: '', submitted_by: '', requested_by: '', due_date: '', meeting_date: '', allow_notes_vote: false });
+      setAttachFileName(''); setAttachUploading(false);
+      clearCache('Venue Voting Items');
+      load();
+    }).catch(function(err) { alert('Error: ' + err); setTopicSaving(false); });
+  }
+
+  var [pushing, setPushing] = React.useState(false);
+  var [pushedTitle, setPushedTitle] = React.useState('');
+  var [linkedInit, setLinkedInit] = React.useState('');
+  React.useEffect(function() {
+    setLinkedInit('');
+    var t = selected && selected.title; if (!t) return;
+    fetch(SUPABASE_URL + '/rest/v1/Ideas?title=eq.' + encodeURIComponent(t) + '&select=id&limit=1', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(d) { if (Array.isArray(d) && d[0]) setLinkedInit(t); }).catch(function() {});
+  }, [selected && selected.title, pushedTitle]);
+  function pushToInitiative() {
+    if (!selected || pushing) return;
+    if (!window.confirm('Push "' + selected.title + '" to Ideas & Initiatives as an active initiative? Its conversation is copied across.')) return;
+    setPushing(true);
+    var who = myFullName || myName || '';
+    pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected), side: 'v' })
+      .then(function(res) {
+        if (res.exists) { alert('This is already on Ideas & Initiatives.'); setPushing(false); return; }
+        return sbInsert('Venue-Votes', { topicId: selected.title, voter: who || 'Venue team', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false, mirror_key: 'x:push' }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
+      }).catch(function(err) { alert('Error: ' + (err && err.message || err)); setPushing(false); });
+  }
+
+  // Copies this item to Board Communication as a Discussion and notes it in the thread. Does not close the dev item.
+  var [escalating, setEscalating] = React.useState(false);
+  var [escalatedTitle, setEscalatedTitle] = React.useState('');
+  function escalateToBoard() {
+    if (!selected || escalating) return;
+    setEscalating(true);
+    var who = myFullName || myName || '';
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board Voting Items') + '?select=row_id&title=eq.' + encodeURIComponent(selected.title), { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); })
+      .then(function(found) {
+        if (Array.isArray(found) && found.length) { alert('This is already on Board Communication.'); setEscalating(false); return; }
+        return sbInsert('Board Voting Items', { item_type: 'Discussion', title: selected.title, description: ('Escalated from the venue team' + (who ? ' by ' + who : '') + '.' + (selected.description ? '\n\n' + selected.description : '')), attachment_url: selected.attachment_url || null, submitted_by: who || selected.submitted_by || null, meeting_date: nextBoardMeetingDate(), allow_notes_vote: false, status: 'Open' })
+          .then(function(rows) {
+            if (rows && rows.message) { alert('Error: ' + rows.message); setEscalating(false); return; }
+            return sbInsert('Venue-Votes', { topicId: selected.title, voter: who || 'Venue team', choice: 'Response', note: 'Escalated to a Board Discussion.', changed_in_meeting: false }).then(function() { clearCache('Board Voting Items'); refreshVotes(); setEscalating(false); setEscalatedTitle(selected.title); });
+          });
+      }).catch(function(err) { alert('Error: ' + err); setEscalating(false); });
+  }
+
+  // Push to Policies: adds this discussion as a new Policy / FAQ entry in Venue Rentals > Policies & Resources and notes it in the thread.
+  var [policyOpen, setPolicyOpen] = React.useState(false);
+  var [policyCat, setPolicyCat] = React.useState(POLICY_FAQ_CATEGORIES[0] || '');
+  var [policying, setPolicying] = React.useState(false);
+  var [policyTitle, setPolicyTitle] = React.useState('');
+  var [linkedPolicy, setLinkedPolicy] = React.useState('');
+  React.useEffect(function() {
+    setLinkedPolicy(''); setPolicyOpen(false);
+    var t = selected && selected.title; if (!t) return;
+    fetch(SUPABASE_URL + '/rest/v1/venue_resources?kind=eq.faq&title=eq.' + encodeURIComponent(t) + '&select=id&limit=1', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.json(); }).then(function(d) { if (Array.isArray(d) && d[0]) setLinkedPolicy(t); }).catch(function() {});
+  }, [selected && selected.title, policyTitle]);
+  function pushToPolicies() {
+    if (!selected || policying) return;
+    setPolicying(true);
+    var who = myFullName || myName || '';
+    var PH = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+    var title = selected.title;
+    fetch(SUPABASE_URL + '/rest/v1/venue_resources', { method: 'POST', headers: Object.assign({}, PH, { Prefer: 'return=representation' }), body: JSON.stringify({ kind: 'faq', category: policyCat || null, title: title, body: threadToPlain(selected.description || '') || null, audience: 'internal', status: 'approved', approved_at: new Date().toISOString().slice(0, 10), data: {}, change_summary: 'Pushed from Venue Communication' + (who ? ' by ' + who : '') }) })
+      .then(function(r) { return r.json().then(function(j) { if (!r.ok) throw new Error((j && j.message) || 'Could not add it to Policies.'); return j; }); })
+      .then(function() {
+        // a new policy can affect the contracts and client documents, so they are flagged for review (never edited), as saving a policy there does
+        fetch(SUPABASE_URL + '/rest/v1/venue_resources?kind=eq.template&status=eq.approved&category=in.("Rental Agreements","Booking Documents","Client Communication")', { method: 'PATCH', headers: PH, body: JSON.stringify({ needs_review: true, change_summary: 'Flagged for review: "' + title + '" changed' }) }).catch(function() {});
+        return sbInsert('Venue-Votes', { topicId: title, voter: who || 'Venue team', choice: 'Response', note: 'Pushed to Venue Policies & Resources (' + (policyCat || 'Policies & FAQs') + ').', changed_in_meeting: false, mirror_key: 'x:policy' });
+      })
+      .then(function() { venueLog((who || 'Someone') + ' pushed "' + title + '" to Policies & FAQs', 'board_vote'); refreshVotes(); setPolicying(false); setPolicyOpen(false); setPolicyTitle(title); })
+      .catch(function(err) { alert('Error: ' + (err && err.message || err)); setPolicying(false); });
+  }
+
+  function fmtDate(d) {
+    if (!d) return '—';
+    return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function fmtSubmitted(ts) {
+    if (!ts) return '—';
+    return new Date(ts).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function fmtFullDate(ts) {
+    if (!ts) return '';
+    return new Date(ts).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+
+  var bInp = { width: '100%', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 3, fontSize: 12, marginTop: 4, boxSizing: 'border-box', fontFamily: 'system-ui, sans-serif', background: '#fff' };
+  var bLbl = { fontSize: 12, color: '#666', fontWeight: 500 };
+  var bGrp = { marginBottom: 14 };
+
+  if (loading) return <div style={{ color: '#777', fontSize: 12, padding: 40, textAlign: 'center' }}>Loading…</div>;
+  if (loadError) return <div style={{ color: '#c62828', fontSize: 12, padding: 20, background: '#ffebee', borderRadius: 8, border: '0.5px solid #ffcdd2' }}><strong>Supabase error:</strong> {loadError}<br/><br/>Make sure you've run the SQL setup in Supabase and that RLS is disabled on both tables.</div>;
+
+  var latestOpenItem = items.filter(function(i) { return !isRevealed(i); }).sort(function(a, b) {
+    var da = a.created_at ? new Date(a.created_at).getTime() : 0;
+    var db = b.created_at ? new Date(b.created_at).getTime() : 0;
+    if (db !== da) return db - da;
+    return (b.row_id || 0) - (a.row_id || 0);
+  })[0];
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 }}>
+        <button onClick={function() { setShowAdd(true); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 22px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>+ Add Topic</button>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button onClick={function() { setShowAdmin(true); }} style={{ background: '#fff', color: '#555', border: '0.5px solid #e0d8cc', borderRadius: 7, padding: '6px 12px', fontSize: 11, fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+              Admin
+            </button>
+            <div style={{ position: 'relative' }}>
+              <button
+                onClick={function() { if (latestOpenItem) setVoteNotifConfirmItem(latestOpenItem); }}
+                disabled={!latestOpenItem || !!sendingVoteId}
+                style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 12px', fontSize: 11, fontWeight: 600, cursor: (!latestOpenItem || sendingVoteId) ? 'default' : 'pointer', opacity: (!latestOpenItem || sendingVoteId) ? 0.5 : 1 }}
+              >
+                {sendingVoteId ? 'Sending…' : 'Send Notification'}
+              </button>
+              {voteNotifConfirmItem && (
+                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: 14, width: 260, textAlign: 'left' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#2a2a2a', marginBottom: 6 }}>Send to {boardMembers.filter(function(m) { return m.email; }).length} team member{boardMembers.filter(function(m) { return m.email; }).length !== 1 ? 's' : ''}?</div>
+                  <div style={{ fontSize: 11, color: '#777', marginBottom: 8 }}>"{voteNotifConfirmItem.title}"</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 10, maxHeight: 120, overflowY: 'auto' }}>
+                    {boardMembers.filter(function(m) { return m.email; }).map(function(m) {
+                      return <div key={m.id} style={{ fontSize: 11, color: '#555' }}>{m.name} <span style={{ color: '#aaa' }}>({m.email})</span></div>;
+                    })}
+                    {boardMembers.filter(function(m) { return !m.email; }).map(function(m) {
+                      return <div key={m.id} style={{ fontSize: 11, color: '#c62828' }}>{m.name} <span style={{ color: '#c62828' }}>(no email on file)</span></div>;
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button onClick={function() { var item = voteNotifConfirmItem; setVoteNotifConfirmItem(null); sendVoteNotification(item); }} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Confirm & Send</button>
+                    <button onClick={function() { setVoteNotifConfirmItem(null); }} style={{ flex: 1, background: '#f0ece6', color: '#666', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+      {voteNotifResult && (
+        <div style={{ textAlign: 'right', fontSize: 11, color: voteNotifResult.ok ? '#2e6b4f' : '#a04545', marginTop: -12, marginBottom: 12 }}>{voteNotifResult.text}</div>
+      )}
+
+      <BoardFilterTabs items={items} value={typeFilter} onChange={setTypeFilter} />
+
+      {items.length === 0 && <div style={{ color: '#777', fontSize: 12, textAlign: 'center', padding: 40 }}>No venue items yet.</div>}
+      {items.length > 0 && typeFilter !== 'all' && !items.some(function(i) { return boardItemType(i).id === typeFilter; }) && <div style={{ color: '#777', fontSize: 12, textAlign: 'center', padding: 40 }}>Nothing in this category yet.</div>}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {(function() {
+          var times = boardItemTimes(items, votes);
+          var byNewest = function(a, b) {
+            var d = (times[b.row_id] || 0) - (times[a.row_id] || 0);
+            if (d) return d;
+            return (b.row_id || 0) - (a.row_id || 0);
+          };
+          var shown = items.filter(function(i) { return typeFilter === 'all' || boardItemType(i).id === typeFilter; });
+          var openItems = shown.filter(function(i) { return !isRevealed(i); }).sort(byNewest);
+          var closedItems = shown.filter(function(i) { return isRevealed(i); }).sort(byNewest);
+          var allItems = openItems.concat(closedItems);
+          return allItems.map(function(item, idx) {
+          var iv = itemVotes(item);
+          var revealed = isRevealed(item);
+          var t = tally(item);
+          var showDivider = idx === openItems.length && closedItems.length > 0 && openItems.length > 0;
+          return (
+            <React.Fragment key={item.id}>
+              {showDivider && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '6px 0' }}>
+                  <div style={{ flex: 1, height: '0.5px', background: '#e0d8cc' }} />
+                  <span style={{ fontSize: 12, color: '#888', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>Closed</span>
+                  <div style={{ flex: 1, height: '0.5px', background: '#e0d8cc' }} />
+                </div>
+              )}
+            <div
+              key={item.id}
+              onClick={function() { setSelected(item); setReplyTo(null); setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: '' }); }}
+              style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '24px 22px 20px 28px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
+              onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 12px rgba(0,0,0,0.07)'; }}
+              onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: isMobile ? 'wrap' : 'nowrap', gap: 8 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', marginBottom: 8, marginTop: 14 }}>
+                    <BoardTypePill item={item} size="tab" />
+                    {item.title}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#777', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 4, lineHeight: 1.5 }}>
+                    {item.submitted_by ? <span>Submitted by {item.submitted_by}{item.created_at ? ' on ' + fmtFullDate(item.created_at) : ''}</span> : null}
+                    {item.requested_by ? <span>Requested by {item.requested_by}</span> : null}
+                    {item.due_date && !item.response_timing ? <span>Due {fmtDate(item.due_date)}</span> : null}
+                    {boardRespondText(item, 'venue') ? <span style={{ color: boardRespondOverdue(item) ? '#c62828' : '#8a5a12', fontWeight: 600 }}>{boardRespondText(item, 'venue')}{boardRespondOverdue(item) ? ' — overdue' : ''}</span> : null}
+                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span>Meeting {fmtDate(item.meeting_date)}</span> : null)}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10, flexShrink: 0, paddingLeft: 16 }}>
+                  {item.created_at && <span style={{ fontSize: 11, color: '#aaa' }}>Submitted {fmtSubmitted(item.created_at)}</span>}
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <span style={{ fontSize: 12, color: '#777' }}>{boardIsRecorded(item) ? (item.decision_detail || '') : boardIsVote(item) ? iv.length + '/' + BOARD_MEMBERS.length + ' voted' : iv.length + ' response' + (iv.length === 1 ? '' : 's')}</span>
+                    {boardIsRecorded(item)
+                      ? <span style={{ background: boardDecisionStyle(item).bg, color: boardDecisionStyle(item).color, fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 4 }}>{item.decision}</span>
+                      : revealed
+                      ? <span style={{ background: '#e8f5e9', color: '#2e7d32', fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 4 }}>Closed</span>
+                      : <span style={{ background: '#fff3e0', color: '#e65100', fontSize: 12, fontWeight: 600, padding: '3px 9px', borderRadius: 4 }}>Open</span>
+                    }
+                  </div>
+                </div>
+              </div>
+              {(function() {
+                // Who took part: always shown on conversations; on votes only once the vote is complete (votes are anonymous until then).
+                var people = [];
+                if (!boardIsVote(item) || revealed) {
+                  iv.forEach(function(v) { if (v.choice !== 'Not in attendance' && v.voter && people.indexOf(v.voter) === -1) people.push(v.voter); });
+                }
+                var showTally = revealed && boardIsVote(item) && !boardIsRecorded(item);
+                if (!showTally && !people.length) return null;
+                var maxShow = 6, shownPeople = people.slice(0, maxShow);
+                return (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 14, marginTop: 10 }}>
+                    <div style={{ display: 'flex', gap: 14 }}>
+                      {showTally && [['Yes', t.yes, '#2e7d32'], ['No', t.no, '#c62828'], ['Abstain', t.abstain, '#7c3aed']].map(function(entry) {
+                        return <div key={entry[0]} style={{ fontSize: 12, color: entry[2], fontWeight: 600 }}>{entry[1]} {entry[0]}</div>;
+                      })}
+                    </div>
+                    {people.length > 0 && (
+                      <div title={'Participated: ' + people.join(', ')} style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                        {shownPeople.map(function(n, i) {
+                          return <div key={n} title={n} style={{ marginLeft: i === 0 ? 0 : -8, border: '2px solid #fff', borderRadius: '50%', display: 'flex' }}>{boardAvatar(n, 28)}</div>;
+                        })}
+                        {people.length > maxShow && <div style={{ marginLeft: -8, width: 28, height: 28, borderRadius: '50%', background: '#e8e0d5', color: '#6b5a3e', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px solid #fff', boxSizing: 'content-box' }}>+{people.length - maxShow}</div>}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+            </React.Fragment>
+          );
+          });
+        })()}
+      </div>
+
+      {selected && (
+        <>
+        {isMobile && <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 1010 }} />}
+        <div style={isMobile
+          ? { position: 'fixed', left: 0, right: 0, bottom: 0, height: '88vh', background: '#fff', zIndex: 1011, boxShadow: '0 -4px 32px rgba(0,0,0,0.14)', overflowY: 'auto', display: 'flex', flexDirection: 'column', borderRadius: '16px 16px 0 0' }
+          : { position: 'fixed', top: 0, right: 0, bottom: 0, width: 520, background: '#fff', zIndex: 1011, boxShadow: '-4px 0 32px rgba(0,0,0,0.12)', overflowY: 'auto', display: 'flex', flexDirection: 'column' }
+        }>
+          {isMobile && <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0 4px' }}><div style={{ width: 36, height: 4, borderRadius: 2, background: '#e0d8cc' }} /></div>}
+          <div style={{ padding: isMobile ? '8px 16px 12px' : '20px 24px', borderBottom: '0.5px solid #f0ece6', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+            {!isMobile && <button onClick={function() { setSelected(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, padding: 0 }}>← Back</button>}
+            {isMobile && <div style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selected.title}</div>}
+            <button onClick={function() { setSelected(null); }} style={{ background: 'none', border: 'none', fontSize: 22, cursor: 'pointer', color: '#bbb', lineHeight: 1, flexShrink: 0 }}>×</button>
+          </div>
+          <div style={{ padding: isMobile ? '14px 16px' : '24px 28px', flex: 1 }}>
+            <div style={{ background: '#fff', borderRadius: 0 }}>
+            <div style={{ marginBottom: 24 }}>
+              <div style={{ marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><BoardTypePill item={selected} /><button onClick={pushToInitiative} disabled={pushing || pushedTitle === selected.title || linkedInit === selected.title} style={{ background: 'transparent', color: gold, border: '1px solid ' + gold + '55', borderRadius: 7, padding: '4px 11px', fontSize: 11, fontWeight: 500, cursor: pushing ? 'default' : 'pointer', opacity: pushing ? 0.5 : 0.65 }}>{pushing ? 'Pushing…' : (pushedTitle === selected.title || linkedInit === selected.title) ? '✓ Pushed to Initiatives' : 'Push to Initiative'}</button></div>
+              <div style={{ fontSize: 22, fontWeight: 600, color: '#2a2a2a', marginBottom: 6 }}>{selected.title}</div>
+                <div style={{ fontSize: 12, color: '#777' }}>
+                  {selected.created_at ? <span>Submitted {fmtSubmitted(selected.created_at)}</span> : null}
+                  {selected.submitted_by ? <span> · by {selected.submitted_by}</span> : null}
+                  {selected.requested_by ? <span> · requested by {selected.requested_by}</span> : null}
+                  {selected.due_date && !selected.response_timing ? <span> · Due {fmtDate(selected.due_date)}</span> : null}
+                  {boardRespondText(selected, 'venue') ? <span style={{ color: boardRespondOverdue(selected) ? '#c62828' : '#8a5a12', fontWeight: 600 }}> · {boardRespondText(selected, 'venue')}{boardRespondOverdue(selected) ? ' — overdue' : ''}</span> : null}
+                  {boardIsRecorded(selected) ? (selected.meeting_date ? <span>Decided {fmtDate(selected.meeting_date)}</span> : null) : null}
+                </div>
+            </div>
+
+            {(selected.description || selected.attachment_url) && (
+              <div style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }}>
+                {selected.description && <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(richClean(selected.description)) }} />}
+                {selected.attachment_url && (
+                  <div style={{ marginTop: selected.description ? 12 : 0 }}>
+                  <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <LinkedIdeaAttachments title={selected.title} />
+            {iSubmitted(selected) && <TopicAttach table="Venue Voting Items" item={selected} onSaved={function(url) { setItems(function(prev) { return prev.map(function(i) { return i.row_id === selected.row_id ? Object.assign({}, i, { attachment_url: url }) : i; }); }); setSelected(function(p) { return p ? Object.assign({}, p, { attachment_url: url }) : p; }); }} />}
+
+            <ThreadActions source="venuecomm" sourceKey={selected.title} title={selected.title} where="venue-comm" linkTitle={true} />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
+              {!boardIsVote(selected) && iSubmitted(selected) && (
+                  <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
+              )}
+              <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
+              {(linkedPolicy === selected.title || policyTitle === selected.title)
+                ? <span style={{ background: '#fff', color: '#2e7d32', border: '1px solid #2e7d32', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600 }}>✓ In Policies &amp; FAQs</span>
+                : <button onClick={function() { setPolicyOpen(!policyOpen); }} disabled={policying} style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Push to Policies</button>}
+              {policyOpen && linkedPolicy !== selected.title && policyTitle !== selected.title && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid #e0d8cc', borderRadius: 7, padding: '4px 8px', background: '#fffdf9' }}>
+                  <span style={{ fontSize: 11, color: '#777' }}>Category</span>
+                  <select value={policyCat} onChange={function(e) { setPolicyCat(e.target.value); }} style={{ fontSize: 12, border: '1px solid #e0d8cc', borderRadius: 6, padding: '3px 6px', background: '#fff' }}>
+                    {POLICY_FAQ_CATEGORIES.map(function(c) { return <option key={c} value={c}>{c}</option>; })}
+                  </select>
+                  <button onClick={pushToPolicies} disabled={policying} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '4px 12px', fontSize: 12, fontWeight: 600, cursor: policying ? 'default' : 'pointer', opacity: policying ? 0.6 : 1 }}>{policying ? 'Adding…' : 'Add'}</button>
+                </span>
+              )}
+            </div>
+
+            {boardIsRecorded(selected) ? (
+              (function() {
+                var ds = boardDecisionStyle(selected);
+                var md = selected.meeting_date ? new Date(String(selected.meeting_date).slice(0, 10) + 'T12:00:00') : null;
+                var longDate = md && !isNaN(md) ? md.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
+                var monthLabel = md && !isNaN(md) ? md.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '';
+                var row = function(label, value) {
+                  return value ? <div style={{ display: 'flex', gap: 14, padding: '10px 0', borderTop: '0.5px solid #f0ece6', alignItems: 'baseline' }}>
+                    <div style={{ width: 112, flexShrink: 0, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#999', fontWeight: 600 }}>{label}</div>
+                    <div style={{ flex: 1, fontSize: 13.5, color: '#2a2a2a', lineHeight: 1.5 }}>{value}</div>
+                  </div> : null;
+                };
+                return (
+                  <div>
+                    <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>Decision details</div>
+                    <div style={{ border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '4px 18px 6px', background: '#fffdf9' }}>
+                      <div style={{ display: 'flex', gap: 14, padding: '12px 0 10px', alignItems: 'center' }}>
+                        <div style={{ width: 112, flexShrink: 0, fontSize: 11, textTransform: 'uppercase', letterSpacing: 1, color: '#999', fontWeight: 600 }}>Outcome</div>
+                        <span style={{ background: ds.bg, color: ds.color, border: '1px solid ' + ds.border, fontSize: 12.5, fontWeight: 700, padding: '3px 12px', borderRadius: 999 }}>{selected.decision}</span>
+                      </div>
+                      {row('Decided', longDate)}
+                      {row('Board meeting', monthLabel ? monthLabel + ' board meeting' : '')}
+                      {row('Details', selected.decision_detail)}
+                      {row('Type', 'Board vote')}
+                      {row('Recorded from', 'Board meeting minutes')}
+                    </div>
+                    <div style={{ fontSize: 12, color: '#a09580', lineHeight: 1.5, marginTop: 16 }}>Individual votes are not shown for this decision.</div>
+                  </div>
+                );
+              })()
+            ) : !boardIsVote(selected) ? (
+              <div>
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>
+                  Conversation · {itemVotes(selected).length}
+                </div>
+                {(function() {
+                  var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
+                  var byId = {};
+                  all.forEach(function(c) { byId[c.id] = c; });
+                  var topOf = function(c) { var g = 0; while (c && c.reply_to && byId[c.reply_to] && g++ < 20) c = byId[c.reply_to]; return c; };
+                  var tops = all.filter(function(c) { return !c.reply_to || !byId[c.reply_to]; });
+                  var canPost = selected.status !== 'Closed';
+                  var renderComment = function(c, isReply) {
+                    var parent = c.reply_to ? byId[c.reply_to] : null;
+                    var mine = myName && c.voter === myName;
+                    return (
+                      <div key={c.id} style={{ padding: '10px 14px', background: isReply ? '#fff' : '#fafafa', border: isReply ? '0.5px solid #eee4d6' : 'none', borderLeft: '3px solid ' + boardItemType(selected).color, borderRadius: 4, marginTop: isReply ? 8 : 0 }}>
+                        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                        {boardAvatar(c.voter, isReply ? 30 : 36)}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
+                        <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
+                        <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
+                          {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                          {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
+                        </div>
+                        </div>
+                        </div>
+                      </div>
+                    );
+                  };
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+                      {all.length === 0 && <div style={{ fontSize: 12, color: '#999', padding: '8px 2px' }}>Nobody has said anything yet.</div>}
+                      {tops.map(function(t) {
+                        var thread = all.filter(function(c) { return c.id !== t.id && topOf(c) === t; });
+                        return (
+                          <div key={t.id}>
+                            {renderComment(t, false)}
+                            {thread.length > 0 && <div style={{ marginLeft: 22 }}>{thread.map(function(c) { return renderComment(c, true); })}</div>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+                {selected.status !== 'Closed' && (
+                  <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '18px 20px', marginBottom: 20 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>
+                      {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
+                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
+                    </div>
+                    {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
+                    {myName
+                      ? <div style={{ fontSize: 12, color: '#777', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>{boardAvatar(myName, 26)}<span>Posting as <strong style={{ color: '#2a2a2a' }}>{myName}</strong> (signed in). Everyone can see who wrote this.</span></div>
+                      : <div style={{ marginBottom: 12 }}>
+                          <label style={bLbl}>Your name</label>
+                          <select value={voteForm.voter} onChange={function(e) { var nm = e.target.value; setVoteForm(function(f) { return Object.assign({}, f, { voter: nm }); }); }} style={bInp}>
+                            <option value="">Select name…</option>
+                            {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
+                          </select>
+                        </div>}
+                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
+                      style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
+                      {voteSaving ? 'Posting…' : (replyTo ? 'Post Reply' : 'Post')}
+                    </button>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}><CopyThreadButton getData={function() {
+                    var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
+                    var by = {}; all.forEach(function(v) { by[v.id] = v; });
+                    return { kind: 'discussion', title: selected.title, description: selected.description, comments: all.filter(function(v) { return String(v.note || '').trim(); }).map(function(v) { return { author: v.voter, ts: v.timestamp, html: v.note, replyTo: v.reply_to && by[v.reply_to] ? by[v.reply_to].voter : '' }; }) };
+                  }} /></div>
+              </div>
+            ) : isRevealed(selected) ? (
+              <div>
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 12 }}>Results</div>
+                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr 1fr' : '1fr 1fr 1fr', gap: 10, marginBottom: 20 }}>
+                  {(function() {
+                    var t = tally(selected);
+                    return [
+                      { label: 'Yes', count: t.yes, bg: '#e8f5e9', border: '#a5d6a7', color: '#2e7d32' },
+                      { label: 'No', count: t.no, bg: '#ffebee', border: '#ef9a9a', color: '#c62828' },
+                      { label: 'Abstain / Not in Attendance', count: t.abstain + t.absent, bg: '#f3f0ff', border: '#c4b5fd', color: '#7c3aed' },
+                    ].map(function(entry) {
+                      return (
+                        <div key={entry.label} style={{ background: entry.bg, border: '1px solid ' + entry.border, borderRadius: 4, padding: '14px 16px', textAlign: 'center' }}>
+                          <div style={{ fontSize: 28, fontWeight: 700, color: entry.color, lineHeight: 1 }}>{entry.count}</div>
+                          <div style={{ fontSize: 12, color: entry.color, fontWeight: 600, marginTop: 4, opacity: 0.8 }}>{entry.label}</div>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>Individual Votes</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 20 }}>
+                  {BOARD_MEMBERS.map(function(m) {
+                    var mv = itemVotes(selected).find(function(v) { return v.voter === m; });
+                    if (!mv) return (
+                      <div key={m} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px', background: '#fafafa', borderRadius: 2, fontSize: 12 }}>
+                        <span style={{ fontWeight: 500, color: '#2a2a2a' }}>{m}</span>
+                        <span style={{ color: '#999' }}>—</span>
+                        <span style={{ color: '#777', fontSize: 12 }}>No vote</span>
+                      </div>
+                    );
+                    var vc = VOTE_COLORS[mv.choice] || { bg: '#f5f5f5', color: '#888' };
+                    return (
+                      <div key={m} style={{ padding: '8px 12px', background: '#fafafa', borderRadius: 2, fontSize: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontWeight: 500, color: '#2a2a2a' }}>{m}</span>
+                          <span style={{ color: '#999' }}>—</span>
+                          <span style={{ background: vc.bg, color: vc.color, fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 20 }}>{mv.choice}</span>
+                          {mv.changed_in_meeting && <span style={{ fontSize: 12, color: '#b45309', background: '#fef3c7', border: '1px solid #fde68a', fontWeight: 600, padding: '2px 8px', borderRadius: 20 }}>Changed in meeting</span>}
+                        </div>
+                        {mv.note && <div style={{ fontSize: 12, color: '#777', marginTop: 4, fontStyle: 'italic' }}>{mv.note}</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '18px 20px', marginBottom: 20 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 14 }}>Cast your vote</div>
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={bLbl}>Your name</label>
+                    <select value={voteForm.voter} onChange={function(e) { setVoteForm(function(f) { return Object.assign({}, f, { voter: e.target.value, choice: '', note: '' }); }); }} style={Object.assign({}, bInp, { marginTop: 4 })}>
+                      <option value="">Select name…</option>
+                      {BOARD_MEMBERS.map(function(m) {
+                        var hasVoted = itemVotes(selected).some(function(v) { return v.voter === m; });
+                        return <option key={m} value={m} style={{ color: hasVoted ? '#bbb' : '#2a2a2a' }}>{m}{hasVoted ? ' (Already voted)' : ''}</option>;
+                      })}
+                    </select>
+                  </div>
+                  <div style={{ marginBottom: 12 }}>
+                    <label style={bLbl}>Vote</label>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
+                      {['Yes', 'No', 'Abstain'].concat(selected.allow_notes_vote ? ['Notes or Request Changes in Place of Vote'] : []).map(function(opt) {
+                        var vc2 = VOTE_COLORS[opt];
+                        var active = voteForm.choice === opt;
+                        return (
+                          <button key={opt} type="button" onClick={function() { setVoteForm(function(f) { return Object.assign({}, f, { choice: opt }); }); }}
+                            style={{ padding: '7px 14px', borderRadius: 20, border: '1.5px solid ' + (active ? vc2.color : '#e0d8cc'), background: active ? vc2.bg : '#fff', color: active ? vc2.color : '#888', fontSize: 13, fontWeight: active ? 700 : 400, cursor: 'pointer', transition: 'all 0.1s' }}>
+                            {opt === 'Notes or Request Changes in Place of Vote' ? 'Add Notes or Request Changes in Place of Vote' : opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <MentionTextarea value={voteForm.note} people={mentionPeople} onValue={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} rows={2} style={Object.assign({}, bInp, { resize: 'vertical', marginBottom: 12 })} placeholder={voteForm.choice === 'Notes or Request Changes in Place of Vote' ? 'Your notes…' : 'Note (optional)…'} />
+                  <button onClick={handleVoteSubmit} disabled={voteSaving || !voteForm.voter || !voteForm.choice || (voteForm.choice === 'Notes or Request Changes in Place of Vote' && !voteForm.note.trim())}
+                    style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !voteForm.voter || !voteForm.choice || (voteForm.choice === 'Notes or Request Changes in Place of Vote' && !voteForm.note.trim())) ? 0.5 : 1 }}>
+                    {voteSaving ? 'Saving…' : 'Submit Vote'}
+                  </button>
+                </div>
+                <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 1.2, color: '#888', fontWeight: 600, marginBottom: 10 }}>
+                  Vote Status · {itemVotes(selected).length}/{BOARD_MEMBERS.length} submitted
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {BOARD_MEMBERS.map(function(m) {
+                    var mv = itemVotes(selected).find(function(v) { return v.voter === m; });
+                    return (
+                      <div key={m} style={{ background: '#fafafa', borderRadius: 6, padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <span style={{ fontSize: 13, fontWeight: 500, color: '#2a2a2a', flex: 1 }}>{m}</span>
+                        {mv
+                          ? <span style={{ background: '#e8f5e9', color: '#2e7d32', fontSize: 12, fontWeight: 600, padding: '3px 10px', borderRadius: 20 }}>✓ Voted</span>
+                          : <span style={{ fontSize: 12, color: '#bbb' }}>No vote yet</span>
+                        }
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            </div>
+          </div>
+        </div>
+        </>
+      )}
+
+      {showAdmin && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.32)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1010, padding: 20 }}>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: '#fff', borderRadius: 12, width: '100%', maxWidth: 680, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 8px 40px rgba(0,0,0,0.18)' }}>
+            <div style={{ padding: '20px 24px', borderBottom: '0.5px solid #f0ece6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, background: '#fff', zIndex: 1 }}>
+              <div style={{ fontSize: 15, fontWeight: 700, color: '#2a2a2a' }}>Vote Admin</div>
+              <button onClick={function() { setShowAdmin(false); setAdminAuthed(false); setAdminPwInput(''); setAdminPwError(false); }} style={{ background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#bbb' }}>×</button>
+            </div>
+            {!adminAuthed ? (
+              <div style={{ padding: '40px 24px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+                <div style={{ fontSize: 13, color: '#555' }}>Enter admin password to continue</div>
+                <input
+                  type="password"
+                  value={adminPwInput}
+                  onChange={function(e) { setAdminPwInput(e.target.value); setAdminPwError(false); }}
+                  onKeyDown={function(e) { if (e.key === 'Enter') { if (adminPwInput.trim() === 'JM1905') { setAdminAuthed(true); setAdminPwInput(''); } else { setAdminPwError(true); } } }}
+                  placeholder="Password"
+                  style={{ border: '0.5px solid ' + (adminPwError ? '#c62828' : '#d0c8bc'), borderRadius: 8, padding: '9px 14px', fontSize: 13, width: 220, outline: 'none' }}
+                  autoFocus
+                />
+                {adminPwError && <div style={{ fontSize: 11, color: '#c62828' }}>Incorrect password</div>}
+                <button onClick={function() { if (adminPwInput.trim() === 'JM1905') { setAdminAuthed(true); setAdminPwInput(''); } else { setAdminPwError(true); } }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 22px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Unlock</button>
+              </div>
+            ) : (
+            <div style={{ padding: '16px 24px' }}>
+              <div style={{ fontSize: 12, color: '#777', marginBottom: 16 }}>The venue team is everyone tagged Venue on the Volunteers page ({boardMembers.length} people). Notifications go to the email on their volunteer record.</div>
+              {voteNotifResult && (
+                <div style={{ fontSize: 12, color: voteNotifResult.ok ? '#2e6b4f' : '#a04545', marginBottom: 12 }}>{voteNotifResult.text}</div>
+              )}
+              {items.length === 0
+                ? <div style={{ color: '#bbb', fontSize: 13, textAlign: 'center', padding: 32 }}>No voting items.</div>
+                : (function() {
+                    var times = boardItemTimes(items, votes); var byNewest = function(a, b) { var d = (times[b.row_id] || 0) - (times[a.row_id] || 0); if (d) return d; return (b.row_id || 0) - (a.row_id || 0); };
+                    var openItems = items.filter(function(i) { return !isRevealed(i); }).sort(byNewest);
+                    var closedItems = items.filter(function(i) { return isRevealed(i); }).sort(byNewest);
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {openItems.length > 0 && <div style={{ fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 2 }}>Open</div>}
+                        {openItems.map(function(item) {
+                          var t = tally(item);
+                          var iv = itemVotes(item);
+                          var won = boardIsVote(item) && isWon(item);
+                          var isClosing = closingId === item.row_id;
+                          return (
+                            <div key={item.id} style={{ background: won ? '#f0faf0' : '#faf8f5', border: '0.5px solid ' + (won ? '#a5d6a7' : '#e8e0d5'), borderRadius: 10, padding: '14px 16px' }}>
+                              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
+                                    <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>{item.title}</div>
+                                    {won && <span style={{ fontSize: 10, fontWeight: 700, background: '#e8f5e9', color: '#2e7d32', padding: '2px 8px', borderRadius: 20 }}>Majority Yes</span>}
+                                  </div>
+                                  <div style={{ display: 'flex', gap: 14, fontSize: 12, marginBottom: 8 }}>
+                                    {boardIsVote(item) ? [
+                                      <span key="y" style={{ color: '#2e7d32', fontWeight: 600 }}>{t.yes} Yes</span>,
+                                      <span key="n" style={{ color: '#c62828', fontWeight: 600 }}>{t.no} No</span>,
+                                      <span key="a" style={{ color: '#7c3aed', fontWeight: 600 }}>{t.abstain + t.absent} Abstain</span>,
+                                      <span key="v" style={{ color: '#888' }}>{iv.length}/{BOARD_MEMBERS.length} voted</span>
+                                    ] : <span style={{ color: boardItemType(item).color, fontWeight: 600 }}>{boardItemType(item).label} · {iv.length} response{iv.length === 1 ? '' : 's'}</span>}
+                                  </div>
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
+                                    {BOARD_MEMBERS.map(function(m) {
+                                      var mv = iv.find(function(v) { return v.voter === m; });
+                                      if (!mv) return (
+                                        <div key={m} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                                          <span style={{ fontWeight: 500, color: '#2a2a2a', width: 90, flexShrink: 0 }}>{m}</span>
+                                          <span style={{ color: '#bbb' }}>No vote</span>
+                                        </div>
+                                      );
+                                      var vc = VOTE_COLORS[mv.choice] || { bg: '#f5f5f5', color: '#888' };
+                                      return (
+                                        <div key={m} style={{ fontSize: 12 }}>
+                                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                            <span style={{ fontWeight: 500, color: '#2a2a2a', width: 90, flexShrink: 0 }}>{m}</span>
+                                            <span style={{ background: vc.bg, color: vc.color, fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20 }}>{mv.choice}</span>
+                                            {mv.changed_in_meeting && <span style={{ fontSize: 10, color: '#b45309', background: '#fef3c7', border: '1px solid #fde68a', fontWeight: 600, padding: '1px 7px', borderRadius: 20 }}>Changed in meeting</span>}
+                                          </div>
+                                          {mv.note && <div style={{ fontSize: 12, color: '#777', marginTop: 2, marginLeft: 98, fontStyle: 'italic' }}>{mv.note}</div>}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+                                  <button
+                                    onClick={function() { closeVote(item); }}
+                                    disabled={isClosing}
+                                    style={{ background: won ? '#2e7d32' : '#fff', color: won ? '#fff' : '#555', border: '0.5px solid ' + (won ? '#2e7d32' : '#e0d8cc'), borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: isClosing ? 0.6 : 1, whiteSpace: 'nowrap' }}>
+                                    {isClosing ? 'Closing…' : 'Close Vote'}
+                                  </button>
+                                  <button
+                                    onClick={function() { deleteVotingItem(item); }}
+                                    disabled={isClosing}
+                                    style={{ background: '#fff', color: '#c0392b', border: '0.5px solid #f0c9c2', borderRadius: 8, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: isClosing ? 0.6 : 1, whiteSpace: 'nowrap' }}>
+                                    Delete
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {closedItems.length > 0 && (
+                          <div style={{ marginTop: 8 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '4px 0 10px' }}>
+                              <div style={{ flex: 1, height: '0.5px', background: '#e0d8cc' }} />
+                              <span style={{ fontSize: 10, color: '#888', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1.2 }}>Closed</span>
+                              <div style={{ flex: 1, height: '0.5px', background: '#e0d8cc' }} />
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                              {closedItems.map(function(item) {
+                                var t = tally(item);
+                                var iv = itemVotes(item);
+                                var passed = boardIsVote(item) && isWon(item);
+                                var isVoteRow = boardIsVote(item);
+                                var expanded = adminExpandedClosedId === item.row_id;
+                                return (
+                                  <div key={item.id} style={{ background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '12px 16px' }}>
+                                    <div
+                                      onClick={function() { setAdminExpandedClosedId(expanded ? null : item.row_id); }}
+                                      style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }}
+                                    >
+                                      <div style={{ flex: 1, minWidth: 0 }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                                          <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>{item.title}</div>
+                                          {boardIsRecorded(item)
+                                            ? <span style={{ fontSize: 10, fontWeight: 700, background: boardDecisionStyle(item).bg, color: boardDecisionStyle(item).color, padding: '2px 8px', borderRadius: 20 }}>{item.decision}</span>
+                                            : passed
+                                            ? <span style={{ fontSize: 10, fontWeight: 700, background: '#e8f5e9', color: '#2e7d32', padding: '2px 8px', borderRadius: 20 }}>Passed</span>
+                                            : !isVoteRow
+                                              ? <span style={{ fontSize: 10, fontWeight: 700, background: boardItemType(item).bg, color: boardItemType(item).color, padding: '2px 8px', borderRadius: 20 }}>{boardItemType(item).label}</span>
+                                            : t.no > t.yes
+                                              ? <span style={{ fontSize: 10, fontWeight: 700, background: '#ffebee', color: '#c62828', padding: '2px 8px', borderRadius: 20 }}>Failed</span>
+                                              : <span style={{ fontSize: 10, fontWeight: 700, background: '#f5f0ea', color: '#888', padding: '2px 8px', borderRadius: 20 }}>Tied</span>
+                                          }
+                                        </div>
+                                        <div style={{ display: 'flex', gap: 14, fontSize: 12 }}>
+                                          {boardIsRecorded(item) ? <span style={{ color: '#888' }}>{item.decision_detail || 'Recorded from the minutes'}</span> : isVoteRow ? [
+                                            <span key="y" style={{ color: '#2e7d32', fontWeight: 600 }}>{t.yes} Yes</span>,
+                                            <span key="n" style={{ color: '#c62828', fontWeight: 600 }}>{t.no} No</span>,
+                                            <span key="a" style={{ color: '#7c3aed', fontWeight: 600 }}>{t.abstain + t.absent} Abstain</span>,
+                                            <span key="v" style={{ color: '#888' }}>{iv.length}/{BOARD_MEMBERS.length} voted</span>
+                                          ] : <span style={{ color: '#888' }}>{iv.length} response{iv.length === 1 ? '' : 's'}</span>}
+                                        </div>
+                                      </div>
+                                      <button
+                                        onClick={function(e) { e.stopPropagation(); deleteVotingItem(item); }}
+                                        title="Delete this voting item"
+                                        style={{ background: 'none', border: 'none', color: '#c0392b', fontSize: 11, fontWeight: 600, cursor: 'pointer', padding: '2px 6px', flexShrink: 0 }}>
+                                        Delete
+                                      </button>
+                                      <span style={{ fontSize: 11, color: '#aaa', flexShrink: 0 }}>{expanded ? '▲' : '▼'}</span>
+                                    </div>
+                                    {expanded && !boardIsRecorded(item) && (
+                                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 10, paddingTop: 10, borderTop: '0.5px solid #f0ece6' }}>
+                                        {BOARD_MEMBERS.map(function(m) {
+                                          var mv = iv.find(function(v) { return v.voter === m; });
+                                          if (!mv) return (
+                                            <div key={m} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+                                              <span style={{ fontWeight: 500, color: '#2a2a2a', width: 90, flexShrink: 0 }}>{m}</span>
+                                              <span style={{ color: '#bbb' }}>No vote</span>
+                                            </div>
+                                          );
+                                          var vc = VOTE_COLORS[mv.choice] || { bg: '#f5f5f5', color: '#888' };
+                                          return (
+                                            <div key={m} style={{ fontSize: 12 }}>
+                                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                                <span style={{ fontWeight: 500, color: '#2a2a2a', width: 90, flexShrink: 0 }}>{m}</span>
+                                                <span style={{ background: vc.bg, color: vc.color, fontSize: 11, fontWeight: 600, padding: '2px 9px', borderRadius: 20 }}>{mv.choice}</span>
+                                                {mv.changed_in_meeting && <span style={{ fontSize: 10, color: '#b45309', background: '#fef3c7', border: '1px solid #fde68a', fontWeight: 600, padding: '1px 7px', borderRadius: 20 }}>Changed in meeting</span>}
+                                              </div>
+                                              {mv.note && <div style={{ fontSize: 12, color: '#777', marginTop: 2, marginLeft: 98, fontStyle: 'italic' }}>{mv.note}</div>}
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
+              }
+            </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showAdd && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.32)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1010, padding: 20 }}>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ background: '#fff', borderRadius: 4, padding: 28, maxWidth: 480, width: '100%', boxShadow: '0 8px 40px rgba(0,0,0,0.18)', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 20 }}>
+              <div style={{ fontSize: 17, fontWeight: 600, color: '#2a2a2a' }}>New Topic</div>
+              {boardIsVote(topicForm) && <button type="button" onClick={function() { setTopicForm(function(f) { return Object.assign({}, f, { allow_notes_vote: !f.allow_notes_vote }); }); }}
+                title="Let voters submit notes/requested changes instead of a Yes/No/Abstain vote on this item"
+                style={{ padding: '5px 10px', borderRadius: 20, border: '1.5px solid ' + (topicForm.allow_notes_vote ? '#8a6200' : '#e0d8cc'), background: topicForm.allow_notes_vote ? '#fff8e1' : '#fff', color: topicForm.allow_notes_vote ? '#8a6200' : '#888', fontSize: 11, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}>
+                {topicForm.allow_notes_vote ? '✓ Notes Option On' : 'Allow Notes Option'}
+              </button>}
+            </div>
+            <form onSubmit={handleTopicSubmit}>
+              <div style={bGrp}>
+                <label style={bLbl}>What are you submitting?</label>
+                <select value={topicForm.item_type || 'Vote'} onChange={function(e) { var v = e.target.value; setTopicForm(function(f) { return Object.assign({}, f, { item_type: v }); }); }} style={bInp}>
+                  {BOARD_ITEM_TYPES.map(function(t) { return <option key={t.id} value={t.id}>{t.label}</option>; })}
+                </select>
+                <div style={{ fontSize: 11, color: '#999', marginTop: 4 }}>{boardItemType(topicForm).hint}</div>
+              </div>
+              <div style={bGrp}><label style={bLbl}>Title *</label><input required value={topicForm.title} onChange={function(e) { setTopicForm(function(f) { return Object.assign({}, f, { title: e.target.value }); }); }} style={bInp} placeholder="Item title…" /></div>
+              <div style={bGrp}><label style={bLbl}>Description</label><RichMini value={topicForm.description} minHeight={90} onChange={function(html) { setTopicForm(function(f) { return Object.assign({}, f, { description: html }); }); }} placeholder="Background, details, context…" /></div>
+              <div style={bGrp}>
+                <label style={bLbl}>Attachment</label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, padding: '8px 12px', border: '0.5px solid #e0d8cc', borderRadius: 8, cursor: 'pointer', background: '#fff', fontSize: 12 }}>
+                  <span style={{ background: gold, color: '#fff', borderRadius: 6, padding: '4px 12px', fontSize: 12, fontWeight: 500, flexShrink: 0 }}>{attachUploading ? 'Uploading…' : 'Choose file'}</span>
+                  <span style={{ color: attachFileName ? '#2a2a2a' : '#bbb', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{attachFileName || 'No file chosen'}</span>
+                  <input type="file" onChange={handleAttachUpload} style={{ display: 'none' }} />
+                </label>
+                {topicForm.attachment_url && !attachUploading && <div style={{ fontSize: 12, color: '#2e7d32', marginTop: 4 }}>✓ Uploaded</div>}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 14 }}>
+                <div><label style={bLbl}>Submitted By</label><div style={Object.assign({}, bInp, { background: '#f7f4ef', color: (myFullName || myName) ? '#2a2a2a' : '#aaa' })}>{myFullName || myName || 'You (signed in)'}</div></div>
+                <div><label style={bLbl}>Requested By</label>
+                  <input list="board-requested-by-names" value={topicForm.requested_by || ''} onChange={function(e) { var v = e.target.value; setTopicForm(function(f) { return Object.assign({}, f, { requested_by: v }); }); }} style={bInp} placeholder="Search names…" autoComplete="off" />
+                  <datalist id="board-requested-by-names">{allNames.map(function(n) { return <option key={n} value={n} />; })}</datalist>
+                </div>
+              </div>
+              <div style={bGrp}>
+                <label style={bLbl}>{boardIsVote(topicForm) ? 'Vote needed' : 'Response needed'}</label>
+                <select value={topicForm.response_timing || ''} onChange={function(e) { var v = e.target.value; setTopicForm(function(f) { return Object.assign({}, f, { response_timing: v }); }); }} style={bInp}>
+                  {BOARD_RESPONSE_TIMING.map(function(o) { return <option key={o.id} value={o.id}>{o.id === 'next_meeting' ? 'Before the next venue meeting' : o.label}</option>; })}
                 </select>
                 {topicForm.response_timing === 'date' && <input type="date" required value={topicForm.due_date} onChange={function(e) { setTopicForm(function(f) { return Object.assign({}, f, { due_date: e.target.value }); }); }} style={bInp} />}
                 
@@ -18770,7 +19921,7 @@ function ThreadActions({ source, sourceKey, title, where, linkTitle }) {
     var t = '"' + String(title || sourceKey).replace(/"/g, '') + '"';
     var parts = [];
     if (ideaId) parts.push('and(source.eq.idea,source_key.eq.' + ideaId + ')');
-    parts.push('and(source.in.(board,dev),source_key.eq.' + t + ')');
+    parts.push('and(source.in.(board,dev,venuecomm),source_key.eq.' + t + ')');
     if (!ideaId) parts.push('and(source.eq.' + source + ',source_key.eq.' + '"' + String(sourceKey).replace(/"/g, '') + '")');
     return 'or=(' + encodeURIComponent(parts.join(',')) + ')';
   }
@@ -24132,6 +25283,7 @@ function AdminView({ navigate }) {
     ] },
     { title: 'Committees', items: [
       { label: 'Dev Communication', view: 'dev-comm', icon: ic('dev-comm') },
+      { label: 'Venue Communication', view: 'venue-comm', icon: ic('venue-comm') },
     ] },
   ];
   // Search: filters the tool cards by name (a section title also matches, and shows its whole section).
@@ -33821,6 +34973,7 @@ const views = {
   'marketing-posting-schedule': MarketingPostingScheduleView,
   board: BoardView,
   "dev-comm": DevCommView,
+  "venue-comm": VenueCommView,
   'meeting-reports': MeetingBoardReportsView,
   'operational-budgets': OperationalBudgetsView,
   sponsors: SponsorsView,
@@ -33978,7 +35131,7 @@ function titleCase(t) {
   return w.map((x, i) => (!x || (i > 0 && i < w.length - 1 && SMALL_WORDS.has(x.toLowerCase())) ? x : x.charAt(0).toUpperCase() + x.slice(1))).join(' ')
 }
 
-// Emails each person @-mentioned in a comment (never the author). where = the page hash to open: 'ideas' | 'dev-comm' | 'board' | 'form-responses'.
+// Emails each person @-mentioned in a comment (never the author). where = the page hash to open: 'ideas' | 'dev-comm' | 'venue-comm' | 'board' | 'form-responses'.
 function notifyMentions(opts) {
   var me = String(opts.me || '').trim().toLowerCase();
   var hit = findMentions(opts.html, opts.people).filter(function(p) { return p.first.trim().toLowerCase() !== me && p.name.trim().toLowerCase() !== me; });
@@ -34515,9 +35668,11 @@ function Dashboard() {
       .then(function(r) { return r.json(); })
       .then(function(rows) {
         var ok = (Array.isArray(rows) ? rows : []).some(function(v) { return String(v.Status || '').trim().toLowerCase() === 'active' && /fundraising/i.test(String(v['Team'] || '') + ' ' + String(v['Event Tags'] || '')) && (String(v.Email || '').trim().toLowerCase() === em || String(v['Work Email'] || '').trim().toLowerCase() === em); });
+        NSH_VENUE_OK = (Array.isArray(rows) ? rows : []).some(function(v) { return String(v.Status || '').trim().toLowerCase() === 'active' && /venue/i.test(String(v['Team'] || '') + ' ' + String(v['Event Tags'] || '')) && (String(v.Email || '').trim().toLowerCase() === em || String(v['Work Email'] || '').trim().toLowerCase() === em); });
+        NSH_VENUE_CHECKED = true;
         NSH_DEV_CHECKED = true;
         if (ok !== NSH_DEV_OK || true) { NSH_DEV_OK = ok; setViewRuleTick(function(t) { return t + 1; }); }
-      }).catch(function() { NSH_DEV_CHECKED = true; setViewRuleTick(function(t) { return t + 1; }); });
+      }).catch(function() { NSH_DEV_CHECKED = true; NSH_VENUE_CHECKED = true; setViewRuleTick(function(t) { return t + 1; }); });
   }, [viewAs]);
   React.useEffect(function() {
     NSH_ME_NAME = ((viewAs && viewAs.name) ? String(viewAs.name).trim().toLowerCase() : myName) || '';
@@ -34525,7 +35680,7 @@ function Dashboard() {
   }, [myName, viewAs]);
   const View = nshHides(active) ? views.home : views[active];
   const mod = modules.find(m => m.id === active);
-  React.useEffect(function() { if (active === 'dev-comm' && !NSH_DEV_CHECKED) return; if (nshHides(active)) { window.location.hash = 'home'; setActive('home'); } }, [active, viewRuleTick]);
+  React.useEffect(function() { if (active === 'dev-comm' && !NSH_DEV_CHECKED) return; if (active === 'venue-comm' && (!NSH_VENUE_CHECKED || !NSH_ME_NAME)) return; if (nshHides(active)) { window.location.hash = 'home'; setActive('home'); } }, [active, viewRuleTick]);
 
   function navigate(id) {
     window.location.hash = id;

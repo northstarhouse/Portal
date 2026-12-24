@@ -30,6 +30,7 @@ const CATEGORIES = {
 };
 // Pricing fields, in display order.
 const PRICE_FIELDS = [['base_price', 'Base rental price'], ['retainer', 'Retainer'], ['included_hours', 'Included hours'], ['extra_hour', 'Additional hourly rate'], ['fees', 'Additional fees'], ['payment_schedule', 'Payment schedule'], ['booking_window', 'Booking window'], ['amenities', 'Included amenities'], ['conditions', 'Special conditions'], ['effective_date', 'Effective date'], ['notes', 'Notes']];
+export const POLICY_FAQ_CATEGORIES = CATEGORIES.faq;
 // A pricing or policy change can affect these templates; they are flagged for review (never edited automatically).
 const REVIEW_DOC_TYPES = ['Rental Agreements', 'Booking Documents', 'Client Communication'];
 

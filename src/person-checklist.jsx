@@ -17,7 +17,7 @@ export function callTasks(action, args) {
 const plain = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<br\s*\/?>|<\/(div|p|li)>/gi, ' '); return (d.textContent || '').replace(/\s+/g, ' ').trim(); };
 const clip = (t, n) => t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t;
 const fmtShort = d => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
-const SRC = { idea: 'Ideas & Initiatives', board: 'Board Communication', dev: 'Dev Communication' };
+const SRC = { idea: 'Ideas & Initiatives', board: 'Board Communication', dev: 'Dev Communication', venuecomm: 'Venue Communication' };
 
 // What a task row shows: a one-line title and a small line under it.
 export function taskView(t) {
@@ -28,6 +28,7 @@ export function taskView(t) {
   if (t.kind === 'form') return { title: where, sub: 'Pre-booking form submitted' };
   if (t.kind === 'board') return { title: where, sub: 'Open Board discussion · stays until it is closed' };
   if (t.kind === 'dev') return { title: where, sub: 'Open Dev discussion · stays until it is closed' };
+  if (t.kind === 'venuecomm') return { title: where, sub: 'Open Venue discussion · stays until it is closed' };
   return { title: plain(t.text), sub: '' };
 }
 
@@ -36,7 +37,7 @@ export function openTask(t) {
   if (!t.source) return;
   if (t.source === 'venue') { try { window.__nshOpenClient = String(t.source_key); sessionStorage.setItem('nsh-venue-tab', 'clients'); } catch (e) {} window.location.hash = 'venue'; return; }
   try { if (t.source === 'idea') sessionStorage.setItem('nsh-open-idea', String(t.source_key)); else sessionStorage.setItem('nsh-open-thread', JSON.stringify({ source: t.source, key: t.source_key })); } catch (e) {}
-  window.location.hash = t.source === 'idea' ? 'ideas' : t.source === 'board' ? 'board' : 'dev-comm';
+  window.location.hash = t.source === 'idea' ? 'ideas' : t.source === 'board' ? 'board' : t.source === 'venuecomm' ? 'venue-comm' : 'dev-comm';
 }
 
 function Box({ on, onClick }) {
@@ -51,7 +52,7 @@ function KindIcon({ kind }) {
   if (kind === 'mention') g = <><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" /></>;
   else if (kind === 'reply') g = <><polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></>;
   else if (kind === 'form') g = <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><polyline points="14 3 14 8 19 8" /><line x1="9" y1="13" x2="15" y2="13" /><line x1="9" y1="17" x2="15" y2="17" /></>;
-  else if (kind === 'board' || kind === 'dev') g = <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />;
+  else if (kind === 'board' || kind === 'dev' || kind === 'venuecomm') g = <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />;
   else g = <><polyline points="4 7 6 9 9 5" /><line x1="12" y1="7" x2="20" y2="7" /><polyline points="4 17 6 19 9 15" /><line x1="12" y1="17" x2="20" y2="17" /></>;
   return <span aria-hidden="true" style={{ display: 'inline-flex', width: 20, flexShrink: 0, justifyContent: 'center', alignSelf: 'center', color: '#8a7e6b' }}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{g}</svg></span>;
 }

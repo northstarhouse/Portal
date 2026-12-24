@@ -20,7 +20,7 @@ export const PV_ADMIN = [
   ['Website Management', [['blog-editor', 'Blog Editor'], ['site-photos', 'Website Photos'], ['site-media', 'Media Library'], ['form-builder', 'Website Forms'], ['form-input', 'Enter a Form'], ['new-site-event', 'Create Website Event']]],
   ['Finance', [['submit-reimbursement', 'Submit Reimbursement'], ['financial-overview', 'Financial Overview'], ['treasurer', "Treasurer's Payment Records"], ['financials', 'Reimbursements'], ['office-cash-flow', 'Office Cash Flow'], ['operational-budgets', 'Operational Budgets'], ['link:finance-spreadsheet', 'Finance Spreadsheet']]],
   ['Planning & Reference', [['known-facts', 'Known Facts'], ['org-guide', 'Organization Guide'], ['strategy', 'Strategic Goal Progress'], ['link:printable-forms', 'Printable Forms'], ['link:archives', 'Archives']]],
-  ['Committees', [['dev-comm', 'Dev Communication']]],
+  ['Committees', [['dev-comm', 'Dev Communication'], ['venue-comm', 'Venue Communication']]],
 ];
 // Everything that can be a homepage shortcut: the main sections, then every Admin card (pages and links to other sites alike).
 export const PV_SHORTCUT_LABELS = (() => { const m = {}; PV_SECTIONS.forEach(([id, l]) => { m[id] = l; }); PV_ADMIN.forEach(([, items]) => items.forEach(([id, l]) => { m[id] = l; })); m['my-checklist'] = 'My Checklist'; return m; })();

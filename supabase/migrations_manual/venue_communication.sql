@@ -1,0 +1,14 @@
+-- Venue Communication: an exact copy of Dev Communication for the venue team (volunteers tagged Venue).
+-- ALREADY APPLIED to the live database (migrations "venue_communication" and "venue_communication_source_name").
+-- Summary of what it did, for the record:
+--  1. create table "Venue Voting Items" (like "Dev Voting Items" including all); create table "Venue-Votes" (like "Dev-Votes" including all);
+--     row level security with the same four has_valid_app_session() policies as Dev, grants to anon/authenticated.
+--  2. thread_actions_source_check now allows 'venuecomm' (action items on Venue Communication threads).
+--  3. mirror_venue_id(), mirror_from_venue_vote(), mirror_delete_venue_vote() + triggers mirror_ins / mirror_del on "Venue-Votes":
+--     a Venue comment is copied to the Initiative (idea_comments) and Board discussion (Board-Votes) with the same title; mirror key prefix 'v:'.
+--  4. mirror_from_board_vote(), mirror_from_idea_comment(), mirror_delete_board_vote(), mirror_delete_idea_comment() were patched
+--     to copy / delete into "Venue-Votes" the same way they already do for "Dev-Votes".
+--  5. portal_my_tasks() was patched: v_venue := Team/Event Tags contain "venue"; adds Venue @mentions ('m:v:'), replies ('r:v:'),
+--     and open Venue discussions ('v:', kind 'venuecomm', source 'venuecomm') to My Checklist, like the Dev ones.
+-- Push to Policies (in the page) inserts a venue_resources row: kind 'faq', audience 'internal', status 'approved', and flags approved
+-- Rental Agreements / Booking Documents / Client Communication templates needs_review, like saving a policy on the Policies page does.
