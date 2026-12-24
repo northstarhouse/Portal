@@ -411,7 +411,7 @@ export function MyChecklistCard({ full }) {
       if (it.due_date && !od && it.source !== 'form' && it.source !== 'thanks') sub += (sub ? ' · ' : '') + (it.due_date === today ? 'Due today' : 'Due ' + fmtShort(it.due_date));
       const expandable = it.source === 'quarterly';
       return (
-        <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', borderTop: i ? '1px solid #f0ebe2' : 'none', background: i % 2 ? '#f9f6ef' : 'transparent' }}>
+        <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', borderTop: i ? '1px solid #f0ebe2' : 'none', background: i % 2 ? '#fbf9f4' : 'transparent' }}>
           {circle(false, () => toggle(it))}
           <SrcIcon source={it.source} />
           <div style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
@@ -510,7 +510,7 @@ export function MyChecklistCard({ full }) {
         {err && <div style={{ color: '#c0392b', fontSize: 12, marginTop: 10 }}>{err}</div>}
         {items === null && <div style={{ fontSize: 12, color: MUTED, marginTop: 14 }}>Loading…</div>}
         {items !== null && flat.length === 0 && <div style={{ fontSize: 12, color: MUTED, fontStyle: 'italic', marginTop: 14 }}>Nothing on your list. Nice.</div>}
-        {flatT.length > 0 && <div style={Object.assign({}, card, { marginTop: 14 })}>{flatT.map((x, i) => x.k === 'm' ? nrow(x.it, i) : <div key={x.t.key} style={{ padding: '0 16px', borderTop: i ? '1px solid #f0ebe2' : 'none', background: i % 2 ? '#f9f6ef' : 'transparent' }}><TaskRow t={x.t} first onToggle={() => toggleTask(x.t)} /></div>)}</div>}
+        {flatT.length > 0 && <div style={Object.assign({}, card, { marginTop: 14 })}>{flatT.map((x, i) => x.k === 'm' ? nrow(x.it, i) : <div key={x.t.key} style={{ padding: '0 16px', borderTop: i ? '1px solid #f0ebe2' : 'none', background: i % 2 ? '#fbf9f4' : 'transparent' }}><TaskRow t={x.t} first onToggle={() => toggleTask(x.t)} /></div>)}</div>}
         {(done.length + tasksDone.length > 0) && <div style={{ marginTop: 22 }}>
           <button type="button" onClick={() => setShowDone(x => !x)} style={linkBtn}>{showDone ? '▼' : '▶'} Completed ({done.length + tasksDone.length})</button>
           {showDone && <div style={Object.assign({}, card, { marginTop: 8 })}>{done.slice(0, 100).map(it => <DoneRow key={it.id} it={it} />)}{tasksDone.map(t => <div key={t.key} style={{ padding: '0 16px', borderTop: '1px solid #f0ebe2' }}><TaskRow t={t} first onToggle={() => toggleTask(t)} /></div>)}</div>}
