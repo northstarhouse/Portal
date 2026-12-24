@@ -130,6 +130,7 @@ function PageDetail({ page, onBack, supabaseUrl, supabaseKey, onCount }) {
   const [err, setErr] = React.useState('');
   const [view, setView] = React.useState('d');
   const [reload, setReload] = React.useState(0);
+  const [openPart, setOpenPart] = React.useState('');
   const layout = usePhotoLayout(page.path, reload);
 
   const load = React.useCallback(() => {
@@ -185,11 +186,24 @@ function PageDetail({ page, onBack, supabaseUrl, supabaseKey, onCount }) {
                 <span style={{ fontSize: 10, fontWeight: 700, color: GOLD, background: '#f5f0e8', borderRadius: 4, padding: '2px 6px', flexShrink: 0 }}>{s.level ? 'H' + s.level : 'TOP'}</span>
                 <span style={{ fontSize: 14, fontWeight: 600, color: '#2a2a2a' }}>{s.heading}</span>
               </div>
-              <span style={{ fontSize: 12, color: s.images.length ? GOLD : '#bbb', fontWeight: 600, whiteSpace: 'nowrap' }}>{s.images.length ? s.images.length + (s.images.length === 1 ? ' photo' : ' photos') : 'No photos'}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+                <span style={{ fontSize: 12, color: s.images.length ? GOLD : '#bbb', fontWeight: 600, whiteSpace: 'nowrap' }}>{s.images.length ? s.images.length + (s.images.length === 1 ? ' photo' : ' photos') : 'No photos'}</span>
+                {s.slideshowPart && (
+                  <button onClick={() => setOpenPart(openPart === s.slideshowPart ? '' : s.slideshowPart)} style={{ ...smallBtn(false), flex: 'none', padding: '4px 10px', fontSize: 12 }}>
+                    {openPart === s.slideshowPart ? 'Close' : s.images.some((im) => im.part === s.slideshowPart) ? 'Edit photos' : '+ Add photos'}
+                  </button>
+                )}
+              </div>
             </div>
-            {s.images.length > 0 && (
+            {s.slideshowPart && openPart === s.slideshowPart && (
+              <div style={{ marginTop: 12 }}>
+                <SlideshowPanel page={page} show={{ part: s.slideshowPart, label: 'Photos under "' + s.heading + '"', hint: 'A slow scrolling strip right under this heading on the website. With no photos, nothing extra shows.', min: 0 }}
+                  supabaseUrl={supabaseUrl} supabaseKey={supabaseKey} onChanged={() => { setReload((n) => n + 1); load(); }} />
+              </div>
+            )}
+            {s.images.filter((im) => !(im.part && String(im.part).indexOf('hp_') === 0)).length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 12, alignItems: 'flex-start' }}>
-                {s.images.map((img) => (
+                {s.images.filter((im) => !(im.part && String(im.part).indexOf('hp_') === 0)).map((img) => (
                   <PhotoTile key={img.id} img={img} frame={frameFor(img.id, view)} framed={!!focus[img.id]}
                     onReplace={() => setReplacing(img)}
                     onAdjust={frameFor(img.id, 'd') || frameFor(img.id, 'm') ? () => setAdjusting(img) : null} />
