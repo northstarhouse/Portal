@@ -1473,7 +1473,7 @@ function HomeStatsCard({ navigate, donationTotal, sponsorCount, activeVols, volH
 
 // Top-right corner tools: a search that pops open (jump to any page), a bell with the latest activity,
 // and the signed-in person's profile card.
-function TopBarTools({ navigate }) {
+function TopBarTools({ navigate, active }) {
   var { useState, useEffect, useRef } = React;
   var isMobile = React.useContext(MobileCtx);
   var [open, setOpen] = useState(null); // 'search' | 'bell' | 'me'
@@ -1540,6 +1540,14 @@ function TopBarTools({ navigate }) {
   return (
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: isMobile ? 2 : 6 }}>
       {open && <div onClick={function() { setOpen(null); }} style={{ position: 'fixed', inset: 0, zIndex: 99 }} />}
+
+      {NSH_VENUE_OK && (active === 'venue' || active === 'estate-tours' || active === 'venue-policies') && (
+        <div style={{ position: 'relative', zIndex: 100 }}>
+          <button title="Venue Communication" aria-label="Venue Communication" onClick={function() { navigate('venue-comm'); }} style={iconBtn}>
+            <svg width={21} height={21} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l9 4.5V4.5L6 9H4a1 1 0 0 0-1 1z"/><path d="M7 15l1.5 5h2.5l-1.2-4.2"/><path d="M18.5 9a4.5 4.5 0 0 1 0 6"/></svg>
+          </button>
+        </div>
+      )}
 
       <div style={{ position: 'relative', zIndex: 100 }}>
         <button title="Search" aria-label="Search" onClick={function() { setOpen(open === 'search' ? null : 'search'); }} style={iconBtn}>
@@ -1832,7 +1840,7 @@ function HomeView({ navigate, navigateOp }) {
     <div>
       {!isMobile && <img aria-hidden="true" src="assets/house-sketch.png" alt="" style={{ position: 'fixed', right: 26, bottom: 12, width: 'min(360px, 25vw)', opacity: 0.6, pointerEvents: 'none', zIndex: 0 }} />}
       <div style={{ margin: isMobile ? '-16px -14px 20px' : '-28px -32px 24px', position: 'relative', zIndex: 2 }}>
-        {!isMobile && <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 28px 8px', background: '#fff', position: 'relative', zIndex: 30 }}><TopBarTools navigate={navigate} /></div>}
+        {!isMobile && <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '8px 28px 8px', background: '#fff', position: 'relative', zIndex: 30 }}><TopBarTools navigate={navigate} active="home" /></div>}
         <HomeHeader navigate={navigate} navigateOp={navigateOp} isMobile={isMobile} />
         {(function() {
           var next = nextUpcomingDue();
@@ -29053,10 +29061,6 @@ function VenueRentalsView({ navigate, initialTab }) {
           )}
           {venueTab !== 'clients' && (
             <React.Fragment>
-              {NSH_VENUE_OK && <button type="button" onClick={function() { navigate('venue-comm'); }} aria-label="Venue Communication" title="Venue Communication"
-                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, padding: '9px 10px', background: 'none', border: '1px solid #e0d8cc', borderRadius: 8, color: '#8a7e6b', cursor: 'pointer' }}>
-                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="8" y1="22" x2="16" y2="22"/></svg>
-              </button>}
               <button type="button" aria-pressed={inquiriesColorCoding} onClick={toggleColorCoding}
                 aria-label="Color coding"
                 title={'Color coding: ' + (inquiriesColorCoding ? 'on' : 'off') + '. Color-codes this dashboard; saved only in this browser.'}
@@ -35944,7 +35948,7 @@ function Dashboard() {
                 {isMobile ? "Quarterly ↗" : "Submit Quarterly Update"}
               </button>
             )}
-            <div style={{ marginLeft: (active === "operational" && opArea) ? 14 : "auto", flexShrink: 0 }}><TopBarTools navigate={navigate} /></div>
+            <div style={{ marginLeft: (active === "operational" && opArea) ? 14 : "auto", flexShrink: 0 }}><TopBarTools navigate={navigate} active={active} /></div>
           </div>
         </div>
         <div style={{ flex: 1, padding: isMobile ? "16px 14px" : "28px 32px", paddingBottom: isMobile ? 64 : 96 }}>
