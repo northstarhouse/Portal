@@ -156,12 +156,33 @@ function checkSessionStillValid(origFetch, token) {
 
 // A password-reset email links to the Portal with ?reset=<token>; that opens the "choose a new password" screen right here.
 function portalResetToken() { try { return new URLSearchParams(window.location.search).get('reset') || ''; } catch (e) { return ''; } }
+// An emailed sign-in link opens the Portal with ?login=<token>.
+function portalLoginToken() { try { return new URLSearchParams(window.location.search).get('login') || ''; } catch (e) { return ''; } }
+// This computer remembers the person after they sign in (a renewable key, never the password).
+// If the Portal ever finds them signed out here, this quietly signs them back in.
+var __silentSignIn = null;
+function silentSignIn() {
+  if (__silentSignIn) return __silentSignIn;
+  var rt = ''; try { rt = localStorage.getItem('nsh-refresh') || ''; } catch (e) {}
+  if (!rt) return Promise.resolve(false);
+  __silentSignIn = fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh_token: rt }) })
+    .then(function(r) { return r.json().then(function(d) {
+      if (!r.ok || !d || !d.access_token) { if (r.status >= 400 && r.status < 500) { try { localStorage.removeItem('nsh-refresh'); } catch (e) {} } return false; }
+      if (d.refresh_token) { try { localStorage.setItem('nsh-refresh', d.refresh_token); } catch (e) {} }
+      return fetch(SUPABASE_URL + '/rest/v1/rpc/issue_app_session', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + d.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_user_agent: (navigator.userAgent || '').slice(0, 200) }) })
+        .then(function(r2) { return r2.json().then(function(tok) { if (!r2.ok || !tok) return false; try { localStorage.setItem(APP_TOKEN_KEY, tok); if (d.user && d.user.email) localStorage.setItem('nsh-app-email', d.user.email); } catch (e) {} return true; }); });
+    }); })
+    .catch(function() { return false; })
+    .then(function(ok) { setTimeout(function() { __silentSignIn = null; }, 5000); return ok; });
+  return __silentSignIn;
+}
 function AppGate({ children }) {
   var [hasToken, setHasToken] = useState(function() {
-    try { return !!localStorage.getItem(APP_TOKEN_KEY) && !portalResetToken(); } catch (e) { return false; }
+    try { return !!localStorage.getItem(APP_TOKEN_KEY) && !portalResetToken() && !portalLoginToken(); } catch (e) { return false; }
   });
   var [resetTok] = useState(portalResetToken);
-  var [mode, setMode] = useState(resetTok ? 'reset' : 'signin'); // signin | forgot | reset
+  var [loginTok] = useState(portalLoginToken);
+  var [mode, setMode] = useState(resetTok ? 'reset' : loginTok ? 'login' : 'signin'); // signin | forgot | link | reset | login
   var [info, setInfo] = useState('');
   var [newPwd, setNewPwd] = useState('');
   var [newPwd2, setNewPwd2] = useState('');
@@ -173,7 +194,7 @@ function AppGate({ children }) {
   var [expired, setExpired] = useState(false);
 
   useEffect(function() {
-    function onInvalid() { setHasToken(false); setExpired(true); }
+    function onInvalid() { silentSignIn().then(function(ok) { if (ok) { window.location.reload(); } else { setHasToken(false); setExpired(true); } }); }
     window.addEventListener('nsh:token-invalid', onInvalid);
     return function() { window.removeEventListener('nsh:token-invalid', onInvalid); };
   }, []);
@@ -196,7 +217,7 @@ function AppGate({ children }) {
       if (cancelled) return;
       if (valid !== true) {
         try { localStorage.removeItem(APP_TOKEN_KEY); } catch (e) {}
-        setHasToken(false); setExpired(true);
+        silentSignIn().then(function(ok) { if (cancelled) return; if (ok) { window.location.reload(); } else { setHasToken(false); setExpired(true); } });
       }
     }).catch(function() { /* network error — leave hasToken alone */ });
     return function() { cancelled = true; };
@@ -210,10 +231,10 @@ function AppGate({ children }) {
     fetch(SUPABASE_URL + '/functions/v1/portal-password-reset', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: email.trim() })
+      body: JSON.stringify({ email: email.trim(), mode: mode === 'link' ? 'login' : 'reset' })
     }).then(function(r) {
       if (!r.ok) throw new Error('x');
-      setInfo('If ' + email.trim() + ' has a Portal account, a reset link is on its way. It works once and expires in an hour. Check your spam folder if you do not see it.');
+      setInfo('If ' + email.trim() + ' has a Portal account, ' + (mode === 'link' ? 'a sign-in link' : 'a reset link') + ' is on its way. It works once and expires in an hour. Check your spam folder if you do not see it.');
     }).catch(function() { setErr('Something went wrong. Try again.'); }).then(function() { setBusy(false); });
   }
   // The link from the email: choose a new password, then go straight into the Portal (no second sign-in).
@@ -226,7 +247,7 @@ function AppGate({ children }) {
     var H = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
     var getAccess = resetAccess.current ? Promise.resolve(resetAccess.current)
       : fetch(SUPABASE_URL + '/auth/v1/verify', { method: 'POST', headers: H, body: JSON.stringify({ type: 'recovery', token_hash: resetTok }) })
-          .then(function(r) { return r.json().then(function(d) { if (!r.ok || !d || !d.access_token) throw new Error('expired'); resetAccess.current = d.access_token; return d.access_token; }); });
+          .then(function(r) { return r.json().then(function(d) { if (!r.ok || !d || !d.access_token) throw new Error('expired'); resetAccess.current = d.access_token; if (d.refresh_token) { try { localStorage.setItem('nsh-refresh', d.refresh_token); } catch (x) {} } return d.access_token; }); });
     getAccess.then(function(at) {
       return fetch(SUPABASE_URL + '/auth/v1/user', { method: 'PUT', headers: Object.assign({ Authorization: 'Bearer ' + at }, H), body: JSON.stringify({ password: newPwd, data: { must_change_password: false } }) })
         .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error((d && (d.msg || d.message || d.error_description)) || 'Could not save the new password.'); return { at: at, email: d && d.email }; }); });
@@ -249,6 +270,30 @@ function AppGate({ children }) {
     });
   }
 
+  // The emailed sign-in link: signs in only when the button is pressed, so email scanners that open links can't use it up.
+  function doLogin(e) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setErr('');
+    fetch(SUPABASE_URL + '/auth/v1/verify', { method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'recovery', token_hash: loginTok }) })
+      .then(function(r) { return r.json().then(function(d) { if (!r.ok || !d || !d.access_token) throw new Error('expired'); return d; }); })
+      .then(function(d) {
+        if (d.refresh_token) { try { localStorage.setItem('nsh-refresh', d.refresh_token); } catch (x) {} }
+        return fetch(SUPABASE_URL + '/rest/v1/rpc/issue_app_session', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + d.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_user_agent: (navigator.userAgent || '').slice(0, 200) }) })
+          .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data, email: (d.user && d.user.email) || '' }; }); });
+      }).then(function(res) {
+        try { window.history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (x) {}
+        if (!res.ok) { setErr('Signing in failed. Try again.'); setMode('signin'); setBusy(false); return; }
+        if (!res.data) { try { localStorage.removeItem('nsh-refresh'); } catch (x) {} setErr('This account does not have Portal access. Ask Haley.'); setMode('signin'); setBusy(false); return; }
+        try { localStorage.setItem(APP_TOKEN_KEY, res.data); localStorage.setItem('nsh-app-email', res.email || ''); } catch (x) {}
+        try { Object.keys(sessionStorage).filter(function(k) { return k.indexOf('nsh4_') === 0; }).forEach(function(k) { sessionStorage.removeItem(k); }); } catch (x) {}
+        setHasToken(true); setBusy(false); setExpired(false); setMode('signin');
+      }).catch(function(er) {
+        setErr(er && er.message === 'expired' ? 'This link has expired or was already used. Request a new one below.' : 'Something went wrong. Try again.');
+        setBusy(false);
+      });
+  }
+
   function attempt(e) {
     e.preventDefault();
     if (!email.trim() || !pwd || busy) return;
@@ -267,6 +312,7 @@ function AppGate({ children }) {
         setBusy(false); setPwd(''); return null;
       }
       var signedInEmail = res.data && res.data.user && res.data.user.email;
+      try { if (res.data && res.data.refresh_token) localStorage.setItem('nsh-refresh', res.data.refresh_token); } catch (e) {}
       return fetch(SUPABASE_URL + '/rest/v1/rpc/issue_app_session', {
         method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + res.data.access_token, 'Content-Type': 'application/json' },
@@ -275,7 +321,7 @@ function AppGate({ children }) {
     }).then(function(res) {
       if (!res) return;
       if (!res.ok) { setErr('Something went wrong. Try again.'); setBusy(false); return; }
-      if (!res.data) { setErr('This account does not have Portal access. Ask Haley.'); setBusy(false); setPwd(''); return; }
+      if (!res.data) { try { localStorage.removeItem('nsh-refresh'); } catch (e) {} setErr('This account does not have Portal access. Ask Haley.'); setBusy(false); setPwd(''); return; }
       try { localStorage.setItem(APP_TOKEN_KEY, res.data); localStorage.setItem('nsh-app-email', res.email || ''); } catch (e) {}
       // Clear stale data cache from before the gate landed — pre-token requests
       // would have returned [] (RLS denial) and gotten cached as empty.
@@ -290,15 +336,18 @@ function AppGate({ children }) {
 
   var fld = function(extra) { return Object.assign({ width: '100%', padding: '10px 14px', border: '0.5px solid ' + (err ? '#e05050' : '#e0d8cc'), borderRadius: 8, fontSize: 14, boxSizing: 'border-box', marginBottom: 10, outline: 'none', textAlign: 'center' }, extra || {}); };
   var linkBtn = function(label, onClick) { return React.createElement('button', { type: 'button', onClick: onClick, style: { background: 'none', border: 'none', color: '#886c44', fontSize: 11, cursor: 'pointer', textDecoration: 'underline', padding: 0, fontFamily: 'inherit' } }, label); };
-  var canGo = mode === 'forgot' ? (!!email.trim() && !info) : mode === 'reset' ? (!!newPwd && !!newPwd2) : (!!pwd && !!email.trim());
+  var canGo = (mode === 'forgot' || mode === 'link') ? (!!email.trim() && !info) : mode === 'login' ? true : mode === 'reset' ? (!!newPwd && !!newPwd2) : (!!pwd && !!email.trim());
   var emailInput = React.createElement('input', { key: 'em', autoFocus: true, type: 'email', value: email, disabled: busy, autoComplete: 'username', onChange: function(e) { setEmail(e.target.value); setErr(''); }, placeholder: 'Email', style: fld() });
   var errEl = err && React.createElement('div', { key: 'err', style: { fontSize: 12, color: '#e05050', marginBottom: 12, lineHeight: 1.5 } }, err);
   var submitBtn = React.createElement('button', { key: 'go', type: 'submit', disabled: busy || !canGo,
     style: { width: '100%', padding: '11px', background: '#b5a185', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: busy || !canGo ? 'not-allowed' : 'pointer', opacity: busy || !canGo ? 0.6 : 1 }
-  }, busy ? 'Checking…' : mode === 'forgot' ? 'Email me a reset link' : mode === 'reset' ? 'Set password and sign in' : 'Sign in');
+  }, busy ? 'Checking…' : mode === 'link' ? 'Email me a sign-in link' : mode === 'login' ? 'Sign in' : mode === 'forgot' ? 'Email me a reset link' : mode === 'reset' ? 'Set password and sign in' : 'Sign in');
   var footStyle = { fontSize: 11, color: '#bbb', marginTop: 24, lineHeight: 1.7 };
   var formBody;
-  if (mode === 'forgot') {
+  if (mode === 'login') {
+    formBody = [errEl, submitBtn,
+      React.createElement('div', { key: 'ft', style: footStyle }, 'Link not working? ', linkBtn('Email me a new one', function() { setMode('link'); setErr(''); setInfo(''); }))];
+  } else if (mode === 'forgot' || mode === 'link') {
     formBody = [emailInput,
       info && React.createElement('div', { key: 'info', style: { fontSize: 12, color: '#3d6b38', marginBottom: 12, lineHeight: 1.5 } }, info),
       errEl, submitBtn,
@@ -313,7 +362,7 @@ function AppGate({ children }) {
     formBody = [emailInput,
       React.createElement('input', { key: 'pw', type: 'password', value: pwd, disabled: busy, autoComplete: 'current-password', onChange: function(e) { setPwd(e.target.value); setErr(''); }, placeholder: 'Password', style: fld({ marginBottom: err ? 6 : 16, letterSpacing: 2 }) }),
       errEl, submitBtn,
-      React.createElement('div', { key: 'ft', style: footStyle }, linkBtn('Forgot your password, or first time here?', function() { setMode('forgot'); setErr(''); setInfo(''); }), React.createElement('br'), 'Need access? Ask Haley.')];
+      React.createElement('div', { key: 'ft', style: footStyle }, linkBtn('Email me a sign-in link', function() { setMode('link'); setErr(''); setInfo(''); }), React.createElement('br'), linkBtn('Forgot your password, or first time here?', function() { setMode('forgot'); setErr(''); setInfo(''); }), React.createElement('br'), 'Need access? Ask Haley.')];
   }
 
   // On a genuine session expiry (was authenticated, now isn't), keep
@@ -326,9 +375,9 @@ function AppGate({ children }) {
     !hasToken && React.createElement('div', {
       style: { position: 'fixed', inset: 0, background: '#f7f3ec', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: 16, fontFamily: "'Calibri', 'Segoe UI', sans-serif" }
     },
-      React.createElement('form', { onSubmit: mode === 'forgot' ? doForgot : mode === 'reset' ? doReset : attempt, style: { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 16, padding: '40px 36px', width: '100%', maxWidth: 360, boxShadow: '0 2px 16px rgba(0,0,0,0.06)', textAlign: 'center' } },
+      React.createElement('form', { onSubmit: (mode === 'forgot' || mode === 'link') ? doForgot : mode === 'reset' ? doReset : mode === 'login' ? doLogin : attempt, style: { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 16, padding: '40px 36px', width: '100%', maxWidth: 360, boxShadow: '0 2px 16px rgba(0,0,0,0.06)', textAlign: 'center' } },
         React.createElement('div', { style: { fontSize: 24, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif", marginBottom: 8 } }, 'North Star House'),
-        React.createElement('div', { style: { fontSize: 13, color: '#888', marginBottom: 28 } }, mode === 'forgot' ? 'Enter your email and we will send you a link to set a new password.' : mode === 'reset' ? 'Choose a new password. You will be signed in right after.' : expired ? 'Session expired — please sign in again. Anything you had open is still here.' : 'Sign in with your Volunteer Hub email and password.'),
+        React.createElement('div', { style: { fontSize: 13, color: '#888', marginBottom: 28 } }, mode === 'link' ? 'Enter your email and we will send you a link that signs you in with one tap.' : mode === 'login' ? 'Tap the button to sign in. No password needed.' : mode === 'forgot' ? 'Enter your email and we will send you a link to set a new password.' : mode === 'reset' ? 'Choose a new password. You will be signed in right after.' : expired ? 'Session expired — please sign in again. Anything you had open is still here.' : 'Sign in with your Volunteer Hub email and password.'),
         formBody
       )
     )
@@ -1449,7 +1498,7 @@ function TopBarTools({ navigate }) {
   var words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   var results = words.length ? pages.filter(function(pg) { var l = pg.label.toLowerCase(); return words.every(function(w) { return l.indexOf(w) !== -1; }); }).slice(0, 8) : [];
   function go(id) { setOpen(null); navigate(id); }
-  function signOut() { try { localStorage.removeItem(APP_TOKEN_KEY); localStorage.removeItem('nsh-app-email'); sessionStorage.removeItem('nsh-view-as'); } catch (e) {} window.location.reload(); }
+  function signOut() { try { localStorage.removeItem(APP_TOKEN_KEY); localStorage.removeItem('nsh-refresh'); localStorage.removeItem('nsh-app-email'); sessionStorage.removeItem('nsh-view-as'); } catch (e) {} window.location.reload(); }
   function ago(iso) {
     var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
     if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
