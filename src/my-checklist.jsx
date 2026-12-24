@@ -12,6 +12,20 @@ const BORDER = '#e0d8cc', BORDER_LIGHT = '#ede8df', TEXT = '#2a2a2a', MUTED = '#
 const FONT = "'Calibri', 'Segoe UI', sans-serif";
 const OWNER = 'media@thenorthstarhouse.org';
 const SOURCES = { event: 'Event', monthly: 'Monthly', quarterly: 'Quarterly', email: 'Starred email', form: 'Form', weekly: 'Repeating', thanks: 'Thank-you' };
+// Small line icon at the left of each item: tells email, thank-you, form, event... apart at a glance.
+function SrcIcon({ source }) {
+  const c = source === 'thanks' ? '#a8324a' : ((KIND[source] || [])[1] || '#8a7e6b');
+  let g;
+  if (source === 'email') g = <><rect x="3" y="5" width="18" height="14" rx="2" /><polyline points="3 7 12 13 21 7" /></>;
+  else if (source === 'thanks') g = <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z" />;
+  else if (source === 'form') g = <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><polyline points="14 3 14 8 19 8" /><line x1="9" y1="13" x2="15" y2="13" /><line x1="9" y1="17" x2="15" y2="17" /></>;
+  else if (source === 'event' || source === 'monthly') g = <><rect x="3" y="5" width="18" height="16" rx="2" /><line x1="3" y1="10" x2="21" y2="10" /><line x1="8" y1="3" x2="8" y2="7" /><line x1="16" y1="3" x2="16" y2="7" /></>;
+  else if (source === 'quarterly') g = <><line x1="6" y1="20" x2="6" y2="12" /><line x1="12" y1="20" x2="12" y2="5" /><line x1="18" y1="20" x2="18" y2="9" /></>;
+  else if (source === 'weekly') g = <><polyline points="17 2 21 6 17 10" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><polyline points="7 22 3 18 7 14" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></>;
+  else g = <><polyline points="4 7 6 9 9 5" /><line x1="12" y1="7" x2="20" y2="7" /><polyline points="4 17 6 19 9 15" /><line x1="12" y1="17" x2="20" y2="17" /></>;
+  return <span aria-hidden="true" style={{ display: 'inline-flex', width: 20, flexShrink: 0, justifyContent: 'center', alignSelf: 'center', color: c }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{g}</svg></span>;
+}
+const GmailIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#c0392b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 18V7l9 7 9-7v11" /><path d="M3 7l9 7 9-7" /></svg>;
 const KIND = { event: ['#f4e4de', '#8a5a4a'], monthly: ['#e6edf4', '#566a7c'], quarterly: ['#efe6ef', '#6b5670'], email: ['#f5ebd9', '#8a6d3b'], form: ['#e8efe2', '#5b6e4f'], weekly: ['#e3eeee', '#4a6b6b'], thanks: ['#f6e8ee', '#8a4a63'] };
 // Short facts shown under a form item: friendly labels for the fields that matter, else the first few answers.
 const FACT_LABELS = { v_interest: 'Interested in', wv_event: 'Event', wv_org: 'Organization', whm_title: 'Event name', whm_what: 'Event', whm_org: 'Organization', whm_date1: 'Preferred date' };
@@ -246,6 +260,7 @@ export function MyChecklistCard({ full }) {
     return (
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '14px 14px', borderTop: '1px solid #f0ebe2', borderLeft: '4px solid ' + (overdue ? '#c0392b' : it.source ? k[1] : '#e3dccd'), background: '#fff' }}>
         {circle(false, () => toggle(it))}
+        <SrcIcon source={it.source} />
         <div style={{ flex: 1, minWidth: 0, color: TEXT, wordBreak: 'break-word' }}>
           <div onClick={expandable ? () => setOpenId(openId === it.id ? null : it.id) : undefined} style={{ cursor: expandable ? 'pointer' : 'default', fontSize: 16, fontWeight: 600, lineHeight: 1.35, color: '#1f1b16' }}>
             {it.text}
@@ -344,6 +359,7 @@ export function MyChecklistCard({ full }) {
       return (
         <div key={it.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', borderTop: i ? '1px solid #f0ebe2' : 'none' }}>
           {circle(false, () => toggle(it))}
+          <SrcIcon source={it.source} />
           <div style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
             <div onClick={expandable ? () => setOpenId(openId === it.id ? null : it.id) : undefined} style={{ fontSize: 13, fontWeight: 600, color: '#1f1b16', cursor: expandable ? 'pointer' : 'default', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <span>{title}</span>
@@ -356,11 +372,10 @@ export function MyChecklistCard({ full }) {
           </div>
           {it.source === 'email' && <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
             <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={outline}>Reply in Portal</a>
-            {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={outline}>Gmail</a>}
+            {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" title="Open in Gmail" aria-label="Open in Gmail" style={Object.assign({}, outline, { padding: '5px 9px', display: 'inline-flex', alignItems: 'center' })}><GmailIcon /></a>}
           </div>}
           {it.source === 'form' && <button type="button" onClick={() => setViewing(it)} style={outline}>View</button>}
           {it.source === 'thanks' && d.donation_id && <button type="button" onClick={() => openDonation(d)} style={outline}>Open donation</button>}
-          {it.source === 'thanks' && <button type="button" onClick={() => { try { sessionStorage.setItem('nsh-donor-search', d.donor || ''); } catch (e) {} window.location.hash = 'donors'; }} style={outline}>Write note</button>}
           {xBtn(it)}
         </div>
       );

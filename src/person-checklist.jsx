@@ -45,6 +45,17 @@ function Box({ on, onClick }) {
   </button>;
 }
 
+// Small line icon at the left of each item, by kind.
+function KindIcon({ kind }) {
+  let g;
+  if (kind === 'mention') g = <><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" /></>;
+  else if (kind === 'reply') g = <><polyline points="9 14 4 9 9 4" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></>;
+  else if (kind === 'form') g = <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><polyline points="14 3 14 8 19 8" /><line x1="9" y1="13" x2="15" y2="13" /><line x1="9" y1="17" x2="15" y2="17" /></>;
+  else if (kind === 'board' || kind === 'dev') g = <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />;
+  else g = <><polyline points="4 7 6 9 9 5" /><line x1="12" y1="7" x2="20" y2="7" /><polyline points="4 17 6 19 9 15" /><line x1="12" y1="17" x2="20" y2="17" /></>;
+  return <span aria-hidden="true" style={{ display: 'inline-flex', width: 20, flexShrink: 0, justifyContent: 'center', alignSelf: 'center', color: '#8a7e6b' }}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{g}</svg></span>;
+}
+
 // One row, used by this card and by the owner's checklist.
 export function TaskRow({ t, first, onToggle, onRemove }) {
   const v = taskView(t), today = new Date().toLocaleDateString('en-CA');
@@ -53,6 +64,7 @@ export function TaskRow({ t, first, onToggle, onRemove }) {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '10px 2px', borderTop: first ? 'none' : '1px solid ' + LINE }}>
       <Box on={t.done} onClick={onToggle} />
+      <KindIcon kind={t.kind} />
       <div style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
         <div onClick={link ? () => openTask(t) : undefined} style={{ fontSize: 13, fontWeight: 600, color: t.done ? MUTED : '#1f1b16', textDecoration: t.done ? 'line-through' : 'none', cursor: link ? 'pointer' : 'default', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           <span>{v.title}</span>
