@@ -783,7 +783,7 @@ function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onSaveAns
         body: JSON.stringify({ to: t.to, subject: t.subject, body: t.text, html: t.html, sender: 'North Star House', fromEmail: 'venue@northstarhouse.org' }) });
       if (!r.ok) throw new Error('The email could not be sent. Please try again.');
       fetch(PB_URL + '/rest/v1/activity_log', { method: 'POST', headers: { apikey: PB_KEY, Authorization: 'Bearer ' + PB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify({ description: 'Client portal email sent to ' + t.who + ' (' + t.code + ')', action: 'client_portal_email', tag: 'Venue Rentals' }) }).catch(() => {});
+        body: JSON.stringify({ description: 'Client Portal Email Sent: ' + t.who + ' (' + t.code + ')', action: 'client_portal_email', tag: 'Venue Rentals' }) }).catch(() => {});
       let recorded = true;
       try { if (onSavePortalEmail) await onSavePortalEmail(client.id, { to: t.to }); } catch (e) { recorded = false; }
       alert('Sent to ' + t.to.join(', ') + '.' + (recorded ? '' : ' (It could not be marked as sent on their profile.)'));
@@ -1004,7 +1004,7 @@ async function deliverPortalEmail(client, onSavePortalEmail) {
   const H = { apikey: PB_KEY, Authorization: 'Bearer ' + PB_KEY, 'Content-Type': 'application/json' };
   const r = await fetch(PB_URL + '/functions/v1/send-email', { method: 'POST', headers: H, body: JSON.stringify({ to: t.to, subject: t.subject, body: t.text, html: t.html, sender: 'North Star House', fromEmail: 'venue@northstarhouse.org' }) });
   if (!r.ok) throw new Error('The email could not be sent. Please try again.');
-  fetch(PB_URL + '/rest/v1/activity_log', { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ description: 'Client portal email sent to ' + t.who + ' (' + t.code + ')', action: 'client_portal_email', tag: 'Venue Rentals' }) }).catch(() => {});
+  fetch(PB_URL + '/rest/v1/activity_log', { method: 'POST', headers: { ...H, Prefer: 'return=minimal' }, body: JSON.stringify({ description: 'Client Portal Email Sent: ' + t.who + ' (' + t.code + ')', action: 'client_portal_email', tag: 'Venue Rentals' }) }).catch(() => {});
   let recorded = true;
   try { if (onSavePortalEmail) await onSavePortalEmail(client.id, { to: t.to }); } catch (e) { recorded = false; }
   return { to: t.to, recorded };
