@@ -1582,7 +1582,7 @@ function TopBarTools({ navigate }) {
                   <div key={a.id} title={tgt ? 'Open' : undefined} onClick={tgt ? function() { if (tgt.before) tgt.before(); go(tgt.page); } : undefined}
                     onMouseEnter={tgt ? function(e) { e.currentTarget.style.background = '#faf8f4'; } : undefined} onMouseLeave={tgt ? function(e) { e.currentTarget.style.background = ''; } : undefined}
                     style={{ padding: '9px 16px', borderTop: '0.5px solid #f1ebe0', cursor: tgt ? 'pointer' : 'default' }}>
-                    <div style={{ fontSize: 13, color: '#2c2418', lineHeight: 1.45 }}>{a.description}</div>
+                    <div style={{ fontSize: 13, color: '#2c2418', lineHeight: 1.45 }}>{boldBeforeColon(a.description)}</div>
                     <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{ago(a.created_at)}</div>
                   </div>
                 );
