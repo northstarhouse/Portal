@@ -145,6 +145,7 @@ export function MyChecklistCard({ full }) {
   }, []);
   const toggleTask = t => { setTasks(prev => prev.map(x => x.key === t.key ? Object.assign({}, x, { done: !x.done }) : x)); callTasks('toggle', { p_key: t.key }).then(r => setTasks(r.filter(x => x.kind !== 'mine'))).catch(() => {}); };
   const [expanded, setExpanded] = React.useState(!!full); // starts closed; click the header to pop it open
+  const dueRef = React.useRef(null);
 
   const run = React.useCallback((action, args, optimistic) => {
     setErr('');
@@ -410,13 +411,21 @@ export function MyChecklistCard({ full }) {
     );
     const inner = (
       <div style={{ fontFamily: FONT, color: TEXT }}>
-        <form onSubmit={add} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, padding: '6px 8px 6px 16px', marginBottom: 18, boxShadow: '0 1px 3px rgba(60,45,20,0.04)' }}>
-          <span style={{ color: '#a8987a', fontSize: 18, lineHeight: 1 }}>+</span>
-          <input value={text} onChange={e => setText(e.target.value)} placeholder="Add something to do…" style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 12, fontFamily: FONT, color: TEXT, background: 'transparent', padding: '8px 0' }} />
+        <form onSubmit={add} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 14, background: '#fff', border: '1px solid #e0cfa8', borderRadius: 16, padding: '8px 10px 8px 20px', marginBottom: 18, boxShadow: '0 1px 4px rgba(60,45,20,0.06)', flexWrap: 'wrap' }}>
+          <input value={text} onChange={e => setText(e.target.value)} placeholder="What needs to be done?" style={{ flex: '1 1 200px', minWidth: 0, border: 'none', outline: 'none', fontSize: 16, fontFamily: headSerif, fontStyle: text ? 'normal' : 'italic', color: TEXT, background: 'transparent', padding: '10px 0' }} />
           <span style={{ width: 1, alignSelf: 'stretch', background: '#e6dfd3' }} />
-          <input type="date" value={due} onChange={e => setDue(e.target.value)} title="Due date (optional)" style={{ border: 'none', outline: 'none', fontSize: 12, fontFamily: FONT, color: '#6b6152', background: 'transparent' }} />
-          <button type="button" onClick={() => { setRepsOpen(true); setFilter('weekly'); }} title="Set up a task that comes back on chosen days every week" style={{ background: '#fff', color: '#7a5f38', border: '1px solid #c9b48c', borderRadius: 999, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap' }}>↻ Weekly task</button>
-          <button type="submit" style={primary}>Add</button>
+          <span style={{ position: 'relative', display: 'inline-flex' }}>
+            <button type="button" onClick={() => { const el = dueRef.current; if (el && el.showPicker) { try { el.showPicker(); } catch (e) { el.focus(); } } else if (el) el.focus(); }} title="Due date (optional)" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 4px', fontFamily: headSerif, fontSize: 14, color: '#3a332a', whiteSpace: 'nowrap' }}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#886c44" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><line x1="3" y1="10" x2="21" y2="10" /><line x1="8" y1="3" x2="8" y2="7" /><line x1="16" y1="3" x2="16" y2="7" /></svg>
+              <span style={{ color: due ? TEXT : '#6b6152' }}>{due ? fmtShort(due) : 'Due date'}</span>
+            </button>
+            <input ref={dueRef} type="date" value={due} onChange={e => setDue(e.target.value)} tabIndex={-1} aria-hidden="true" style={{ position: 'absolute', left: 0, bottom: 0, width: 1, height: 1, opacity: 0, pointerEvents: 'none' }} />
+          </span>
+          <button type="button" onClick={() => { setRepsOpen(true); setFilter('weekly'); }} title="Set up a task that comes back on chosen days every week" style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 4px', fontFamily: headSerif, fontSize: 14, color: '#3a332a', whiteSpace: 'nowrap' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#886c44" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><polyline points="17 2 21 6 17 10" /><path d="M3 11V9a3 3 0 0 1 3-3h15" /><polyline points="7 22 3 18 7 14" /><path d="M21 13v2a3 3 0 0 1-3 3H3" /></svg>
+            <span>Repeat <span style={{ fontSize: 10 }}>▼</span></span>
+          </button>
+          <button type="submit" style={{ background: 'linear-gradient(180deg, #a98a58 0%, #8a6d3b 100%)', color: '#fff', border: 'none', borderRadius: 12, padding: '12px 22px', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: FONT, whiteSpace: 'nowrap', boxShadow: '0 2px 6px rgba(125,96,57,0.25)' }}>+ Add Task</button>
         </form>
         {<div style={{ margin: '12px 0 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -460,9 +469,12 @@ export function MyChecklistCard({ full }) {
     if (full) return inner;
     return (
       <div style={{ background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, boxShadow: '0 1px 3px rgba(60,45,20,0.04)', padding: expanded ? '14px 16px 16px' : '12px 16px', marginBottom: 16, fontFamily: FONT, color: TEXT, boxSizing: 'border-box' }}>
-        <div onClick={() => setExpanded(x => !x)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', userSelect: 'none', marginBottom: expanded ? 12 : 0 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.9, color: GOLD, textTransform: 'uppercase' }}><span style={{ display: 'inline-block', width: 14, fontSize: 9 }}>{expanded ? '▼' : '▶'}</span>My Checklist</span>
-          <span style={{ fontSize: 11, color: MUTED }}>{todoNow} to do</span>
+        <div onClick={() => setExpanded(x => !x)} style={{ display: 'flex', alignItems: 'center', gap: 16, cursor: 'pointer', userSelect: 'none', marginBottom: expanded ? 14 : 0 }}>
+          <svg width="34" height="34" viewBox="0 0 40 40" fill="none" stroke="#b8935a" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M20 3 L22 18 L37 20 L22 22 L20 37 L18 22 L3 20 L18 18 Z" strokeWidth="1.3" /><path d="M9 9 L16.5 16.5 M31 9 L23.5 16.5 M9 31 L16.5 23.5 M31 31 L23.5 23.5" strokeWidth="1" /></svg>
+          <span style={{ fontFamily: headSerif, fontSize: 24, fontWeight: 700, color: '#2a2420', whiteSpace: 'nowrap' }}>My Checklist</span>
+          <span style={{ flex: 1, height: 1, background: '#c9aa71', minWidth: 20 }} />
+          <span style={{ fontFamily: headSerif, fontStyle: 'italic', fontSize: 15, color: '#3a332a', whiteSpace: 'nowrap' }}>{todoNow} remaining</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#886c44" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>{expanded ? <polyline points="6 15 12 9 18 15" /> : <polyline points="6 9 12 15 18 9" />}</svg>
         </div>
         {expanded && inner}
       </div>
