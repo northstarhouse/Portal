@@ -6450,7 +6450,7 @@ function DonorsView({ navigate }) {
         .then(function(r){return r.json();}).then(function(rows){
           var updated=Array.isArray(rows)?rows[0]:rows;
           if(selected&&updated)updateDonorInState(selected.id,function(d){return{donations:d.donations.map(function(x){return x.id===don.id?Object.assign({},x,updated):x;})};});
-          logActivity('Thank-you letter emailed to '+f.to.trim()+(selected?' ('+selected.formal_name+')':''),'thank_you_emailed');
+          logActivity('Thank You Letter Sent: '+f.to.trim()+(selected?' ('+selected.formal_name+')':''),'thank_you_emailed');
           setAckEmail(Object.assign({},f,{busy:false,err:null,done:true}));
         });
     }).catch(function(e){setAckEmail(Object.assign({},f,{busy:false,err:(e&&e.message)||'Could not send.'}));});
@@ -11406,7 +11406,7 @@ function QuarterlyView({ navigateOp, quarterlyArea, navigateToQuarterly }) {
       clearCache('Op Quarter Goals');
       clearCache('Op Quarterly Updates');
       setSaving(false);
-      logActivity(area + ' submitted their ' + quarter + ' ' + year + ' quarterly review', 'quarterly_review_submitted');
+      logActivity('Quarterly Review Submitted: ' + area + ' ' + quarter + ' ' + year, 'quarterly_review_submitted');
       if (navigateOp && area) { navigateOp(area); } else { setSaved(true); setTimeout(function() { setSaved(false); }, 4000); }
     });
   }

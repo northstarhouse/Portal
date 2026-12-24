@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         action: sent ? 'voicemail_forwarded' : 'voicemail_forward_failed',
         tag: 'Voicemail',
-        description: sent ? `Voicemail from ${caller} forwarded to ${LABELS[to]}${by0 ? ' by ' + by0 : ''}` : `Voicemail from ${caller} could NOT be forwarded to ${LABELS[to]}${by0 ? ' (' + by0 + ')' : ''}`,
+        description: sent ? `Voicemail Forwarded: ${caller} to ${LABELS[to]}${by0 ? ' by ' + by0 : ''}` : `Voicemail Forward Failed: ${caller} to ${LABELS[to]}${by0 ? ' (' + by0 + ')' : ''}`,
         detail: { by: by0 || null, signed_in: signedIn, to, message_id: m.id ?? null, ...extra },
       }),
     }).catch(() => {})
