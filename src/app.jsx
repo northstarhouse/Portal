@@ -1509,6 +1509,13 @@ function TopBarTools({ navigate }) {
   var iconBtn = { background: 'none', border: 'none', cursor: 'pointer', color: '#6f5b3a', padding: 6, display: 'flex', alignItems: 'center', position: 'relative', borderRadius: 8 };
   var panel = { position: 'absolute', top: 'calc(100% + 8px)', right: 0, background: '#fff', border: '1px solid #e2d3b4', borderRadius: 12, boxShadow: '0 10px 30px rgba(60,45,20,0.18)', zIndex: 100, overflow: 'hidden' };
   var capStyle = { fontSize: 10, letterSpacing: 1.3, textTransform: 'uppercase', color: '#6f5b3a' };
+  // Birthdays show month and day only, never the year.
+  function popupBirthday(v) {
+    var t = String(v || '').trim();
+    var m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return new Date(2000, parseInt(m[2], 10) - 1, parseInt(m[3], 10)).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    return t.replace(/,?\s*\b(19|20)\d{2}\b/, '').trim();
+  }
   return (
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: isMobile ? 2 : 6 }}>
       {open && <div onClick={function() { setOpen(null); }} style={{ position: 'fixed', inset: 0, zIndex: 99 }} />}
@@ -1589,7 +1596,7 @@ function TopBarTools({ navigate }) {
             </div>
             <div style={{ padding: '6px 18px 10px' }}>
               {me === null && email && <div style={{ fontSize: 13, color: '#aaa', padding: '8px 0' }}>Loading…</div>}
-              {[['Email', me && me['Email'] || email], ['Phone', me && me['Phone Number']], ['Birthday', me && me['Birthday']], ['Volunteer since', me && me['Volunteer Anniversary']]].filter(function(r) { return r[1]; }).map(function(r) {
+              {[['Email', me && me['Email'] || email], ['Phone', me && me['Phone Number']], ['Birthday', me && me['Birthday'] && popupBirthday(me['Birthday'])], ['Volunteer since', me && me['Volunteer Anniversary']]].filter(function(r) { return r[1]; }).map(function(r) {
                 return <div key={r[0]} style={{ display: 'flex', gap: 10, padding: '7px 0', borderBottom: '0.5px solid #f1ebe0', fontSize: 13 }}><span style={Object.assign({}, capStyle, { width: 92, flexShrink: 0, paddingTop: 2 })}>{r[0]}</span><span style={{ color: '#2c2418', wordBreak: 'break-word' }}>{String(r[1])}</span></div>;
               })}
               {me === false && <div style={{ fontSize: 12, color: '#aaa', padding: '8px 0' }}>No volunteer profile found for this email.</div>}
