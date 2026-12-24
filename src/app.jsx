@@ -20128,7 +20128,8 @@ var RICH_OK = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, UL: 1, OL: 1, LI: 1, BR: 1, 
 function richToHtml(t) {
   t = t || '';
   if (/<(b|strong|i|em|u|ul|ol|li|br|p|div)[\s>\/]/i.test(t)) return t;
-  return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+  // an & that already starts an entity (the editor writes a trailing space as &nbsp;) is kept, or it would show up as the text "&amp;nbsp;"
+  return t.replace(/&(?!(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
 }
 function richClean(t) {
   var src = document.createElement('div');
