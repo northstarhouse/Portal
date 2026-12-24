@@ -10074,13 +10074,6 @@ function DevCommView() {
 
             <ThreadActions source="dev" sourceKey={selected.title} title={selected.title} where="dev-comm" linkTitle={true} />
 
-            <div style={{ display: 'flex', justifyContent: 'stretch', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-              {!boardIsVote(selected) && iSubmitted(selected) && (
-                  <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ flex: '1 1 0', textAlign: 'center', background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
-              )}
-              <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ flex: '1 1 0', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
-            </div>
-
             {boardIsRecorded(selected) ? (
               (function() {
                 var ds = boardDecisionStyle(selected);
@@ -10180,6 +10173,13 @@ function DevCommView() {
                     </button>
                   </div>
                 )}
+                <div style={{ display: 'flex', justifyContent: 'stretch', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 22, marginBottom: 6 }}>
+                  {!boardIsVote(selected) && iSubmitted(selected) && (
+                      <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
+                  )}
+                  <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
+                </div>
+
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}><CopyThreadButton getData={function() {
                     var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
                     var by = {}; all.forEach(function(v) { by[v.id] = v; });
@@ -11205,25 +11205,6 @@ function VenueCommView() {
 
             <ThreadActions source="venuecomm" sourceKey={selected.title} title={selected.title} where="venue-comm" linkTitle={true} />
 
-            <div style={{ display: 'flex', justifyContent: 'stretch', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-              {!boardIsVote(selected) && iSubmitted(selected) && (
-                  <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ flex: '1 1 0', textAlign: 'center', background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
-              )}
-              <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ flex: '1 1 0', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
-              {(linkedPolicy === selected.title || policyTitle === selected.title)
-                ? <span style={{ flex: '1 1 0', textAlign: 'center', background: '#fff', color: '#2e7d32', border: '1px solid #2e7d32', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600 }}>✓ In Policies &amp; FAQs</span>
-                : <button onClick={function() { setPolicyOpen(!policyOpen); }} disabled={policying} style={{ flex: '1 1 0', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Push to Policies</button>}
-              {policyOpen && linkedPolicy !== selected.title && policyTitle !== selected.title && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid #e0d8cc', borderRadius: 7, padding: '4px 8px', background: '#fffdf9' }}>
-                  <span style={{ fontSize: 11, color: '#777' }}>Category</span>
-                  <select value={policyCat} onChange={function(e) { setPolicyCat(e.target.value); }} style={{ fontSize: 12, border: '1px solid #e0d8cc', borderRadius: 6, padding: '3px 6px', background: '#fff' }}>
-                    {POLICY_FAQ_CATEGORIES.map(function(c) { return <option key={c} value={c}>{c}</option>; })}
-                  </select>
-                  <button onClick={pushToPolicies} disabled={policying} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '4px 12px', fontSize: 12, fontWeight: 600, cursor: policying ? 'default' : 'pointer', opacity: policying ? 0.6 : 1 }}>{policying ? 'Adding…' : 'Add'}</button>
-                </span>
-              )}
-            </div>
-
             {boardIsRecorded(selected) ? (
               (function() {
                 var ds = boardDecisionStyle(selected);
@@ -11323,6 +11304,25 @@ function VenueCommView() {
                     </button>
                   </div>
                 )}
+                <div style={{ display: 'flex', justifyContent: 'stretch', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 22, marginBottom: 6 }}>
+                  {!boardIsVote(selected) && iSubmitted(selected) && (
+                      <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
+                  )}
+                  <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
+                  {(linkedPolicy === selected.title || policyTitle === selected.title)
+                    ? <span style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: '#2e7d32', border: '1px solid #2e7d32', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600 }}>✓ In Policies &amp; FAQs</span>
+                    : <button onClick={function() { setPolicyOpen(!policyOpen); }} disabled={policying} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Push to Policies</button>}
+                  {policyOpen && linkedPolicy !== selected.title && policyTitle !== selected.title && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid #e0d8cc', borderRadius: 7, padding: '4px 8px', background: '#fffdf9' }}>
+                      <span style={{ fontSize: 11, color: '#777' }}>Category</span>
+                      <select value={policyCat} onChange={function(e) { setPolicyCat(e.target.value); }} style={{ fontSize: 12, border: '1px solid #e0d8cc', borderRadius: 6, padding: '3px 6px', background: '#fff' }}>
+                        {POLICY_FAQ_CATEGORIES.map(function(c) { return <option key={c} value={c}>{c}</option>; })}
+                      </select>
+                      <button onClick={pushToPolicies} disabled={policying} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '4px 12px', fontSize: 12, fontWeight: 600, cursor: policying ? 'default' : 'pointer', opacity: policying ? 0.6 : 1 }}>{policying ? 'Adding…' : 'Add'}</button>
+                    </span>
+                  )}
+                </div>
+
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}><CopyThreadButton getData={function() {
                     var all = itemVotes(selected).slice().sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); });
                     var by = {}; all.forEach(function(v) { by[v.id] = v; });
