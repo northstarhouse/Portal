@@ -182,7 +182,7 @@ function AppGate({ children }) {
   });
   var [resetTok] = useState(portalResetToken);
   var [loginTok] = useState(portalLoginToken);
-  var [mode, setMode] = useState(resetTok ? 'reset' : loginTok ? 'login' : 'signin'); // signin | forgot | link | reset | login
+  var [mode, setMode] = useState(resetTok ? 'reset' : loginTok ? 'login' : 'link'); // link (front door) | signin (password) | forgot | reset | login
   var [info, setInfo] = useState('');
   var [newPwd, setNewPwd] = useState('');
   var [newPwd2, setNewPwd2] = useState('');
@@ -351,7 +351,7 @@ function AppGate({ children }) {
     formBody = [emailInput,
       info && React.createElement('div', { key: 'info', style: { fontSize: 12, color: '#3d6b38', marginBottom: 12, lineHeight: 1.5 } }, info),
       errEl, submitBtn,
-      React.createElement('div', { key: 'ft', style: footStyle }, linkBtn('Back to sign in', function() { setMode('signin'); setErr(''); setInfo(''); }))];
+      React.createElement('div', { key: 'ft', style: footStyle }, mode === 'link' ? linkBtn('Use a password instead', function() { setMode('signin'); setErr(''); setInfo(''); }) : linkBtn('Back to sign in', function() { setMode('signin'); setErr(''); setInfo(''); }))];
   } else if (mode === 'reset') {
     formBody = [
       React.createElement('input', { key: 'p1', autoFocus: true, type: 'password', value: newPwd, disabled: busy, autoComplete: 'new-password', onChange: function(e) { setNewPwd(e.target.value); setErr(''); }, placeholder: 'New password', style: fld({ letterSpacing: 2 }) }),
@@ -362,7 +362,7 @@ function AppGate({ children }) {
     formBody = [emailInput,
       React.createElement('input', { key: 'pw', type: 'password', value: pwd, disabled: busy, autoComplete: 'current-password', onChange: function(e) { setPwd(e.target.value); setErr(''); }, placeholder: 'Password', style: fld({ marginBottom: err ? 6 : 16, letterSpacing: 2 }) }),
       errEl, submitBtn,
-      React.createElement('div', { key: 'ft', style: footStyle }, linkBtn('Email me a sign-in link', function() { setMode('link'); setErr(''); setInfo(''); }), React.createElement('br'), linkBtn('Forgot your password, or first time here?', function() { setMode('forgot'); setErr(''); setInfo(''); }), React.createElement('br'), 'Need access? Ask Haley.')];
+      React.createElement('div', { key: 'ft', style: footStyle }, linkBtn('Email me a sign-in link instead', function() { setMode('link'); setErr(''); setInfo(''); }), React.createElement('br'), linkBtn('Forgot your password, or first time here?', function() { setMode('forgot'); setErr(''); setInfo(''); }))];
   }
 
   // On a genuine session expiry (was authenticated, now isn't), keep
@@ -377,7 +377,7 @@ function AppGate({ children }) {
     },
       React.createElement('form', { onSubmit: (mode === 'forgot' || mode === 'link') ? doForgot : mode === 'reset' ? doReset : mode === 'login' ? doLogin : attempt, style: { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 16, padding: '40px 36px', width: '100%', maxWidth: 360, boxShadow: '0 2px 16px rgba(0,0,0,0.06)', textAlign: 'center' } },
         React.createElement('div', { style: { fontSize: 24, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif", marginBottom: 8 } }, 'North Star House'),
-        React.createElement('div', { style: { fontSize: 13, color: '#888', marginBottom: 28 } }, mode === 'link' ? 'Enter your email and we will send you a link that signs you in with one tap.' : mode === 'login' ? 'Tap the button to sign in. No password needed.' : mode === 'forgot' ? 'Enter your email and we will send you a link to set a new password.' : mode === 'reset' ? 'Choose a new password. You will be signed in right after.' : expired ? 'Session expired — please sign in again. Anything you had open is still here.' : 'Sign in with your Volunteer Hub email and password.'),
+        React.createElement('div', { style: { fontSize: 13, color: '#888', marginBottom: 28 } }, mode === 'link' ? (expired ? 'Session expired. Enter your email and we will send you a link to sign back in. Anything you had open is still here.' : 'Enter your email and we will send you a link that signs you in with one tap.') : mode === 'login' ? 'Tap the button to sign in. No password needed.' : mode === 'forgot' ? 'Enter your email and we will send you a link to set a new password.' : mode === 'reset' ? 'Choose a new password. You will be signed in right after.' : expired ? 'Session expired — please sign in again. Anything you had open is still here.' : 'Sign in with your email and password.'),
         formBody
       )
     )
@@ -23800,14 +23800,14 @@ function portalAccessEligible(v) {
   return String(v['Team'] || '').split(/[|,]/).some(function(t) { return PORTAL_ACCESS_TEAMS.indexOf(t.trim().toLowerCase()) !== -1; });
 }
 function portalAccessEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-function buildPortalAccessEmail(v, tempPassword) {
+function buildPortalAccessEmail(v, tempPassword, showPassword) {
   var firstName = String(v['First Name'] || '').trim() || 'there';
   var loginEmail = String(v['Email'] || '').trim();
   var p = function(t) { return '<p style="margin:0 0 14px">' + t + '</p>'; };
   var intro = p('Hi ' + portalAccessEsc(firstName) + ',') +
     p('You now have access to the North Star House Portal, our shared workspace for events, finances, volunteers and board communication.');
   var steps, stepsText;
-  if (tempPassword) {
+  if (tempPassword && showPassword) {
     steps = '<div style="margin:18px 0;background:#faf5e8;border:1px solid #e8dab0;border-radius:8px;padding:14px 16px">' +
         '<div style="font-weight:700;color:#2a2420;margin-bottom:6px">Your Login</div>' +
         '<div>Email: <b>' + portalAccessEsc(loginEmail) + '</b></div>' +
@@ -23819,15 +23819,15 @@ function buildPortalAccessEmail(v, tempPassword) {
       'Step 1. Use this link to sign in with the login above. It will ask you to choose your own password.\n' + VOLUNTEER_HUB_URL + '\n\n' +
       'Step 2. Open the Portal and sign in with that same email and your new password.\n' + PORTAL_URL;
   } else {
-    steps = p('Sign in with your email address (<b>' + portalAccessEsc(loginEmail) + '</b>). If you have already logged into the Volunteer Hub, you have a personalized password. Use that same one here.') +
-      p('Forgot your password, or not sure you have set one? <a href="' + VOLUNTEER_HUB_URL + '" style="color:#886c44">Reset it here</a>.');
-    stepsText = 'Sign in with your email address (' + loginEmail + '). If you have already logged into the Volunteer Hub, you have a personalized password. Use that same one here.\n' + PORTAL_URL + '\n\n' +
-      'Forgot your password, or not sure you have set one? Reset it here: ' + VOLUNTEER_HUB_URL;
+    steps = p('To sign in, open the Portal, type your email address (<b>' + portalAccessEsc(loginEmail) + '</b>) and tap <b>Email me a sign-in link</b>. We will email you a button that signs you in with one tap. No password needed.') +
+      p('The Portal remembers the computer or phone you sign in on, so you should rarely need to do this again.');
+    stepsText = 'To sign in, open the Portal, type your email address (' + loginEmail + ') and tap "Email me a sign-in link". We will email you a button that signs you in with one tap. No password needed.\n' + PORTAL_URL + '\n\n' +
+      'The Portal remembers the computer or phone you sign in on, so you should rarely need to do this again.';
   }
   var tip = 'Tip: once you are in, bookmark the page so it is easy to find next time.';
   var subtext = '<div style="text-align:left;font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#3a332a">' +
     intro + steps + '<p style="font-size:13px;color:#666;margin:0">' + tip + '</p></div>';
-  var buttons = tempPassword
+  var buttons = (tempPassword && showPassword)
     ? [{ text: 'Set My Password', url: VOLUNTEER_HUB_URL }, { text: 'Open the Portal', url: PORTAL_URL }]
     : [{ text: 'Open the Portal', url: PORTAL_URL }];
   var html = buildBoardNotificationEmailHtml({ headline: 'Welcome to the Portal', subtext: subtext, buttons: buttons });
@@ -23858,7 +23858,7 @@ function PortalAccessView({ navigate }) {
 
   function preview(v) {
     var needsPw = !v.auth_user_id || !!resetPw[v.id];
-    var email = buildPortalAccessEmail(v, needsPw ? 'JuliaMorgan1905' : null);
+    var email = buildPortalAccessEmail(v, needsPw ? 'JuliaMorgan1905' : null, !!resetPw[v.id]);
     var w = window.open('', '_blank');
     if (!w) return;
     w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Preview: Portal Access</title></head><body style="margin:0">' + email.html + '</body></html>');
@@ -23872,7 +23872,7 @@ function PortalAccessView({ navigate }) {
     if (!loginEmail) { alert(nameOf(v) + ' has no email on file.'); return; }
     var needsPw = !v.auth_user_id || !!resetPw[v.id];
     var msg = 'Send Portal access to ' + nameOf(v) + ' (' + loginEmail + (workEmail && workEmail.toLowerCase() !== loginEmail.toLowerCase() ? ', cc ' + workEmail : '') + ')?' +
-      (needsPw ? (v.auth_user_id ? '\n\nThis resets their Volunteer Hub password to a temporary one.' : '\n\nThis also sets up their Volunteer Hub login with a temporary password.') : '');
+      (needsPw ? (v.auth_user_id ? '\n\nThis resets their Volunteer Hub password to a temporary one.' : '\n\nThis also creates their sign-in account.') : '');
     if (!window.confirm(msg)) return;
     setSendingId(v.id);
     var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
@@ -23882,11 +23882,11 @@ function PortalAccessView({ navigate }) {
           .then(function(c) { if (!c || !c.success) throw new Error('Could not set up their Volunteer Hub login: ' + (c && c.error || 'unknown error')); return c.tempPassword; })
       : Promise.resolve(null);
     cred.then(function(tempPassword) {
-      var built = buildPortalAccessEmail(v, tempPassword);
+      var built = buildPortalAccessEmail(v, tempPassword, !!resetPw[v.id]);
       var body = { to: [loginEmail], subject: built.subject, body: built.text, html: built.html };
       if (workEmail && workEmail.toLowerCase() !== loginEmail.toLowerCase()) body.cc = [workEmail];
       return fetch(SUPABASE_URL + '/functions/v1/send-email', { method: 'POST', headers: H, body: JSON.stringify(body) }).then(function(r) {
-        if (!r.ok) throw new Error('The email did not send.' + (tempPassword ? ' Their temporary password is ' + tempPassword + '.' : ''));
+        if (!r.ok) throw new Error('The email did not send.' + (tempPassword && resetPw[v.id] ? ' Their temporary password is ' + tempPassword + '.' : ''));
       });
     }).then(function() {
       setSendingId(null);
