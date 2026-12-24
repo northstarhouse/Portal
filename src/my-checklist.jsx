@@ -91,6 +91,7 @@ export function MyChecklistCard({ full }) {
   const [moreOpen, setMoreOpen] = React.useState({}); // which thank-you cards show all their notes
   const [busy, setBusy] = React.useState(false);
   const [viewing, setViewing] = React.useState(null); // the form item whose response is open in the side panel
+  const [mail, setMail] = React.useState(null); // follow-up email draft for a "Follow up with <lead> about <volunteer>" item
   const [sums, setSums] = React.useState({}); // response id -> { facts, contact } for the form items
   const [rec, setRec] = React.useState(null);        // { form, resp } for that item
   React.useEffect(() => {
@@ -213,6 +214,38 @@ export function MyChecklistCard({ full }) {
     } catch (e) { try { sessionStorage.setItem('nsh-donor-search', d.donor || ''); } catch (e2) {} }
     window.location.hash = 'donors';
   }
+  // "Follow up with <lead> about <volunteer>" items (made when a volunteer request goes to an area lead) get a Send email button.
+  const followUp = it => { if (!it || it.source || it.done) return null; const m = /^Follow up with (.+?) about (.+)$/.exec(String(it.text || '').trim()); return m ? { lead: m[1], who: m[2] } : null; };
+  async function openMail(it) {
+    const f = followUp(it); if (!f) return;
+    const leads = f.lead.split(/\s+and\s+/i).map(x => x.trim()).filter(Boolean);
+    const firsts = leads.map(n => n.split(/\s+/)[0]);
+    const hi = firsts.length > 1 ? firsts.slice(0, -1).join(', ') + ' and ' + firsts[firsts.length - 1] : (firsts[0] && !/^the$/i.test(firsts[0]) ? firsts[0] : 'there');
+    const text = 'Hi ' + hi + ',\n\nI am following up on ' + f.who + ', who recently showed interest in volunteering. Have you had a chance to reach out to them? Please let me know if there is anything you need from me.\n\nThank you,\nHaley\nNorth Star House';
+    setMail({ item: it, to: '', subject: 'Following up: ' + f.who + ' (volunteer interest)', text, busy: false, err: '', looking: true });
+    try {
+      const r = await fetch(MC_URL + '/rest/v1/operational_area_budgets?select=lead,lead_email', { headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY } });
+      const rows = await r.json();
+      const emails = leads.map(n => ((Array.isArray(rows) ? rows : []).find(x => String(x.lead || '').trim().toLowerCase() === n.toLowerCase()) || {}).lead_email).filter(Boolean);
+      setMail(m => m && m.item.id === it.id ? Object.assign({}, m, { to: Array.from(new Set(emails)).join(', '), looking: false }) : m);
+    } catch (e) { setMail(m => m ? Object.assign({}, m, { looking: false }) : m); }
+  }
+  async function sendMail() {
+    const m = mail; if (!m || m.busy) return;
+    const list = m.to.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
+    if (!list.length) { setMail(Object.assign({}, m, { err: 'Add the lead\u2019s email address (no address is saved for them in Admin \u2192 Operational Budgets).' })); return; }
+    if (list.some(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))) { setMail(Object.assign({}, m, { err: 'One of the email addresses is not valid.' })); return; }
+    const esc = x => String(x || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const html = '<div style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#2a2420">' + m.text.split(/\n{2,}/).map(q => '<p style="margin:0 0 14px">' + esc(q.trim()).replace(/\n/g, '<br/>') + '</p>').join('') + '</div>';
+    setMail(Object.assign({}, m, { busy: true, err: '' }));
+    try {
+      const r = await fetch(MC_URL + '/functions/v1/send-email', { method: 'POST', headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: list, bcc: [OWNER], subject: m.subject, body: m.text, html }) });
+      if (!r.ok) throw new Error('send failed');
+      toggleItem(m.item);
+      setMail(null);
+    } catch (e) { setMail(Object.assign({}, m, { busy: false, err: 'The email could not be sent. Please try again.' })); }
+  }
+  const mailBtn = it => followUp(it) ? <button type="button" onClick={() => openMail(it)} title="Email the lead about this" style={{ color: '#7a5f38', background: '#fff', fontWeight: 600, border: '1px solid #c9b48c', cursor: 'pointer', fontFamily: FONT, fontSize: 12.5, borderRadius: 999, padding: '4px 12px', alignSelf: 'center', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><polyline points="3 7 12 13 21 7" /></svg>Send email</button> : null;
   const toggle = it => {
     if (it.source === 'thanks' && !it.done && it.details && it.details.donation_id) markDonationThanked(it.details.donation_id);
     return toggleItem(it);
@@ -288,6 +321,7 @@ export function MyChecklistCard({ full }) {
             {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Open in Gmail</a>}
           </div>}
         {it.source === 'form' && <button onClick={() => setViewing(it)} style={{ color: '#7a5f38', background: '#fff', fontWeight: 600, border: '1px solid #c9b48c', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, borderRadius: 999, padding: '5px 22px', alignSelf: 'center', flexShrink: 0 }}>View</button>}
+        {mailBtn(it)}
         {xBtn(it)}
       </div>
     );
@@ -310,6 +344,25 @@ export function MyChecklistCard({ full }) {
   const chips = [['all', 'All'], ['thanks', 'Thank-yous'], ['weekly', 'Repeating'], ['email', 'Emails'], ['form', 'Forms'], ['mine', 'Mine']];
   const groupStyle = { Overdue: ['#b3261e', '#fbe9e6'], 'Emails to answer': ['#8a6d3b', '#f5ebd9'], 'Forms to review': ['#5b6e4f', '#e8efe2'], 'This week': ['#5b6e4f', '#e8efe2'] };
   const viewPanel = <>
+      {mail && (
+        <div onClick={() => { if (!mail.busy) setMail(null); }} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ width: 'min(560px, 100%)', maxHeight: '92vh', overflowY: 'auto', background: '#fff', borderRadius: 14, boxShadow: '0 12px 40px rgba(0,0,0,0.25)', padding: 22, fontFamily: FONT }}>
+            <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 18, fontWeight: 700, color: '#2c2418', marginBottom: 14 }}>Follow-up email</div>
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 4 }}>To{mail.looking ? ' (looking up…)' : ''}</label>
+            <input value={mail.to} onChange={e => setMail(Object.assign({}, mail, { to: e.target.value, err: '' }))} placeholder="lead@example.org" style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', marginBottom: 12 }} />
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 4 }}>Subject</label>
+            <input value={mail.subject} onChange={e => setMail(Object.assign({}, mail, { subject: e.target.value }))} style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', marginBottom: 12 }} />
+            <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 4 }}>Message</label>
+            <textarea value={mail.text} onChange={e => setMail(Object.assign({}, mail, { text: e.target.value }))} rows={9} style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '1px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', lineHeight: 1.55, resize: 'vertical' }} />
+            {mail.err && <div role="status" style={{ color: '#b3261e', fontSize: 12, marginTop: 8 }}>{mail.err}</div>}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+              <button type="button" onClick={() => setMail(null)} disabled={mail.busy} style={{ background: '#f0ece6', color: '#666', border: 'none', borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Cancel</button>
+              <button type="button" onClick={sendMail} disabled={mail.busy} style={{ background: 'linear-gradient(180deg, #8a6d3b 0%, #6b5230 100%)', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 700, cursor: mail.busy ? 'default' : 'pointer', opacity: mail.busy ? 0.6 : 1, fontFamily: FONT }}>{mail.busy ? 'Sending…' : 'Send email'}</button>
+            </div>
+            <div style={{ fontSize: 11, color: '#999', marginTop: 10 }}>Sending marks this item done, and a copy goes to your inbox.</div>
+          </div>
+        </div>
+      )}
       {viewing && (() => {
         const vd = viewing.details || {};
         return (
@@ -377,6 +430,7 @@ export function MyChecklistCard({ full }) {
           </div>}
           {it.source === 'form' && <button type="button" onClick={() => setViewing(it)} style={outline}>View</button>}
           {it.source === 'thanks' && d.donation_id && <button type="button" onClick={() => openDonation(d)} style={outline}>Open donation</button>}
+          {mailBtn(it)}
           {xBtn(it)}
         </div>
       );
