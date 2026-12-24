@@ -1541,7 +1541,7 @@ function TopBarTools({ navigate, active }) {
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: isMobile ? 2 : 6 }}>
       {open && <div onClick={function() { setOpen(null); }} style={{ position: 'fixed', inset: 0, zIndex: 99 }} />}
 
-      {NSH_VENUE_OK && (active === 'venue' || active === 'estate-tours' || active === 'venue-policies') && (
+      {(NSH_VENUE_OK || nshIsHaley()) && (active === 'venue' || active === 'estate-tours' || active === 'venue-policies') && (
         <div style={{ position: 'relative', zIndex: 100 }}>
           <button title="Venue Communication" aria-label="Venue Communication" onClick={function() { navigate('venue-comm'); }} style={iconBtn}>
             <svg width={21} height={21} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round"><path d="M3 10v4a1 1 0 0 0 1 1h2l9 4.5V4.5L6 9H4a1 1 0 0 0-1 1z"/><path d="M7 15l1.5 5h2.5l-1.2-4.2"/><path d="M18.5 9a4.5 4.5 0 0 1 0 6"/></svg>
