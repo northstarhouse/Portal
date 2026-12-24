@@ -58,8 +58,8 @@ Deno.serve(async (req) => {
       who = v ? `${v['First Name'] || ''} ${v['Last Name'] || ''}`.replace(/\s+/g, ' ').trim() : ''
     } catch (_) { /* leave unnamed */ }
     await admin.from('activity_log').insert({
-      action: ACTION, tag: 'General',
-      description: (who || `Someone (${email})`) + (login ? ' requested a Portal sign-in link' : ' requested a Portal password reset'), detail: { email },
+      action: ACTION,
+      description: (login ? 'Portal Sign In Link Requested: ' : 'Portal Password Reset Requested: ') + (who || email), detail: { email },
     })
 
     // Recovery token for this address; fails quietly when no account exists.
