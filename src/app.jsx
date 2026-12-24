@@ -73,7 +73,7 @@ function whoIsSignedIn() {
   var email = '';
   try { email = localStorage.getItem('nsh-app-email') || ''; } catch (e) {}
   if (!email) return Promise.resolve('');
-  return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent('First Name') + '&Email=ilike.' + encodeURIComponent(email) + '&limit=1', {
+  return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent('First Name') + '&Email=ilike.' + encodeURIComponent(email) + '*' + '&limit=1', {
     headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
   }).then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) {
     var first = rows && rows[0] && rows[0]['First Name'] ? String(rows[0]['First Name']).trim() : '';
@@ -89,7 +89,7 @@ function whoNameForLog() {
   var email = '';
   try { email = localStorage.getItem('nsh-app-email') || ''; } catch (e) {}
   if (!email) return Promise.resolve('');
-  return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent('First Name,Last Name') + '&Email=ilike.' + encodeURIComponent(email) + '&limit=1', {
+  return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent('First Name,Last Name') + '&Email=ilike.' + encodeURIComponent(email) + '*' + '&limit=1', {
     headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
   }).then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) {
     var v = rows && rows[0] || {};
@@ -1475,7 +1475,7 @@ function TopBarTools({ navigate }) {
     setMe(null);
     if (!email) return;
     var cols = ['First Name', 'Last Name', 'Team', 'Email', 'Phone Number', 'Birthday', 'Volunteer Anniversary', 'Picture URL'].join(',');
-    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent(cols) + '&Email=ilike.' + encodeURIComponent(email) + '&limit=1', { headers: H })
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent(cols) + '&Email=ilike.' + encodeURIComponent(email) + '*' + '&limit=1', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setMe(Array.isArray(rows) && rows[0] ? rows[0] : false); }).catch(function() { setMe(false); });
   }, [email]);
   useEffect(function() {
@@ -34447,7 +34447,7 @@ function Dashboard() {
     var email = '';
     try { email = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {}
     if (!email) return;
-    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent('First Name,Last Name') + '&Email=ilike.' + encodeURIComponent(email) + '&limit=1', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('2026 Volunteers') + '?select=' + encodeURIComponent('First Name,Last Name') + '&Email=ilike.' + encodeURIComponent(email) + '*' + '&limit=1', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
       .then(function(r) { return r.json(); })
       .then(function(rows) { var v = Array.isArray(rows) && rows[0]; setCanViewAs(!!v && String(v['First Name'] || '').trim().toLowerCase() === 'haley' && String(v['Last Name'] || '').trim().toLowerCase() === 'wright'); if (v) setMyName((String(v['First Name'] || '').trim() + ' ' + String(v['Last Name'] || '').trim()).toLowerCase()); })
       .catch(function() {});
