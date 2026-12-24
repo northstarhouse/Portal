@@ -154,10 +154,18 @@ function checkSessionStillValid(origFetch, token) {
   };
 })();
 
+// A password-reset email links to the Portal with ?reset=<token>; that opens the "choose a new password" screen right here.
+function portalResetToken() { try { return new URLSearchParams(window.location.search).get('reset') || ''; } catch (e) { return ''; } }
 function AppGate({ children }) {
   var [hasToken, setHasToken] = useState(function() {
-    try { return !!localStorage.getItem(APP_TOKEN_KEY); } catch (e) { return false; }
+    try { return !!localStorage.getItem(APP_TOKEN_KEY) && !portalResetToken(); } catch (e) { return false; }
   });
+  var [resetTok] = useState(portalResetToken);
+  var [mode, setMode] = useState(resetTok ? 'reset' : 'signin'); // signin | forgot | reset
+  var [info, setInfo] = useState('');
+  var [newPwd, setNewPwd] = useState('');
+  var [newPwd2, setNewPwd2] = useState('');
+  var resetAccess = React.useRef('');
   var [email, setEmail] = useState('');
   var [pwd, setPwd] = useState('');
   var [busy, setBusy] = useState(false);
@@ -193,6 +201,53 @@ function AppGate({ children }) {
     }).catch(function() { /* network error — leave hasToken alone */ });
     return function() { cancelled = true; };
   }, []);
+
+  // "Forgot your password?": asks the Portal for a reset email (it only goes out when the address has an account).
+  function doForgot(e) {
+    e.preventDefault();
+    if (!email.trim() || busy) return;
+    setBusy(true); setErr(''); setInfo('');
+    fetch(SUPABASE_URL + '/functions/v1/portal-password-reset', {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim() })
+    }).then(function(r) {
+      if (!r.ok) throw new Error('x');
+      setInfo('If ' + email.trim() + ' has a Portal account, a reset link is on its way. It works once and expires in an hour. Check your spam folder if you do not see it.');
+    }).catch(function() { setErr('Something went wrong. Try again.'); }).then(function() { setBusy(false); });
+  }
+  // The link from the email: choose a new password, then go straight into the Portal (no second sign-in).
+  function doReset(e) {
+    e.preventDefault();
+    if (busy) return;
+    if (newPwd.length < 8) { setErr('Use at least 8 characters.'); return; }
+    if (newPwd !== newPwd2) { setErr('The two passwords do not match.'); return; }
+    setBusy(true); setErr('');
+    var H = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
+    var getAccess = resetAccess.current ? Promise.resolve(resetAccess.current)
+      : fetch(SUPABASE_URL + '/auth/v1/verify', { method: 'POST', headers: H, body: JSON.stringify({ type: 'recovery', token_hash: resetTok }) })
+          .then(function(r) { return r.json().then(function(d) { if (!r.ok || !d || !d.access_token) throw new Error('expired'); resetAccess.current = d.access_token; return d.access_token; }); });
+    getAccess.then(function(at) {
+      return fetch(SUPABASE_URL + '/auth/v1/user', { method: 'PUT', headers: Object.assign({ Authorization: 'Bearer ' + at }, H), body: JSON.stringify({ password: newPwd, data: { must_change_password: false } }) })
+        .then(function(r) { return r.json().then(function(d) { if (!r.ok) throw new Error((d && (d.msg || d.message || d.error_description)) || 'Could not save the new password.'); return { at: at, email: d && d.email }; }); });
+    }).then(function(u) {
+      return fetch(SUPABASE_URL + '/rest/v1/rpc/issue_app_session', {
+        method: 'POST',
+        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + u.at, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_user_agent: (navigator.userAgent || '').slice(0, 200) })
+      }).then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data, email: u.email }; }); });
+    }).then(function(res) {
+      try { window.history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (x) {}
+      if (!res.ok) { setErr('Your password was changed, but signing in failed. Sign in with your new password.'); setMode('signin'); setBusy(false); return; }
+      if (!res.data) { setErr('Your password was changed, but this account does not have Portal access. Ask Haley.'); setMode('signin'); setBusy(false); return; }
+      try { localStorage.setItem(APP_TOKEN_KEY, res.data); localStorage.setItem('nsh-app-email', res.email || ''); } catch (x) {}
+      try { Object.keys(sessionStorage).filter(function(k) { return k.indexOf('nsh4_') === 0; }).forEach(function(k) { sessionStorage.removeItem(k); }); } catch (x) {}
+      setHasToken(true); setNewPwd(''); setNewPwd2(''); setBusy(false); setExpired(false); setMode('signin');
+    }).catch(function(er) {
+      setErr(er && er.message === 'expired' ? 'This link has expired or was already used. Request a new one below.' : ((er && er.message) || 'Something went wrong. Try again.'));
+      setBusy(false);
+    });
+  }
 
   function attempt(e) {
     e.preventDefault();
@@ -233,6 +288,34 @@ function AppGate({ children }) {
     });
   }
 
+  var fld = function(extra) { return Object.assign({ width: '100%', padding: '10px 14px', border: '0.5px solid ' + (err ? '#e05050' : '#e0d8cc'), borderRadius: 8, fontSize: 14, boxSizing: 'border-box', marginBottom: 10, outline: 'none', textAlign: 'center' }, extra || {}); };
+  var linkBtn = function(label, onClick) { return React.createElement('button', { type: 'button', onClick: onClick, style: { background: 'none', border: 'none', color: '#886c44', fontSize: 11, cursor: 'pointer', textDecoration: 'underline', padding: 0, fontFamily: 'inherit' } }, label); };
+  var canGo = mode === 'forgot' ? (!!email.trim() && !info) : mode === 'reset' ? (!!newPwd && !!newPwd2) : (!!pwd && !!email.trim());
+  var emailInput = React.createElement('input', { key: 'em', autoFocus: true, type: 'email', value: email, disabled: busy, autoComplete: 'username', onChange: function(e) { setEmail(e.target.value); setErr(''); }, placeholder: 'Email', style: fld() });
+  var errEl = err && React.createElement('div', { key: 'err', style: { fontSize: 12, color: '#e05050', marginBottom: 12, lineHeight: 1.5 } }, err);
+  var submitBtn = React.createElement('button', { key: 'go', type: 'submit', disabled: busy || !canGo,
+    style: { width: '100%', padding: '11px', background: '#b5a185', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: busy || !canGo ? 'not-allowed' : 'pointer', opacity: busy || !canGo ? 0.6 : 1 }
+  }, busy ? 'Checking…' : mode === 'forgot' ? 'Email me a reset link' : mode === 'reset' ? 'Set password and sign in' : 'Sign in');
+  var footStyle = { fontSize: 11, color: '#bbb', marginTop: 24, lineHeight: 1.7 };
+  var formBody;
+  if (mode === 'forgot') {
+    formBody = [emailInput,
+      info && React.createElement('div', { key: 'info', style: { fontSize: 12, color: '#3d6b38', marginBottom: 12, lineHeight: 1.5 } }, info),
+      errEl, submitBtn,
+      React.createElement('div', { key: 'ft', style: footStyle }, linkBtn('Back to sign in', function() { setMode('signin'); setErr(''); setInfo(''); }))];
+  } else if (mode === 'reset') {
+    formBody = [
+      React.createElement('input', { key: 'p1', autoFocus: true, type: 'password', value: newPwd, disabled: busy, autoComplete: 'new-password', onChange: function(e) { setNewPwd(e.target.value); setErr(''); }, placeholder: 'New password', style: fld({ letterSpacing: 2 }) }),
+      React.createElement('input', { key: 'p2', type: 'password', value: newPwd2, disabled: busy, autoComplete: 'new-password', onChange: function(e) { setNewPwd2(e.target.value); setErr(''); }, placeholder: 'Type it again', style: fld({ letterSpacing: 2, marginBottom: err ? 6 : 16 }) }),
+      errEl, submitBtn,
+      React.createElement('div', { key: 'ft', style: footStyle }, 'Link not working? ', linkBtn('Request a new one', function() { setMode('forgot'); setErr(''); setInfo(''); }))];
+  } else {
+    formBody = [emailInput,
+      React.createElement('input', { key: 'pw', type: 'password', value: pwd, disabled: busy, autoComplete: 'current-password', onChange: function(e) { setPwd(e.target.value); setErr(''); }, placeholder: 'Password', style: fld({ marginBottom: err ? 6 : 16, letterSpacing: 2 }) }),
+      errEl, submitBtn,
+      React.createElement('div', { key: 'ft', style: footStyle }, linkBtn('Forgot your password, or first time here?', function() { setMode('forgot'); setErr(''); setInfo(''); }), React.createElement('br'), 'Need access? Ask Haley.')];
+  }
+
   // On a genuine session expiry (was authenticated, now isn't), keep
   // `children` mounted underneath the overlay so any in-progress form
   // (e.g. an open edit modal) survives re-login instead of being
@@ -243,27 +326,10 @@ function AppGate({ children }) {
     !hasToken && React.createElement('div', {
       style: { position: 'fixed', inset: 0, background: '#f7f3ec', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: 16, fontFamily: "'Calibri', 'Segoe UI', sans-serif" }
     },
-      React.createElement('form', { onSubmit: attempt, style: { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 16, padding: '40px 36px', width: '100%', maxWidth: 360, boxShadow: '0 2px 16px rgba(0,0,0,0.06)', textAlign: 'center' } },
+      React.createElement('form', { onSubmit: mode === 'forgot' ? doForgot : mode === 'reset' ? doReset : attempt, style: { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 16, padding: '40px 36px', width: '100%', maxWidth: 360, boxShadow: '0 2px 16px rgba(0,0,0,0.06)', textAlign: 'center' } },
         React.createElement('div', { style: { fontSize: 24, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif", marginBottom: 8 } }, 'North Star House'),
-        React.createElement('div', { style: { fontSize: 13, color: '#888', marginBottom: 28 } }, expired ? 'Session expired — please sign in again. Anything you had open is still here.' : 'Sign in with your Volunteer Hub email and password.'),
-        React.createElement('input', {
-          autoFocus: true, type: 'email', value: email, disabled: busy, autoComplete: 'username',
-          onChange: function(e) { setEmail(e.target.value); setErr(''); },
-          placeholder: 'Email',
-          style: { width: '100%', padding: '10px 14px', border: '0.5px solid ' + (err ? '#e05050' : '#e0d8cc'), borderRadius: 8, fontSize: 14, boxSizing: 'border-box', marginBottom: 10, outline: 'none', textAlign: 'center' }
-        }),
-        React.createElement('input', {
-          type: 'password', value: pwd, disabled: busy, autoComplete: 'current-password',
-          onChange: function(e) { setPwd(e.target.value); setErr(''); },
-          placeholder: 'Password',
-          style: { width: '100%', padding: '10px 14px', border: '0.5px solid ' + (err ? '#e05050' : '#e0d8cc'), borderRadius: 8, fontSize: 14, boxSizing: 'border-box', marginBottom: err ? 6 : 16, outline: 'none', textAlign: 'center', letterSpacing: 2 }
-        }),
-        err && React.createElement('div', { style: { fontSize: 12, color: '#e05050', marginBottom: 12 } }, err),
-        React.createElement('button', {
-          type: 'submit', disabled: busy || !pwd || !email.trim(),
-          style: { width: '100%', padding: '11px', background: '#b5a185', color: '#fff', border: 'none', borderRadius: 8, fontSize: 14, fontWeight: 600, cursor: busy || !pwd || !email.trim() ? 'not-allowed' : 'pointer', opacity: busy || !pwd || !email.trim() ? 0.6 : 1 }
-        }, busy ? 'Checking…' : 'Sign in'),
-        React.createElement('div', { style: { fontSize: 11, color: '#bbb', marginTop: 24, lineHeight: 1.6 } }, 'First time or forgot your password? Use ', React.createElement('a', { href: 'https://volunteerhub.northstarhouse.org/', target: '_blank', rel: 'noopener noreferrer', style: { color: '#886c44' } }, 'the Volunteer Hub'), ' to set it up.', React.createElement('br'), 'Need access? Ask Haley.')
+        React.createElement('div', { style: { fontSize: 13, color: '#888', marginBottom: 28 } }, mode === 'forgot' ? 'Enter your email and we will send you a link to set a new password.' : mode === 'reset' ? 'Choose a new password. You will be signed in right after.' : expired ? 'Session expired — please sign in again. Anything you had open is still here.' : 'Sign in with your Volunteer Hub email and password.'),
+        formBody
       )
     )
   );
