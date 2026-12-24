@@ -4907,7 +4907,7 @@ function VolunteersView({ navigate }) {
         setVolunteers(function(prev) { return prev.map(function(v) { return v['First Name'] === selected['First Name'] && v['Last Name'] === selected['Last Name'] ? merged : v; }); });
         setSelected(merged);
         setEditing(false);
-        logActivity(selected['First Name'] + ' ' + selected['Last Name'] + '\'s profile was edited', 'volunteer_edited');
+        logActivity('Profile Edited: ' + selected['First Name'] + ' ' + selected['Last Name'], 'volunteer_edited');
       })
       .catch(function(err) { setSaving(false); alert('Save error: ' + err.message); });
   }
