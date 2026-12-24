@@ -23211,14 +23211,6 @@ function ActivityLogView({ navigate }) {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                             <div style={{ fontSize: 12, color: '#2a2a2a', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
-                              {editingTagId === a.id ? (
-                                <select autoFocus value={a.tag || ''} onChange={function(e) { updateActivityTag(a.id, e.target.value); }} onBlur={function() { setEditingTagId(null); }}
-                                  style={{ fontSize: 10, fontWeight: 700, border: '0.5px solid #e0d8cc', borderRadius: 10, padding: '2px 6px', flexShrink: 0 }}>
-                                  {Object.keys(ACTIVITY_TAG_COLORS).map(function(t) { return <option key={t} value={t}>{t}</option>; })}
-                                </select>
-                              ) : (
-                                tagStyle && <span onClick={function() { setEditingTagId(a.id); }} title="Click to change tag" style={{ fontSize: 10, fontWeight: 700, background: tagStyle.bg, color: tagStyle.color, borderRadius: 10, padding: '2px 8px', flexShrink: 0, cursor: 'pointer' }}>{a.tag}</span>
-                              )}
                               <span title={tgt ? 'Open' : undefined} onClick={tgt ? function() { if (tgt.before) tgt.before(); navigate(tgt.page); } : undefined} style={tgt ? { cursor: 'pointer' } : undefined}>{boldBeforeColon(a.description)}</span>
                               {a.volunteer_name && !/^a portal user$/i.test(a.volunteer_name) && <span style={{ fontSize: 11, color: '#9a8f7c', whiteSpace: 'nowrap' }}>· by {String(a.volunteer_name).replace(/\s+/g, ' ').trim()}</span>}
                               {a.action === 'form_submission' && a.detail && a.detail.response_id && (a.detail.form_id === PRE_BOOKING_FORM_ID || a.detail.form_id === PRE_BOOKING_FORM_ID_EVENT) && (
