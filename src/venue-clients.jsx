@@ -1651,7 +1651,8 @@ function CardPaperworkUpload({ client, onUpload }) {
   const pw = Array.isArray(client.smPaperwork) ? client.smPaperwork : [];
   const viewUrl = pw.length === 1 ? pw[0].url : (pw[0] && (pw[0].folder_url || pw[0].url)) || null;
   return <div style={{display:'flex',flexDirection:'column',alignItems:'flex-end',gap:4,flexShrink:0}}>
-    {viewUrl && <a href={viewUrl} target="_blank" rel="noopener noreferrer" title={pw.length > 1 ? 'Open the client folder with all ' + pw.length + ' files' : 'Open the uploaded paperwork'} style={{background:'#fff',color:'#886c44',border:'1px solid #c9aa71',borderRadius:8,padding:'7px 12px',fontSize:12,fontWeight:600,whiteSpace:'nowrap',textDecoration:'none',display:'inline-flex',alignItems:'center',gap:7}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>View paperwork{pw.length > 1 ? ' (' + pw.length + ')' : ''}</a>}
+    <div style={{display:'flex',alignItems:'center',gap:8}}>
+    {viewUrl && <a href={viewUrl} target="_blank" rel="noopener noreferrer" title={pw.length > 1 ? 'View paperwork: open the client folder with all ' + pw.length + ' files' : 'View the uploaded paperwork'} aria-label="View paperwork" style={{width:32,height:32,borderRadius:'50%',border:'1px solid #3d6b38',background:'#fff',color:'#3d6b38',display:'inline-flex',alignItems:'center',justifyContent:'center',flexShrink:0,textDecoration:'none'}}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></a>}
     <label style={{background:client.needsPaperwork?'#c0392b':'#fff',color:client.needsPaperwork?'#fff':'#3d6b38',border:'1px solid '+(client.needsPaperwork?'#c0392b':'#3d6b38'),borderRadius:8,padding:'7px 12px',fontSize:12,fontWeight:600,whiteSpace:'nowrap',cursor:busy?'default':'pointer',opacity:busy?0.6:1,display:'inline-flex',alignItems:'center',gap:7}}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>{busy ? 'Uploading…' : client.needsPaperwork ? 'Upload final SM paperwork' : 'Upload more paperwork'}
       <input type="file" multiple accept=".pdf,image/*,.doc,.docx,.xls,.xlsx,.txt" disabled={busy} style={{display:'none'}} onChange={async e => {
@@ -1664,6 +1665,7 @@ function CardPaperworkUpload({ client, onUpload }) {
         finally { setBusy(false); }
       }}/>
     </label>
+    </div>
     {msg && <span role="status" style={{fontSize:11,color:msg.bad?'#b3261e':'#2e7d32'}}>{msg.text}</span>}
   </div>;
 }
