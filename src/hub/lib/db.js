@@ -1391,11 +1391,19 @@ export async function renameCommitteeEventRecords(oldName, newName) {
     const d = await del(`event_overview_cards?event_name=eq.${enc(o)}`);
     if (!d) failed.push('old flyer card');
   }
-  for (const tb of [...MERGE_NAME_TABLES, { key: 'tickets', path: 'ticket_orders', col: 'event_title' }]) {
+  for (const tb of MERGE_NAME_TABLES) {
     const present = await get(`${tb.path}?${tb.col}=eq.${enc(o)}&select=${tb.col}&limit=1`);
     if (!Array.isArray(present) || !present.length) continue;
     const r = await patch(`${tb.path}?${tb.col}=eq.${enc(o)}`, { [tb.col]: n });
     if (r && r.code) failed.push(tb.path.replace('%20', ' '));
+  }
+  // ticket orders can't be edited straight from the browser (the table only allows inserts), so a small database function moves them
+  const tix = await get(`ticket_orders?event_title=eq.${enc(o)}&select=event_title&limit=1`);
+  if (Array.isArray(tix) && tix.length) {
+    try {
+      const rr = await fetch(`${URL}/rest/v1/rpc/rename_ticket_orders_event`, { method: 'POST', headers: await hdr(), body: JSON.stringify({ p_old: o, p_new: n }) });
+      if (!rr.ok) failed.push('ticket orders');
+    } catch (_) { failed.push('ticket orders'); }
   }
   return { failed };
 }
