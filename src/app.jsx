@@ -135,7 +135,20 @@ function checkSessionStillValid(origFetch, token) {
         init.headers = headers;
       }
       var method = (init && init.method && init.method.toUpperCase()) || 'GET';
-      return origFetch(input, init).then(function(res) {
+      // Every Activity Log entry the Portal writes gets the signed-in person's name, even from the places that insert directly.
+      var stamped = Promise.resolve(init);
+      if (method === 'POST' && url.indexOf('/rest/v1/activity_log') !== -1 && init && typeof init.body === 'string') {
+        stamped = whoNameForLog().catch(function() { return ''; }).then(function(who) {
+          if (!who) return init;
+          try {
+            var b = JSON.parse(init.body);
+            var put = function(r) { if (r && typeof r === 'object' && !r.volunteer_name) r.volunteer_name = who; };
+            if (Array.isArray(b)) b.forEach(put); else put(b);
+            return Object.assign({}, init, { body: JSON.stringify(b) });
+          } catch (e) { return init; }
+        });
+      }
+      return stamped.then(function(i2) { return origFetch(input, i2); }).then(function(res) {
         // One request coming back 401 does not mean the saved sign-in is dead (a stray write or a table the
         // person can't read gets 401 too). Ask the server whether the session is still good, and only then sign out.
         if (res && res.status === 401 && token) checkSessionStillValid(origFetch, token);
