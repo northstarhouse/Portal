@@ -19904,11 +19904,28 @@ function ThreadActions({ source, sourceKey, title, where, linkTitle }) {
   var [text, setText] = useState('');
   var [due, setDue] = useState('');
   var [people, setPeople] = useState([]);
+  var [assignee, setAssignee] = useState('');
+  var [teamNames, setTeamNames] = useState(null); // lowercase names allowed to be picked; null = everyone on the Portal
   var [me, setMe] = useState('');
   var [saving, setSaving] = useState(false);
   var [err, setErr] = useState('');
   var [showDone, setShowDone] = useState(false);
   useEffect(function() { loadMentionPeople(cachedSbFetch).then(setPeople); whoIsSignedIn().then(function(n) { if (n) setMe(n); }); }, []);
+  // Board and initiative items can go to anyone on the Portal; a Dev discussion to the committee (tagged Fundraising); a Venue discussion to the venue team (tagged Venue).
+  useEffect(function() {
+    var tag = source === 'dev' ? /fundraising/i : source === 'venuecomm' ? /venue/i : null;
+    if (!tag) { setTeamNames(null); return; }
+    cachedSbFetch('2026 Volunteers', ['First Name', 'Last Name', 'Status', 'Team', 'Event Tags']).then(function(rows) {
+      var names = {};
+      (Array.isArray(rows) ? rows : []).forEach(function(v) {
+        if (String(v['Status'] || '').trim().toLowerCase() !== 'active') return;
+        if (!tag.test(String(v['Team'] || '') + ' ' + String(v['Event Tags'] || ''))) return;
+        names[(String(v['First Name'] || '').trim() + ' ' + String(v['Last Name'] || '').trim()).trim().toLowerCase()] = 1;
+      });
+      setTeamNames(names);
+    }).catch(function() { setTeamNames(null); });
+  }, [source]);
+  var pickable = teamNames ? people.filter(function(p) { return teamNames[p.name.trim().toLowerCase()]; }) : people;
   // which initiative (if any) this belongs to
   useEffect(function() {
     if (source === 'idea') { setIdeaId(String(sourceKey)); return; }
@@ -19933,7 +19950,8 @@ function ThreadActions({ source, sourceKey, title, where, linkTitle }) {
   function add(e) {
     e.preventDefault();
     var body = text.trim(); if (!body || saving) return;
-    var hit = findMentions(body, people);
+    var chosen = people.filter(function(p) { return p.email === assignee; });
+    var hit = chosen.length ? chosen : findMentions(body, people);
     var ownSource = ideaId ? 'idea' : source, ownKey = ideaId ? ideaId : String(sourceKey);
     var base = { source: ownSource, source_key: ownKey, source_title: title, body: body, due_date: due || null, created_by: me || null };
     var recs = hit.length ? hit.map(function(p) { return Object.assign({}, base, { assignee: p.name, assignee_email: p.email }); }) : [base];
@@ -19941,8 +19959,8 @@ function ThreadActions({ source, sourceKey, title, where, linkTitle }) {
     fetch(SUPABASE_URL + '/rest/v1/thread_actions', { method: 'POST', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify(recs) })
       .then(function(r) { if (!r.ok) throw new Error('save'); })
       .then(function() {
-        setText(''); setDue(''); load();
-        if (hit.length) notifyMentions({ html: body, people: people, me: me || 'Someone', title: title, where: where, headline: 'You Have a New Action Item', lead: ' assigned you an action item on', subjectLead: ' Gave You an Action Item: ' });
+        setText(''); setDue(''); setAssignee(''); load();
+        if (hit.length) notifyMentions({ html: chosen.length ? body + ' @' + chosen[0].name : body, people: people, me: me || 'Someone', title: title, where: where, headline: 'You Have a New Action Item', lead: ' assigned you an action item on', subjectLead: ' Gave You an Action Item: ' });
       })
       .catch(function() { setErr('Could not add that action item.'); })
       .then(function() { setSaving(false); });
@@ -19995,8 +20013,12 @@ function ThreadActions({ source, sourceKey, title, where, linkTitle }) {
       {err && <div style={{ fontSize: 12, color: '#c0392b', margin: '4px 0' }}>{err}</div>}
       <form onSubmit={add} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 8, flexWrap: 'wrap' }}>
         <div style={{ flex: '1 1 240px', minWidth: 0 }}>
-          <MentionTextarea value={text} onValue={setText} people={people} rows={1} placeholder="Add an action item. Type @ to assign it to someone" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid #e3dccd', borderRadius: 8, padding: '7px 10px', fontSize: 12, fontFamily: 'inherit', resize: 'vertical', outline: 'none' }} />
+          <input type="text" value={text} onChange={function(e) { setText(e.target.value); }} placeholder="Add an action item" style={{ width: '100%', boxSizing: 'border-box', border: '1px solid #e3dccd', borderRadius: 8, padding: '7px 10px', fontSize: 12, fontFamily: 'inherit', outline: 'none' }} />
         </div>
+        <select value={assignee} onChange={function(e) { setAssignee(e.target.value); }} title="Who is responsible" style={{ border: '1px solid #e3dccd', borderRadius: 8, padding: '6px 8px', fontSize: 12, color: assignee ? '#2a2a2a' : '#6b6152', background: '#fff', maxWidth: 180 }}>
+          <option value="">Assign to…</option>
+          {pickable.map(function(p) { return <option key={p.email} value={p.email}>{p.name}</option>; })}
+        </select>
         <input type="date" value={due} onChange={function(e) { setDue(e.target.value); }} title="Due date (optional)" style={{ border: '1px solid #e3dccd', borderRadius: 8, padding: '6px 8px', fontSize: 12, color: '#6b6152', background: '#fff' }} />
         <button type="submit" disabled={saving || !text.trim()} style={{ background: '#f3efe6', color: '#7a6f5d', border: 'none', borderRadius: 8, padding: '7px 16px', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: saving || !text.trim() ? 0.6 : 1 }}>Add</button>
       </form>
