@@ -8839,7 +8839,7 @@ function BoardView() {
                     {item.requested_by ? <span>Requested by {item.requested_by}</span> : null}
                     {item.due_date && !item.response_timing ? <span>Due {fmtDate(item.due_date)}</span> : null}
                     {boardRespondText(item) ? <span style={{ color: boardRespondOverdue(item) ? '#c62828' : '#8a5a12', fontWeight: 600 }}>{boardRespondText(item)}{boardRespondOverdue(item) ? ' — overdue' : ''}</span> : null}
-                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span>Meeting {fmtDate(item.meeting_date)}</span> : null)}
+                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : null}
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10, flexShrink: 0, paddingLeft: 16 }}>
@@ -9972,7 +9972,7 @@ function DevCommView() {
                     {item.requested_by ? <span>Requested by {item.requested_by}</span> : null}
                     {item.due_date && !item.response_timing ? <span>Due {fmtDate(item.due_date)}</span> : null}
                     {boardRespondText(item, true) ? <span style={{ color: boardRespondOverdue(item) ? '#c62828' : '#8a5a12', fontWeight: 600 }}>{boardRespondText(item, true)}{boardRespondOverdue(item) ? ' — overdue' : ''}</span> : null}
-                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span>Meeting {fmtDate(item.meeting_date)}</span> : null)}
+                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : null}
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10, flexShrink: 0, paddingLeft: 16 }}>
@@ -11103,7 +11103,7 @@ function VenueCommView() {
                     {item.requested_by ? <span>Requested by {item.requested_by}</span> : null}
                     {item.due_date && !item.response_timing ? <span>Due {fmtDate(item.due_date)}</span> : null}
                     {boardRespondText(item, 'venue') ? <span style={{ color: boardRespondOverdue(item) ? '#c62828' : '#8a5a12', fontWeight: 600 }}>{boardRespondText(item, 'venue')}{boardRespondOverdue(item) ? ' — overdue' : ''}</span> : null}
-                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : (item.meeting_date && !item.response_timing ? <span>Meeting {fmtDate(item.meeting_date)}</span> : null)}
+                    {boardIsRecorded(item) ? (item.meeting_date ? <span>Decided {fmtDate(item.meeting_date)}</span> : null) : null}
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10, flexShrink: 0, paddingLeft: 16 }}>
