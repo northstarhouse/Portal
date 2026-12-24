@@ -3610,6 +3610,8 @@ export default function EventsCommittee() {
   const [editingEvent, setEditingEvent] = useState(null);
   const [volunteers, setVolunteers] = useState([]);
   const [unlinked, setUnlinked] = useState([]);
+  const [matchPick, setMatchPick] = useState({});
+  const [matchBusy, setMatchBusy] = useState('');
 
   useEffect(() => { fetchAllActiveVolunteers().then(rows => setVolunteers(Array.isArray(rows) ? rows : [])).catch(() => setVolunteers([])); }, []);
 
@@ -3678,6 +3680,20 @@ export default function EventsCommittee() {
   }
 
   // Creates an event for a name found in budgets/earnings, only when someone chooses to.
+  // Point a stray name (money recorded under a different spelling) at an event that already exists: its flyer card, budget,
+  // earnings, auction items, feedback and ticket orders move onto that event's name, so nothing is left as a duplicate.
+  function matchUnlinked(name) {
+    const target = matchPick[name];
+    if (!target) return;
+    if (!window.confirm('Move everything recorded under "' + name + '" onto the event "' + target + '"?')) return;
+    setMatchBusy(name);
+    renameCommitteeEventRecords(name, target).then(r => {
+      setMatchBusy('');
+      if (r && r.failed && r.failed.length) alert('Matched, but these records could not be moved: ' + r.failed.join(', ') + '.');
+      setUnlinked(prev => prev.filter(n => n !== name));
+    }).catch(() => { setMatchBusy(''); alert('Could not match that name. Refresh and try again.'); });
+  }
+
   function createUnlinked(name) {
     if (!window.confirm(newEventConfirm(name))) return;
     insertCommitteeEventIfMissing({ ...toDb(emptyEvent(name)), created_by: session.user.id }).then(res => {
@@ -3849,10 +3865,15 @@ export default function EventsCommittee() {
             {unlinked.length > 0 && (
               <div style={{ background: '#fdf3e0', border: '1px solid #e8c98a', borderRadius: 10, padding: '12px 14px', marginBottom: 14, fontSize: 13, color: '#6b4a10' }}>
                 <div style={{ fontWeight: 700, marginBottom: 6 }}>Names with money recorded that match no event</div>
-                <div style={{ marginBottom: 8, lineHeight: 1.5 }}>These are not created automatically. If one is just a different spelling of an event you already have, fix the name where it was entered. Otherwise create it as a new event.</div>
+                <div style={{ marginBottom: 8, lineHeight: 1.5 }}>These are not created automatically. If one is just a different spelling of an event you already have, match it to that event. Otherwise create it as a new event.</div>
                 {unlinked.map(n => (
                   <div key={n} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0', flexWrap: 'wrap' }}>
                     <span style={{ flex: '1 1 220px', fontWeight: 600 }}>{n}</span>
+                    <select value={matchPick[n] || ''} onChange={e => setMatchPick(prev => ({ ...prev, [n]: e.target.value }))} style={{ fontSize: 12, padding: '5px 8px', borderRadius: 6, border: '1px solid #e0d8cc', maxWidth: 220, background: '#fff' }}>
+                      <option value="">Match to an event…</option>
+                      {events.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map(ev => <option key={ev.id} value={ev.name}>{ev.name}</option>)}
+                    </select>
+                    {matchPick[n] && <button type="button" className="btn-ghost" disabled={matchBusy === n} onClick={() => matchUnlinked(n)}>{matchBusy === n ? 'Matching…' : 'Match'}</button>}
                     <button type="button" className="btn-ghost" onClick={() => createUnlinked(n)}>Create as a new event</button>
                     <button type="button" className="btn-ghost" onClick={() => setUnlinked(prev => prev.filter(x => x !== n))}>Dismiss</button>
                   </div>
