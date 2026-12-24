@@ -49,9 +49,17 @@ Deno.serve(async (req) => {
       .eq('action', ACTION).eq('detail->>email', email).gte('created_at', since)
     if ((count || 0) >= 3) return json({ ok: true })
 
+    // Name the person in the Activity Log when the address belongs to a volunteer.
+    let who = ''
+    try {
+      const { data: vols } = await admin.from('2026 Volunteers').select('First Name, Last Name')
+        .or(`Email.ilike.${email},"Work Email".ilike.${email}`).limit(1)
+      const v = vols && vols[0]
+      who = v ? `${v['First Name'] || ''} ${v['Last Name'] || ''}`.replace(/\s+/g, ' ').trim() : ''
+    } catch (_) { /* leave unnamed */ }
     await admin.from('activity_log').insert({
       action: ACTION, tag: 'General',
-      description: login ? 'requested a Portal sign-in link' : 'requested a Portal password reset', detail: { email },
+      description: (who || `Someone (${email})`) + (login ? ' requested a Portal sign-in link' : ' requested a Portal password reset'), detail: { email },
     })
 
     // Recovery token for this address; fails quietly when no account exists.

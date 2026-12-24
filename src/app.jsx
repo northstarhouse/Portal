@@ -2003,7 +2003,7 @@ function HomeView({ navigate, navigateOp }) {
             var mins = ts ? Math.round((Date.now() - ts.getTime()) / 60000) : null;
             var when = mins === null ? '' : mins < 1 ? 'just now' : mins < 60 ? mins + 'm ago' : mins < 1440 ? Math.round(mins / 60) + 'h ago' : ts.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             var tagStyle = a.tag && ACTIVITY_TAG_COLORS[a.tag];
-            var isHandled = a.action === 'voicemail_handled' || a.resolved === true;
+            var isHandled = a.action === 'voicemail_handled' || a.action === 'form_handled' || a.resolved === true;
             var tgt = activityTarget(a);
             return (
               <div key={a.id || i} title={tgt ? 'Open' : undefined} onClick={tgt ? function() { if (tgt.before) tgt.before(); navigate(tgt.page); } : undefined} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: i === activity.length - 1 ? 0 : 10, cursor: tgt ? 'pointer' : 'default' }}>
@@ -2017,9 +2017,9 @@ function HomeView({ navigate, navigateOp }) {
                     <div style={{ fontSize: 12, color: '#2a2a2a', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', flex: 1, minWidth: 0 }}>
                       <span>{boldBeforeColon(a.description)}</span>
                     </div>
-                    {isHandled && a.handled_by && <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32', flexShrink: 0 }}>{a.handled_by}</span>}
+                    {isHandled && (a.handled_by || a.volunteer_name) && <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32', flexShrink: 0 }}>{a.handled_by || a.volunteer_name}</span>}
                   </div>
-                  <div style={{ fontSize: 11, color: '#aaa', marginTop: 1 }}>{when}</div>
+                  <div style={{ fontSize: 11, color: '#aaa', marginTop: 1 }}>{when}{!isHandled && a.volunteer_name && !/^a portal user$/i.test(a.volunteer_name) ? ' \u00b7 by ' + String(a.volunteer_name).replace(/\s+/g, ' ').trim() : ''}</div>
                 </div>
               </div>
             );
@@ -23199,7 +23199,7 @@ function ActivityLogView({ navigate }) {
                     var ts = a.created_at ? new Date(a.created_at) : null;
                     var when = ts ? ts.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + ts.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
                     var tagStyle = a.tag && ACTIVITY_TAG_COLORS[a.tag];
-                    var isHandled = a.action === 'voicemail_handled' || a.resolved === true;
+                    var isHandled = a.action === 'voicemail_handled' || a.action === 'form_handled' || a.resolved === true;
                     var tgt = activityTarget(a);
                     return (
                       <div key={a.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderBottom: ai < g.items.length - 1 ? '0.5px solid #f5f0e8' : 'none' }}>
@@ -23293,13 +23293,19 @@ function MaintenanceRequestView({ navigate }) {
 
   function markResolved(item) {
     setResolvingId(item.id);
-    fetch(SUPABASE_URL + '/rest/v1/activity_log?id=eq.' + item.id, {
-      method: 'PATCH',
-      headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ resolved: true, resolved_at: new Date().toISOString() })
+    var resolvedBy = '';
+    whoNameForLog().catch(function() { return ''; }).then(function(who) {
+      resolvedBy = who || '';
+      var patch = { resolved: true, resolved_at: new Date().toISOString() };
+      if (resolvedBy) patch.handled_by = resolvedBy;
+      return fetch(SUPABASE_URL + '/rest/v1/activity_log?id=eq.' + item.id, {
+        method: 'PATCH',
+        headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch)
+      });
     }).then(function() {
       setResolvingId(null);
-      setLog(function(prev) { return prev.map(function(x) { return x.id === item.id ? Object.assign({}, x, { resolved: true, resolved_at: new Date().toISOString() }) : x; }); });
+      setLog(function(prev) { return prev.map(function(x) { return x.id === item.id ? Object.assign({}, x, { resolved: true, resolved_at: new Date().toISOString(), handled_by: resolvedBy || x.handled_by }) : x; }); });
     }).catch(function() { setResolvingId(null); });
   }
 
@@ -23391,7 +23397,7 @@ function MaintenanceRequestView({ navigate }) {
                   <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#2e7d32" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" style={{ marginTop: 3, flexShrink: 0 }}><polyline points="20 6 9 17 4 12"/></svg>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12, color: '#2a2a2a', lineHeight: 1.5, textDecoration: 'line-through' }}>{item.description}</div>
-                    <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>Resolved {resolvedWhen}</div>
+                    <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>Resolved {resolvedWhen}{item.handled_by ? ' by ' + item.handled_by : ''}</div>
                   </div>
                 </div>
               );
