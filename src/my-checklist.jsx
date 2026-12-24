@@ -396,7 +396,7 @@ export function MyChecklistCard({ full }) {
     ).sort((x, y) => x.pri - y.pri || (x.due || '9999').localeCompare(y.due || '9999'));
     const flatT = flat.slice(0, full ? 1e9 : LIMIT);
     const hiddenCount = flat.length - flatT.length;
-    const card = { background: '#fff', border: '1px solid #e6dfd3', borderRadius: 14, overflow: 'hidden', boxShadow: '0 1px 3px rgba(60,45,20,0.04)' };
+    const card = { background: 'transparent', border: 'none', borderTop: '1px solid #e6dfd3', borderBottom: '1px solid #e6dfd3', borderRadius: 0, overflow: 'hidden' };
     const primary = { background: GOLD, color: '#fff', border: 'none', borderRadius: 10, padding: '7px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textDecoration: 'none', whiteSpace: 'nowrap' };
     const outline = { background: '#fff', color: '#7a5f38', border: '1px solid #e0d8cc', borderRadius: 10, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: FONT, textDecoration: 'none', whiteSpace: 'nowrap' };
     const headSerif = "'Cardo', Georgia, serif";
