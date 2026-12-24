@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { MediaPicker } from '../../media-library.jsx';
 import { useVol } from '../App.jsx';
 import {
-  insertReimbursement, fetchRsvpResponses, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventGuests, fetchEventWaitlist, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
+  insertReimbursement, fetchRsvpResponses, fetchAreaData, saveArea, sendChecklistEmail, matchVolunteerAreas, syncVendorExpenses, fetchEventCardMeta, saveEventCardMeta, previewCommitteeMerge, previewEventDelete, deleteEventEverywhere, mergeCommitteeEvents, pushCommitteeEventToWebsite, fetchWebsiteEvents, fetchWebsiteEvent, SITE_SUPABASE_URL, SITE_SUPABASE_KEY, fetchEventNames, fetchEventFinancials, fetchEventTicketStats, fetchEventGuests, fetchEventWaitlist, fetchEventCardImage, uploadEventFlyer, fetchAllEventCards, fetchCommitteeEvents, fetchSponsorItems, insertSponsorItem, updateSponsorItem, deleteSponsorItem, insertCommitteeEvent, insertCommitteeEventIfMissing, updateCommitteeEvent, ensureRsvpForm, renameCommitteeEventRecords, deleteCommitteeEvent,
   fetchCommitteeNotes, addCommitteeNotes, updateCommitteeNote, deleteCommitteeNote,
   fetchAllActiveVolunteers, syncInHouseEvent, logActivity, fetchEventMarketingNA, setEventMarketingNA, fetchHiddenCommitteeEvents, syncOverviewCardsFromCommittee,
   fetchEventFeedback, insertEventFeedback, updateEventFeedback, deleteEventFeedback, SOLD_OUT_RIBBON_WRAP, SOLD_OUT_RIBBON_BAND,
@@ -186,7 +186,7 @@ const STATUS_STYLE = {
 // Event Overviews page -- the committee's full list should look like those,
 // not a from-scratch calendar grid.
 
-function EventFlyerCard({ c, onOpen, onMerge }) {
+function EventFlyerCard({ c, onOpen, onMerge, onDelete }) {
   const dateStr = c.date ? new Date(`${c.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'No date set';
   const cancelled = c.status === 'cancelled';
   const style = cancelled ? STATUS_STYLE.cancelled : null;
@@ -196,6 +196,10 @@ function EventFlyerCard({ c, onOpen, onMerge }) {
       {cancelled && (
         <div style={{ position: 'absolute', top: 8, right: 8, background: style.bg, color: style.fg, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, textTransform: 'uppercase', letterSpacing: 0.4, zIndex: 1 }}>{style.label}</div>
       )}
+      {onDelete && <button type="button" title="Delete this event card" aria-label="Delete this event card" onClick={e => { e.stopPropagation(); onDelete(c); }}
+        style={{ position: 'absolute', top: 8, left: 8, zIndex: 2, width: 26, height: 26, borderRadius: '50%', border: '0.5px solid rgba(0,0,0,0.12)', background: 'rgba(255,255,255,0.88)', color: '#9a8f7c', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      </button>}
       {!cancelled && c.sold_out && <div style={SOLD_OUT_RIBBON_WRAP}><div style={SOLD_OUT_RIBBON_BAND}>Sold Out</div></div>}
       <div style={{
         width: '100%', aspectRatio: '3/4', backgroundColor: 'var(--light)',
@@ -274,6 +278,22 @@ function EventCardsGrid({ onOpen }) {
   const [cards, setCards] = useState(null);
   const [merging, setMerging] = useState(null);
 
+  async function deleteCard(c) {
+    const pv = await previewEventDelete(c.name).catch(() => null);
+    if (!pv) { alert('Could not check that event. Refresh and try again.'); return; }
+    if (pv.hasOrders) { alert('"' + c.name + '" has ticket orders under its name, so it can\'t be deleted. Merge it into another event or keep it.'); return; }
+    const gone = [];
+    if (pv.earningsLines) gone.push(pv.earningsLines + ' earnings line' + (pv.earningsLines === 1 ? '' : 's') + ' (' + money(pv.earningsTotal) + ')');
+    if (pv.budgetLines) gone.push(pv.budgetLines + ' budget line' + (pv.budgetLines === 1 ? '' : 's') + ' (' + money(pv.budgetTotal) + ')');
+    if (pv.sponsorItems) gone.push(pv.sponsorItems + ' sponsor item' + (pv.sponsorItems === 1 ? '' : 's'));
+    if (pv.feedback) gone.push(pv.feedback + ' feedback entr' + (pv.feedback === 1 ? 'y' : 'ies'));
+    const msg = 'Delete "' + c.name + '" for good?\n\nThis removes the card' + (c.committee_id ? ', the event and its checklist, vendors and notes' : '') + (gone.length ? ', and these records under its name:\n  - ' + gone.join('\n  - ') : '') + '.\n\nThis cannot be undone.';
+    if (!window.confirm(msg)) return;
+    const r = await deleteEventEverywhere(c.name, c.committee_id);
+    if (r.failed && r.failed.length) alert('Deleted, but these could not be removed: ' + r.failed.join(', ') + '.');
+    load();
+  }
+
   const load = () => fetchAllEventCards().then(setCards).catch(() => setCards({ upcoming: [], past: [] }));
   useEffect(() => { load(); }, []);
 
@@ -288,7 +308,7 @@ function EventCardsGrid({ onOpen }) {
         <div style={{ marginBottom: 24 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>Upcoming Events</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 14 }}>
-            {cards.upcoming.map(c => <EventFlyerCard key={c.name} c={c} onOpen={onOpen} onMerge={setMerging} />)}
+            {cards.upcoming.map(c => <EventFlyerCard key={c.name} c={c} onOpen={onOpen} onMerge={setMerging} onDelete={deleteCard} />)}
           </div>
         </div>
       )}
@@ -296,7 +316,7 @@ function EventCardsGrid({ onOpen }) {
         <div style={{ borderTop: '1px solid rgba(136,108,68,0.35)', paddingTop: 22 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>Past Events</div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 14, opacity: 0.62, filter: 'grayscale(0.5)' }}>
-            {cards.past.map(c => <EventFlyerCard key={c.name} c={c} onOpen={onOpen} onMerge={setMerging} />)}
+            {cards.past.map(c => <EventFlyerCard key={c.name} c={c} onOpen={onOpen} onMerge={setMerging} onDelete={deleteCard} />)}
           </div>
         </div>
       )}

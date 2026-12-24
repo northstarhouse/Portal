@@ -1408,6 +1408,32 @@ export async function renameCommitteeEventRecords(oldName, newName) {
   return { failed };
 }
 
+// ── Delete an event card for good ────────────────────────────────────────────
+// Removes the flyer card, the committee event (if there is one) and everything recorded under the name: budget and earnings lines,
+// sponsor items, feedback. Ticket orders can't be deleted from here (they are customer purchases), so an event that has sold tickets is refused.
+export async function previewEventDelete(name) {
+  const o = String(name || '').trim();
+  const rows = async (path) => { const r = await get(path); return Array.isArray(r) ? r : []; };
+  const [orders, budget, earnings, auction, feedback] = await Promise.all([
+    rows(`ticket_orders?event_title=eq.${enc(o)}&select=id&limit=1`),
+    rows(`Op%20Budget?event_name=eq.${enc(o)}&select=amount`),
+    rows(`Op%20Earnings?event=eq.${enc(o)}&select=amount`),
+    rows(`auction_items?event=eq.${enc(o)}&select=id`),
+    rows(`Event%20Feedback?event_name=eq.${enc(o)}&select=id`),
+  ]);
+  const sum = (a) => a.reduce((t, r) => t + Number(r.amount || 0), 0);
+  return { hasOrders: orders.length > 0, budgetLines: budget.length, budgetTotal: sum(budget), earningsLines: earnings.length, earningsTotal: sum(earnings), sponsorItems: auction.length, feedback: feedback.length };
+}
+export async function deleteEventEverywhere(name, committeeId) {
+  const o = String(name || '').trim();
+  if (!o) return { failed: ['name'] };
+  const failed = [];
+  for (const tb of MERGE_NAME_TABLES) { if (!(await del(`${tb.path}?${tb.col}=eq.${enc(o)}`))) failed.push(tb.path.replace('%20', ' ')); }
+  if (!(await del(`event_overview_cards?event_name=eq.${enc(o)}`))) failed.push('flyer card');
+  if (committeeId && !(await del(`events_committee?id=eq.${enc(committeeId)}`))) failed.push('event');
+  return { failed };
+}
+
 // ── Merge one committee event into another ───────────────────────────────────
 // The source's checklist, vendors, notes, timeline, committee notes, name-keyed records (Op Budget, Op Earnings, sponsor
 // items, feedback), planning areas and flyer move onto the target; blanks on the target are filled from the source; then the
