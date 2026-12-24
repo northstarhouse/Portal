@@ -319,7 +319,6 @@ export function MyChecklistCard({ full }) {
 
         {it.source === 'email' && <div style={{ fontSize: 13.5, display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end', alignSelf: 'center', flexShrink: 0 }}>
             <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Reply in Portal</a>
-            {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" style={{ color: '#7a5f38', border: '1px solid #c9b48c', background: '#fff', fontWeight: 600, textDecoration: 'none', borderRadius: 999, padding: '4px 14px' }}>Open in Gmail</a>}
           </div>}
         {it.source === 'form' && <button onClick={() => setViewing(it)} style={{ color: '#7a5f38', background: '#fff', fontWeight: 600, border: '1px solid #c9b48c', cursor: 'pointer', fontFamily: FONT, fontSize: 13.5, borderRadius: 999, padding: '5px 22px', alignSelf: 'center', flexShrink: 0 }}>View</button>}
         {mailBtn(it)}
@@ -427,7 +426,6 @@ export function MyChecklistCard({ full }) {
           </div>
           {it.source === 'email' && <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
             <a href="#starred-emails" onClick={e => { e.preventDefault(); window.location.hash = 'starred-emails'; }} style={outline}>Reply in Portal</a>
-            {d.gmail_link && <a href={d.gmail_link} target="_blank" rel="noreferrer" title="Open in Gmail" aria-label="Open in Gmail" style={Object.assign({}, outline, { padding: '5px 9px', display: 'inline-flex', alignItems: 'center' })}><GmailIcon /></a>}
           </div>}
           {it.source === 'form' && <button type="button" onClick={() => setViewing(it)} style={outline}>View</button>}
           {it.source === 'thanks' && d.donation_id && <button type="button" onClick={() => openDonation(d)} style={outline}>Open donation</button>}
