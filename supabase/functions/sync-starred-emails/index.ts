@@ -101,7 +101,12 @@ Deno.serve(async (req) => {
     const q = `is:starred -in:trash -in:spam -from:${MAILBOX} newer_than:${days}d` // notes you emailed to yourself are left out
     const list = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=40&q=${encodeURIComponent(q)}`, { headers: auth }).then((r) => r.json())
     if (list.error) throw new Error(`Gmail: ${list.error.message || JSON.stringify(list.error)}`)
-    const ids: string[] = (list.messages || []).map((m: { id: string }) => m.id)
+    const starredIds: string[] = (list.messages || []).map((m: { id: string }) => m.id)
+    // A lead's reply to a "Following up: <name> (volunteer interest)" email from the Portal's to-do list also becomes a to-do item, starred or not.
+    const fq = `subject:"Following up:" subject:"volunteer interest" -in:trash -in:spam -from:${MAILBOX} -from:info@northstarhouse.org newer_than:${days}d`
+    const flist = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=20&q=${encodeURIComponent(fq)}`, { headers: auth }).then((r) => r.json()).catch(() => ({}))
+    const followIds = new Set<string>((flist.messages || []).map((m: { id: string }) => m.id))
+    const ids: string[] = Array.from(new Set([...starredIds, ...followIds]))
     if (!ids.length) {
       await syncHandled()
       // nothing in the window: say how many starred emails exist at all, so an empty result can be told apart from a wrong mailbox
@@ -122,7 +127,7 @@ Deno.serve(async (req) => {
       const subject = header(m, 'Subject').trim() || '(no subject)'
       const f = fromParts(header(m, 'From'))
       const text = findBody(m.payload, 'text/plain') || htmlToText(findBody(m.payload, 'text/html'))
-      if (f.email === MAILBOX.toLowerCase()) continue // notes to yourself are not mail to answer: neither a message nor a to-do
+      if (f.email === MAILBOX.toLowerCase() || f.email === 'info@northstarhouse.org') continue // notes to yourself are not mail to answer: neither a message nor a to-do
       if (!msgSeen.has(id)) {
         await sb('/rest/v1/media_messages?on_conflict=gmail_id', {
           method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
@@ -138,7 +143,9 @@ Deno.serve(async (req) => {
         const res = await sb('/rest/v1/media_checklist', {
           method: 'POST', headers: { Prefer: 'return=minimal' },
           body: JSON.stringify({
-            text: `Reply: ${subject}${who ? ' (from ' + who + ')' : ''}`.slice(0, 300),
+            text: (followIds.has(id)
+              ? `Update from ${who || 'the lead'}: ${subject.replace(/^((re|fwd?):\s*)+/i, '').replace(/^Following up:\s*/i, '').replace(/\s*\(volunteer interest\)\s*$/i, '')}`
+              : `Reply: ${subject}${who ? ' (from ' + who + ')' : ''}`).slice(0, 300),
             source: 'email', source_ref: id,
             details: { gmail_link: `https://mail.google.com/mail/u/0/#all/${m.threadId || id}`, from: who, subject },
           }),

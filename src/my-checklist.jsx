@@ -240,7 +240,7 @@ export function MyChecklistCard({ full }) {
     const html = window.__nshBrandedEmail ? window.__nshBrandedEmail({ headline: 'Following Up on a New Volunteer', subtext: paras }) : paras;
     setMail(Object.assign({}, m, { busy: true, err: '' }));
     try {
-      const r = await fetch(MC_URL + '/functions/v1/send-email', { method: 'POST', headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: list, bcc: [OWNER], subject: m.subject, body: m.text, html, sender: 'North Star House', replyTo: 'info@northstarhouse.org' }) });
+      const r = await fetch(MC_URL + '/functions/v1/send-email', { method: 'POST', headers: { apikey: MC_KEY, Authorization: 'Bearer ' + MC_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ to: list, bcc: [OWNER], subject: m.subject, body: m.text, html, sender: 'North Star House', replyTo: OWNER }) });
       if (!r.ok) throw new Error('send failed');
       toggleItem(m.item);
       setMail(null);
@@ -360,7 +360,7 @@ export function MyChecklistCard({ full }) {
               <button type="button" onClick={() => setMail(null)} disabled={mail.busy} style={{ background: '#f0ece6', color: '#666', border: 'none', borderRadius: 8, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: FONT }}>Cancel</button>
               <button type="button" onClick={sendMail} disabled={mail.busy} style={{ background: 'linear-gradient(180deg, #8a6d3b 0%, #6b5230 100%)', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 700, cursor: mail.busy ? 'default' : 'pointer', opacity: mail.busy ? 0.6 : 1, fontFamily: FONT }}>{mail.busy ? 'Sending…' : 'Send email'}</button>
             </div>
-            <div style={{ fontSize: 11, color: '#999', marginTop: 10 }}>Sent from info@northstarhouse.org with the North Star House look. Replies go to info@. Sending marks this item done, and a copy goes to your inbox.</div>
+            <div style={{ fontSize: 11, color: '#999', marginTop: 10 }}>Sent from info@northstarhouse.org with the North Star House look. Their reply comes to your inbox and shows up here as a new item. Sending marks this item done.</div>
           </div>
         </div>
       )}
