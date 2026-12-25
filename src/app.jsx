@@ -3805,6 +3805,31 @@ function sbUpdate(table, firstName, lastName, row) {
   }).then(r => r.json());
 }
 
+// Dev / Venue comments: optional single attached file (uploaded to board-attachments, link saved on the comment row).
+function CommentAttach({ url, name, onChange }) {
+  var [busy, setBusy] = React.useState(false);
+  function pick(e) {
+    var file = e.target.files && e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    var path = Date.now() + '_' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+    fetch(SUPABASE_URL + '/storage/v1/object/board-attachments/' + path, { method: 'POST', headers: Object.assign({ 'Content-Type': file.type || 'application/octet-stream' }, H), body: file })
+      .then(function(r) { return r.text().then(function(t) { if (!r.ok) throw new Error('Upload failed (' + r.status + '): ' + t); }); })
+      .then(function() { onChange(SUPABASE_URL + '/storage/v1/object/public/board-attachments/' + path, file.name); })
+      .catch(function(err) { alert(err.message || 'Could not attach the file.'); })
+      .then(function() { setBusy(false); });
+  }
+  return (
+    <div style={{ marginBottom: 12, fontSize: 11.5, color: '#8a7e6b', display: 'flex', alignItems: 'center', gap: 10 }}>
+      <label style={{ cursor: busy ? 'default' : 'pointer', textDecoration: 'underline' }}>
+        {busy ? 'Uploading…' : url ? 'Replace attachment' : '+ Attach a file'}
+        <input type="file" disabled={busy} onChange={pick} style={{ display: 'none' }} />
+      </label>
+      {url && !busy && <span style={{ color: '#2e7d32' }}>✓ {name || 'File'} attached <button type="button" onClick={function() { onChange('', ''); }} style={{ background: 'none', border: 'none', color: '#b3261e', fontSize: 11, cursor: 'pointer', marginLeft: 4 }}>remove</button></span>}
+    </div>
+  );
+}
 // Board / Dev topics: the person who submitted one can add (or swap) its attachment afterwards.
 // No overwrite upload here: that storage folder only accepts new files.
 function TopicAttach({ table, item, onSaved }) {
@@ -9526,10 +9551,11 @@ function DevCommView() {
     setVoteSaving(true);
     var row = { topicId: selected.title, voter: who, choice: 'Response', note: text, changed_in_meeting: false };
     if (replyTo) row.reply_to = replyTo.id;
+    if (voteForm.attachment_url) row.attachment_url = voteForm.attachment_url;
     sbInsert('Dev-Votes', row).then(function(rows) {
       setVoteSaving(false);
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
-      setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); }); setCkey(function(k) { return k + 1; });
+      setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
       devLog(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'dev-comm' });
@@ -10126,6 +10152,7 @@ function DevCommView() {
                         <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
+                        {c.attachment_url && <a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
                           {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
@@ -10167,6 +10194,7 @@ function DevCommView() {
                           </select>
                         </div>}
                     <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <CommentAttach url={voteForm.attachment_url} name={voteForm.attachment_name} onChange={function(u, n) { setVoteForm(function(f) { return Object.assign({}, f, { attachment_url: u, attachment_name: n }); }); }} />
                     <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
                       style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
                       {voteSaving ? 'Posting…' : (replyTo ? 'Post Reply' : 'Post')}
@@ -10628,10 +10656,11 @@ function VenueCommView() {
     setVoteSaving(true);
     var row = { topicId: selected.title, voter: who, choice: 'Response', note: text, changed_in_meeting: false };
     if (replyTo) row.reply_to = replyTo.id;
+    if (voteForm.attachment_url) row.attachment_url = voteForm.attachment_url;
     sbInsert('Venue-Votes', row).then(function(rows) {
       setVoteSaving(false);
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
-      setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); }); setCkey(function(k) { return k + 1; });
+      setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
       venueLog(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'venue-comm' });
@@ -11257,6 +11286,7 @@ function VenueCommView() {
                         <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
+                        {c.attachment_url && <a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
                           {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
@@ -11298,6 +11328,7 @@ function VenueCommView() {
                           </select>
                         </div>}
                     <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <CommentAttach url={voteForm.attachment_url} name={voteForm.attachment_name} onChange={function(u, n) { setVoteForm(function(f) { return Object.assign({}, f, { attachment_url: u, attachment_name: n }); }); }} />
                     <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
                       style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
                       {voteSaving ? 'Posting…' : (replyTo ? 'Post Reply' : 'Post')}
