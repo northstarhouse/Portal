@@ -8440,7 +8440,7 @@ function BoardView() {
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
-      logActivity(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
+      logActivity(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'board' });
       refreshVotes();
     }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
@@ -9557,7 +9557,7 @@ function DevCommView() {
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
-      devLog(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
+      devLog(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'dev-comm' });
       refreshVotes();
     }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
@@ -10662,7 +10662,7 @@ function VenueCommView() {
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
-      venueLog(who + (was ? ' replied to ' + was.voter + ' on "' : ' posted on "') + selected.title + '"', 'board_vote_cast');
+      venueLog(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'venue-comm' });
       refreshVotes();
     }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
@@ -20478,7 +20478,7 @@ function IdeaCommentsSection({ ideaId, ideaTitle }) {
       .then(function(r) {
         busy(false);
         if (!r.ok) { alert('Could not post your ' + (parentId ? 'reply' : 'comment') + '. Please try again.'); return; }
-        logActivity(me + (parentId ? ' replied to ' + (parentAuthor || 'a comment') + ' on "' : ' commented on "') + ideaTitle + '"', 'idea_comment');
+        logActivity(me + (parentId ? ' replied to ' + (parentAuthor || 'a comment') + ' on thread: ' : ' commented on thread: ') + ideaTitle, 'idea_comment');
         notifyMentions({ html: richClean(html), people: people, me: me, title: ideaTitle, where: 'ideas' });
         done(); load();
       }).catch(function() { busy(false); alert('Could not post: network error.'); });
