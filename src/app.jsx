@@ -20093,8 +20093,8 @@ function IdeaAttachmentsSection({ ideaId, ideaTitle, compact, boxed }) {
       .then(function() { setBusy(false); load(); });
   }
   var myEmail = ''; try { myEmail = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {}
-  // Attachments can't be deleted from the Portal.
-  function canRemove(r) { return false; }
+  // Attachments can only be deleted by Haley.
+  function canRemove(r) { return nshIsHaley(); }
   function remove(r) {
     if (!canRemove(r)) return;
     if (!confirm('Remove "' + r.name + '" from this idea? The file itself stays in the Drive folder.')) return;
