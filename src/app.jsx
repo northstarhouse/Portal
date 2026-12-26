@@ -26269,6 +26269,7 @@ function SendEmailNoticeView({ navigate }) {
   var [groups, setGroups] = useState([]);
   var [images, setImages] = useState([]);
   var [uploading, setUploading] = useState(false);
+  var [hideFooter, setHideFooter] = useState(false);
   function set(k, v) { setF(function(p) { var n = Object.assign({}, p); n[k] = v; return n; }); setMsg(null); }
   // Pictures: uploaded to the public board-attachments bucket so the email can link to them.
   function addImages(e) {
@@ -26335,7 +26336,7 @@ function SendEmailNoticeView({ navigate }) {
     return Array.from(new Set(String(f.to || '').split(/[\s,;]+/).map(function(e) { return e.trim(); }).filter(function(e) { return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(e); })));
   }
   function buildHtml() {
-    return buildBoardNotificationEmailHtml({ headline: f.headline, subtext: f.subtext, buttonText: f.buttonText, buttonUrl: f.buttonUrl, note: f.note, images: images, footerLinks: TEMPLATE_EMAIL_FOOTER_LINKS });
+    return buildBoardNotificationEmailHtml({ headline: f.headline, subtext: f.subtext, buttonText: f.buttonText, buttonUrl: f.buttonUrl, note: f.note, images: images, footerLinks: hideFooter ? [] : TEMPLATE_EMAIL_FOOTER_LINKS });
   }
   function plainText() {
     return [f.headline, f.subtext, (f.buttonUrl ? (f.buttonText || 'Open') + ': ' + f.buttonUrl : ''), f.note].filter(function(x) { return String(x || '').trim(); }).join('\n\n');
@@ -26459,6 +26460,7 @@ function SendEmailNoticeView({ navigate }) {
             <div style={{ flex: '2 1 200px' }}><label style={lab}>Button link <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>(optional)</span></label><input value={f.buttonUrl} onChange={function(e) { set('buttonUrl', e.target.value); }} placeholder="https://" style={inp} /></div>
           </div>
           <div style={{ marginBottom: 14 }}><label style={lab}>Closing note <span style={{ textTransform: 'none', fontWeight: 400, color: '#aaa' }}>(optional)</span></label><textarea value={f.note} onChange={function(e) { set('note', e.target.value); }} rows={2} style={Object.assign({}, inp, { resize: 'vertical' })} /></div>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#555', marginBottom: 14, cursor: 'pointer' }}><input type="checkbox" checked={hideFooter} onChange={function(e) { setHideFooter(e.target.checked); }} />Hide the bottom buttons bar (Calendar, Volunteer Hub, Website)</label>
           {msg && <div style={{ fontSize: 12, marginBottom: 10, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
           <button onClick={send} disabled={sending} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '10px 24px', fontSize: 14, fontWeight: 600, cursor: sending ? 'default' : 'pointer', opacity: sending ? 0.6 : 1 }}>{sending ? 'Sending…' : 'Send email'}</button>
         </div>
