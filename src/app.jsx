@@ -31569,9 +31569,8 @@ function FeatureRequestModal({ onClose }) {
                   <span style={{ fontWeight: 600, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1 }}>{r.kind === 'bug' && <span style={{ fontSize: 10, fontWeight: 700, color: '#b3402a', border: '1px solid #e3b4a9', borderRadius: 4, padding: '1px 5px', marginRight: 6 }}>BUG</span>}{r.title}</span>
                   <span style={{ display: 'flex', gap: 12, flexShrink: 0 }}>
                     {!done && <button type="button" onClick={function() { setEditErr(''); setEdit({ id: r.id, title: r.title || '', details: r.details || '', priority: r.priority || 'normal' }); }} style={smallBtn}>Edit</button>}
-                    <button type="button" onClick={function() { setReplyErr(''); setReply(reply && reply.id === r.id ? null : { id: r.id, text: '' }); }} style={smallBtn}>Respond</button>
                     {inPlace && <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#e8f5e9', borderRadius: 10, padding: '2px 8px', alignSelf: 'center', whiteSpace: 'nowrap' }}>ALREADY IN PLACE</span>}
-                    {done && !inPlace && <span style={{ fontSize: 10, fontWeight: 700, color: '#886c44', background: '#f3ead9', borderRadius: 10, padding: '2px 8px', alignSelf: 'center', whiteSpace: 'nowrap' }}>DONE</span>}
+                    {done && !inPlace && <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#e8f5e9', borderRadius: 10, padding: '2px 8px', alignSelf: 'center', whiteSpace: 'nowrap' }}>DONE</span>}
                     {!done && <a onClick={function() { setStatus(r, 'in_place'); }} style={{ cursor: 'pointer', color: '#2e7d32', fontSize: 11, fontWeight: 600 }}>Already in place</a>}
                     <a onClick={function() { setStatus(r, done ? 'open' : 'done'); }} style={{ cursor: 'pointer', color: gold, fontSize: 11, fontWeight: 600 }}>{done ? 'Reopen' : 'Mark done'}</a>
                   </span>
@@ -31592,7 +31591,10 @@ function FeatureRequestModal({ onClose }) {
                   </div>
                 </div>}
                 {Array.isArray(r.attachments) && r.attachments.length > 0 && <div style={{ fontSize: 12, marginTop: 3 }}>{r.attachments.map(function(a, i) { return <a key={i} href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: gold, marginRight: 10 }}>📎 {a.name}</a>; })}</div>}
-                <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>{[r.area, r.priority === 'high' ? 'Needed soon' : r.priority === 'low' ? 'Nice to have' : null, r.requested_by, new Date(r.created_at).toLocaleDateString()].filter(Boolean).join(' · ')}</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginTop: 2 }}>
+                  <div style={{ fontSize: 11, color: '#999' }}>{[r.area, r.priority === 'high' ? 'Needed soon' : r.priority === 'low' ? 'Nice to have' : null, r.requested_by, new Date(r.created_at).toLocaleDateString()].filter(Boolean).join(' · ')}</div>
+                  <button type="button" onClick={function() { setReplyErr(''); setReply(reply && reply.id === r.id ? null : { id: r.id, text: '' }); }} style={smallBtn}>Respond</button>
+                </div>
               </div>
             );
           })}
