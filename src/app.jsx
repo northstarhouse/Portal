@@ -30254,23 +30254,6 @@ function ClientMessageCard({ m, onHandle, onReply, onOpenClient }) {
   var isVoicemail = String(m.event_uid || '') === 'voicemail:';
   var knownClient = String(m.event_uid || '').indexOf('client:') === 0;
   var canReply = (wantsEmail || fromInbox || fromHb) && !!m.from_email;
-  // Copies their email (who, when, subject, and the message) so it can be pasted into a reply or elsewhere.
-  var [copied, setCopied] = useState(false);
-  function copyTheirEmail() {
-    var when = m.created_at ? new Date(m.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + ' ' + new Date(m.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
-    var from = (m.from_name || 'Client') + (m.from_email ? ' <' + m.from_email + '>' : '');
-    var subj = String(m.subject || '').replace(/^(Email|HoneyBook): /, '');
-    var first = String(m.from_name || '').trim().split(/\s+/)[0] || '';
-    if (first.indexOf('@') !== -1) first = '';
-    var text = 'Help me write a reply to the email below. I am the Operations Manager at North Star House, a historic venue in Grass Valley, California. Write as a warm, sweet, compassionate, friendly, caring and genuinely helpful person: kind and personal, never stiff or salesy. Answer everything they asked, and if something is missing from what I have given you, tell me what to check instead of guessing. Keep it clear and not too long, and sign it from the North Star House team.\n\n--- Their email ---\nFrom: ' + from + (when ? '\nDate: ' + when : '') + (subj ? '\nSubject: ' + subj : '') + '\n\n' + String(m.body || '').trim();
-    var done = function() { setCopied(true); setTimeout(function() { setCopied(false); }, 2000); };
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function() { window.prompt('Copy this:', text); }); return; }
-    } catch (e) {}
-    var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); done(); } catch (e) { window.prompt('Copy this:', text); }
-    ta.remove();
-  }
   function sendReply() {
     if (!by) { setErr('Choose who is replying (Jen, Derek or Haley).'); return; }
     if (!reply.trim()) { setErr('Type your reply first.'); return; }
@@ -30343,7 +30326,6 @@ function ClientMessageCard({ m, onHandle, onReply, onOpenClient }) {
             <option value="">Use a template…</option>
             {REPLY_TEMPLATES.map(function(t) { return <option key={t.id} value={t.id}>{t.name}</option>; })}
           </select>
-          <button type="button" onClick={copyTheirEmail} style={{ marginLeft: 8, marginBottom: 6, padding: '6px 11px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 12, color: copied ? '#2e7d32' : gold, fontWeight: 600, background: '#fdfbf7', cursor: 'pointer' }}>{copied ? '✓ Copied' : 'Copy email + reply prompt'}</button>
           <textarea value={reply} onChange={function(e) { setReply(e.target.value); setDraftStatus(''); }} onBlur={function() { saveDraft(reply); }} rows={4} placeholder={'Reply to ' + (m.from_name || 'them') + ' (sent from venue@northstarhouse.org to ' + m.from_email + '). Write your own greeting; none is added.'}
             style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
           {draftStatus && <div style={{ fontSize: 11, color: draftStatus.indexOf('Could not') === 0 ? '#b3261e' : '#888', marginTop: 3 }}>{draftStatus}</div>}
