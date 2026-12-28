@@ -2,7 +2,8 @@
 
 import { VenueClientDashboard, BookingsExport, venueYearSummary, buildVenueClient, venueDateKey, saveVenueInsuranceVerification, saveVenueManualPayments } from './venue-clients.jsx';
 import { createAgreementApi, AgreementSigningPage } from './venue-contracts.jsx';
-import { VenuePoliciesView, POLICY_FAQ_CATEGORIES } from './venue-policies.jsx';
+import { VenuePoliciesView } from './venue-policies.jsx';
+import { PolicyPushForm, findPolicyForThread } from './policy-push.jsx';
 import { StarredEmailsView } from './starred-emails.jsx';
 import { EventListView } from './event-list.jsx';
 import { OrgGuideView } from './org-guide.jsx';
@@ -11075,38 +11076,24 @@ function VenueCommView() {
       }).catch(function(err) { alert('Error: ' + err); setEscalating(false); });
   }
 
-  // Push to Policies: adds this discussion as a new Policy / FAQ entry in Venue Rentals > Policies & Resources and notes it in the thread.
+  // Push to Policies: adds this discussion as a new Policy / FAQ, or updates an existing one (policy-push.jsx), and notes it in the thread.
   var [policyOpen, setPolicyOpen] = React.useState(false);
-  var [policyCat, setPolicyCat] = React.useState(POLICY_FAQ_CATEGORIES[0] || '');
-  var [policying, setPolicying] = React.useState(false);
-  var [policyTitle, setPolicyTitle] = React.useState('');
-  var [polTitleDraft, setPolTitleDraft] = React.useState('');
-  var [polBodyDraft, setPolBodyDraft] = React.useState('');
-  var [polDate, setPolDate] = React.useState('');
-  var [linkedPolicy, setLinkedPolicy] = React.useState('');
+  var [linkedPolicy, setLinkedPolicy] = React.useState({ thread: '', id: '' });
+  var [policySaves, setPolicySaves] = React.useState(0);
+  React.useEffect(function() { setPolicyOpen(false); }, [selected && selected.title]);
   React.useEffect(function() {
-    setLinkedPolicy(''); setPolicyOpen(false);
     var t = selected && selected.title; if (!t) return;
-    fetch(SUPABASE_URL + '/rest/v1/venue_resources?kind=eq.faq&or=' + encodeURIComponent('(title.eq."' + t.replace(/"/g, '') + '",data->>source_thread.eq."' + t.replace(/"/g, '') + '")') + '&select=id&limit=1', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
-      .then(function(r) { return r.json(); }).then(function(d) { if (Array.isArray(d) && d[0]) setLinkedPolicy(t); }).catch(function() {});
-  }, [selected && selected.title, policyTitle]);
-  function pushToPolicies() {
-    if (!selected || policying) return;
-    setPolicying(true);
+    var on = true;
+    findPolicyForThread(t).then(function(id) { if (on) setLinkedPolicy({ thread: t, id: id }); }).catch(function() {});
+    return function() { on = false; };
+  }, [selected && selected.title, policySaves]);
+  function policySaved(p) {
     var who = myFullName || myName || '';
-    var PH = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
     var threadTitle = selected.title;
-    var title = String(polTitleDraft || '').trim() || threadTitle;
-    var decided = polDate || new Date().toISOString().slice(0, 10);
-    fetch(SUPABASE_URL + '/rest/v1/venue_resources', { method: 'POST', headers: Object.assign({}, PH, { Prefer: 'return=representation' }), body: JSON.stringify({ kind: 'faq', category: policyCat || null, title: title, body: String(polBodyDraft || '').trim() || null, audience: 'internal', status: 'approved', approved_at: decided, data: { source_thread: threadTitle, decided_on: decided }, change_summary: 'Pushed from Venue Communication' + (who ? ' by ' + who : '') }) })
-      .then(function(r) { return r.json().then(function(j) { if (!r.ok) throw new Error((j && j.message) || 'Could not add it to Policies.'); return j; }); })
-      .then(function() {
-        // a new policy can affect the contracts and client documents, so they are flagged for review (never edited), as saving a policy there does
-        fetch(SUPABASE_URL + '/rest/v1/venue_resources?kind=eq.template&status=eq.approved&category=in.("Rental Agreements","Booking Documents","Client Communication")', { method: 'PATCH', headers: PH, body: JSON.stringify({ needs_review: true, change_summary: 'Flagged for review: "' + title + '" changed' }) }).catch(function() {});
-        return sbInsert('Venue-Votes', { topicId: threadTitle, voter: myName || who || 'Venue team', choice: 'Response', note: 'Pushed to Venue Policies & Resources (' + (policyCat || 'Policies & FAQs') + ') as "' + title + '".', changed_in_meeting: false, mirror_key: 'x:policy' });
-      })
-      .then(function() { venueLog((who || 'Someone') + ' pushed "' + title + '" to Policies & FAQs', 'board_vote'); refreshVotes(); setPolicying(false); setPolicyOpen(false); setPolicyTitle(threadTitle); })
-      .catch(function(err) { alert('Error: ' + (err && err.message || err)); setPolicying(false); });
+    setPolicyOpen(false); setPolicySaves(function(n) { return n + 1; });
+    venueLog((who || 'Someone') + (p.updated ? ' updated the policy "' : ' pushed "') + p.title + (p.updated ? '" from Venue Communication' : '" to Policies & FAQs'), 'board_vote');
+    sbInsert('Venue-Votes', { topicId: threadTitle, voter: myName || who || 'Venue team', choice: 'Response', note: (p.updated ? 'Updated the policy "' + p.title + '" in Venue Policies & Resources (' + p.category + ').' : 'Pushed to Venue Policies & Resources (' + p.category + ') as "' + p.title + '".'), changed_in_meeting: false, mirror_key: 'x:policy' })
+      .then(function() { refreshVotes(); }).catch(function() {});
   }
 
   function fmtDate(d) {
@@ -11443,26 +11430,14 @@ function VenueCommView() {
                       <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
                   )}
                   <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
-                  {(linkedPolicy === selected.title || policyTitle === selected.title)
-                    ? <span style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: '#2e7d32', border: '1px solid #2e7d32', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600 }}>✓ In Policies &amp; FAQs</span>
-                    : <button onClick={function() { if (!policyOpen) { setPolTitleDraft(selected.title || ''); setPolBodyDraft(''); setPolDate(new Date().toISOString().slice(0, 10)); setPolicyCat(''); } setPolicyOpen(!policyOpen); }} disabled={policying} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Push to Policies</button>}
-                  {policyOpen && linkedPolicy !== selected.title && policyTitle !== selected.title && (
-                    <div style={{ flex: '1 1 100%', border: '1px solid #e0d8cc', borderRadius: 8, padding: '12px 14px', background: '#fffdf9', display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      <div><label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 }}>Policy title</label><input value={polTitleDraft} onChange={function(e) { setPolTitleDraft(e.target.value); }} style={{ width: '100%', boxSizing: 'border-box', fontSize: 12, border: '1px solid #e0d8cc', borderRadius: 6, padding: '6px 8px', background: '#fff', fontFamily: 'inherit' }} /></div>
-                      <div><label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 }}>Description / decision</label><textarea value={polBodyDraft} onChange={function(e) { setPolBodyDraft(e.target.value); }} rows={5} placeholder="What was decided, and what clients can or can't do" style={Object.assign({}, { width: '100%', boxSizing: 'border-box', fontSize: 12, border: '1px solid #e0d8cc', borderRadius: 6, padding: '6px 8px', background: '#fff', fontFamily: 'inherit' }, { resize: 'vertical', lineHeight: 1.5 })} /></div>
-                      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-                        <div><label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 }}>Category</label>
-                          <select value={policyCat} onChange={function(e) { setPolicyCat(e.target.value); }} style={{ fontSize: 12, border: '1px solid #e0d8cc', borderRadius: 6, padding: '6px 8px', background: '#fff' }}>
-                            <option value="" disabled>Select a category…</option>
-                            {POLICY_FAQ_CATEGORIES.map(function(c) { return <option key={c} value={c}>{c}</option>; })}
-                          </select></div>
-                        <div><label style={{ display: 'block', fontSize: 10, fontWeight: 700, color: '#888', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 3 }}>Date decided</label><input type="date" value={polDate} onChange={function(e) { setPolDate(e.target.value); }} style={{ fontSize: 12, border: '1px solid #e0d8cc', borderRadius: 6, padding: '5px 8px', background: '#fff' }} /></div>
-                        <div style={{ flex: 1 }} />
-                        <button onClick={function() { setPolicyOpen(false); }} disabled={policying} style={{ background: '#fff', color: '#777', border: '1px solid #e0d8cc', borderRadius: 6, padding: '6px 12px', fontSize: 12, cursor: 'pointer' }}>Cancel</button>
-                        <button onClick={pushToPolicies} disabled={policying || !policyCat || !String(polTitleDraft).trim() || !String(polBodyDraft).trim()} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 16px', fontSize: 12, fontWeight: 600, cursor: policying ? 'default' : 'pointer', opacity: (policying || !policyCat || !String(polTitleDraft).trim() || !String(polBodyDraft).trim()) ? 0.5 : 1 }}>{policying ? 'Adding…' : 'Add to Policies'}</button>
-                      </div>
-                    </div>
-                  )}
+                  {(function() {
+                    var linkedId = linkedPolicy.thread === selected.title ? linkedPolicy.id : '';
+                    var c = linkedId ? '#2e7d32' : gold;
+                    return <React.Fragment>
+                      <button onClick={function() { setPolicyOpen(!policyOpen); }} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: c, border: '1px solid ' + c, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{linkedId ? '✓ In Policies · Update' : 'Push to Policies'}</button>
+                      {policyOpen && <PolicyPushForm key={selected.title + linkedId} threadTitle={selected.title} who={myFullName || myName || ''} linkedId={linkedId} onCancel={function() { setPolicyOpen(false); }} onSaved={policySaved} />}
+                    </React.Fragment>;
+                  })()}
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}><CopyThreadButton getData={function() {
