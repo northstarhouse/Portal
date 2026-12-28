@@ -1477,6 +1477,7 @@ function TopBarTools({ navigate, active }) {
   var { useState, useEffect, useRef } = React;
   var isMobile = React.useContext(MobileCtx);
   var [open, setOpen] = useState(null); // 'search' | 'bell' | 'me'
+  var [featureReqTop, setFeatureReqTop] = useState(false);
   var [q, setQ] = useState('');
   var [hi, setHi] = useState(0);
   var [acts, setActs] = useState(null);
@@ -1548,6 +1549,15 @@ function TopBarTools({ navigate, active }) {
           </button>
         </div>
       )}
+
+      {nshIsHaley() && (
+        <div style={{ position: 'relative', zIndex: 100 }}>
+          <button title="Feature requests" aria-label="Feature requests" onClick={function() { setOpen(null); setFeatureReqTop(true); }} style={iconBtn}>
+            <NavIcon id="tool-request" size={21} active />
+          </button>
+        </div>
+      )}
+      {featureReqTop && <FeatureRequestModal onClose={function() { setFeatureReqTop(false); }} />}
 
       <div style={{ position: 'relative', zIndex: 100 }}>
         <button title="Search" aria-label="Search" onClick={function() { setOpen(open === 'search' ? null : 'search'); }} style={iconBtn}>
