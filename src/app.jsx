@@ -3869,7 +3869,7 @@ function sbUpdate(table, firstName, lastName, row) {
 function isImageUrl(url) { return !!url && /\.(png|jpe?g|gif|webp|avif|bmp)(\?|#|$)/i.test(String(url)); }
 function InlineImage({ url }) {
   if (!isImageUrl(url)) return null;
-  return <a href={url} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: 8 }}><img src={url} alt="" loading="lazy" style={{ display: 'block', maxWidth: '100%', maxHeight: 380, borderRadius: 6, border: '1px solid #e8e0d5', background: '#fff' }} /></a>;
+  return <a href={url} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: 6 }}><img src={url} alt="" loading="lazy" style={{ display: 'block', maxWidth: '100%', maxHeight: 380, borderRadius: 6, border: '1px solid #e8e0d5', background: '#fff' }} /></a>;
 }
 
 // Dev / Venue comments: optional single attached file (uploaded to board-attachments, link saved on the comment row).
@@ -9021,9 +9021,9 @@ function BoardView() {
 
             {(selected.description || selected.attachment_url) && (
               <div style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }}>
-                {selected.description && <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(richClean(selected.description)) }} />}
+                {selected.description && <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(trimTrailingBlank(richClean(selected.description))) }} />}
                 {selected.attachment_url && (
-                  <div style={{ marginTop: selected.description ? 12 : 0 }}>
+                  <div style={{ marginTop: selected.description ? 4 : 0 }}>
                   <InlineImage url={selected.attachment_url} />
                   <div style={{ marginTop: isImageUrl(selected.attachment_url) ? 8 : 0 }}><a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a></div>
                   </div>
@@ -10168,9 +10168,9 @@ function DevCommView() {
 
             {(selected.description || selected.attachment_url) && (
               <div style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }}>
-                {selected.description && <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(richClean(selected.description)) }} />}
+                {selected.description && <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(trimTrailingBlank(richClean(selected.description))) }} />}
                 {selected.attachment_url && (
-                  <div style={{ marginTop: selected.description ? 12 : 0 }}>
+                  <div style={{ marginTop: selected.description ? 4 : 0 }}>
                   <InlineImage url={selected.attachment_url} />
                   <div style={{ marginTop: isImageUrl(selected.attachment_url) ? 8 : 0 }}><a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a></div>
                   </div>
@@ -11307,9 +11307,9 @@ function VenueCommView() {
 
             {(selected.description || selected.attachment_url) && (
               <div style={{ fontSize: 12, color: '#555', lineHeight: 1.6, marginBottom: 16, padding: '12px 14px', background: '#faf8f4', borderRadius: 0, borderLeft: '3px solid ' + gold }}>
-                {selected.description && <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(richClean(selected.description)) }} />}
+                {selected.description && <div className="rich-body" dangerouslySetInnerHTML={{ __html: '<style>' + RICH_CSS + '</style>' + linkifyHtml(trimTrailingBlank(richClean(selected.description))) }} />}
                 {selected.attachment_url && (
-                  <div style={{ marginTop: selected.description ? 12 : 0 }}>
+                  <div style={{ marginTop: selected.description ? 4 : 0 }}>
                   <InlineImage url={selected.attachment_url} />
                   <div style={{ marginTop: isImageUrl(selected.attachment_url) ? 8 : 0 }}><a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a></div>
                   </div>
@@ -20287,6 +20287,12 @@ function richToHtml(t) {
   if (/<(b|strong|i|em|u|ul|ol|li|br|p|div)[\s>\/]/i.test(t)) return t;
   // an & that already starts an entity (the editor writes a trailing space as &nbsp;) is kept, or it would show up as the text "&amp;nbsp;"
   return t.replace(/&(?!(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]*);)/gi, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+}
+// Drops empty lines left at the end of a description, so whatever sits under it (a picture, a button) is not pushed far away.
+function trimTrailingBlank(h) {
+  var x = String(h || ''), prev;
+  do { prev = x; x = x.replace(/(?:\s|&nbsp;|<br\s*\/?>|<div>\s*(?:<br\s*\/?>|&nbsp;)?\s*<\/div>|<p>\s*(?:<br\s*\/?>|&nbsp;)?\s*<\/p>)+$/i, ''); } while (x !== prev);
+  return x;
 }
 function richClean(t) {
   var src = document.createElement('div');
