@@ -9920,7 +9920,7 @@ function DevCommView() {
     pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected), side: 'd' })
       .then(function(res) {
         if (res.exists) { alert('This is already on Ideas & Initiatives.'); setPushing(false); return; }
-        return sbInsert('Dev-Votes', { topicId: selected.title, voter: who || 'Dev team', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false, mirror_key: 'x:push' }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
+        return sbInsert('Dev-Votes', { topicId: selected.title, voter: myName || who || 'Dev team', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false, mirror_key: 'x:push' }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
       }).catch(function(err) { alert('Error: ' + (err && err.message || err)); setPushing(false); });
   }
 
@@ -9938,7 +9938,7 @@ function DevCommView() {
         return sbInsert('Board Voting Items', { item_type: 'Discussion', title: selected.title, description: ('Escalated from the dev team' + (who ? ' by ' + who : '') + '.' + (selected.description ? '\n\n' + selected.description : '')), attachment_url: selected.attachment_url || null, submitted_by: who || selected.submitted_by || null, meeting_date: nextBoardMeetingDate(), allow_notes_vote: false, status: 'Open' })
           .then(function(rows) {
             if (rows && rows.message) { alert('Error: ' + rows.message); setEscalating(false); return; }
-            return sbInsert('Dev-Votes', { topicId: selected.title, voter: who || 'Dev team', choice: 'Response', note: 'Escalated to a Board Discussion.', changed_in_meeting: false }).then(function() { clearCache('Board Voting Items'); refreshVotes(); setEscalating(false); setEscalatedTitle(selected.title); });
+            return sbInsert('Dev-Votes', { topicId: selected.title, voter: myName || who || 'Dev team', choice: 'Response', note: 'Escalated to a Board Discussion.', changed_in_meeting: false }).then(function() { clearCache('Board Voting Items'); refreshVotes(); setEscalating(false); setEscalatedTitle(selected.title); });
           });
       }).catch(function(err) { alert('Error: ' + err); setEscalating(false); });
   }
@@ -11025,7 +11025,7 @@ function VenueCommView() {
     pushDiscussionToInitiative({ title: selected.title, description: selected.description, submittedBy: selected.submitted_by || who, comments: itemVotes(selected), side: 'v' })
       .then(function(res) {
         if (res.exists) { alert('This is already on Ideas & Initiatives.'); setPushing(false); return; }
-        return sbInsert('Venue-Votes', { topicId: selected.title, voter: who || 'Venue team', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false, mirror_key: 'x:push' }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
+        return sbInsert('Venue-Votes', { topicId: selected.title, voter: myName || who || 'Venue team', choice: 'Response', note: 'Pushed to Ideas & Initiatives.', changed_in_meeting: false, mirror_key: 'x:push' }).then(function() { refreshVotes(); setPushing(false); setPushedTitle(selected.title); });
       }).catch(function(err) { alert('Error: ' + (err && err.message || err)); setPushing(false); });
   }
 
@@ -11043,7 +11043,7 @@ function VenueCommView() {
         return sbInsert('Board Voting Items', { item_type: 'Discussion', title: selected.title, description: ('Escalated from the venue team' + (who ? ' by ' + who : '') + '.' + (selected.description ? '\n\n' + selected.description : '')), attachment_url: selected.attachment_url || null, submitted_by: who || selected.submitted_by || null, meeting_date: nextBoardMeetingDate(), allow_notes_vote: false, status: 'Open' })
           .then(function(rows) {
             if (rows && rows.message) { alert('Error: ' + rows.message); setEscalating(false); return; }
-            return sbInsert('Venue-Votes', { topicId: selected.title, voter: who || 'Venue team', choice: 'Response', note: 'Escalated to a Board Discussion.', changed_in_meeting: false }).then(function() { clearCache('Board Voting Items'); refreshVotes(); setEscalating(false); setEscalatedTitle(selected.title); });
+            return sbInsert('Venue-Votes', { topicId: selected.title, voter: myName || who || 'Venue team', choice: 'Response', note: 'Escalated to a Board Discussion.', changed_in_meeting: false }).then(function() { clearCache('Board Voting Items'); refreshVotes(); setEscalating(false); setEscalatedTitle(selected.title); });
           });
       }).catch(function(err) { alert('Error: ' + err); setEscalating(false); });
   }
@@ -11071,7 +11071,7 @@ function VenueCommView() {
       .then(function() {
         // a new policy can affect the contracts and client documents, so they are flagged for review (never edited), as saving a policy there does
         fetch(SUPABASE_URL + '/rest/v1/venue_resources?kind=eq.template&status=eq.approved&category=in.("Rental Agreements","Booking Documents","Client Communication")', { method: 'PATCH', headers: PH, body: JSON.stringify({ needs_review: true, change_summary: 'Flagged for review: "' + title + '" changed' }) }).catch(function() {});
-        return sbInsert('Venue-Votes', { topicId: title, voter: who || 'Venue team', choice: 'Response', note: 'Pushed to Venue Policies & Resources (' + (policyCat || 'Policies & FAQs') + ').', changed_in_meeting: false, mirror_key: 'x:policy' });
+        return sbInsert('Venue-Votes', { topicId: title, voter: myName || who || 'Venue team', choice: 'Response', note: 'Pushed to Venue Policies & Resources (' + (policyCat || 'Policies & FAQs') + ').', changed_in_meeting: false, mirror_key: 'x:policy' });
       })
       .then(function() { venueLog((who || 'Someone') + ' pushed "' + title + '" to Policies & FAQs', 'board_vote'); refreshVotes(); setPolicying(false); setPolicyOpen(false); setPolicyTitle(title); })
       .catch(function(err) { alert('Error: ' + (err && err.message || err)); setPolicying(false); });
