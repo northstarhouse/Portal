@@ -29118,6 +29118,7 @@ function VenueRentalsView({ navigate, initialTab }) {
                 <option value="viewall">View all events</option>
                 <option value="recent">Most recent</option>
                 <option value="past">Past events</option>
+                <option value="notes">With notes</option>
               </select>
               <input aria-label="Search clients" placeholder="Search names or dates…" value={clientQuery} onChange={function(e) { setClientQuery(e.target.value); }}
                 style={{ height: 38, boxSizing: 'border-box', border: '1px solid #ded7cb', background: '#fff', borderRadius: 8, padding: '0 12px', fontSize: 13, width: 210 }} />
