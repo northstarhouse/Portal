@@ -25301,6 +25301,7 @@ function AdminView({ navigate }) {
       { label: 'Starred Emails', view: 'starred-emails', icon: emailIcon, haleyOnly: true },
       { label: 'Personalized Views', view: 'personal-views', icon: planIcon, haleyOnly: true },
       { label: 'Send Portal Access', view: 'portal-access', icon: sendIcon, haleyOnly: true },
+      { label: 'Human Resources', view: 'human-resources', icon: guestIcon, financeOnly: true },
     ] },
     { title: 'Gift Inquiries', items: [
       { label: 'Gift Inquiry Forms', view: 'gift-inquiries', icon: giftIcon },
@@ -25310,7 +25311,6 @@ function AdminView({ navigate }) {
       { label: 'Mail & Checks', view: 'mail-checks', icon: emailIcon },
       { label: 'Voicemail Log', view: 'voicemail-log', icon: ic('voicemail-log') },
       { label: 'Brick Orders', view: 'brick-orders', icon: ic('brick-orders') },
-      { label: 'Human Resources', view: 'human-resources', icon: guestIcon, financeOnly: true },
     ] },
     { title: 'Communications', items: [
       { label: 'North Star House Updates', view: 'nsh-updates', icon: ic('nsh-updates') },
