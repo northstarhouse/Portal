@@ -73,7 +73,7 @@ function ResourceCard({ r, onEdit, onArchive, onReviewed, onNewVersion, onSample
   const d = r.data || {};
   const isTemplate = r.kind === 'template';
   return (
-    <div id={'res-' + r.id} style={{ borderTop: '1px solid #f2ece2', background: open ? '#faf6ef' : '#fff', boxShadow: highlight ? 'inset 3px 0 0 ' + GOLD : 'none' }}>
+    <div id={'res-' + r.id} style={{ borderTop: '1px solid #f2ece2', background: '#fff', boxShadow: highlight ? 'inset 3px 0 0 ' + GOLD : 'none' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, padding: '11px 16px', cursor: 'pointer' }} onClick={onToggle}>
         <span style={{ fontSize: 10, color: '#2a2420', width: 10, flexShrink: 0 }}>{open ? '▾' : '▸'}</span>
         <span style={{ fontSize: 14, fontWeight: 700, color: '#2a2420', flex: 1, minWidth: 0 }}>{r.title}</span>
@@ -110,6 +110,40 @@ function ResourceCard({ r, onEdit, onArchive, onReviewed, onNewVersion, onSample
           {isTemplate && d.format && <div style={{ fontSize: 12, color: '#888', marginTop: 6 }}>Format: {d.format}</div>}
         </div>
       )}
+    </div>
+  );
+}
+
+// One policy on the Policies & FAQs page: question and answer, always readable. Copy stays in view; the rest sits behind the dots.
+const LONG_ANSWER = 320;
+function PolicyEntry({ r, first, highlight, onEdit, onArchive, onReviewed }) {
+  const [menu, setMenu] = React.useState(false);
+  const [full, setFull] = React.useState(false);
+  const body = r.body || '', long = body.length > LONG_ANSWER;
+  const decided = (r.data || {}).decided_on;
+  const text = { fontSize: 15, color: '#3d352d', whiteSpace: 'pre-wrap', lineHeight: 1.6, maxWidth: 720 };
+  return (
+    <div id={'res-' + r.id} style={{ background: '#fff', borderTop: first ? 'none' : '1px solid #f0eae0', padding: '16px 18px', boxShadow: highlight ? 'inset 3px 0 0 ' + GOLD : 'none' }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+        <div style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, color: '#2a2420', lineHeight: 1.4 }}>{r.title}</div>
+        <button type="button" aria-label={'More options for ' + r.title} aria-expanded={menu} onClick={() => setMenu(!menu)} style={{ flexShrink: 0, width: 40, height: 40, margin: '-9px -10px -9px 0', background: 'none', border: 'none', color: '#8a7a62', fontSize: 18, letterSpacing: 1, cursor: 'pointer' }}>•••</button>
+      </div>
+      {body && <div style={{ ...text, marginTop: 6 }}>{long && !full ? body.slice(0, LONG_ANSWER).replace(/\s+\S*$/, '') + '…' : body}</div>}
+      {long && <button type="button" onClick={() => setFull(!full)} style={{ ...act, color: GOLD, fontSize: 13, padding: '8px 0 0' }}>{full ? 'Show less' : 'Read more'}</button>}
+      {r.detail && <details style={{ marginTop: 8 }}><summary style={{ cursor: 'pointer', color: GOLD, fontSize: 13, fontWeight: 600 }}>More detail</summary><div style={{ ...text, marginTop: 6 }}>{r.detail}</div></details>}
+      {Array.isArray((r.data || {}).related) && r.data.related.length > 0 && <div style={{ fontSize: 13, color: '#6b5d4a', marginTop: 8 }}><b>Related documents:</b> {r.data.related.join(', ')}</div>}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
+        {body && <CopyButton text={body} label="Copy answer" style={{ ...act, color: GOLD, fontSize: 13, padding: '4px 0' }} />}
+        {r.audience !== 'client' && <span style={{ fontSize: 12, color: '#7a6c58' }}>Internal only</span>}
+        {decided && <span style={{ fontSize: 12, color: '#7a6c58' }}>Decided {fmtDate(decided)}</span>}
+        {statusPill(r.status)}{r.needs_review && pill('Review needed', '#ffebee', '#c62828')}
+      </div>
+      {menu && <div style={{ display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap', marginTop: 10, paddingTop: 10, borderTop: '1px solid #f0eae0' }}>
+        <button type="button" style={{ ...act, fontSize: 13, padding: '4px 0' }} onClick={onEdit}>Edit</button>
+        {r.needs_review && <button type="button" style={{ ...act, fontSize: 13, padding: '4px 0' }} onClick={onReviewed}>Mark reviewed</button>}
+        {r.status !== 'archived' && <button type="button" style={{ ...act, fontSize: 13, padding: '4px 0', color: '#a04545' }} onClick={onArchive}>Archive</button>}
+        <span style={{ fontSize: 12, color: '#7a6c58', marginLeft: 'auto' }}>{r.audience === 'client' ? 'OK to share with clients · ' : ''}Approved {fmtDate(r.approved_at || r.updated_at)}{r.updated_by && r.updated_by !== 'Setup' ? ' · ' + r.updated_by : ''}</span>
+      </div>}
     </div>
   );
 }
@@ -384,6 +418,23 @@ export function VenuePoliciesView() {
       {list.filter(r => (r.category || 'Other') === c).map(cardFor)}
     </div>);
   };
+  // Policies & FAQs: a heading per category on the page background, with its answers together on one white card.
+  const policyList = () => {
+    const list = live.filter(r => r.kind === 'faq');
+    const cats = Array.from(new Set(CATEGORIES.faq.filter(c => list.some(r => r.category === c)).concat(list.map(r => r.category || 'Other'))));
+    const jump = (i) => { const el = document.getElementById('policy-cat-' + i); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    return <div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: window.innerWidth >= 700 ? 'wrap' : 'nowrap', overflowX: 'auto', paddingBottom: 8, marginBottom: 14 }}>
+        {cats.map((c, i) => <button key={c} type="button" onClick={() => jump(i)} style={{ flexShrink: 0, background: '#fff', border: '1px solid #e0d6c5', borderRadius: 18, padding: '9px 14px', fontSize: 13, color: '#5c4a30', cursor: 'pointer' }}>{c}</button>)}
+      </div>
+      {cats.map((c, i) => <section key={c} id={'policy-cat-' + i} style={{ marginBottom: 28, scrollMarginTop: 120 }}>
+        <h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 10px 2px' }}>{c}</h2>
+        <div style={{ background: '#fff', border: '1px solid #ebe3d6', borderRadius: 12, overflow: 'hidden' }}>
+          {list.filter(r => (r.category || 'Other') === c).map((r, n) => <PolicyEntry key={r.id} r={r} first={n === 0} highlight={openId === r.id} onEdit={() => setEditing(r)} onArchive={() => archive(r)} onReviewed={() => reviewed(r)} />)}
+        </div>
+      </section>)}
+    </div>;
+  };
   const addBtn = (kind, extra) => <button type="button" style={btnGold} onClick={() => setEditing({ kind, ...(extra || {}) })}>+ Add {KINDS[kind].label.toLowerCase()}</button>;
 
   const hist = history.filter(h => (!hf.from || h.at >= hf.from) && (!hf.to || h.at.slice(0, 10) <= hf.to) && (!hf.category || h.category === hf.category) && (!hf.kind || h.kind === hf.kind) && (!hf.person || h.updated_by === hf.person));
@@ -393,7 +444,7 @@ export function VenuePoliciesView() {
     <div style={{ maxWidth: 980 }}>
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search policies, pricing, templates, FAQs and procedures…"
         style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', border: '1px solid #ded7cb', borderRadius: 10, fontSize: 14, marginBottom: 12, background: '#fff' }} />
-      <div style={{ display: 'flex', gap: 26, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #ece4d6', paddingBottom: 2 }}>
+      <div style={{ display: 'flex', gap: '2px 26px', flexWrap: 'wrap', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #ece4d6', paddingBottom: 2 }}>
         <button type="button" onClick={() => { setTab('home'); setQ(''); }} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (tab === 'home' && !needle ? GOLD : 'transparent'), padding: '8px 4px', cursor: 'pointer', fontFamily: "'Cardo', Georgia, serif", fontSize: 16, color: tab === 'home' && !needle ? GOLD : '#2a2420' }}>Dashboard</button>
         {NAV_GROUPS.map(([label, items]) => <NavMenu key={label} label={label} items={items} tab={needle ? '' : tab} onPick={(k) => { setTab(k); setQ(''); }} />)}
         <button type="button" onClick={printPricingGuide} title="Opens the 2027 pricing guide and the non-profit guide as a printable handout" style={{ marginLeft: 'auto', background: '#fff', color: GOLD, border: '1px solid ' + GOLD, borderRadius: 8, padding: '6px 13px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 Print pricing guide</button>
@@ -516,7 +567,7 @@ export function VenuePoliciesView() {
         <div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>{addBtn(TAB_KIND[tab])}</div>
           {tab === 'templates' && <div style={{ fontSize: 12, color: '#777', marginBottom: 12 }}>Contracts are never changed automatically: when pricing or a policy changes, the contracts and client documents that may mention it are marked “Review needed”.</div>}
-          {live.some(r => r.kind === TAB_KIND[tab]) ? grouped(TAB_KIND[tab]) : <div style={{ ...card, color: '#888', fontSize: 13 }}>Nothing here yet.</div>}
+          {live.some(r => r.kind === TAB_KIND[tab]) ? (tab === 'faq' ? policyList() : grouped(TAB_KIND[tab])) : <div style={{ ...card, color: '#888', fontSize: 13 }}>Nothing here yet.</div>}
         </div>
       )}
       {sample && <TemplateSampleModal kind={sample} onClose={() => setSample(null)} />}
