@@ -176,9 +176,10 @@ export function buildVenueClient(sub, live = null, today = venueDateKey(), nativ
   const siteManager = a.__venue_checklist?.site_manager?.name || '';
   const eventDay = a.__venue_checklist?.event_day || null;
   const smPaperwork = Array.isArray(a.__venue_checklist?.site_manager_paperwork) ? a.__venue_checklist.site_manager_paperwork : [];
+  const smPhotos = Array.isArray(a.__venue_checklist?.site_manager_photos) ? a.__venue_checklist.site_manager_photos : [];
   const portalEmail = a.__venue_checklist?.portal_email || null;
   const feedbackSentAt = live?.feedback_sent_at || null;
-  return { id:sub.id, sub, clientsSigned, questionnaireSentAt: live?.questionnaire_sent_at || null, isPast, needsPaperwork, maxGuests:String(a.max_guests||'').trim()||null, name, email, contacts, siteManager, questionnaire, hbQa, feedbackSentAt, eventDay, smPaperwork, portalEmail, timeOnSite: a.__venue_checklist?.time_on_site || null, order: a.__venue_checklist?.order || null, hb, eventDate, eventEnd, nativeAgreement, legacy, agreementMissing: !isPast && !legacy && !signatures, type: a.__event_type ? String(a.__event_type) : sub.form_id === 'a3a383f7-e1db-4344-9dec-ea879ad3406d' || /wedding/i.test(p.name || live?.event_type || sub.form_name || '') ? 'Wedding' : evType(live?.event_type), days:eventDate ? dayCount(today, eventDate) : null, payments, schedule, duePayments, signatures, unsigned, surveyComplete, surveySent, insuranceVerified, insuranceCheck, insuranceUploadedAt:live?.insurance_uploaded_at || null,insuranceDriveUrl:live?.insurance_drive_url || null, brickLines:Array.isArray(live?.brick_lines) ? live.brick_lines : null, brickSubmittedAt:live?.brick_submitted_at || null, requirementsDue, tasks, urgent:tasks.filter(t => t.urgent), currency, total:payments?.total?.amount != null ? payments.total.amount + extraTotal : null, paid:payments ? (payments.amount_paid?.amount ?? 0) + manualTotal : (manualTotal || null), balance:payments?.balance_due?.amount != null ? Math.max(0, payments.balance_due.amount + extraTotal - manualTotal) : null, manualPayments, sourceUrl:hb?.workspace?.id && p.id ? 'https://app.honeybook.com/app/event/' + encodeURIComponent(p.id) + '/workspace/' + encodeURIComponent(hb.workspace.id) + '/activity' : null };
+  return { id:sub.id, sub, clientsSigned, questionnaireSentAt: live?.questionnaire_sent_at || null, isPast, needsPaperwork, maxGuests:String(a.max_guests||'').trim()||null, name, email, contacts, siteManager, questionnaire, hbQa, feedbackSentAt, eventDay, smPaperwork, smPhotos, portalEmail, timeOnSite: a.__venue_checklist?.time_on_site || null, order: a.__venue_checklist?.order || null, hb, eventDate, eventEnd, nativeAgreement, legacy, agreementMissing: !isPast && !legacy && !signatures, type: a.__event_type ? String(a.__event_type) : sub.form_id === 'a3a383f7-e1db-4344-9dec-ea879ad3406d' || /wedding/i.test(p.name || live?.event_type || sub.form_name || '') ? 'Wedding' : evType(live?.event_type), days:eventDate ? dayCount(today, eventDate) : null, payments, schedule, duePayments, signatures, unsigned, surveyComplete, surveySent, insuranceVerified, insuranceCheck, insuranceUploadedAt:live?.insurance_uploaded_at || null,insuranceDriveUrl:live?.insurance_drive_url || null, brickLines:Array.isArray(live?.brick_lines) ? live.brick_lines : null, brickSubmittedAt:live?.brick_submitted_at || null, requirementsDue, tasks, urgent:tasks.filter(t => t.urgent), currency, total:payments?.total?.amount != null ? payments.total.amount + extraTotal : null, paid:payments ? (payments.amount_paid?.amount ?? 0) + manualTotal : (manualTotal || null), balance:payments?.balance_due?.amount != null ? Math.max(0, payments.balance_due.amount + extraTotal - manualTotal) : null, manualPayments, sourceUrl:hb?.workspace?.id && p.id ? 'https://app.honeybook.com/app/event/' + encodeURIComponent(p.id) + '/workspace/' + encodeURIComponent(hb.workspace.id) + '/activity' : null };
 }
 
 const css = `
@@ -211,11 +212,11 @@ async function saveSiteManager(responseId, name) {
 // The site manager's final paperwork from the event: the file goes to the client's Google Drive folder
 // (Closing Events Paperwork), is listed on the client's record and is emailed (attached) to media@ and Wyn.
 // Returns { record, emailed }.
-async function uploadSiteManagerPaperwork(responseId, file) {
+async function uploadSiteManagerPaperwork(responseId, file, kind) {
   if (!responseId) throw new Error('Choose a client.');
   if (file.size > 10 * 1024 * 1024) throw new Error(file.name + ' is over 10 MB. Please upload a smaller copy.');
   const data = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(',')[1] || ''); r.onerror = () => reject(new Error('Could not read ' + file.name + '.')); r.readAsDataURL(file); });
-  const res = await fetch(PB_URL + '/functions/v1/client-drive-sync', { method: 'POST', headers: { apikey: PB_KEY, Authorization: 'Bearer ' + PB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'upload_site_manager', response_id: responseId, filename: file.name, mime_type: file.type || 'application/octet-stream', data }) });
+  const res = await fetch(PB_URL + '/functions/v1/' + (kind === 'photo' ? 'site-manager-photos' : 'client-drive-sync'), { method: 'POST', headers: { apikey: PB_KEY, Authorization: 'Bearer ' + PB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'upload_site_manager', response_id: responseId, filename: file.name, mime_type: file.type || 'application/octet-stream', data, kind: kind === 'photo' ? 'photo' : 'paperwork' }) });
   const out = await res.json().catch(() => ({}));
   if (!res.ok || !out.ok || !out.record) throw new Error(out.error || 'The upload did not go through. Please try again.');
   return { record: out.record, emailed: !!out.emailed };
@@ -863,6 +864,25 @@ function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onSaveAns
           {client.smPaperwork[0]?.folder_url && <a href={client.smPaperwork[0].folder_url} target="_blank" rel="noopener noreferrer" style={{color:'#886c44',fontSize:13}}>Open client folder in Drive ↗</a>}
           {smMsg && <span role="status" style={{fontSize:12,color:smMsg.bad?'#b3261e':'#2e7d32'}}>{smMsg.text}</span>}
         </div> : <p className="vc-muted" style={{margin:'8px 0 0'}}>Upload opens on the event day.</p>}
+        {client.smPaperwork.length > 0 && <div style={{marginTop:16,paddingTop:12,borderTop:'1px solid #f0ebe2'}}>
+          <div className="vc-label">Supporting photographs</div>
+          {(client.smPhotos || []).map((f, i) => <div key={f.file_id || i} style={{display:'flex',justifyContent:'space-between',gap:10,padding:'6px 0',borderTop:i?'1px solid #f0ebe2':'none',fontSize:13}}>
+            <a href={f.url} target="_blank" rel="noopener noreferrer" style={{color:'#886c44',fontWeight:600,wordBreak:'break-word'}}>{String(f.name || '').replace(/^Site Manager Photo - /, '')} ↗</a>
+            <span className="vc-muted" style={{whiteSpace:'nowrap'}}>{f.uploaded_at ? dateLabel(f.uploaded_at) : ''}</span>
+          </div>)}
+          <label style={{display:'inline-block',marginTop:8,background:'#fff',color:'#3d6b38',border:'1px solid #3d6b38',borderRadius:8,padding:'8px 14px',fontWeight:600,fontSize:13,cursor:smBusy?'default':'pointer',opacity:smBusy?0.6:1}}>
+            {smBusy ? 'Uploading…' : 'Upload supporting photos'}
+            <input type="file" multiple accept="image/*" disabled={smBusy} style={{display:'none'}} onChange={async e => {
+              const files = [...(e.target.files || [])]; e.target.value = '';
+              if (!files.length) return;
+              setSmBusy(true); setSmMsg(null);
+              let done = 0;
+              try { for (const f of files) { await onUploadPaperwork(client.id, f, 'photo'); done++; } setSmMsg({ bad: false, text: done === 1 ? 'Photo uploaded.' : done + ' photos uploaded.' }); }
+              catch (err) { setSmMsg({ bad: true, text: (done ? done + ' uploaded, then: ' : '') + (err.message || 'Upload failed.') }); }
+              finally { setSmBusy(false); }
+            }}/>
+          </label>
+        </div>}
   </div> : null;
   const tourPast = !!tl.tour && tl.tour.date <= today;
   step('Toured venue', tourPast, tl.tour ? (tourPast ? dateLabel(tl.tour.date) : 'Tour booked ' + dateLabel(tl.tour.date)) + (tl.tour.guide_name ? ' \u00b7 ' + tl.tour.guide_name : '') : (tl.loaded ? 'No tour on file' : ''));
@@ -1666,6 +1686,18 @@ function CardPaperworkUpload({ client, onUpload }) {
         finally { setBusy(false); }
       }}/>
     </label>
+    {pw.length > 0 && <label style={{background:'#fff',color:'#3d6b38',border:'1px solid #3d6b38',borderRadius:8,padding:'7px 12px',fontSize:12,fontWeight:600,whiteSpace:'nowrap',cursor:busy?'default':'pointer',opacity:busy?0.6:1,display:'inline-flex',alignItems:'center',gap:7}} title="Upload supporting photographs from the event (saved in the client's Drive folder)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>{busy ? 'Uploading…' : (Array.isArray(client.smPhotos) && client.smPhotos.length ? 'Upload more photos (' + client.smPhotos.length + ')' : 'Upload supporting photos')}
+      <input type="file" multiple accept="image/*" disabled={busy} style={{display:'none'}} onChange={async e => {
+        const files = [...(e.target.files || [])]; e.target.value = '';
+        if (!files.length) return;
+        setBusy(true); setMsg(null);
+        let done = 0;
+        try { for (const f of files) { await onUpload(client.id, f, 'photo'); done++; } setMsg({ bad: false, text: done === 1 ? 'Photo uploaded' : done + ' photos uploaded' }); }
+        catch (err) { setMsg({ bad: true, text: (done ? done + ' uploaded, then: ' : '') + (err.message || 'Upload failed.') }); }
+        finally { setBusy(false); }
+      }}/>
+    </label>}
     </div>
     {msg && <span role="status" style={{fontSize:11,color:msg.bad?'#b3261e':'#2e7d32'}}>{msg.text}</span>}
   </div>;
@@ -1803,8 +1835,8 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
     const record = await saveEventDay(id,times);
     setSavedResponses(prev=>({...prev,[id]:record}));
   }
-  async function uploadPaperwork(id,file) {
-    const { record, emailed } = await uploadSiteManagerPaperwork(id,file);
+  async function uploadPaperwork(id,file,kind) {
+    const { record, emailed } = await uploadSiteManagerPaperwork(id,file,kind);
     setSavedResponses(prev=>({...prev,[id]:record}));
     return emailed;
   }
