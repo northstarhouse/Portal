@@ -15,6 +15,7 @@ export function StarredEmailsView({ navigate }) {
   const [reply, setReply] = React.useState({ to: '', subject: '', body: '' });
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState(null);
+  const [copied, setCopied] = React.useState(false);
 
   const load = React.useCallback(() => {
     return fetch(SB_URL + '/rest/v1/media_messages?select=*&order=received_at.desc&limit=300', { headers: HDR })
@@ -42,6 +43,16 @@ export function StarredEmailsView({ navigate }) {
     const patch = { handled_at: on ? new Date().toISOString() : null, handled_by: on ? 'Portal' : null };
     setRows(p => p.map(x => x.id === m.id ? { ...x, ...patch } : x));
     fetch(SB_URL + '/rest/v1/media_messages?id=eq.' + m.id, { method: 'PATCH', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify(patch) }).then(() => { if (on) sync(); });
+  }
+  // Copies the conversation with a ready-made prompt, to paste into Claude or ChatGPT and get a reply drafted.
+  function copyForReply(open, thread) {
+    const msgs = (thread && thread.length ? thread : [open]).map(t => (t.direction === 'outgoing' ? 'North Star House replied' : 'From ' + who(t) + (t.from_email && t.from_name ? ' <' + t.from_email + '>' : '')) + ' · ' + when(t.received_at) + '\n' + String(t.body || '').trim());
+    const text = 'Help me write a reply to the email below. I am the Operations Manager at North Star House, a historic venue in Grass Valley, California. Write as a warm, sweet, compassionate, friendly, caring and genuinely helpful person: kind and personal, never stiff or salesy. Answer everything they asked, and if something is missing from what I have given you, tell me what to check instead of guessing. Keep it clear and not too long, and sign it from the North Star House team.\n\n--- Their email ---\nSubject: ' + (open.subject || '(no subject)') + '\n\n' + msgs.join('\n\n');
+    const done = () => { setCopied(true); setTimeout(() => setCopied(false), 2000); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, () => window.prompt('Copy this:', text)); return; } } catch (e) {}
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch (e) { window.prompt('Copy this:', text); }
+    ta.remove();
   }
   async function send() {
     if (!open || busy) return;
@@ -114,6 +125,7 @@ export function StarredEmailsView({ navigate }) {
               {msg && <div style={{ fontSize: 12, marginTop: 8, color: msg.bad ? '#c0392b' : '#2e7d32' }}>{msg.text}</div>}
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
                 <button onClick={send} disabled={busy} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 20px', fontSize: 13, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1 }}>{busy ? 'Sending…' : 'Send reply'}</button>
+                <button type="button" onClick={() => copyForReply(open, thread)} style={{ background: '#fdfbf7', color: copied ? '#2e7d32' : gold, border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '8px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{copied ? '✓ Copied' : 'Copy email + reply prompt'}</button>
                 {open.thread_id && <a href={'https://mail.google.com/mail/u/0/#all/' + open.thread_id} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: gold }}>Open in Gmail</a>}
                 <span style={{ fontSize: 11, color: '#aaa' }}>Sent from media@; answers come back to your Gmail.</span>
               </div>
