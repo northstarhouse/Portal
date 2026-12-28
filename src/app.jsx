@@ -9078,6 +9078,17 @@ function BoardView() {
                   var renderComment = function(c, isReply) {
                     var parent = c.reply_to ? byId[c.reply_to] : null;
                     var mine = myName && c.voter === myName;
+                    var sysTxt = String(c.note || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
+                    if (/^(Pushed to|Escalated to) /.test(sysTxt)) {
+                      var sysWhat = sysTxt.replace(/^Pushed to /, 'pushed this to ').replace(/^Escalated to /, 'escalated this to ').replace(/\.$/, '');
+                      return (
+                        <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: '#fbf6e9', border: '1px dashed #c9aa71', borderRadius: 6, fontSize: 12, color: '#6b5a2e' }}>
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8842f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {fmtSubmitted(c.timestamp)}</span> : null}</span>
+                          {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                        </div>
+                      );
+                    }
                     return (
                       <div key={c.id} style={{ padding: '10px 14px', background: isReply ? '#fff' : '#fafafa', border: isReply ? '0.5px solid #eee4d6' : 'none', borderLeft: '3px solid ' + boardItemType(selected).color, borderRadius: 4, marginTop: isReply ? 8 : 0 }}>
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -10207,6 +10218,17 @@ function DevCommView() {
                   var renderComment = function(c, isReply) {
                     var parent = c.reply_to ? byId[c.reply_to] : null;
                     var mine = myName && c.voter === myName;
+                    var sysTxt = String(c.note || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
+                    if (/^(Pushed to|Escalated to) /.test(sysTxt)) {
+                      var sysWhat = sysTxt.replace(/^Pushed to /, 'pushed this to ').replace(/^Escalated to /, 'escalated this to ').replace(/\.$/, '');
+                      return (
+                        <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: '#fbf6e9', border: '1px dashed #c9aa71', borderRadius: 6, fontSize: 12, color: '#6b5a2e' }}>
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8842f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {fmtSubmitted(c.timestamp)}</span> : null}</span>
+                          {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                        </div>
+                      );
+                    }
                     return (
                       <div key={c.id} style={{ padding: '10px 14px', background: isReply ? '#fff' : '#fafafa', border: isReply ? '0.5px solid #eee4d6' : 'none', borderLeft: '3px solid ' + boardItemType(selected).color, borderRadius: 4, marginTop: isReply ? 8 : 0 }}>
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
@@ -11343,6 +11365,17 @@ function VenueCommView() {
                   var renderComment = function(c, isReply) {
                     var parent = c.reply_to ? byId[c.reply_to] : null;
                     var mine = myName && c.voter === myName;
+                    var sysTxt = String(c.note || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
+                    if (/^(Pushed to|Escalated to) /.test(sysTxt)) {
+                      var sysWhat = sysTxt.replace(/^Pushed to /, 'pushed this to ').replace(/^Escalated to /, 'escalated this to ').replace(/\.$/, '');
+                      return (
+                        <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: '#fbf6e9', border: '1px dashed #c9aa71', borderRadius: 6, fontSize: 12, color: '#6b5a2e' }}>
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8842f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {fmtSubmitted(c.timestamp)}</span> : null}</span>
+                          {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                        </div>
+                      );
+                    }
                     return (
                       <div key={c.id} style={{ padding: '10px 14px', background: isReply ? '#fff' : '#fafafa', border: isReply ? '0.5px solid #eee4d6' : 'none', borderLeft: '3px solid ' + boardItemType(selected).color, borderRadius: 4, marginTop: isReply ? 8 : 0 }}>
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
