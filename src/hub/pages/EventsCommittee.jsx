@@ -1441,6 +1441,17 @@ function GuestList({ ev, onUpdate }) {
   const otherDates = Array.from(new Set(allOnline.filter(g => g.date && evDate && g.date !== evDate).map(g => g.date))).sort();
   const list = [...online, ...mine];
   const [d, setD] = useState({ last: '', first: '', tickets: '1' });
+  // Special Guest List: media contacts, invited guests and anyone who does not need a ticket. Saved on the event (website.specialGuests), printed under the guest list, not counted in ticket totals.
+  const special = Array.isArray(ev.website && ev.website.specialGuests) ? ev.website.specialGuests : [];
+  const [sd, setSd] = useState({ last: '', first: '', note: '', guests: '1' });
+  const saveSpecial = (next) => onUpdate(e => ({ ...e, website: { ...(e.website || {}), specialGuests: next } }));
+  const sortedSpecial = [...special].sort((a, b) => (a.last || '').localeCompare(b.last || '') || (a.first || '').localeCompare(b.first || ''));
+  const specialTotal = special.reduce((n, g) => n + (parseInt(g.guests, 10) || 0), 0);
+  function addSpecial() {
+    if (!sd.last.trim() && !sd.first.trim()) return;
+    saveSpecial([...special, { id: cryptoId(), last: sd.last.trim(), first: sd.first.trim(), note: sd.note.trim(), guests: Math.max(1, parseInt(sd.guests, 10) || 1) }]);
+    setSd({ last: '', first: '', note: '', guests: '1' });
+  }
   // Quiz / trivia night: each website order has a team name and captain, editable here.
   const isTeamEvent = /\b(trivia|quiz) night\b/i.test(String(ev.name || ''));
   const [teamEdit, setTeamEdit] = useState(null);
@@ -1466,10 +1477,12 @@ function GuestList({ ev, onUpdate }) {
   function print() {
     const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const rows = sorted.map(g => '<tr><td class="box"></td><td>' + esc(g.last) + '</td><td>' + esc(g.first) + '</td><td class="n">' + esc(g.tickets) + '</td><td class="n">' + (g.kids ? esc(g.kids) : '') + '</td><td class="box2"></td></tr>').join('');
+    const specialRows = sortedSpecial.map(g => '<tr><td class="box"></td><td>' + esc(g.last) + '</td><td>' + esc(g.first) + '</td><td>' + esc(g.note) + '</td><td class="n">' + esc(g.guests) + '</td><td class="box2"></td></tr>').join('');
+    const specialHtml = special.length ? '<h2>Special Guest List</h2><div class="sub">Media, invited guests and others who do not need a ticket · ' + specialTotal + (specialTotal === 1 ? ' guest' : ' guests') + '</div><table><thead><tr><th></th><th>Last name</th><th>First name</th><th>Who</th><th class="n">Guests</th><th>Arrived</th></tr></thead><tbody>' + specialRows + '</tbody></table>' : '';
     const when = ev.date ? new Date(ev.date + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '';
     const w = window.open('', '_blank');
     if (!w) { window.alert('Allow pop-ups to print the guest list.'); return; }
-    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Guest list</title><style>body{font-family:Georgia,serif;margin:28px;color:#222}h1{font-size:22px;margin:0 0 2px}.sub{color:#666;font-size:13px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;border-bottom:2px solid #222;padding:6px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}td{border-bottom:1px solid #ccc;padding:9px 8px}td.n{text-align:center;width:70px}th.n{text-align:center}td.box{width:34px}td.box:after{content:"";display:inline-block;width:18px;height:18px;border:1.5px solid #222;border-radius:3px;vertical-align:middle}td.box2{width:110px}tr{page-break-inside:avoid}@media print{body{margin:14px}}</style></head><body><h1>' + esc(ev.name) + ' – Guest List</h1><div class="sub">' + esc(when) + (when ? ' · ' : '') + list.length + ' orders · ' + total + ' tickets · ' + (total - kidsTotal) + ' adults · ' + kidsTotal + ' kids' + (waiting.length ? ' · ' + waitingSpots + ' on waitlist' : '') + '</div><table><thead><tr><th></th><th>Last name</th><th>First name</th><th class="n">Tickets</th><th class="n">Kids</th><th>Arrived</th></tr></thead><tbody>' + rows + '</tbody></table></body></html>');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Guest list</title><style>body{font-family:Georgia,serif;margin:28px;color:#222}h1{font-size:22px;margin:0 0 2px}.sub{color:#666;font-size:13px;margin-bottom:16px}h2{font-size:18px;margin:30px 0 2px}table{width:100%;border-collapse:collapse;font-size:15px}th{text-align:left;border-bottom:2px solid #222;padding:6px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.5px}td{border-bottom:1px solid #ccc;padding:9px 8px}td.n{text-align:center;width:70px}th.n{text-align:center}td.box{width:34px}td.box:after{content:"";display:inline-block;width:18px;height:18px;border:1.5px solid #222;border-radius:3px;vertical-align:middle}td.box2{width:110px}tr{page-break-inside:avoid}@media print{body{margin:14px}}</style></head><body><h1>' + esc(ev.name) + ' – Guest List</h1><div class="sub">' + esc(when) + (when ? ' · ' : '') + list.length + ' orders · ' + total + ' tickets · ' + (total - kidsTotal) + ' adults · ' + kidsTotal + ' kids' + (waiting.length ? ' · ' + waitingSpots + ' on waitlist' : '') + '</div><table><thead><tr><th></th><th>Last name</th><th>First name</th><th class="n">Tickets</th><th class="n">Kids</th><th>Arrived</th></tr></thead><tbody>' + rows + '</tbody></table>' + specialHtml + '</body></html>');
     w.document.close(); w.focus(); setTimeout(() => w.print(), 250);
   }
   return (
@@ -1537,6 +1550,26 @@ function GuestList({ ev, onUpdate }) {
         <input className="input" style={{ flex: '2 1 120px' }} placeholder="First name" value={d.first} onChange={e => setD(x => ({ ...x, first: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
         <input className="input" type="number" min="1" style={{ flex: '0 0 80px' }} placeholder="Tickets" value={d.tickets} onChange={e => setD(x => ({ ...x, tickets: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') add(); }} />
         <button className="btn-gold" style={{ padding: '8px 14px' }} onClick={add}>Add</button>
+      </div>
+      <div style={{ marginTop: 24, paddingTop: 14, borderTop: '1px solid var(--border-light)' }}>
+        <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>Special Guest List{special.length > 0 && <span style={{ fontWeight: 400, color: 'var(--muted)', marginLeft: 8 }}>{specialTotal} {specialTotal === 1 ? 'guest' : 'guests'}</span>}</div>
+        <div style={{ fontSize: 11, color: 'var(--muted)', margin: '2px 0 8px' }}>Media contacts, invited guests and anyone who does not need a ticket. Not counted in the ticket totals above. Printed under the guest list.</div>
+        {sortedSpecial.length === 0 && <div style={{ fontSize: 12, color: 'var(--muted)' }}>Nobody added yet.</div>}
+        {sortedSpecial.map(g => (
+          <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0', borderBottom: '0.5px solid var(--border-light)', fontSize: 13 }}>
+            <span style={{ flex: 1, minWidth: 0 }}>{g.last}{g.last && g.first ? ', ' : ''}{g.first}</span>
+            {g.note && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 999, background: 'var(--light)', color: 'var(--gold)' }}>{g.note}</span>}
+            <span style={{ color: 'var(--muted)' }}>x{g.guests}</span>
+            <button className="edit-only" title="Remove" onClick={() => saveSpecial(special.filter(x => x.id !== g.id))} style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 16 }}>×</button>
+          </div>
+        ))}
+        <div className="edit-only" style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+          <input className="input" style={{ flex: '2 1 110px' }} placeholder="Last name" value={sd.last} onChange={e => setSd(x => ({ ...x, last: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addSpecial(); }} />
+          <input className="input" style={{ flex: '2 1 110px' }} placeholder="First name" value={sd.first} onChange={e => setSd(x => ({ ...x, first: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addSpecial(); }} />
+          <input className="input" style={{ flex: '2 1 130px' }} placeholder="Who (Media, Invited guest…)" value={sd.note} onChange={e => setSd(x => ({ ...x, note: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addSpecial(); }} />
+          <input className="input" type="number" min="1" style={{ flex: '0 0 76px' }} placeholder="Guests" value={sd.guests} onChange={e => setSd(x => ({ ...x, guests: e.target.value }))} onKeyDown={e => { if (e.key === 'Enter') addSpecial(); }} />
+          <button className="btn-gold" style={{ padding: '8px 14px' }} onClick={addSpecial}>Add</button>
+        </div>
       </div>
     </div>
   );
