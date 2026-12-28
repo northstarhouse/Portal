@@ -31506,7 +31506,8 @@ function FeatureRequestModal({ onClose }) {
           {list === null && <div style={{ color: '#999', fontSize: 13 }}>Loading…</div>}
           {list && list.length === 0 && <div style={{ color: '#999', fontSize: 13 }}>Nothing yet.</div>}
           {(list || []).map(function(r) {
-            var done = r.status === 'done';
+            var inPlace = r.status === 'in_place';
+            var done = r.status === 'done' || inPlace;
             if (edit && edit.id === r.id) {
               return (
                 <div key={r.id} style={{ padding: '10px 0', borderTop: '0.5px solid #f3eee6' }}>
@@ -31533,6 +31534,8 @@ function FeatureRequestModal({ onClose }) {
                   <span style={{ display: 'flex', gap: 12, flexShrink: 0 }}>
                     {!done && <button type="button" onClick={function() { setEditErr(''); setEdit({ id: r.id, title: r.title || '', details: r.details || '', priority: r.priority || 'normal' }); }} style={smallBtn}>Edit</button>}
                     <button type="button" onClick={function() { setReplyErr(''); setReply(reply && reply.id === r.id ? null : { id: r.id, text: '' }); }} style={smallBtn}>Respond</button>
+                    {inPlace && <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#e8f5e9', borderRadius: 10, padding: '2px 8px', alignSelf: 'center', whiteSpace: 'nowrap' }}>ALREADY IN PLACE</span>}
+                    {!done && <a onClick={function() { setStatus(r, 'in_place'); }} style={{ cursor: 'pointer', color: '#2e7d32', fontSize: 11, fontWeight: 600 }}>Already in place</a>}
                     <a onClick={function() { setStatus(r, done ? 'open' : 'done'); }} style={{ cursor: 'pointer', color: gold, fontSize: 11, fontWeight: 600 }}>{done ? 'Reopen' : 'Mark done'}</a>
                   </span>
                 </div>
