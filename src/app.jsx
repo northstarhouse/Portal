@@ -167,6 +167,55 @@ function checkSessionStillValid(origFetch, token) {
   };
 })();
 
+// Drive files open inside the Portal: a click on a Google Drive file link asks the drive-file service for the file (it uses the Portal's own
+// Drive account), so a signed-in person needs no Drive access. Folder links and anything that fails fall back to the normal Drive link.
+function driveFileIdFromUrl(u) {
+  if (!u || typeof u !== 'string') return '';
+  var m = u.match(/^https?:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]{10,})/) ||
+    u.match(/^https?:\/\/docs\.google\.com\/(?:document|spreadsheets|presentation)\/d\/([A-Za-z0-9_-]{10,})/) ||
+    u.match(/^https?:\/\/drive\.google\.com\/(?:open|uc)\?(?:[^#]*&)?id=([A-Za-z0-9_-]{10,})/);
+  return m ? m[1] : '';
+}
+function openDriveFileInPortal(fileId, fallbackUrl, win) {
+  var token = '';
+  try { token = localStorage.getItem(APP_TOKEN_KEY) || ''; } catch (e) {}
+  var giveUp = function() { try { if (win && !win.closed) win.location.href = fallbackUrl; else window.open(fallbackUrl, '_blank', 'noopener'); } catch (e) {} };
+  fetch(SUPABASE_URL + '/functions/v1/drive-file', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'x-app-token': token },
+    body: JSON.stringify({ file_id: fileId })
+  }).then(function(res) {
+    if (!res.ok) throw new Error('drive-file ' + res.status);
+    var type = (res.headers.get('Content-Type') || '').split(';')[0].toLowerCase();
+    var name = '';
+    try { name = decodeURIComponent(res.headers.get('X-File-Name') || ''); } catch (e) {}
+    return res.blob().then(function(blob) { return { blob: blob, type: type, name: name }; });
+  }).then(function(f) {
+    var url = URL.createObjectURL(new Blob([f.blob], { type: f.type || f.blob.type || 'application/octet-stream' }));
+    var viewable = /^(application\/pdf|image\/|text\/plain)/.test(f.type);
+    if (viewable && win && !win.closed) { win.location.href = url; }
+    else {
+      var a = document.createElement('a'); a.href = url; a.download = f.name || 'file';
+      document.body.appendChild(a); a.click(); a.remove();
+      if (win && !win.closed) win.close();
+    }
+    setTimeout(function() { URL.revokeObjectURL(url); }, 10 * 60 * 1000);
+  }).catch(function() { giveUp(); });
+}
+document.addEventListener('click', function(ev) {
+  if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
+  var el = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+  if (!el) return;
+  var href = el.getAttribute('href') || '';
+  var id = driveFileIdFromUrl(href);
+  if (!id) return;
+  var win = window.open('', '_blank');
+  if (!win) return; // pop-up blocked: let the normal Drive link open
+  ev.preventDefault();
+  try { win.document.title = 'Opening file...'; win.document.body.style.cssText = 'font-family:sans-serif;color:#6b5e3c;padding:24px'; win.document.body.textContent = 'Opening file...'; } catch (e) {}
+  openDriveFileInPortal(id, href, win);
+}, true);
+
 // A password-reset email links to the Portal with ?reset=<token>; that opens the "choose a new password" screen right here.
 function portalResetToken() { try { return new URLSearchParams(window.location.search).get('reset') || ''; } catch (e) { return ''; } }
 // An emailed sign-in link opens the Portal with ?login=<token>.
