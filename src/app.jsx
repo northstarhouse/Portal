@@ -31373,11 +31373,12 @@ function FeatureRequestModal({ onClose }) {
   var [f, setF] = useState({ kind: 'feature', title: '', details: '', area: 'Venue Rentals', priority: 'normal' });
   var [files, setFiles] = useState([]);
   var [list, setList] = useState(null);
+  var [reqFilter, setReqFilter] = useState('open'); // 'open' | 'closed' | 'all'
   var [busy, setBusy] = useState(false);
   var [msg, setMsg] = useState(null);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
   function load() {
-    fetch(SUPABASE_URL + '/rest/v1/feature_requests?select=*&order=created_at.desc&limit=50', { headers: H })
+    fetch(SUPABASE_URL + '/rest/v1/feature_requests?select=*&order=created_at.desc&limit=300', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setList(Array.isArray(rows) ? rows : []); }).catch(function() { setList([]); });
   }
   useEffect(load, []);
@@ -31443,6 +31444,7 @@ function FeatureRequestModal({ onClose }) {
   var [replyBusy, setReplyBusy] = useState(false);
   var [replyErr, setReplyErr] = useState('');
   var smallBtn = { background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '3px 11px', fontSize: 11, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' };
+  var shownReqs = (list || []).filter(function(r) { var closed = r.status === 'done' || r.status === 'in_place'; return reqFilter === 'all' || (reqFilter === 'closed' ? closed : !closed); });
   function saveReply(r) {
     if (!reply || replyBusy) return;
     var text = reply.text.trim();
@@ -31538,10 +31540,17 @@ function FeatureRequestModal({ onClose }) {
           </div>
         </form>
         <div style={{ borderTop: '0.5px solid #e8e0d5', marginTop: 20, paddingTop: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: gold, marginBottom: 8 }}>Requests so far{list ? ' (' + list.length + ')' : ''}</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: gold }}>Requests so far{list ? ' (' + shownReqs.length + ')' : ''}</div>
+            <select value={reqFilter} onChange={function(e) { setReqFilter(e.target.value); }} aria-label="Filter requests" style={{ border: '1px solid #d9cfbe', background: '#fff', borderRadius: 7, padding: '4px 8px', fontSize: 12, color: '#444', cursor: 'pointer', fontFamily: 'inherit' }}>
+              <option value="open">Open Requests</option>
+              <option value="closed">Closed</option>
+              <option value="all">All requests</option>
+            </select>
+          </div>
           {list === null && <div style={{ color: '#999', fontSize: 13 }}>Loading…</div>}
-          {list && list.length === 0 && <div style={{ color: '#999', fontSize: 13 }}>Nothing yet.</div>}
-          {(list || []).map(function(r) {
+          {list && shownReqs.length === 0 && <div style={{ color: '#999', fontSize: 13 }}>{reqFilter === 'open' ? 'No open requests.' : reqFilter === 'closed' ? 'Nothing closed yet.' : 'Nothing yet.'}</div>}
+          {shownReqs.map(function(r) {
             var inPlace = r.status === 'in_place';
             var done = r.status === 'done' || inPlace;
             if (edit && edit.id === r.id) {
