@@ -31571,6 +31571,7 @@ function FeatureRequestModal({ onClose }) {
                     {!done && <button type="button" onClick={function() { setEditErr(''); setEdit({ id: r.id, title: r.title || '', details: r.details || '', priority: r.priority || 'normal' }); }} style={smallBtn}>Edit</button>}
                     <button type="button" onClick={function() { setReplyErr(''); setReply(reply && reply.id === r.id ? null : { id: r.id, text: '' }); }} style={smallBtn}>Respond</button>
                     {inPlace && <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#e8f5e9', borderRadius: 10, padding: '2px 8px', alignSelf: 'center', whiteSpace: 'nowrap' }}>ALREADY IN PLACE</span>}
+                    {done && !inPlace && <span style={{ fontSize: 10, fontWeight: 700, color: '#886c44', background: '#f3ead9', borderRadius: 10, padding: '2px 8px', alignSelf: 'center', whiteSpace: 'nowrap' }}>DONE</span>}
                     {!done && <a onClick={function() { setStatus(r, 'in_place'); }} style={{ cursor: 'pointer', color: '#2e7d32', fontSize: 11, fontWeight: 600 }}>Already in place</a>}
                     <a onClick={function() { setStatus(r, done ? 'open' : 'done'); }} style={{ cursor: 'pointer', color: gold, fontSize: 11, fontWeight: 600 }}>{done ? 'Reopen' : 'Mark done'}</a>
                   </span>
