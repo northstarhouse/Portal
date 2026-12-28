@@ -8499,6 +8499,7 @@ function BoardView() {
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
+      if (selected.status === 'Closed' && !boardIsVote(selected)) setOwnStatus(selected, 'Open'); // a new comment reopens a closed discussion
       logActivity(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'board' });
       refreshVotes();
@@ -8688,7 +8689,7 @@ function BoardView() {
       }).catch(function(err) { alert('Error: ' + (err && err.message || err)); setPushing(false); });
   }
   function setOwnStatus(item, status) {
-    if (!iSubmitted(item) || boardIsVote(item)) return;
+    if (boardIsVote(item)) return;
     setClosingId(item.row_id);
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
       method: 'PATCH',
@@ -9026,7 +9027,7 @@ function BoardView() {
 
             <ThreadActions source="board" sourceKey={selected.title} title={selected.title} where="board" linkTitle={true} />
 
-            {!boardIsVote(selected) && iSubmitted(selected) && (
+            {!boardIsVote(selected) && (
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
                 <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
               </div>
@@ -9073,7 +9074,7 @@ function BoardView() {
                   all.forEach(function(c) { byId[c.id] = c; });
                   var topOf = function(c) { var g = 0; while (c && c.reply_to && byId[c.reply_to] && g++ < 20) c = byId[c.reply_to]; return c; };
                   var tops = all.filter(function(c) { return !c.reply_to || !byId[c.reply_to]; });
-                  var canPost = selected.status !== 'Closed';
+                  var canPost = selected.status !== 'Closed' || !boardIsVote(selected);
                   var renderComment = function(c, isReply) {
                     var parent = c.reply_to ? byId[c.reply_to] : null;
                     var mine = myName && c.voter === myName;
@@ -9108,10 +9109,11 @@ function BoardView() {
                     </div>
                   );
                 })()}
-                {selected.status !== 'Closed' && (
+                {(selected.status !== 'Closed' || !boardIsVote(selected)) && (
                   <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '18px 20px', marginBottom: 20 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
+                      {selected.status === 'Closed' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: '#8a5a12', marginTop: 3 }}>This discussion is closed. Posting a comment reopens it.</span>}
                       {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
                     {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
@@ -9616,6 +9618,7 @@ function DevCommView() {
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
+      if (selected.status === 'Closed' && !boardIsVote(selected)) setOwnStatus(selected, 'Open'); // a new comment reopens a closed discussion
       devLog(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'dev-comm' });
       refreshVotes();
@@ -9782,7 +9785,7 @@ function DevCommView() {
   // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
   function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
   function setOwnStatus(item, status) {
-    if (!iSubmitted(item) || boardIsVote(item)) return;
+    if (boardIsVote(item)) return;
     setClosingId(item.row_id);
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Dev Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
       method: 'PATCH',
@@ -10200,7 +10203,7 @@ function DevCommView() {
                   all.forEach(function(c) { byId[c.id] = c; });
                   var topOf = function(c) { var g = 0; while (c && c.reply_to && byId[c.reply_to] && g++ < 20) c = byId[c.reply_to]; return c; };
                   var tops = all.filter(function(c) { return !c.reply_to || !byId[c.reply_to]; });
-                  var canPost = selected.status !== 'Closed';
+                  var canPost = selected.status !== 'Closed' || !boardIsVote(selected);
                   var renderComment = function(c, isReply) {
                     var parent = c.reply_to ? byId[c.reply_to] : null;
                     var mine = myName && c.voter === myName;
@@ -10236,10 +10239,11 @@ function DevCommView() {
                     </div>
                   );
                 })()}
-                {selected.status !== 'Closed' && (
+                {(selected.status !== 'Closed' || !boardIsVote(selected)) && (
                   <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '18px 20px', marginBottom: 20 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
+                      {selected.status === 'Closed' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: '#8a5a12', marginTop: 3 }}>This discussion is closed. Posting a comment reopens it.</span>}
                       {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
                     {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
@@ -10261,7 +10265,7 @@ function DevCommView() {
                   </div>
                 )}
                 <div style={{ display: 'flex', justifyContent: 'stretch', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 22, marginBottom: 6 }}>
-                  {!boardIsVote(selected) && iSubmitted(selected) && (
+                  {!boardIsVote(selected) && (
                       <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
                   )}
                   <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
@@ -10721,6 +10725,7 @@ function VenueCommView() {
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
       var was = replyTo; setReplyTo(null);
+      if (selected.status === 'Closed' && !boardIsVote(selected)) setOwnStatus(selected, 'Open'); // a new comment reopens a closed discussion
       venueLog(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'venue-comm' });
       refreshVotes();
@@ -10887,7 +10892,7 @@ function VenueCommView() {
   // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
   function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
   function setOwnStatus(item, status) {
-    if (!iSubmitted(item) || boardIsVote(item)) return;
+    if (boardIsVote(item)) return;
     setClosingId(item.row_id);
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue Voting Items') + '?row_id=eq.' + encodeURIComponent(item.row_id), {
       method: 'PATCH',
@@ -11334,7 +11339,7 @@ function VenueCommView() {
                   all.forEach(function(c) { byId[c.id] = c; });
                   var topOf = function(c) { var g = 0; while (c && c.reply_to && byId[c.reply_to] && g++ < 20) c = byId[c.reply_to]; return c; };
                   var tops = all.filter(function(c) { return !c.reply_to || !byId[c.reply_to]; });
-                  var canPost = selected.status !== 'Closed';
+                  var canPost = selected.status !== 'Closed' || !boardIsVote(selected);
                   var renderComment = function(c, isReply) {
                     var parent = c.reply_to ? byId[c.reply_to] : null;
                     var mine = myName && c.voter === myName;
@@ -11370,10 +11375,11 @@ function VenueCommView() {
                     </div>
                   );
                 })()}
-                {selected.status !== 'Closed' && (
+                {(selected.status !== 'Closed' || !boardIsVote(selected)) && (
                   <div style={{ background: '#faf8f5', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '18px 20px', marginBottom: 20 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
+                      {selected.status === 'Closed' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: '#8a5a12', marginTop: 3 }}>This discussion is closed. Posting a comment reopens it.</span>}
                       {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
                     {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
@@ -11395,7 +11401,7 @@ function VenueCommView() {
                   </div>
                 )}
                 <div style={{ display: 'flex', justifyContent: 'stretch', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 22, marginBottom: 6 }}>
-                  {!boardIsVote(selected) && iSubmitted(selected) && (
+                  {!boardIsVote(selected) && (
                       <button onClick={function() { setOwnStatus(selected, selected.status === 'Closed' ? 'Open' : 'Closed'); }} disabled={closingId === selected.row_id} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: selected.status === 'Closed' ? '#2e7d32' : '#8a5a12', border: '1px solid ' + (selected.status === 'Closed' ? '#2e7d32' : '#c9aa71'), borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: closingId === selected.row_id ? 0.6 : 1 }}>{selected.status === 'Closed' ? 'Reopen ' : 'Close '}{selected.item_type === 'Discussion' ? 'discussion' : 'item'}</button>
                   )}
                   <button onClick={escalateToBoard} disabled={escalating || escalatedTitle === selected.title} style={{ flex: '1 1 auto', whiteSpace: 'nowrap', textAlign: 'center', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: escalating ? 'default' : 'pointer', opacity: escalating ? 0.6 : 1 }}>{escalating ? 'Escalating…' : escalatedTitle === selected.title ? '✓ Sent to Board Discussion' : 'Escalate to Board Discussion'}</button>
