@@ -31578,10 +31578,12 @@ function FeatureRequestModal({ onClose }) {
                   <span style={{ fontWeight: 600, textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.55 : 1 }}>{r.kind === 'bug' && <span style={{ fontSize: 10, fontWeight: 700, color: '#b3402a', border: '1px solid #e3b4a9', borderRadius: 4, padding: '1px 5px', marginRight: 6 }}>BUG</span>}{r.title}</span>
                   <span style={{ display: 'flex', gap: 12, flexShrink: 0 }}>
                     {!done && <button type="button" onClick={function() { setEditErr(''); setEdit({ id: r.id, title: r.title || '', details: r.details || '', priority: r.priority || 'normal' }); }} style={smallBtn}>Edit</button>}
-                    {inPlace && <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#e8f5e9', borderRadius: 10, padding: '2px 8px', alignSelf: 'center', whiteSpace: 'nowrap' }}>ALREADY IN PLACE</span>}
-                    {done && !inPlace && <span style={{ fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#e8f5e9', borderRadius: 10, padding: '2px 8px', alignSelf: 'center', whiteSpace: 'nowrap' }}>DONE</span>}
-                    {!done && <a onClick={function() { setStatus(r, 'in_place'); }} style={{ cursor: 'pointer', color: '#2e7d32', fontSize: 11, fontWeight: 600 }}>Already in place</a>}
-                    <a onClick={function() { setStatus(r, done ? 'open' : 'done'); }} style={{ cursor: 'pointer', color: gold, fontSize: 11, fontWeight: 600 }}>{done ? 'Reopen' : 'Mark done'}</a>
+                    <select value={r.status === 'done' || r.status === 'in_place' || r.status === 'in_progress' ? r.status : 'open'} onChange={function(e) { setStatus(r, e.target.value); }} aria-label="Status" style={{ alignSelf: 'center', fontSize: 11, fontWeight: 700, borderRadius: 10, padding: '2px 6px', cursor: 'pointer', fontFamily: 'inherit', border: '1px solid ' + (r.status === 'done' || r.status === 'in_place' ? '#bfe0c2' : r.status === 'in_progress' ? '#f0d49a' : '#d9cfbe'), background: r.status === 'done' || r.status === 'in_place' ? '#e8f5e9' : r.status === 'in_progress' ? '#fff4dc' : '#fff', color: r.status === 'done' || r.status === 'in_place' ? '#2e7d32' : r.status === 'in_progress' ? '#9a6200' : '#666' }}>
+                      <option value="open">Open</option>
+                      <option value="in_progress">In progress</option>
+                      <option value="done">Done</option>
+                      <option value="in_place">Already in place</option>
+                    </select>
                   </span>
                 </div>
                 {r.details && <div style={{ fontSize: 12, color: '#666', marginTop: 2, whiteSpace: 'pre-wrap' }}>{r.details}</div>}
