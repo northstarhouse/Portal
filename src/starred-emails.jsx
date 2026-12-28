@@ -62,9 +62,10 @@ export function StarredEmailsView({ navigate }) {
     setBusy(true); setMsg(null);
     try {
       const quoted = '\n\n---\nOn ' + when(open.received_at) + ', ' + who(open) + ' wrote:\n' + String(open.body || '').split('\n').map(l => '> ' + l).join('\n');
-      const r = await fetch(SB_URL + '/functions/v1/send-email', { method: 'POST', headers: HDR, body: JSON.stringify({ to, subject: reply.subject.trim() || reSubject(open.subject), body: reply.body.trim() + quoted, sender: 'North Star House', fromEmail: 'media@northstarhouse.org' }) });
+      // goes out as a real reply in the same Gmail conversation (see the reply-in-gmail function)
+      const r = await fetch(SB_URL + '/functions/v1/reply-in-gmail', { method: 'POST', headers: HDR, body: JSON.stringify({ to, subject: reply.subject.trim() || reSubject(open.subject), body: reply.body.trim() + quoted, thread_id: open.thread_id || '' }) });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || d.error) throw new Error(d.error || 'The email did not send.');
+      if (!r.ok || d.error || d.ok === false) throw new Error(d.error || 'The email did not send.');
       await fetch(SB_URL + '/rest/v1/media_messages', { method: 'POST', headers: { ...HDR, Prefer: 'return=minimal' }, body: JSON.stringify({ thread_id: open.thread_id, direction: 'outgoing', subject: reply.subject.trim(), from_name: 'North Star House', from_email: 'media@northstarhouse.org', to_email: to, body: reply.body.trim(), received_at: new Date().toISOString() }) });
       setHandled(open, true);
       setReply(p => ({ ...p, body: '' }));
