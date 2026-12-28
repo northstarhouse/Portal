@@ -22,20 +22,6 @@ export const PACKET_SECTIONS = [
   ] },
   { id: 'returned', title: 'Forms to Return', intro: 'Fill out each form right here on the page. Your answers are saved to your packet. Only HR can see them.', fields: [
     { k: 'ret_i9', label: 'I-9, Employment Eligibility Verification', type: 'form', link: 'https://volunteerhub.northstarhouse.org/onboarding/i-9.pdf', fill: true, req: true },
-    { k: 'ret_wage', label: 'Wage & Employment Notice to Employees (DLSE-NTE, Labor Code 2810.5)', type: 'form', prefill: {
-      text: {
-        'Legal Name of Hiring Employer': 'North Star Historic Conservancy',
-        'Physical Address of Hiring Employers Main Office': 'North Star House',
-        'Hiring Employers Mailing Address if different than above': '12075 Auburn Road, Grass Valley, CA, 95949',
-        'undefined': 'PO Box 1538 Grass Valley, CA 95945',
-        'Hiring Employers Telephone Number': '530-477-7126',
-        'Regular Payday': '1st & 16th',
-      },
-      radio: { 'Professional Employer Organization PEO': 'No', 'check box': 'Yes_2', 'undefined_2': 'Yes_3' },
-      lock: ['Legal Name of Hiring Employer', 'Professional Employer Organization PEO', 'Physical Address of Hiring Employers Main Office', 'Hiring Employers Mailing Address if different than above', 'undefined', 'Hiring Employers Telephone Number', 'check box', 'undefined_2', 'If the employee has signed the acknowledgment of receipt below it does not constitute a voluntary written agreement as', 'Regular Payday', 'Name', 'Physical Address of Main Office', 'Mailing Address', 'Telephone Number'],
-      // North Star is not a staffing agency, so the "other entity" box is locked and grayed out.
-      gray: ['Name', 'Physical Address of Main Office', 'Mailing Address', 'Telephone Number'],
-    }, link: 'https://volunteerhub.northstarhouse.org/onboarding/wage-notice.pdf', fill: true, req: true },
     { k: 'ret_w4', label: 'W-4, Federal Withholding', type: 'form', link: 'https://volunteerhub.northstarhouse.org/onboarding/w-4.pdf', fill: true, req: true },
     { k: 'ret_de4', label: 'DE 4, California Withholding', type: 'form', link: 'https://volunteerhub.northstarhouse.org/onboarding/de-4.pdf', fill: true, req: true },
   ] },

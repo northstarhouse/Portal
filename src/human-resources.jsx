@@ -176,6 +176,8 @@ function useFormViewer(p) {
 function FilledForms({ p, fv }) {
   const forms = [];
   PACKET_SECTIONS.forEach(s => s.fields.forEach(f => { if (f.type === 'form' && (p.data || {})['doc_' + f.k] && !(p.data || {})['skip_' + f.k]) forms.push(f); }));
+  // The Wage & Employment Notice is no longer part of the packet; copies people already filled in stay viewable.
+  if ((p.data || {}).doc_ret_wage && !(p.data || {}).skip_ret_wage) forms.push({ k: 'ret_wage', label: 'Wage & Employment Notice to Employees (DLSE-NTE, Labor Code 2810.5)', type: 'form', link: 'https://volunteerhub.northstarhouse.org/onboarding/wage-notice.pdf', fill: true });
   if (!forms.length) return null;
   return <div style={card}>
     <div style={label}>Filled forms</div>
