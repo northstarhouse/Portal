@@ -31343,6 +31343,32 @@ function SendPreBookingModal({ onClose }) {
 }
 
 // Tools > "Make a feature request": staff describe something they want the Portal to do. It is saved to feature_requests and listed below the form.
+// Pictures attached to a feature request are saved as one-page PDFs (page sized to the picture). Anything that is not a picture is kept as it is.
+function pictureToPdfFile(file) {
+  if (!file || String(file.type || '').indexOf('image/') !== 0 || !window.PDFLib) return Promise.resolve(file);
+  var pdfName = file.name.replace(/\.[^.]+$/, '') + '.pdf';
+  function asPng(f) {
+    return new Promise(function(resolve, reject) {
+      var url = URL.createObjectURL(f), img = new Image();
+      img.onload = function() { var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); URL.revokeObjectURL(url); c.toBlob(function(b) { b ? resolve(b) : reject(new Error('convert')); }, 'image/png'); };
+      img.onerror = function() { URL.revokeObjectURL(url); reject(new Error('read')); };
+      img.src = url;
+    });
+  }
+  var isPng = file.type === 'image/png', isJpg = file.type === 'image/jpeg';
+  return (isPng || isJpg ? Promise.resolve(file) : asPng(file)).then(function(src) { return src.arrayBuffer().then(function(buf) { return { buf: buf, jpg: isJpg }; }); })
+    .then(function(x) {
+      return PDFLib.PDFDocument.create().then(function(doc) {
+        return (x.jpg ? doc.embedJpg(x.buf) : doc.embedPng(x.buf)).then(function(img) {
+          var page = doc.addPage([img.width, img.height]);
+          page.drawImage(img, { x: 0, y: 0, width: img.width, height: img.height });
+          return doc.save();
+        });
+      });
+    })
+    .then(function(bytes) { return new File([bytes], pdfName, { type: 'application/pdf' }); })
+    .catch(function() { return file; });
+}
 function FeatureRequestModal({ onClose }) {
   var [f, setF] = useState({ kind: 'feature', title: '', details: '', area: 'Venue Rentals', priority: 'normal' });
   var [files, setFiles] = useState([]);
@@ -31378,12 +31404,12 @@ function FeatureRequestModal({ onClose }) {
     }
   }
   function uploadFiles() {
-    return Promise.all(files.map(function(file) {
+    return Promise.all(files.map(function(orig) { return pictureToPdfFile(orig); })).then(function(converted) { return Promise.all(converted.map(function(file) {
       var path = 'feature-requests/' + crypto.randomUUID() + '/' + file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       return fetch(SUPABASE_URL + '/storage/v1/object/board-attachments/' + path, { method: 'POST',
         headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': file.type || 'application/octet-stream' }, body: file })
         .then(function(r) { if (!r.ok) throw new Error('Could not upload ' + file.name + '. Please try again.'); return { name: file.name, url: SUPABASE_URL + '/storage/v1/object/public/board-attachments/' + path }; });
-    }));
+    })); });
   }
   function submit(e) {
     e.preventDefault();
