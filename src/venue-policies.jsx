@@ -1,9 +1,11 @@
-// Venue Rentals > Tools > Policies & Resources: the venue team's cheat sheet. Pricing by rental year, templates,
-// policies & FAQs, Site Manager and Venue Coordinator references, and venue information, all searchable in one place.
+// Venue Rentals > Tools > Policies & Resources, for the venue coordinators. Three pages: Policies (decisions by category),
+// Contracts (current wording with suggested edits, venue-contract-page.jsx), and Pricing & documents. Search covers all but contracts.
+// Site Manager and Venue Coordinator entries (sm_ref, vc_ref) are no longer shown; the rows and their history are still in the table.
 // Data: venue_resources (one row per entry) and venue_resource_history (written by a database trigger on every change,
 // with the signed-in person). See supabase/migrations_manual/venue_resources.sql.
 import { sampleKindFor, openTemplateSample, TemplateSampleModal } from './template-samples.jsx';
 import { printPricingGuide } from './pricing-guide.js';
+import { ContractsPage, loadContracts } from './venue-contract-page.jsx';
 const RV_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', RV_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
 const GOLD = '#886c44';
 const H = { apikey: RV_KEY, Authorization: 'Bearer ' + RV_KEY, 'Content-Type': 'application/json' };
@@ -11,15 +13,15 @@ const api = (path, init = {}) => fetch(RV_URL + '/rest/v1/' + path, { ...init, h
   .then(async r => { const t = await r.text(); const d = t ? JSON.parse(t) : null; if (!r.ok) throw new Error((d && (d.message || d.hint)) || 'Request failed'); return d; });
 
 const KINDS = {
-  pricing: { label: 'Pricing', color: '#2e7d32', tab: 'pricing' },
-  template: { label: 'Template', color: '#1565c0', tab: 'templates' },
+  pricing: { label: 'Pricing', color: '#2e7d32', tab: 'docs' },
+  template: { label: 'Template', color: '#1565c0', tab: 'docs' },
   faq: { label: 'Policy / FAQ', color: '#8a6200', tab: 'faq' },
   sm_ref: { label: 'Site Manager', color: '#5e35b1', tab: 'sm' },
   vc_ref: { label: 'Venue Coordinator', color: '#00838f', tab: 'vc' },
-  info: { label: 'Venue Info', color: '#6d4c41', tab: 'info' },
+  info: { label: 'Venue Info', color: '#6d4c41', tab: 'docs' },
 };
-const TABS = [['home', 'Dashboard'], ['pricing', 'Pricing'], ['templates', 'Templates'], ['faq', 'Policies & FAQs'], ['sm', 'Site Manager'], ['vc', 'Venue Coordinator'], ['info', 'Venue Info'], ['changes', 'Changes']];
-const TAB_KIND = { pricing: 'pricing', templates: 'template', faq: 'faq', sm: 'sm_ref', vc: 'vc_ref', info: 'info' };
+const PAGES = [['faq', 'Policies'], ['contracts', 'Contracts'], ['docs', 'Pricing & documents']];
+const SHOWN = ['faq', 'pricing', 'template', 'info'];
 const CATEGORIES = {
   pricing: ['Wedding', 'Rehearsal', 'Private Event', 'Corporate Event', 'Nonprofit', 'Memorial', 'Other'],
   template: ['Rental Agreements', 'Booking Documents', 'Event Management', 'Client Communication'],
@@ -56,9 +58,7 @@ const kindPill = (k) => KINDS[k] ? pill(KINDS[k].label, '#fff', KINDS[k].color) 
 const btn = { background: '#fff', color: GOLD, border: '1px solid ' + GOLD, borderRadius: 7, padding: '5px 11px', fontSize: 12, fontWeight: 600, cursor: 'pointer', textDecoration: 'none', display: 'inline-block' };
 const btnGold = { ...btn, background: GOLD, color: '#fff' };
 const card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 16px' };
-// Section card: gold top edge, serif heading, rows that drop open (same look as the dashboard's Pricing).
-const sectionCard = { background: '#fff', border: '0.5px solid #e8e0d5', borderTop: '3px solid ' + GOLD, borderRadius: 10, overflow: 'hidden' };
-const sectionHead = { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 10, padding: '14px 16px 10px' };
+const whiteCard = { background: '#fff', border: '1px solid #ebe3d6', borderRadius: 12, overflow: 'hidden' };
 const h2 = { fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2a2420', margin: '0 0 10px' };
 
 // Quiet text actions in the top-right corner of an opened entry.
@@ -87,8 +87,7 @@ function ResourceCard({ r, onEdit, onArchive, onReviewed, onNewVersion, onSample
             {r.needs_review && pill('Review needed', '#ffebee', '#c62828')}
             {isTemplate && d.version && pill('v' + d.version, '#e3f2fd', '#1565c0')}
             {isTemplate && r.year && pill(String(r.year), '#f3e5f5', '#6a1b9a')}
-            {r.quick_ref && pill('Quick reference', '#fff3e0', '#e65100')}
-            <span style={{ fontSize: 11, color: '#999' }}>{r.kind === 'faq' ? 'Approved ' : 'Updated '}{fmtDate(r.approved_at || r.updated_at)}{r.updated_by && r.updated_by !== 'Setup' ? ' · ' + r.updated_by : ''}</span>
+                        <span style={{ fontSize: 11, color: '#999' }}>{r.kind === 'faq' ? 'Approved ' : 'Updated '}{fmtDate(r.approved_at || r.updated_at)}{r.updated_by && r.updated_by !== 'Setup' ? ' · ' + r.updated_by : ''}</span>
             <span style={{ marginLeft: 'auto', display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
               {r.body && !isTemplate && <CopyButton text={r.body} label="Copy answer" style={act} />}
               {r.body && isTemplate && r.category === 'Client Communication' && <CopyButton text={r.body} label="Copy template" style={act} />}
@@ -226,7 +225,6 @@ function EditModal({ entry, onClose, onSaved }) {
         {k !== 'pricing' && <label style={lab}>{k === 'faq' ? 'Official answer' : k === 'template' ? (f.category === 'Client Communication' ? 'Template text' : 'Description / intended use') : 'Content'}<textarea style={{ ...inp, minHeight: 120 }} value={f.body} onChange={e => set('body', e.target.value)} /></label>}
         {(k === 'faq' || k === 'sm_ref' || k === 'vc_ref' || k === 'info') && <label style={lab}>Detailed explanation (optional)<textarea style={{ ...inp, minHeight: 60 }} value={f.detail} onChange={e => set('detail', e.target.value)} /></label>}
         {k !== 'pricing' && <label style={lab}>Related documents (comma separated)<input style={inp} value={f.relatedText} onChange={e => set('relatedText', e.target.value)} /></label>}
-        {k !== 'pricing' && k !== 'template' && <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={f.quick_ref} onChange={e => set('quick_ref', e.target.checked)} /> Show in Quick Reference</label>}
         <label style={lab}>Summary of this change<input style={inp} value={f.summary} onChange={e => set('summary', e.target.value)} placeholder={isNew ? 'e.g. Added 2027 wedding pricing' : 'e.g. Retainer raised to $1,000'} /></label>
         {err && <div style={{ color: '#b3261e', fontSize: 13 }}>{err}</div>}
         <div style={{ display: 'flex', gap: 8 }}>
@@ -303,66 +301,14 @@ function ChangesList({ history, compact }) {
   );
 }
 
-// Dashboard tiles: one per section.
-const TILE_ICONS = {
-  pricing: <><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2.1 0 2.9 6 1.6 6 4.6 0 1.2-1.3 2.3-3 2.3-1.5 0-2.7-.6-3.2-1.7"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="17" x2="12" y2="18.5"/></>,
-  templates: <><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></>,
-  faq: <><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.1-2.4 3.6"/><line x1="12" y1="17" x2="12" y2="17.01"/></>,
-  sm: <><rect x="5" y="4" width="14" height="17" rx="2"/><rect x="9" y="2.5" width="6" height="3" rx="1"/><polyline points="9 13 11 15 15 11"/></>,
-  vc: <><circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="8.5" r="2.6"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><path d="M16 14h1a4 4 0 0 1 4 4v1"/></>,
-  info: <><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></>,
-};
-const TILES = [['pricing', 'Pricing & Packages', 'Annual rental rates'], ['templates', 'Contract Templates', 'Official documents'], ['faq', 'Policies & FAQs', 'Rules and answers'], ['sm', 'Site Manager', 'Event-day procedures'], ['vc', 'Venue Coordinator', 'Booking workflows'], ['info', 'Venue Information', 'Spaces and amenities']];
-const NAV_GROUPS = [
-  ['Policies & FAQs', [['faq', 'Policies & FAQs'], ['info', 'Venue Information']]],
-  ['Templates & Forms', [['templates', 'Contract Templates']]],
-  ['Venue Resources', [['pricing', 'Pricing & Packages'], ['info', 'Spaces & Amenities']]],
-  ['Team & Operations', [['sm', 'Site Manager'], ['vc', 'Venue Coordinator'], ['changes', 'Change History']]],
-];
-function NavMenu({ label, items, tab, onPick }) {
-  const [open, setOpen] = React.useState(false);
-  const ref = React.useRef(null);
-  React.useEffect(() => {
-    if (!open) return;
-    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [open]);
-  const active = items.some(([k]) => k === tab);
-  return (
-    <div ref={ref} style={{ position: 'relative' }}>
-      <button type="button" onClick={() => setOpen(!open)} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (active ? GOLD : 'transparent'), padding: '8px 4px', cursor: 'pointer', fontFamily: "'Cardo', Georgia, serif", fontSize: 16, color: active ? GOLD : '#2a2420', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-        {label}
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9" /></svg>
-      </button>
-      {open && <div style={{ position: 'absolute', top: '100%', left: 0, marginTop: 4, minWidth: 210, background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, boxShadow: '0 8px 22px rgba(60,40,10,0.14)', padding: 6, zIndex: 30 }}>
-        {items.map(([k, t]) => <button key={t} type="button" onClick={() => { setOpen(false); onPick(k); }} style={{ display: 'block', width: '100%', textAlign: 'left', background: k === tab ? '#faf6ef' : 'none', border: 'none', borderRadius: 7, padding: '9px 12px', fontSize: 14, cursor: 'pointer', color: '#2a2420' }}>{t}</button>)}
-      </div>}
-    </div>
-  );
-}
-const Chev = () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#b5a68c" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 6 15 12 9 18" /></svg>;
-function SectionTile({ id, title, sub, count, onClick }) {
-  const [hover, setHover] = React.useState(false);
-  return (
-    <button type="button" onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ textAlign: 'left', background: hover ? '#fdfaf4' : '#fff', border: '1px solid ' + (hover ? '#c9b48f' : '#e8e0d5'), borderRadius: 14, padding: '18px 20px', cursor: 'pointer', boxShadow: hover ? '0 4px 14px rgba(136,108,68,.12)' : 'none', transition: 'all .15s' }}>
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={GOLD} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{TILE_ICONS[id]}</svg>
-      <div style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 19, fontWeight: 700, color: '#2a2420', marginTop: 10 }}>{title}</div>
-      <div style={{ fontSize: 13, color: '#8a7a62', marginTop: 4 }}>{sub}{count ? ' · ' + count : ''}</div>
-    </button>
-  );
-}
-
 export function VenuePoliciesView() {
   const [rows, setRows] = React.useState(null);
   const [history, setHistory] = React.useState([]);
-  const [tab, setTab] = React.useState('home');
+  const [tab, setTab] = React.useState('faq');
   const [q, setQ] = React.useState('');
   const [year, setYear] = React.useState(null);
   const [openId, setOpenId] = React.useState(null);
   const [polCat, setPolCat] = React.useState(null); // Policies & FAQs: the category pill picked as a filter (null = all)
-  const [openPrice, setOpenPrice] = React.useState(null); // dashboard pricing row that is open
   const [editing, setEditing] = React.useState(null);
   const [sample, setSample] = React.useState(null); // template sample shown in a modal
   const [showArchived, setShowArchived] = React.useState(false);
@@ -377,15 +323,16 @@ export function VenuePoliciesView() {
       .catch(e => { setRows([]); setErr(/venue_resources/.test(e.message) ? 'The Policies & Resources tables are not set up yet.' : e.message); });
   }
   React.useEffect(load, []);
+  const [contracts, setContracts] = React.useState(null), [contractErr, setContractErr] = React.useState('');
+  const reloadContracts = () => loadContracts().then(d => { setContracts(d); setContractErr(''); }).catch(e => setContractErr(e.message));
+  React.useEffect(() => { reloadContracts(); }, []);
+  const waiting = ((contracts && contracts.suggestions) || []).filter(x => x.status === 'open').length;
 
-  const all = rows || [];
+  const all = (rows || []).filter(r => SHOWN.includes(r.kind) && !(r.kind === 'template' && sampleKindFor(r) === 'contract'));
   const live = all.filter(r => showArchived || r.status !== 'archived');
   const years = Array.from(new Set(all.filter(r => r.kind === 'pricing' && r.year).map(r => r.year))).sort();
   const thisYear = new Date().getFullYear();
   const curYear = year || (years.includes(thisYear) ? thisYear : years[years.length - 1]) || thisYear;
-  // Quick Reference reads the approved pricing for the current rental year
-  const quickYear = years.includes(thisYear) ? thisYear : years.filter(y => y <= thisYear).pop() || years[0];
-  const currentPricing = all.filter(r => r.kind === 'pricing' && r.status === 'approved' && r.year === quickYear).sort((a, b) => a.sort_order - b.sort_order);
 
   async function patch(r, body, summary) {
     try { await api('venue_resources?id=eq.' + r.id, { method: 'PATCH', body: JSON.stringify({ ...body, change_summary: summary }) }); load(); }
@@ -410,15 +357,6 @@ export function VenuePoliciesView() {
   const results = needle ? live.filter(r => JSON.stringify([r.title, r.category, r.body, r.detail, r.data]).toLowerCase().includes(needle)) : [];
   const cardFor = (r) => <ResourceCard key={r.id} r={r} open={openId === r.id} highlight={openId === r.id} onToggle={() => setOpenId(openId === r.id ? null : r.id)}
     onEdit={() => setEditing(r)} onArchive={() => archive(r)} onReviewed={() => reviewed(r)} onNewVersion={() => newVersion(r)} onSample={(k) => openTemplateSample(k, setSample)} />;
-  const grouped = (kind) => {
-    const list = live.filter(r => r.kind === kind);
-    const cats = Array.from(new Set((CATEGORIES[kind] || []).filter(c => list.some(r => r.category === c)).concat(list.map(r => r.category || 'Other'))));
-    // one card per category, like the dashboard's Pricing: a heading, then a row per entry that drops open
-    return cats.map(c => <div key={c} style={{ ...sectionCard, marginBottom: 16 }}>
-      <div style={sectionHead}><div style={{ ...h2, margin: 0 }}>{c}</div><span style={{ fontSize: 12, color: '#999' }}>{list.filter(r => (r.category || 'Other') === c).length}</span></div>
-      {list.filter(r => (r.category || 'Other') === c).map(cardFor)}
-    </div>);
-  };
   // Policies & FAQs: a heading per category on the page background, with its answers together on one white card.
   const policyList = () => {
     const list = live.filter(r => r.kind === 'faq');
@@ -439,20 +377,17 @@ export function VenuePoliciesView() {
       </section>)}
     </div>;
   };
-  const addBtn = (kind, extra) => <button type="button" style={btnGold} onClick={() => setEditing({ kind, ...(extra || {}) })}>+ Add {KINDS[kind].label.toLowerCase()}</button>;
+  const addBtn = (kind, label, extra) => <button type="button" style={kind === 'faq' ? btnGold : btn} onClick={() => setEditing({ kind, ...(extra || {}) })}>+ {label}</button>;
 
   const hist = history.filter(h => (!hf.from || h.at >= hf.from) && (!hf.to || h.at.slice(0, 10) <= hf.to) && (!hf.category || h.category === hf.category) && (!hf.kind || h.kind === hf.kind) && (!hf.person || h.updated_by === hf.person));
   const sel = { padding: '6px 8px', border: '1px solid #e0d8cc', borderRadius: 7, fontSize: 12, background: '#fff' };
 
   return (
     <div style={{ maxWidth: 980 }}>
-      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search policies, pricing, templates, FAQs and procedures…"
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search policies, pricing and documents" aria-label="Search policies, pricing and documents"
         style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', border: '1px solid #ded7cb', borderRadius: 10, fontSize: 14, marginBottom: 12, background: '#fff' }} />
-      <div style={{ display: 'flex', gap: '2px 26px', flexWrap: 'wrap', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #ece4d6', paddingBottom: 2 }}>
-        <button type="button" onClick={() => { setTab('home'); setQ(''); }} style={{ background: 'none', border: 'none', borderBottom: '2px solid ' + (tab === 'home' && !needle ? GOLD : 'transparent'), padding: '8px 4px', cursor: 'pointer', fontFamily: "'Cardo', Georgia, serif", fontSize: 16, color: tab === 'home' && !needle ? GOLD : '#2a2420' }}>Dashboard</button>
-        {NAV_GROUPS.map(([label, items]) => <NavMenu key={label} label={label} items={items} tab={needle ? '' : tab} onPick={(k) => { setTab(k); setQ(''); }} />)}
-        <button type="button" onClick={printPricingGuide} title="Opens the 2027 pricing guide and the non-profit guide as a printable handout" style={{ marginLeft: 'auto', background: '#fff', color: GOLD, border: '1px solid ' + GOLD, borderRadius: 8, padding: '6px 13px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🖨 Print pricing guide</button>
-        <label style={{ fontSize: 12, color: '#777', display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived</label>
+      <div style={{ display: 'flex', gap: 22, overflowX: 'auto', marginBottom: 18, borderBottom: '1px solid #e4dac8' }}>
+        {PAGES.map(([k, t]) => { const on = tab === k && !needle; return <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { setTab(k); setQ(''); }} style={{ flexShrink: 0, background: 'none', border: 'none', borderBottom: '3px solid ' + (on ? GOLD : 'transparent'), padding: '10px 2px', cursor: 'pointer', fontFamily: "'Cardo', Georgia, serif", fontSize: 18, color: on ? GOLD : '#2a2420' }}>{t}{k === 'contracts' && waiting > 0 && <span aria-label={waiting + ' suggestions waiting'} style={{ marginLeft: 7, background: GOLD, color: '#fff', borderRadius: 10, padding: '1px 7px', fontSize: 12, fontFamily: 'system-ui, sans-serif' }}>{waiting}</span>}</button>; })}
       </div>
       {err && <div style={{ color: '#b3261e', fontSize: 13, marginBottom: 10 }}>{err}</div>}
       {rows === null ? <div style={{ color: '#aaa' }}>Loading…</div> : needle ? (
@@ -466,82 +401,29 @@ export function VenuePoliciesView() {
             </button>)}
           </div>
         </div>
-      ) : tab === 'home' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: 14 }}>
-            <div style={sectionCard}>
-              <div style={sectionHead}><div style={{ ...h2, margin: 0 }}>Quick Actions</div></div>
-              {[['Print Pricing Guide', printPricingGuide], ['Access Contract Templates', () => setTab('templates')], ['View Venue Information', () => setTab('info')], ['Site Manager Procedures', () => setTab('sm')], ['Contact the Venue Coordinator', () => setTab('vc')]].map(([t, fn]) =>
-                <button key={t} type="button" onClick={fn} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '11px 16px', background: '#fff', border: 'none', borderTop: '1px solid #f2ece2', cursor: 'pointer', fontSize: 14, color: '#2a2420', textAlign: 'left' }}>{t}<Chev /></button>)}
-            </div>
-            <div style={sectionCard}>
-              <div style={sectionHead}><div style={{ ...h2, margin: 0 }}>Recent Updates</div></div>
-              {history.filter(h => h.updated_by !== 'Setup').slice(0, 3).map(h => <div key={h.id} style={{ padding: '10px 16px', borderTop: '1px solid #f2ece2' }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}>{h.title}</div>
-                <div style={{ fontSize: 12, color: '#8a7a62', marginTop: 2 }}>{h.action ? h.action.charAt(0).toUpperCase() + h.action.slice(1) + ' · ' : ''}{fmtDate(h.at)}</div>
+      ) : tab === 'contracts' ? (
+        <ContractsPage data={contracts} error={contractErr} reload={reloadContracts} />
+      ) : tab === 'docs' ? (
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}><h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 0 2px' }}>Documents</h2>{addBtn('template', 'Add document')}</div>
+          <div style={{ ...whiteCard, marginBottom: 28 }}>
+            {[['Pricing guide', '2027 rates and the non-profit guide, ready to print', 'Print', printPricingGuide], ['Contracts', 'The current wedding and event contracts', 'Open', () => setTab('contracts')]].map(([t, sub, label, fn], i) =>
+              <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: i ? '1px solid #f2ece2' : 'none' }}>
+                <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}>{t}</div><div style={{ fontSize: 13, color: '#6b5d4a', marginTop: 2 }}>{sub}</div></div>
+                <button type="button" style={btn} onClick={fn} aria-label={label + ' ' + t}>{label}</button>
               </div>)}
-              {history.filter(h => h.updated_by !== 'Setup').length === 0 && <div style={{ padding: '10px 16px', fontSize: 13, color: '#888', borderTop: '1px solid #f2ece2' }}>No changes yet.</div>}
-              <button type="button" onClick={() => setTab('changes')} style={{ width: '100%', padding: '11px 16px', background: '#fff', border: 'none', borderTop: '1px solid #f2ece2', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: GOLD, textAlign: 'left' }}>View All Updates →</button>
-            </div>
-            <div style={sectionCard}>
-              <div style={{ padding: '14px 16px', background: 'linear-gradient(135deg, #a58558, #886c44)' }}><div style={{ ...h2, margin: 0, color: '#fff' }}>Quick Reference</div></div>
-              {live.filter(r => r.kind === 'faq' && r.status === 'approved').slice(0, 4).map(r =>
-                <button key={r.id} type="button" onClick={() => goTo(r)} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '11px 16px', background: '#fff', border: 'none', borderTop: '1px solid #f2ece2', cursor: 'pointer', fontSize: 14, color: '#2a2420', textAlign: 'left' }}>{r.title}<Chev /></button>)}
-              <button type="button" onClick={() => setTab('faq')} style={{ width: '100%', padding: '11px 16px', background: '#fff', border: 'none', borderTop: '1px solid #f2ece2', cursor: 'pointer', fontSize: 13, fontWeight: 600, color: GOLD, textAlign: 'left' }}>View Full FAQs →</button>
-            </div>
+            {live.filter(r => r.kind === 'template').map(cardFor)}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
-            {TILES.map(([id, title, sub]) => <SectionTile key={id} id={id} title={title} sub={sub} count={live.filter(r => r.kind === TAB_KIND[id] && r.status !== 'archived').length} onClick={() => setTab(id)} />)}
-          </div>
-          <div style={{ ...card, borderTop: '3px solid ' + GOLD, padding: 0, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '14px 16px 6px' }}>
-              <div style={{ ...h2, margin: 0 }}>Pricing {quickYear ? <span style={{ fontSize: 13, color: '#888', fontFamily: 'inherit', fontWeight: 400 }}>· {quickYear} rates</span> : null}</div>
-              <button type="button" style={btn} onClick={() => setTab('pricing')}>All years</button>
-            </div>
-            {currentPricing.length === 0 && <div style={{ padding: '6px 16px 14px', fontSize: 13, color: '#888' }}>No approved pricing for this year yet.</div>}
-            {currentPricing.map(r => {
-              const d = r.data || {}, isOpen = openPrice === r.id;
-              return <div key={r.id} style={{ borderTop: '1px solid #f2ece2' }}>
-                <button type="button" onClick={() => setOpenPrice(isOpen ? null : r.id)} style={{ width: '100%', display: 'flex', alignItems: 'baseline', gap: 10, padding: '11px 16px', background: isOpen ? '#faf6ef' : '#fff', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: '#2a2420', flex: 1 }}>{isOpen ? '▾ ' : '▸ '}{r.category || r.title}</span>
-
-                </button>
-                {isOpen && <div style={{ padding: '0 16px 14px', background: '#faf6ef' }}><PricingCard r={r} onEdit={() => setEditing(r)} onArchive={() => archive(r)} /></div>}
-              </div>;
-            })}
-          </div>
-          <div style={{ ...card, borderTop: '3px solid ' + GOLD }}>
-            <div style={h2}>Quick Reference</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {live.filter(r => r.quick_ref && r.status === 'approved').map(r => <div key={r.id} style={{ display: 'flex', gap: 10, alignItems: 'baseline', borderTop: '1px solid #f2ece2', paddingTop: 6 }}>
-                <button type="button" onClick={() => goTo(r)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left', flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#2a2420' }}>{r.title}</div>
-                  <div style={{ fontSize: 12, color: '#555', marginTop: 1 }}>{r.body}</div>
-                </button>
-                {audiencePill(r.audience)}
-              </div>)}
-            </div>
-            {live.some(r => r.kind === 'template' && r.status === 'approved') && <div style={{ marginTop: 14 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', color: '#8a7a62', marginBottom: 6 }}>Frequently requested documents</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{live.filter(r => r.kind === 'template' && r.status === 'approved').slice(0, 8).map(r => <button key={r.id} type="button" style={btn} onClick={() => goTo(r)}>{r.title}</button>)}</div>
-            </div>}
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}><div style={h2}>Recently Updated</div><button type="button" style={btn} onClick={() => setTab('changes')}>View all changes</button></div>
-            <ChangesList history={history.filter(h => h.updated_by !== 'Setup').slice(0, 5)} compact />
-          </div>
-        </div>
-      ) : tab === 'pricing' ? (
+          <h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 10px 2px' }}>Pricing</h2>
+          <div style={{ marginBottom: 28 }}>
         <div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
             <span style={{ fontSize: 12, color: '#777' }}>Rental year:</span>
             {Array.from(new Set(years.concat([curYear]))).sort().map(y => <button key={y} type="button" onClick={() => setYear(y)} style={{ ...btn, background: y === curYear ? GOLD : '#fff', color: y === curYear ? '#fff' : GOLD }}>{y}</button>)}
             <button type="button" style={btn} onClick={() => { const y = window.prompt('Add a rental year:', String(Math.max(thisYear, ...years) + 1)); if (y && /^\d{4}$/.test(y)) setYear(parseInt(y, 10)); }}>+ Year</button>
-            <span style={{ marginLeft: 'auto' }}>{addBtn('pricing', { year: curYear })}</span>
+            <span style={{ marginLeft: 'auto' }}>{addBtn('pricing', 'Add pricing', { year: curYear })}</span>
           </div>
-          {curYear === quickYear && <div style={{ fontSize: 12, color: '#2e7d32', marginBottom: 10 }}>These are the current rates shown in Quick Reference.</div>}
-          {live.some(r => r.kind === 'pricing' && r.year === curYear) && <div style={sectionCard}>
-            <div style={sectionHead}><div style={{ ...h2, margin: 0 }}>Pricing <span style={{ fontSize: 13, color: '#888', fontFamily: 'inherit', fontWeight: 400 }}>· {curYear} rates</span></div></div>
+          {live.some(r => r.kind === 'pricing' && r.year === curYear) && <div style={whiteCard}>
             {live.filter(r => r.kind === 'pricing' && r.year === curYear).sort((a, b) => a.sort_order - b.sort_order).map(r => {
               const isOpen = openId === r.id;
               return <div key={r.id} id={'res-' + r.id} style={{ borderTop: '1px solid #f2ece2' }}>
@@ -556,6 +438,10 @@ export function VenuePoliciesView() {
           </div>}
           {!live.some(r => r.kind === 'pricing' && r.year === curYear) && <div style={{ ...card, color: '#888', fontSize: 13 }}>No pricing for {curYear} yet. Use “+ Add pricing” to enter it.</div>}
         </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}><h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 0 2px' }}>Venue facts</h2>{addBtn('info', 'Add fact')}</div>
+          <div style={whiteCard}>{live.filter(r => r.kind === 'info').map(cardFor)}</div>
+        </div>
       ) : tab === 'changes' ? (
         <div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
@@ -569,11 +455,14 @@ export function VenuePoliciesView() {
         </div>
       ) : (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>{addBtn(TAB_KIND[tab])}</div>
-          {tab === 'templates' && <div style={{ fontSize: 12, color: '#777', marginBottom: 12 }}>Contracts are never changed automatically: when pricing or a policy changes, the contracts and client documents that may mention it are marked “Review needed”.</div>}
-          {live.some(r => r.kind === TAB_KIND[tab]) ? (tab === 'faq' ? policyList() : grouped(TAB_KIND[tab])) : <div style={{ ...card, color: '#888', fontSize: 13 }}>Nothing here yet.</div>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 10 }}>{addBtn('faq', 'Add policy')}</div>
+          {policyList()}
         </div>
       )}
+      {rows !== null && tab !== 'contracts' && <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', marginTop: 26, paddingTop: 14, borderTop: '1px solid #e4dac8' }}>
+        <button type="button" onClick={() => { setTab(tab === 'changes' ? 'faq' : 'changes'); setQ(''); }} style={{ ...act, color: GOLD, fontSize: 13, padding: '6px 0' }}>{tab === 'changes' ? 'Back to policies' : 'Change history'}</button>
+        <label style={{ fontSize: 13, color: '#6b5d4a', display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived</label>
+      </div>}
       {sample && <TemplateSampleModal kind={sample} onClose={() => setSample(null)} />}
       {editing && <EditModal entry={editing} onClose={() => setEditing(null)} onSaved={(r) => { setEditing(null); if (r) setOpenId(r.id); load(); }} />}
     </div>

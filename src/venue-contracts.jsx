@@ -50,7 +50,16 @@ async function rentalPriceFor(client){
   const depositCents=/wedding/i.test(type)?toCents((String(d.fees||'').match(/\$[\d,]+(?=[^.]*security deposit)/i)||[])[0]):null;
   return cents?{cents,depositCents,source:'pricing'}:{};
 }
-export async function contractExtras(client){
+// The current contract wording, kept in the database and edited in Venue Policies & Resources > Contracts. A draft is never started
+// from older built-in wording by accident: if it cannot be read, creating the draft stops with a message.
+async function currentTerms(){
+  let d=null;
+  try{const r=await fetch(SB_URL+'/rest/v1/rpc/venue_contract_load',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:'{}'});d=r.ok?await r.json():null;}catch(e){/* handled below */}
+  const t=d?.templates;if(!t?.wedding?.body||!t?.event?.body)throw new Error('The current contract wording could not be loaded. Please try again.');
+  return {wedding:t.wedding.body,event:t.event.body};
+}
+export async function contractExtras(client){const [facts,terms]=await Promise.all([bookingFacts(client),currentTerms()]);return {...facts,terms};}
+async function bookingFacts(client){
   let price=await rentalPriceFor(client).catch(()=>({}));
   // A BYLT group's agreement is just the $300 rental fee, no security deposit and no payment schedule (unless a custom price was set).
   if(client.arrangement==='bylt'&&price.source!=='custom')price={cents:30000,source:'custom'};
@@ -86,7 +95,7 @@ export function refreshDraftBody(body,client){
   return b;
 }
 // Friend of the North Star House: no security deposit, so section 6 (Security Deposit) is left out and the sections after it move up one number.
-function withoutDepositSection(terms){
+export function withoutDepositSection(terms){
   let t=String(terms||'');const a=t.indexOf('\n6. Security Deposit.');const b=t.indexOf('\n7. ');
   if(a>=0&&b>a)t=(t.slice(0,a)+t.slice(b)).replace(/^(\d+)\. /gm,(m,n)=>+n>=7?(+n-1)+'. ':m);
   // Every other mention goes too (cancellation, payment schedule, final meeting, clean-up).
@@ -101,6 +110,8 @@ function withoutDepositSection(terms){
     .replace(/ shall assess a charge to the Client’s Security Deposit \(per provision of Terms and Conditions\)/,' shall assess a charge to the Client');
 }
 export function prepareAgreementDraft(client,extras={}){
+  const eventTerms=extras.terms?.event||agreementTerms,weddingTerms=extras.terms?.wedding||weddingAgreementTerms;
+  const isWedding=/wedding/i.test(String(client.type||''));
   const normalized=value=>String(value||'').toLowerCase().replace(/\s+/g,' ').trim();
   const originalSigners=client.signatures?.signatures?.filter(s=>s.signee_type==='client'&&s.required) || [];
   const formSigners=client.contacts.filter(c=>String(c.id).startsWith('form-')).map(c=>({name:c.full_name,email:c.email,role:'client'}));
@@ -115,7 +126,7 @@ export function prepareAgreementDraft(client,extras={}){
   const schedDeposit=schedule.filter(p=>p.deposit||/security deposit/i.test(p.label||'')).reduce((s,p)=>s+(p.cents||0),0);
   const isDonated=client.arrangement==='donated';const isBylt=client.arrangement==='bylt'||isDonated;const rentalCents=isDonated?0:isBylt?(extras.rentalCents||30000):(schedRental||extras.rentalCents||0);
   // No deposit on file: use the refundable amount the contract terms themselves state ("Security Deposit (refundable $800.00)").
-  const termsDeposit=(()=>{const m=String(agreementTerms||'').match(/Security Deposit \(refundable \$([\d,]+(?:\.\d{2})?)\)/i);return m?Math.round(parseFloat(m[1].replace(/,/g,''))*100):0;})();
+  const termsDeposit=(()=>{const m=String((isWedding?weddingTerms:eventTerms)||'').match(/Security Deposit \(refundable \$([\d,]+(?:\.\d{2})?)\)/i);return m?Math.round(parseFloat(m[1].replace(/,/g,''))*100):0;})();
   const noDeposit=!!extras.noDeposit&&(!schedDeposit||isBylt);
   const depositCents=noDeposit?0:(schedDeposit||extras.depositCents||termsDeposit||0);
   const lines=[
@@ -131,7 +142,7 @@ export function prepareAgreementDraft(client,extras={}){
     ...(client.total!==null&&client.total!==undefined?['Venue rental invoice total'+(noDeposit?'':', including any security deposit')+': '+money(client.total,client.currency)]:[]),
     ...scheduleLines(client),
     '',
-    noDeposit?withoutDepositSection(agreementTerms):/wedding/i.test(String(client.type||''))?weddingAgreementTerms:agreementTerms,
+    noDeposit?withoutDepositSection(eventTerms):isWedding?weddingTerms:eventTerms,
     '',
     'Signatures',
     ...(people.length?people.map(c=>'Client: '+c.name):['Client: '+client.name]),

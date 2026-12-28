@@ -1,6 +1,5 @@
 // Venue Policies & Resources > Templates: "View sample" shows the real document each template produces, filled in for a
 // made-up couple, using the same code the Portal uses for real clients (so the sample can never drift from the real thing).
-import { prepareAgreementDraft, ContractPreview, contractPreviewStyle } from './venue-contracts.jsx';
 import { openSamplePacket } from './site-packet.js';
 
 // The reply sent when someone uses the docent (history) tour form to ask about a wedding or event.
@@ -16,27 +15,22 @@ export function docentVenueReplyText(first, isWedding) {
 
 const isoIn = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return d.toLocaleDateString('en-CA'); };
 
-function sampleContract() {
-  const eventDate = isoIn(240);
-  const client = {
-    name: 'Alex Sample & Jordan Sample',
-    eventDate,
-    contacts: [
-      { id: 'form-0', full_name: 'Alex Sample', email: 'alex.sample@example.com' },
-      { id: 'form-1', full_name: 'Jordan Sample', email: 'jordan.sample@example.com' },
-    ],
-    signatures: null,
-    maxGuests: '150',
-    total: 580000,
-    currency: 'USD',
+// A made-up booking, used to show a contract filled in (Venue Policies & Resources > Contracts).
+export function sampleClient(kind) {
+  const wedding = kind === 'wedding';
+  const rent = wedding ? 500000 : 200000, half = (rent - 80000) / 2;
+  const names = wedding ? ['Alex Sample', 'Jordan Sample'] : ['Alex Sample'];
+  return {
+    type: wedding ? 'Wedding' : 'Private event', name: names.join(' & '), eventDate: isoIn(240),
+    contacts: names.map((n, i) => ({ id: 'form-' + i, full_name: n, email: n.toLowerCase().replace(' ', '.') + '@example.com' })),
+    signatures: null, maxGuests: wedding ? '150' : '50', total: rent + 80000, currency: 'USD',
     schedule: [
       { label: 'Booking payment', cents: 80000, currency: 'USD' },
-      { label: 'Second payment', cents: 210000, currency: 'USD', due: isoIn(240 - 150) },
-      { label: 'Final payment', cents: 210000, currency: 'USD', due: isoIn(240 - 90) },
+      { label: 'Second payment', cents: half, currency: 'USD', due: isoIn(240 - 150) },
+      { label: 'Final payment', cents: half, currency: 'USD', due: isoIn(240 - 90) },
       { label: 'Refundable Security Deposit', cents: 80000, currency: 'USD', due: isoIn(240 - 30), deposit: true },
     ],
   };
-  return prepareAgreementDraft(client, { guestCount: '150' });
 }
 
 // Which sample a template row gets: data.sample if set, otherwise matched from its title.
@@ -59,11 +53,7 @@ export function openTemplateSample(kind, setModal) {
 export function TemplateSampleModal({ kind, onClose }) {
   const GOLD = '#886c44';
   let title = 'Sample', content = null;
-  if (kind === 'contract') {
-    const draft = sampleContract();
-    title = 'Sample wedding rental agreement';
-    content = <><style>{contractPreviewStyle}</style><ContractPreview body={draft.body} /></>;
-  } else if (kind === 'docent-reply') {
+  if (kind === 'docent-reply') {
     title = 'Sample email: docent tour request → venue tour reply';
     content = (
       <div>
