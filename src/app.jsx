@@ -3865,6 +3865,12 @@ function sbUpdate(table, firstName, lastName, row) {
   }).then(r => r.json());
 }
 
+// An attached picture is shown right in the thread (click it to open full size); other files stay a link.
+function InlineImage({ url }) {
+  if (!url || !/\.(png|jpe?g|gif|webp|avif|bmp)(\?|#|$)/i.test(String(url))) return null;
+  return <a href={url} target="_blank" rel="noopener noreferrer" style={{ display: 'block', marginTop: 8 }}><img src={url} alt="" loading="lazy" style={{ display: 'block', maxWidth: '100%', maxHeight: 380, borderRadius: 6, border: '1px solid #e8e0d5', background: '#fff' }} /></a>;
+}
+
 // Dev / Venue comments: optional single attached file (uploaded to board-attachments, link saved on the comment row).
 function CommentAttach({ url, name, onChange }) {
   var [busy, setBusy] = React.useState(false);
@@ -9018,6 +9024,7 @@ function BoardView() {
                 {selected.attachment_url && (
                   <div style={{ marginTop: selected.description ? 12 : 0 }}>
                   <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a>
+                  <InlineImage url={selected.attachment_url} />
                   </div>
                 )}
               </div>
@@ -10164,6 +10171,7 @@ function DevCommView() {
                 {selected.attachment_url && (
                   <div style={{ marginTop: selected.description ? 12 : 0 }}>
                   <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a>
+                  <InlineImage url={selected.attachment_url} />
                   </div>
                 )}
               </div>
@@ -10237,7 +10245,7 @@ function DevCommView() {
                         <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
-                        {c.attachment_url && <a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a>}
+                        {c.attachment_url && <React.Fragment><a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a><InlineImage url={c.attachment_url} /></React.Fragment>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
                           {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
@@ -11302,6 +11310,7 @@ function VenueCommView() {
                 {selected.attachment_url && (
                   <div style={{ marginTop: selected.description ? 12 : 0 }}>
                   <a href={selected.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: gold, textDecoration: 'none', border: '2px solid ' + gold, borderRadius: '999px', padding: '6px 16px', background: '#fffdf7' }}><svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View Attachment</a>
+                  <InlineImage url={selected.attachment_url} />
                   </div>
                 )}
               </div>
@@ -11375,7 +11384,7 @@ function VenueCommView() {
                         <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
-                        {c.attachment_url && <a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a>}
+                        {c.attachment_url && <React.Fragment><a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a><InlineImage url={c.attachment_url} /></React.Fragment>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
                           {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
