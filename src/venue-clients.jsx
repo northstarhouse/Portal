@@ -1841,11 +1841,12 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
   const urgent = messageTasks.concat(allClients.flatMap(client=>client.urgent.map(task=>({...task,client})))).sort((a,b)=>a.rank-b.rank || (a.due || a.client.eventDate || '9999').localeCompare(b.due || b.client.eventDate || '9999'));
   const upcoming = upcomingClients.flatMap(client=>client.tasks.filter(t=>t.due && t.due>=today).map(task=>({...task,client}))).sort((a,b)=>a.due.localeCompare(b.due));
   const dueSoon = upcomingClients.flatMap(c=>c.duePayments).filter(p=>p.due && p.due<=shiftDate(today,30));
-  const matches = (filter==='past' ? pastClients : (filter==='attention'||filter==='notes') ? allClients : upcomingClients).filter(c=>(filter!=='attention'||c.urgent.length>0)&&(filter!=='notes'||notesFor(c).length>0)&&(!query || (c.name+' '+c.email+' '+c.eventDate).toLowerCase().includes(query.toLowerCase())));
+  // A typed search looks through every client, past and upcoming, whatever the filter is set to.
+  const matches = (query ? allClients : filter==='past' ? pastClients : (filter==='attention'||filter==='notes') ? allClients : upcomingClients).filter(c=>(!!query||filter!=='attention'||c.urgent.length>0)&&(!!query||filter!=='notes'||notesFor(c).length>0)&&(!query || (c.name+' '+c.email+' '+c.eventDate).toLowerCase().includes(query.toLowerCase())));
   // "Most recent": every client, newest pre-booking form first.
   const newFirst = (a,b)=>(b.agreementMissing?1:0)-(a.agreementMissing?1:0) || (b.needsPaperwork?1:0)-(a.needsPaperwork?1:0) || (b.isNewSubmission||b.needsCountersign?1:0)-(a.isNewSubmission||a.needsCountersign?1:0);
   const recent = (filter==='recent' ? matches.slice().sort((a,b)=>newFirst(a,b) || String(b.sub&&b.sub.created_at||'').localeCompare(String(a.sub&&a.sub.created_at||''))) : matches.slice().sort(newFirst));
-  const shown = (filter==='viewall'||filter==='recent'||filter==='past'||filter==='attention'||filter==='notes') ? recent : recent.slice(0,4);
+  const shown = (!!query||filter==='viewall'||filter==='recent'||filter==='past'||filter==='attention'||filter==='notes') ? recent : recent.slice(0,4);
   const open = c => setSelected(c.id);
   // opened from an Activity Log entry
   React.useEffect(() => { const id = window.__nshOpenClient; if (id && submissions && submissions.some(sub => sub.id === id)) { setSelected(id); window.__nshOpenClient = null; } }, [submissions]);
