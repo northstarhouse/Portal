@@ -2,8 +2,9 @@
 // Three calendar months before each confirmed wedding, it checks whether the day before is free. If it is, and a current
 // Rehearsal price is set in Policies & Resources, the couple gets the offer email and their client page shows
 // "Add Rehearsal to My Wedding". Weddings only. One offer per wedding, never repeated.
-// If the date is not free (or availability is uncertain), nothing is sent; it is checked again each day for a few days in
-// case a soft hold is released. A 3-day window covers a missed daily run without emailing every wedding at once.
+// If the date is not free (or availability is uncertain), nothing is sent and that is FINAL: the wedding is marked
+// 'unavailable' and is never offered a rehearsal later, even if the calendar changes. A 3-day window covers a missed daily
+// run without emailing every wedding at once.
 //
 // POST {} (cron)  ·  POST { dry_run: true } lists what would happen without sending or saving anything.
 import { addDays, monthsBefore, pacificToday, longDate, money, isConfirmedWedding, rehearsalPricing, rehearsalDateAvailable, coupleOf, brandedEmail, esc } from '../_shared/rehearsal.ts';
@@ -66,7 +67,7 @@ Deno.serve(async (req) => {
       if (!(today >= offerDay && today <= addDays(offerDay, WINDOW_DAYS))) continue;
       const rehearsalDate = addDays(inq.event_date, -1);
       const existing = (await rest(`venue_rehearsals?select=*&inquiry_id=eq.${inq.id}`))?.[0];
-      if (existing && existing.status !== 'unavailable') { out.push({ wedding: inq.name, skipped: 'already ' + existing.status }); continue; }
+      if (existing) { out.push({ wedding: inq.name, skipped: 'already ' + existing.status }); continue; }
 
       const pricing = await rehearsalPricing(rest, Number(rehearsalDate.slice(0, 4)));
       if (!pricing) { out.push({ wedding: inq.name, skipped: 'no Rehearsal price set for ' + rehearsalDate.slice(0, 4) + ' in Policies & Resources' }); if (!dry && !existing) await log('rehearsal_offer_skipped', `Rehearsal offer for ${inq.name} not sent: no Rehearsal price set in Policies & Resources`, { inquiry_id: inq.id, rehearsal_date: rehearsalDate }); continue; }
