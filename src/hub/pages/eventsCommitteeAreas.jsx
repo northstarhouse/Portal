@@ -157,7 +157,7 @@ function ChannelFiles({ row, onFiles }) {
 }
 // Listed in column order (the checklist fills the left column first): the calendars and social pages on the left, email/blog/flyer at the top of the right, the extras and the Chamber at the end.
 export const MARKETING_CHANNELS = [
-  'Website', 'YubaNet Calendar', 'Arts Council Calendar', 'KVMR Calendar', 'Union Event Calendar',
+  'Website', 'YubaNet Calendar', 'KVMR Calendar', 'Union Event Calendar',
   'Facebook Event Page', 'NSH Facebook Page', 'NSH Instagram Page', 'Next Door', 'Grass Valley Chamber Newsletter',
   'Make Flyer', 'Create Press Release', 'Blog', 'NSH Newsletter', 'Send Email Blast',
   'Nevada County Peeps', 'Grass Valley Peeps', 'Lake Wildwood Page', 'YubaNet (Press Release Only)',

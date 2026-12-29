@@ -3396,7 +3396,7 @@ function EventsView({ navigate, initialTab }) {
             {shown.map(function(c) {
               var chans = [];
               (c.checklist || []).forEach(function(item, idx) { if (String(item.key || '').indexOf('ch:') === 0) chans.push({ item: item, idx: idx }); });
-              var chOrder = ['Website', 'YubaNet Calendar', 'Arts Council Calendar', 'KVMR Calendar', 'Union Event Calendar', 'Facebook Event Page', 'NSH Facebook Page', 'NSH Instagram Page', 'Next Door', 'Grass Valley Chamber Newsletter', 'Make Flyer', 'Create Press Release', 'Blog', 'NSH Newsletter', 'Send Email Blast', 'Nevada County Peeps', 'Grass Valley Peeps', 'Lake Wildwood Page', 'YubaNet (Press Release Only)'];
+              var chOrder = ['Website', 'YubaNet Calendar', 'KVMR Calendar', 'Union Event Calendar', 'Facebook Event Page', 'NSH Facebook Page', 'NSH Instagram Page', 'Next Door', 'Grass Valley Chamber Newsletter', 'Make Flyer', 'Create Press Release', 'Blog', 'NSH Newsletter', 'Send Email Blast', 'Nevada County Peeps', 'Grass Valley Peeps', 'Lake Wildwood Page', 'YubaNet (Press Release Only)'];
               chans.sort(function(x, y) { var i = chOrder.indexOf(String(x.item.key).slice(3)), j = chOrder.indexOf(String(y.item.key).slice(3)); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
               var doneN = chans.filter(function(x) { return x.item.done; }).length;
               return (
