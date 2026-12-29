@@ -20,7 +20,7 @@ export function ComposeToAll({ client }) {
   const first = names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names[names.length - 1] : (names[0] || 'there');
   const BS = String.fromCharCode(92);
   const GREET = new RegExp('^(hi|hello|hey|dear)' + BS + 'b[^' + String.fromCharCode(10) + ']*' + String.fromCharCode(10) + '+', 'i');
-  const cleanText = () => cleanText().replace(GREET, '').trim();
+  const cleanText = () => String(text || '').replace(GREET, '').trim();
   async function send() {
     if (!to.length) { alert('This client has no email address on file.'); return; }
     if (!subject.trim() || !cleanText()) { alert('Please add a subject and a message.'); return; }
