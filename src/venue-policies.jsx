@@ -4,7 +4,7 @@
 // Data: venue_resources (one row per entry) and venue_resource_history (written by a database trigger on every change,
 // with the signed-in person). See supabase/migrations_manual/venue_resources.sql.
 import { sampleKindFor, openTemplateSample, TemplateSampleModal } from './template-samples.jsx';
-import { printPricingGuide } from './pricing-guide.js';
+import { printPricingGuide, pricingGuideHtml } from './pricing-guide.js';
 import { ContractsPage, loadContracts } from './venue-contract-page.jsx';
 const RV_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', RV_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
 const GOLD = '#886c44';
@@ -305,6 +305,7 @@ export function VenuePoliciesView() {
   const [rows, setRows] = React.useState(null);
   const [history, setHistory] = React.useState([]);
   const [tab, setTab] = React.useState('faq');
+  const [guideOpen, setGuideOpen] = React.useState(false);
   const [q, setQ] = React.useState('');
   const [year, setYear] = React.useState(null);
   const [openId, setOpenId] = React.useState(null);
@@ -403,41 +404,24 @@ export function VenuePoliciesView() {
         </div>
       ) : tab === 'contracts' ? (
         <ContractsPage data={contracts} error={contractErr} reload={reloadContracts} />
+      ) : tab === 'docs' && guideOpen ? (
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+            <button type="button" style={btn} onClick={() => setGuideOpen(false)}>← Documents</button>
+            <button type="button" style={btn} onClick={printPricingGuide} aria-label="Print Pricing guide">Print</button>
+          </div>
+          <iframe title="Pricing guide" srcDoc={pricingGuideHtml()} style={{ width: '100%', height: '78vh', border: '1px solid #e5ddcf', borderRadius: 10, background: '#fff' }} />
+        </div>
       ) : tab === 'docs' ? (
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}><h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 0 2px' }}>Documents</h2>{addBtn('template', 'Add document')}</div>
           <div style={{ ...whiteCard, marginBottom: 28 }}>
-            {[['Pricing guide', '2027 rates and the non-profit guide, ready to print', 'Print', printPricingGuide], ['Contracts', 'The current wedding and event contracts', 'Open', () => setTab('contracts')]].map(([t, sub, label, fn], i) =>
+            {[['Pricing guide', '2027 rates and the non-profit guide', 'Open', () => setGuideOpen(true)], ['Contracts', 'The current wedding and event contracts', 'Open', () => setTab('contracts')]].map(([t, sub, label, fn], i) =>
               <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderTop: i ? '1px solid #f2ece2' : 'none' }}>
                 <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, fontWeight: 700, color: '#2a2420' }}>{t}</div><div style={{ fontSize: 13, color: '#6b5d4a', marginTop: 2 }}>{sub}</div></div>
                 <button type="button" style={btn} onClick={fn} aria-label={label + ' ' + t}>{label}</button>
               </div>)}
             {live.filter(r => r.kind === 'template').map(cardFor)}
-          </div>
-          <h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 10px 2px' }}>Pricing</h2>
-          <div style={{ marginBottom: 28 }}>
-        <div>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
-            <span style={{ fontSize: 12, color: '#777' }}>Rental year:</span>
-            {Array.from(new Set(years.concat([curYear]))).sort().map(y => <button key={y} type="button" onClick={() => setYear(y)} style={{ ...btn, background: y === curYear ? GOLD : '#fff', color: y === curYear ? '#fff' : GOLD }}>{y}</button>)}
-            <button type="button" style={btn} onClick={() => { const y = window.prompt('Add a rental year:', String(Math.max(thisYear, ...years) + 1)); if (y && /^\d{4}$/.test(y)) setYear(parseInt(y, 10)); }}>+ Year</button>
-            <span style={{ marginLeft: 'auto' }}>{addBtn('pricing', 'Add pricing', { year: curYear })}</span>
-          </div>
-          {live.some(r => r.kind === 'pricing' && r.year === curYear) && <div style={whiteCard}>
-            {live.filter(r => r.kind === 'pricing' && r.year === curYear).sort((a, b) => a.sort_order - b.sort_order).map(r => {
-              const isOpen = openId === r.id;
-              return <div key={r.id} id={'res-' + r.id} style={{ borderTop: '1px solid #f2ece2' }}>
-                <button type="button" onClick={() => setOpenId(isOpen ? null : r.id)} style={{ width: '100%', display: 'flex', alignItems: 'baseline', gap: 10, padding: '11px 16px', background: isOpen ? '#faf6ef' : '#fff', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
-                  <span style={{ fontSize: 10, color: '#2a2420', width: 10 }}>{isOpen ? '▾' : '▸'}</span>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: '#2a2420', flex: 1 }}>{r.category || r.title}</span>
-                  {r.status !== 'approved' && statusPill(r.status)}
-                </button>
-                {isOpen && <div style={{ padding: '0 16px 14px', background: '#faf6ef' }}><PricingCard r={r} onEdit={() => setEditing(r)} onArchive={() => archive(r)} /></div>}
-              </div>;
-            })}
-          </div>}
-          {!live.some(r => r.kind === 'pricing' && r.year === curYear) && <div style={{ ...card, color: '#888', fontSize: 13 }}>No pricing for {curYear} yet. Use “+ Add pricing” to enter it.</div>}
-        </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}><h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 0 2px' }}>Venue facts</h2>{addBtn('info', 'Add fact')}</div>
           <div style={whiteCard}>{live.filter(r => r.kind === 'info').map(cardFor)}</div>
