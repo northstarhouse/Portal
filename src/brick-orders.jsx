@@ -214,7 +214,7 @@ export function BrickOrdersView() {
                 {r.lines.length > 0 && <button type="button" onClick={() => copy(r)} title={copied === r.key ? 'Copied' : 'Copy wording'} aria-label="Copy wording" style={{ position: 'absolute', right: 0, top: -4, border: 'none', background: 'transparent', cursor: 'pointer', color: copied === r.key ? '#2e7d32' : GOLD, padding: 4, display: 'flex' }}>{copied === r.key ? tickIcon : copyIcon}</button>}
               </div>
               <div style={{ background: '#fff', border: '1px solid #c9ad7a', borderRadius: 8, padding: '12px 10px', textAlign: 'center', fontSize: 13.5, lineHeight: 1.55, color: '#2a2620' }}>
-                {r.lines.length ? r.lines.map((l, i) => <div key={i}>{l}</div>) : <span style={{ color: '#9a8d78' }}>No wording on file</span>}
+                {r.lines.length ? r.lines.map((l, i) => [...l].length > 20 ? <div key={i} style={{ color: '#b45309' }} title="Over the 20 character limit for a brick line">{l} <span style={{ fontSize: 11, fontWeight: 600 }}>({[...l].length}/20)</span></div> : <div key={i}>{l}</div>) : <span style={{ color: '#9a8d78' }}>No wording on file</span>}
               </div>
               {sizeText(r) && <div style={{ textAlign: 'center', fontSize: 12, color: '#6b5d4a', marginTop: 8 }}>{sizeText(r)}</div>}
             </div>
