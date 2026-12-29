@@ -361,6 +361,7 @@ export function VenuePoliciesView() {
   const [q, setQ] = React.useState('');
   const [year, setYear] = React.useState(null);
   const [openId, setOpenId] = React.useState(null);
+  const [polCat, setPolCat] = React.useState(null); // Policies & FAQs: the category pill picked as a filter (null = all)
   const [openPrice, setOpenPrice] = React.useState(null); // dashboard pricing row that is open
   const [editing, setEditing] = React.useState(null);
   const [sample, setSample] = React.useState(null); // template sample shown in a modal
@@ -403,7 +404,7 @@ export function VenuePoliciesView() {
       load();
     } catch (e) { setErr(e.message); }
   }
-  function goTo(r) { setTab(KINDS[r.kind].tab); if (r.kind === 'pricing' && r.year) setYear(r.year); setOpenId(r.id); setQ(''); setTimeout(() => { const el = document.getElementById('res-' + r.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); }
+  function goTo(r) { setTab(KINDS[r.kind].tab); if (r.kind === 'pricing' && r.year) setYear(r.year); setOpenId(r.id); setPolCat(null); setQ(''); setTimeout(() => { const el = document.getElementById('res-' + r.id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 60); }
 
   const needle = q.trim().toLowerCase();
   const results = needle ? live.filter(r => JSON.stringify([r.title, r.category, r.body, r.detail, r.data]).toLowerCase().includes(needle)) : [];
@@ -422,12 +423,15 @@ export function VenuePoliciesView() {
   const policyList = () => {
     const list = live.filter(r => r.kind === 'faq');
     const cats = Array.from(new Set(CATEGORIES.faq.filter(c => list.some(r => r.category === c)).concat(list.map(r => r.category || 'Other'))));
-    const jump = (i) => { const el = document.getElementById('policy-cat-' + i); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    const active = polCat && cats.indexOf(polCat) >= 0 ? polCat : null;
+    const shown = active ? [active] : cats;
+    const pill = (label, on, fn) => <button key={label} type="button" onClick={fn} style={{ flexShrink: 0, background: on ? GOLD : '#fff', border: '1px solid ' + (on ? GOLD : '#e0d6c5'), borderRadius: 18, padding: '9px 14px', fontSize: 13, color: on ? '#fff' : '#5c4a30', cursor: 'pointer' }}>{label}</button>;
     return <div>
       <div style={{ display: 'flex', gap: 8, flexWrap: window.innerWidth >= 700 ? 'wrap' : 'nowrap', overflowX: 'auto', paddingBottom: 8, marginBottom: 14 }}>
-        {cats.map((c, i) => <button key={c} type="button" onClick={() => jump(i)} style={{ flexShrink: 0, background: '#fff', border: '1px solid #e0d6c5', borderRadius: 18, padding: '9px 14px', fontSize: 13, color: '#5c4a30', cursor: 'pointer' }}>{c}</button>)}
+        {pill('All', !active, () => setPolCat(null))}
+        {cats.map(c => pill(c, active === c, () => setPolCat(active === c ? null : c)))}
       </div>
-      {cats.map((c, i) => <section key={c} id={'policy-cat-' + i} style={{ marginBottom: 28, scrollMarginTop: 120 }}>
+      {shown.map((c, i) => <section key={c} id={'policy-cat-' + i} style={{ marginBottom: 28, scrollMarginTop: 120 }}>
         <h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 10px 2px' }}>{c}</h2>
         <div style={{ background: '#fff', border: '1px solid #ebe3d6', borderRadius: 12, overflow: 'hidden' }}>
           {list.filter(r => (r.category || 'Other') === c).map((r, n) => <PolicyEntry key={r.id} r={r} first={n === 0} highlight={openId === r.id} onEdit={() => setEditing(r)} onArchive={() => archive(r)} onReviewed={() => reviewed(r)} />)}
