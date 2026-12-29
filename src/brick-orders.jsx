@@ -13,7 +13,8 @@ const GOLD = '#886c44';
 const day = d => { if (!d) return ''; const x = new Date(String(d).slice(0, 10) + 'T12:00:00'); return isNaN(x) ? '' : x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 const money = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const sizeOf = notes => { const m = String(notes || '').match(/Size:\s*(\d+\s*x\s*\d+)/i); return m ? m[1].replace(/\s+/g, '') : ''; };
-const splitLines = t => String(t || '').split(/\r?\n|\s*\/\s*/).map(x => x.trim()).filter(Boolean);
+// A slash (or a new line) starts a new engraving line, but a slash between two digits is part of a date (Married 5/29/27) and never splits.
+const splitLines = t => String(t || '').split(/\r?\n|\s+\/\s+|(?<![0-9])\/|\/(?![0-9])/).map(x => x.trim()).filter(Boolean);
 const sizeOfTier = tickets => { const t = Array.isArray(tickets) && tickets[0] ? String(tickets[0].tier || '') : ''; const m = t.match(/(\d+)"?\s*x\s*(\d+)/i); return m ? m[1] + 'x' + m[2] : ''; };
 const wordingOf = d => {
   const ins = String(d.brick_inscription || '').trim();
