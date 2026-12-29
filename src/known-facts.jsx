@@ -10,6 +10,9 @@ const field = { width: '100%', boxSizing: 'border-box', padding: '9px 12px', bor
 const pillBtn = (filled) => ({ background: filled ? GOLD : '#fff', color: filled ? '#fff' : GOLD, border: '1px solid ' + GOLD, borderRadius: 8, padding: '7px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' });
 const fmt = (iso) => iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 
+// Each category gets its own soft colour so the pills are easy to tell apart.
+const KF_COLORS = { 'First Floor Restoration': ['#f3e6d3', '#8a5a1f'], 'Second Floor Construction': ['#e3e9f4', '#3b5a8c'], Garden: ['#e1efdc', '#3f7a35'], Grounds: ['#e6efd6', '#5d7a2a'], 'Venue Terms': ['#f6e0e4', '#a23b54'], 'Public Events': ['#f9ead0', '#a8661a'], 'Internal Organization': ['#ebe4f3', '#6a4a96'], History: ['#efe2d2', '#7a5230'], Conservancy: ['#d9eeee', '#2b7a7a'], Volunteers: ['#fbe3d8', '#b0532c'], Documents: ['#e4e6ea', '#4f5866'] };
+const kfColor = c => KF_COLORS[c] || ['#f3ede2', '#886c44'];
 const KF_CATEGORIES = ['First Floor Restoration', 'Second Floor Construction', 'Garden', 'Grounds', 'Venue Terms', 'Public Events', 'Internal Organization', 'History', 'Conservancy', 'Volunteers', 'Documents'];
 export function KnownFactsView() {
   const [rows, setRows] = React.useState(null);
@@ -74,10 +77,10 @@ export function KnownFactsView() {
             <div key={r.id} style={panel}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
                 {r.title && <span style={{ fontFamily: "'Cardo', Georgia, serif", fontSize: 17, fontWeight: 700, color: '#2a2420' }}>{r.title}</span>}
-                {r.category && <span style={{ fontSize: 11, fontWeight: 700, background: '#f3ede2', color: GOLD, borderRadius: 10, padding: '2px 9px' }}>{r.category}</span>}
+                {r.category && <span style={{ fontSize: 11, fontWeight: 700, background: kfColor(r.category)[0], color: kfColor(r.category)[1], borderRadius: 10, padding: '2px 9px' }}>{r.category}</span>}
                 <span style={{ fontSize: 12, color: '#999', marginLeft: 'auto' }}>{fmt(r.created_at)}</span>
               </div>
-              <div style={{ fontSize: 14, color: '#3a342c', marginTop: r.title ? 6 : 0, whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{r.body}</div>
+              <div style={{ fontSize: 14, color: '#3a342c', marginTop: (r.title || r.category) ? 12 : 0, whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{r.body}</div>
               {r.link && <a href={/^https?:/i.test(r.link) ? r.link : 'https://' + r.link} target="_blank" rel="noreferrer" style={{ display: 'inline-block', marginTop: 6, fontSize: 13, color: GOLD, wordBreak: 'break-all' }}>{r.link}</a>}
               <div style={{ display: 'flex', gap: 14, marginTop: 8 }}>
                 <button type="button" onClick={() => edit(r)} style={{ background: 'none', border: 'none', padding: 0, color: GOLD, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Edit</button>
