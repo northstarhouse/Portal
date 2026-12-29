@@ -1033,22 +1033,19 @@ async function deliverPortalEmail(client, onSavePortalEmail) {
 function PortalAccessList({ clients, onOpen, onClose, onRecord }) {
   const ref = React.useRef(null);
   React.useEffect(() => { const dialog = ref.current; dialog.showModal(); return () => { if (dialog.open) dialog.close(); }; }, []);
-  const [when, setWhen] = React.useState('upcoming'), [st, setSt] = React.useState('all'), [q, setQ] = React.useState(''), [busyId, setBusyId] = React.useState(null), [bk, setBk] = React.useState('all');
+  const [when, setWhen] = React.useState('upcoming'), [st, setSt] = React.useState('all'), [q, setQ] = React.useState(''), [busyId, setBusyId] = React.useState(null);
   const isEmail = (x) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(x || '').trim());
   const day = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(m[1] + '-' + m[2] + '-' + m[3] + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date to confirm'; };
   const all = clients.slice().sort((a, b) => (a.eventDate || '9999').localeCompare(b.eventDate || '9999') || String(a.name).localeCompare(String(b.name))).map((c) => {
     const emails = [...new Set((c.contacts || []).map((p) => String(p.email || '').trim().toLowerCase()).filter(isEmail))];
     if (!emails.length && isEmail(c.email)) emails.push(String(c.email).trim().toLowerCase());
     const sent = c.portalEmail && c.portalEmail.sent_at ? c.portalEmail.sent_at : null;
-    // Only weddings include an engraved brick. Done = the couple submitted their wording (or it was entered for them).
-    const brickApplies = c.type === 'Wedding', brickAt = c.brickSubmittedAt || null, brickDone = !!brickAt || (c.brickLines || []).length > 0;
-    return { c, emails, sent, code: venueCodeFor(c.eventDate), unsigned: !c.clientsSigned && !(c.paid > 0), brickApplies, brickAt, brickDone };
+    return { c, emails, sent, code: venueCodeFor(c.eventDate), unsigned: !c.clientsSigned && !(c.paid > 0) };
   });
   const needle = q.trim().toLowerCase();
   const scoped = all.filter((r) => (when === 'all' || (when === 'upcoming') === !r.c.isPast) && (!needle || (String(r.c.name) + ' ' + r.emails.join(' ') + ' ' + r.code).toLowerCase().includes(needle)));
   const nSent = scoped.filter((r) => r.sent).length;
-  const nBrickDone = scoped.filter((r) => r.brickApplies && r.brickDone).length, nBrickNone = scoped.filter((r) => r.brickApplies && !r.brickDone).length;
-  const shown = scoped.filter((r) => (st === 'all' || (st === 'sent') === !!r.sent) && (bk === 'all' || (r.brickApplies && (bk === 'done') === r.brickDone)));
+  const shown = scoped.filter((r) => st === 'all' || (st === 'sent') === !!r.sent);
   async function send(r) {
     if (busyId) return;
     const t = buildPortalEmail(r.c);
@@ -1059,8 +1056,8 @@ function PortalAccessList({ clients, onOpen, onClose, onRecord }) {
     catch (e) { alert(e.message || 'The email could not be sent.'); } finally { setBusyId(null); }
   }
   function download() {
-    downloadCsv('NSH-portal-access-' + venueDateKey() + '.xlsx', ['Event Date', 'Client', 'Upcoming/Past', 'Emails', 'Venue Code', 'Portal Access Sent', 'Sent On', 'Sent To', 'Brick Wording Submitted', 'Brick Submitted On'],
-      shown.map((r) => [day(r.c.eventDate), r.c.name, r.c.isPast ? 'Past' : 'Upcoming', r.emails.join(', '), r.code, r.sent ? 'Yes' : 'No', r.sent ? day(r.sent) : '', r.sent && r.c.portalEmail.to ? [].concat(r.c.portalEmail.to).join(', ') : '', r.brickApplies ? (r.brickDone ? 'Yes' : 'No') : 'n/a', r.brickAt ? day(r.brickAt) : '']));
+    downloadCsv('NSH-portal-access-' + venueDateKey() + '.xlsx', ['Event Date', 'Client', 'Upcoming/Past', 'Emails', 'Venue Code', 'Portal Access Sent', 'Sent On', 'Sent To'],
+      shown.map((r) => [day(r.c.eventDate), r.c.name, r.c.isPast ? 'Past' : 'Upcoming', r.emails.join(', '), r.code, r.sent ? 'Yes' : 'No', r.sent ? day(r.sent) : '', r.sent && r.c.portalEmail.to ? [].concat(r.c.portalEmail.to).join(', ') : '']));
   }
   const pill = (on) => ({ padding: '4px 11px', borderRadius: 14, border: '1px solid ' + (on ? '#886c44' : '#e1d7c8'), background: on ? '#886c44' : '#fff', color: on ? '#fff' : '#6b6358', fontSize: 12, fontWeight: 600 });
   return <dialog ref={ref} className="vc-dialog" aria-label="Portal access list" onCancel={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
@@ -1070,8 +1067,6 @@ function PortalAccessList({ clients, onOpen, onClose, onRecord }) {
       {[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All dates']].map((o) => <button key={o[0]} type="button" onClick={() => setWhen(o[0])} style={pill(when === o[0])}>{o[1]}</button>)}
       <span style={{ width: 1, height: 18, background: '#e1d7c8' }} />
       {[['all', 'All (' + scoped.length + ')'], ['unsent', 'Not sent (' + (scoped.length - nSent) + ')'], ['sent', 'Sent (' + nSent + ')']].map((o) => <button key={o[0]} type="button" onClick={() => setSt(o[0])} style={pill(st === o[0])}>{o[1]}</button>)}
-      <span style={{ width: 1, height: 18, background: '#e1d7c8' }} />
-      {[['all', 'Any brick'], ['none', 'Brick not submitted (' + nBrickNone + ')'], ['done', 'Brick submitted (' + nBrickDone + ')']].map((o) => <button key={o[0]} type="button" onClick={() => setBk(o[0])} style={pill(bk === o[0])}>{o[1]}</button>)}
       <button type="button" className="vc-open" onClick={download} disabled={!shown.length}>Download spreadsheet</button>
     </div>
     <div className="vc-modal-body" style={{ padding: '4px 24px 20px' }}>
@@ -1082,7 +1077,6 @@ function PortalAccessList({ clients, onOpen, onClose, onRecord }) {
           <span className="vc-muted" style={{ display: 'block', fontSize: 11.5, overflowWrap: 'anywhere' }}>{r.emails.length ? r.emails.join(', ') : 'No email on file'}{r.code ? ' · ' + r.code : ''}</span>
         </button>
         <span style={{ width: 118, flexShrink: 0, fontSize: 12, fontWeight: 700, color: r.sent ? '#3d6b38' : r.emails.length ? '#8a3d3d' : '#9a9186' }}>{r.sent ? 'Sent ' + day(r.sent) : r.emails.length ? 'Not sent' : 'No email'}</span>
-        <span style={{ width: 136, flexShrink: 0, fontSize: 12, fontWeight: 700, color: !r.brickApplies ? '#b3aa9c' : r.brickDone ? '#3d6b38' : '#8a3d3d' }}>{!r.brickApplies ? 'No brick' : r.brickDone ? 'Brick ' + (r.brickAt ? day(r.brickAt) : 'submitted') : 'Brick not submitted'}</span>
         <button type="button" className="vc-open" disabled={!r.emails.length || !r.code || !!busyId} onClick={() => send(r)} style={{ border: '1px solid #d8c9ac', borderRadius: 8, padding: '4px 12px', opacity: (!r.emails.length || !r.code) ? .4 : 1 }}>{busyId === r.c.id ? 'Sending…' : r.sent ? 'Resend' : 'Send'}</button>
       </div>)}
     </div>
@@ -1128,6 +1122,52 @@ function bookingRows(clients, today) {
 }
 const dollars = cents => Math.round(cents || 0) / 100;
 // Real Excel workbook (not CSV): columns sized to fit, dates and phone numbers kept as text, money as numbers QuickBooks can import.
+// Tools > Brick Wording List: every client (weddings include a brick) and whether their engraving wording has been submitted.
+function BrickWordingList({ clients, onOpen, onClose }) {
+  const ref = React.useRef(null);
+  React.useEffect(() => { const dialog = ref.current; dialog.showModal(); return () => { if (dialog.open) dialog.close(); }; }, []);
+  const [when, setWhen] = React.useState('upcoming'), [bk, setBk] = React.useState('all'), [q, setQ] = React.useState(''), [others, setOthers] = React.useState(false);
+  const isEmail = (x) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(String(x || '').trim());
+  const day = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(m[1] + '-' + m[2] + '-' + m[3] + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Date to confirm'; };
+  const all = clients.slice().sort((a, b) => (a.eventDate || '9999').localeCompare(b.eventDate || '9999') || String(a.name).localeCompare(String(b.name))).map((c) => {
+    const emails = [...new Set((c.contacts || []).map((p) => String(p.email || '').trim().toLowerCase()).filter(isEmail))];
+    if (!emails.length && isEmail(c.email)) emails.push(String(c.email).trim().toLowerCase());
+    const applies = c.type === 'Wedding', lines = (c.brickLines || []).map((x) => String(x || '').trim()).filter(Boolean), at = c.brickSubmittedAt || null;
+    return { c, emails, applies, lines, at, done: !!at || lines.length > 0 };
+  });
+  const needle = q.trim().toLowerCase();
+  const scoped = all.filter((r) => (others || r.applies) && (when === 'all' || (when === 'upcoming') === !r.c.isPast) && (!needle || (String(r.c.name) + ' ' + r.emails.join(' ') + ' ' + r.lines.join(' ')).toLowerCase().includes(needle)));
+  const nDone = scoped.filter((r) => r.applies && r.done).length, nNone = scoped.filter((r) => r.applies && !r.done).length;
+  const shown = scoped.filter((r) => bk === 'all' || (r.applies && (bk === 'done') === r.done));
+  function download() {
+    downloadCsv('NSH-brick-wording-' + venueDateKey() + '.xlsx', ['Event Date', 'Client', 'Upcoming/Past', 'Emails', 'Brick Wording Submitted', 'Submitted On', 'Line 1', 'Line 2', 'Line 3'],
+      shown.map((r) => [day(r.c.eventDate), r.c.name, r.c.isPast ? 'Past' : 'Upcoming', r.emails.join(', '), r.applies ? (r.done ? 'Yes' : 'No') : 'n/a (no brick)', r.at ? day(r.at) : '', r.lines[0] || '', r.lines[1] || '', r.lines[2] || '']));
+  }
+  const pill = (on) => ({ padding: '4px 11px', borderRadius: 14, border: '1px solid ' + (on ? '#886c44' : '#e1d7c8'), background: on ? '#886c44' : '#fff', color: on ? '#fff' : '#6b6358', fontSize: 12, fontWeight: 600 });
+  return <dialog ref={ref} className="vc-dialog" aria-label="Brick wording list" onCancel={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+    <div className="vc-modal-head"><div style={{ flex: 1 }}><h2 className="vc-name" style={{ fontSize: 25, margin: 0 }}>Brick Wording List</h2><div className="vc-muted" style={{ marginTop: 4 }}>{nDone} of {nDone + nNone} couples have submitted their brick wording.</div></div><button className="vc-open" onClick={onClose} aria-label="Close the list">Close ×</button></div>
+    <div style={{ padding: '14px 24px 4px', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email or wording" style={{ flex: '1 1 200px', minWidth: 160, padding: '6px 10px', border: '1px solid #e1d7c8', borderRadius: 8, fontSize: 12.5 }} />
+      {[['upcoming', 'Upcoming'], ['past', 'Past'], ['all', 'All dates']].map((o) => <button key={o[0]} type="button" onClick={() => setWhen(o[0])} style={pill(when === o[0])}>{o[1]}</button>)}
+      <span style={{ width: 1, height: 18, background: '#e1d7c8' }} />
+      {[['all', 'All'], ['none', 'Not submitted (' + nNone + ')'], ['done', 'Submitted (' + nDone + ')']].map((o) => <button key={o[0]} type="button" onClick={() => setBk(o[0])} style={pill(bk === o[0])}>{o[1]}</button>)}
+      <label style={{ fontSize: 12, color: '#6b6358', display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" checked={others} onChange={(e) => setOthers(e.target.checked)} /> Include events with no brick</label>
+      <button type="button" className="vc-open" onClick={download} disabled={!shown.length}>Download spreadsheet</button>
+    </div>
+    <div className="vc-modal-body" style={{ padding: '4px 24px 20px' }}>
+      {shown.length === 0 ? <p className="vc-muted">No clients match.</p> : shown.map((r) => <div key={r.c.id} style={{ display: 'flex', gap: 14, alignItems: 'flex-start', borderBottom: '1px solid #eee7dd', padding: '11px 4px', flexWrap: 'wrap' }}>
+        <span style={{ width: 104, flexShrink: 0, fontWeight: 700, color: '#886c44', fontSize: 12.5, paddingTop: 2 }}>{day(r.c.eventDate)}</span>
+        <button type="button" onClick={() => onOpen(r.c)} style={{ flex: '1 1 220px', minWidth: 0, textAlign: 'left', background: 'none', border: 0, padding: 0, color: 'inherit' }}>
+          <span style={{ display: 'block', overflowWrap: 'anywhere', fontFamily: 'Cardo,Georgia,serif', fontSize: 16, fontWeight: 700 }}>{r.c.name}</span>
+          <span className="vc-muted" style={{ display: 'block', fontSize: 11.5, overflowWrap: 'anywhere' }}>{r.emails.length ? r.emails.join(', ') : 'No email on file'}</span>
+          {r.lines.length > 0 && <span style={{ display: 'block', fontSize: 12.5, color: '#5c5143', marginTop: 4, overflowWrap: 'anywhere' }}>{r.lines.join('  /  ')}</span>}
+        </button>
+        <span style={{ width: 150, flexShrink: 0, fontSize: 12, fontWeight: 700, paddingTop: 2, color: !r.applies ? '#b3aa9c' : r.done ? '#3d6b38' : '#8a3d3d' }}>{!r.applies ? 'No brick' : r.done ? 'Submitted' + (r.at ? ' ' + day(r.at) : '') : 'Not submitted'}</span>
+      </div>)}
+    </div>
+  </dialog>;
+}
+
 function downloadCsv(filename, header, lines) {
   const X = window.XLSX; if (!X) { alert('The spreadsheet tool has not loaded. Please refresh and try again.'); return; }
   const aoa = [header].concat(lines.map(r => r.map(x => x == null ? '' : x)));
@@ -1756,7 +1796,7 @@ function PaymentsToReview({ onRecorded }) {
   </div>;
 }
 
-export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onCloseList, bookingsOpen, onCloseBookings, portalOpen, onClosePortal, showSite: showSiteProp, setShowSite: setShowSiteProp, submissions, loadEvents, saveInsurance, savePayments, agreementApi, filter, setFilter, query, setQuery, messages, currentMessages, onHandleMessage, onOpenMessages }) {
+export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onCloseList, bookingsOpen, onCloseBookings, portalOpen, onClosePortal, brickOpen, onCloseBrick, showSite: showSiteProp, setShowSite: setShowSiteProp, submissions, loadEvents, saveInsurance, savePayments, agreementApi, filter, setFilter, query, setQuery, messages, currentMessages, onHandleMessage, onOpenMessages }) {
   const [events,setEvents] = React.useState([]), [error,setError] = React.useState('');
   const [localSite,setLocalSite] = React.useState(false);
   const showSite = showSiteProp !== undefined ? showSiteProp : localSite;
@@ -1876,6 +1916,7 @@ export function VenueClientDashboard({ statsOpen, onCloseStats, listOpen, onClos
     </>}
     {statsOpen&&<ClientStats clients={upcomingClients} allClients={allClients} onClose={onCloseStats}/>}
     {portalOpen&&<PortalAccessList clients={allClients.filter(c=>c.legacy)} onClose={onClosePortal} onOpen={c=>{onClosePortal();setSelected(c.id);}} onRecord={recordPortalEmail}/>}
+    {brickOpen&&<BrickWordingList clients={allClients} onClose={onCloseBrick} onOpen={c=>{onCloseBrick();setSelected(c.id);}}/>}
     {bookingsOpen&&<BookingsExport clients={allClients} onClose={onCloseBookings} onOpen={c=>{onCloseBookings();setSelected(c.id);}}/>}
     {listOpen&&<UpcomingEventsList clients={upcomingClients} onClose={onCloseList} onOpen={c=>{onCloseList();setSelected(c.id);}}/>}
     {selectedClient&&<ClientDetail key={selectedClient.id} client={selectedClient} messages={(messages||[]).filter(m=>m.event_uid==='client:'+selectedClient.id).slice().reverse()} onHandleMessage={onHandleMessage} onClose={()=>{setSelected(null);if(window.__nshReturnToMessages){window.__nshReturnToMessages=false;if(onOpenMessages)onOpenMessages();}}} onVerify={verifyInsurance} onSaveEventDay={recordEventDay} onSavePortalEmail={recordPortalEmail} onUploadPaperwork={uploadPaperwork} onAssignSite={assignSite} onSavePayments={recordPayments} onOrderSaved={(id,record)=>setSavedResponses(prev=>({...prev,[id]:record}))} onRename={renameClient} onRetype={retypeClient} onSaveAnswers={editAnswers} onDelete={deleteSubmission} agreementApi={agreementApi} onContractsChange={rows=>setNativeVersions(prev=>[...prev.filter(v=>v.response_id!==selectedClient.id),...rows])}/>}

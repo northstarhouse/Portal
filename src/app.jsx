@@ -28606,6 +28606,7 @@ function VenueRentalsView({ navigate, initialTab }) {
   var [eventsListOpen, setEventsListOpen] = useState(false);
   var [bookingsOpen, setBookingsOpen] = useState(false);
   var [portalListOpen, setPortalListOpen] = useState(false);
+  var [brickListOpen, setBrickListOpen] = useState(false);
   var [sendFormOpen, setSendFormOpen] = useState(false);
   var [movementOpen, setMovementOpen] = useState(false);
   var colorCoding = venueTab === 'clients' ? true : inquiriesColorCoding;
@@ -29157,6 +29158,7 @@ function VenueRentalsView({ navigate, initialTab }) {
                       { icon: 'tool-list', name: 'Upcoming Events List', desc: 'All events in chronological order', run: go(function() { setVenueTab('clients'); setEventsListOpen(true); }) },
                       { icon: 'tool-bookings', name: 'Bookings & Payments', desc: 'Payment records and QuickBooks export', run: go(function() { setVenueTab('clients'); setBookingsOpen(true); }) },
                       { icon: 'tool-send', name: 'Portal Access List', desc: 'Old clients and who has been sent the new portal', run: go(function() { setVenueTab('clients'); setPortalListOpen(true); }) },
+                      { icon: 'tool-list', name: 'Brick Wording List', desc: 'Every couple and whether their brick wording is in', run: go(function() { setVenueTab('clients'); setBrickListOpen(true); }) },
                       { icon: 'tool-stats', name: 'Current Stats', desc: 'Bookings, earnings and event types', run: go(function() { setVenueTab('clients'); setStatsOpen(true); }) },
                       { icon: 'venue-policies', name: 'Policies & Resources', desc: 'Pricing, templates, FAQs and team resources', run: go(function() { navigate('venue-policies'); }) },
                       { icon: 'tool-vendor', name: 'Add a vendor recommendation', desc: 'Update the client vendor guides', run: go(function() { setVendorToolOpen(true); }) },
@@ -29288,7 +29290,7 @@ function VenueRentalsView({ navigate, initialTab }) {
           )}
 
           {venueTab === 'clients' && (
-            !inquiriesError && <VenueClientDashboard statsOpen={statsOpen} onCloseStats={function() { setStatsOpen(false); }} listOpen={eventsListOpen} onCloseList={function() { setEventsListOpen(false); }} bookingsOpen={bookingsOpen} onCloseBookings={function() { setBookingsOpen(false); }} portalOpen={portalListOpen} onClosePortal={function() { setPortalListOpen(false); }} showSite={siteView} setShowSite={setSiteView} messages={clientMsgs} currentMessages={currentUnhandledMsgs} onHandleMessage={handleClientMsg} onOpenMessages={function() { setVenueTab('messages'); }} submissions={clientSubmissions} loadEvents={loadVenueClientEvents} saveInsurance={saveInsurance} savePayments={savePayments} agreementApi={venueAgreementApi} filter={clientFilter} setFilter={setClientFilter} query={clientQuery} setQuery={setClientQuery} />
+            !inquiriesError && <VenueClientDashboard statsOpen={statsOpen} onCloseStats={function() { setStatsOpen(false); }} listOpen={eventsListOpen} onCloseList={function() { setEventsListOpen(false); }} bookingsOpen={bookingsOpen} onCloseBookings={function() { setBookingsOpen(false); }} portalOpen={portalListOpen} onClosePortal={function() { setPortalListOpen(false); }} brickOpen={brickListOpen} onCloseBrick={function() { setBrickListOpen(false); }} showSite={siteView} setShowSite={setSiteView} messages={clientMsgs} currentMessages={currentUnhandledMsgs} onHandleMessage={handleClientMsg} onOpenMessages={function() { setVenueTab('messages'); }} submissions={clientSubmissions} loadEvents={loadVenueClientEvents} saveInsurance={saveInsurance} savePayments={savePayments} agreementApi={venueAgreementApi} filter={clientFilter} setFilter={setClientFilter} query={clientQuery} setQuery={setClientQuery} />
           )}
 
           {venueTab === 'messages' && (
