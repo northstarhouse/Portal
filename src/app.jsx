@@ -7468,6 +7468,7 @@ function DonorsView({ navigate }) {
               <span style={{fontSize:11,fontStyle:'italic',color:'#c9c2b6'}}>Click any field to edit</span>
             </div>
             {inlineRow('email','Email','line')}
+            {inlineRow('phone','Phone','line')}
             {(function(){
               var F=[['background','Background','text',null,false],['first_connected','What ties them to North Star House','text',null,false],['nsh_contact','Main NSH contact','select',null,false],['donor_notes','More donor notes','text','Add notes about this donor…',true],['also_supports','Also supports','text','Other organizations or causes this donor supports…',true]];
               var open=moreInfoFor===selected.id;
