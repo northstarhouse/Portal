@@ -16770,7 +16770,7 @@ function ReviewsView({ navigate }) {
       setRemindDraft(null);
       var nowIso = new Date().toISOString();
       setSentLog(function(prev) { return [{ at: nowIso, area: area, quarter: q, year: year, lead: def.lead || '', to: def.leadEmail }].concat(prev); });
-      fetch(SUPABASE_URL + '/rest/v1/activity_log', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ action: 'quarterly_reminder_sent', description: 'Sent a quarterly update reminder to ' + (def.lead || area + ' lead') + ' (' + area + ' ' + q + ' ' + year + ')', detail: { area: area, quarter: q, year: year, lead: def.lead || '', to: def.leadEmail } }) }).catch(function() {});
+      fetch(SUPABASE_URL + '/rest/v1/activity_log', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ action: 'quarterly_reminder_sent', description: q + ' Quarterly Update Reminder Sent To: ' + (def.lead || area + ' lead') + ' (' + area + ')', detail: { area: area, quarter: q, year: year, lead: def.lead || '', to: def.leadEmail } }) }).catch(function() {});
     }).catch(function() { setRemindBusy(''); alert('The reminder did not send. Please check your connection and try again.'); });
   }
   var { useState, useEffect } = React;
