@@ -570,13 +570,16 @@ Deno.serve(async (req) => {
   } catch (e) { console.error('step10 query failed', e); }
 
   // ── Step 11: 7 days after Completed -> Final Feedback Questionnaire ──
-  // WEDDINGS ONLY: the email is worded for a wedding ("How Was Your Wedding Day?"). A private event, a blank or any other type never gets it automatically.
+  // Weddings get the wedding-worded email ("How Was Your Wedding Day?"); every other typed event gets the plain event one
+  // (final_feedback_request_event). Memorials and records with no type are never emailed automatically.
   try {
     const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = await rest(`venue_inquiries?select=*&status=eq.Completed&completed_at=lte.${encodeURIComponent(cutoff)}&feedback_sent_at=is.null&event_type=eq.Wedding&email=not.is.null`);
+    const rows = await rest(`venue_inquiries?select=*&status=eq.Completed&completed_at=lte.${encodeURIComponent(cutoff)}&feedback_sent_at=is.null&event_type=not.is.null&event_type=neq.Memorial&email=not.is.null`);
     for (const inq of rows) {
       try {
-        await sendTemplated(templates.final_feedback_request, inq.email,
+        const fbTpl = inq.event_type === 'Wedding' ? templates.final_feedback_request : templates.final_feedback_request_event;
+        if (!fbTpl) continue;
+        await sendTemplated(fbTpl, inq.email,
           { name: inq.name, feedback_link: FEEDBACK_FORM_URL },
           { name: escapeHtml(inq.name), feedback_link: FEEDBACK_FORM_URL });
         await rest(`venue_inquiries?id=eq.${inq.id}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ status: 'Feedback Questionnaire Sent', feedback_sent_at: nowIso }) });
