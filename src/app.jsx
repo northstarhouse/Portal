@@ -34089,11 +34089,10 @@ function EstateToursView() {
   if (rows === null) return <div style={{ textAlign: 'center', padding: 40, color: '#aaa', fontSize: 13 }}>Loading…</div>;
 
   // Shared between Month and Week views -- whichever block was clicked.
-  var sidePanel = (
+  // With no tour selected there is no panel at all, so the calendar uses the full width.
+  var sidePanel = !selectedTour ? null : (
     <div style={{ width: 280, flexShrink: 0 }}>
-      {!selectedTour ? (
-        <div style={{ ...cardStyle, padding: 20, textAlign: 'center', color: '#bbb', fontSize: 12 }}>Select a tour on the calendar to see its details.</div>
-      ) : (
+      {!selectedTour ? null : (
         <div style={cardStyle}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '0.5px solid #f0ece6' }}>
             <div style={{ fontSize: 15, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>{tourTitleFor(selectedTour)}{selectedTour.confirmed_at && <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 700, color: '#2e7d32', background: '#e8f5e9', borderRadius: 10, padding: '2px 8px', fontFamily: 'sans-serif', verticalAlign: 'middle' }}>✓ Confirmed</span>}</div>
