@@ -30752,13 +30752,19 @@ function VenueRentalsView({ navigate, initialTab }) {
             tone="tours"
             colorCoding={colorCoding}
             headerRight={
+              <>
               <select value={guideFilter} onChange={function(ev) { setGuideFilter(ev.target.value); }} aria-label="Filter tours by guide"
-                style={{ marginLeft: 'auto', marginRight: 10, fontSize: 12, fontWeight: 600, color: gold, background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 8px', cursor: 'pointer' }}>
+                style={{ marginLeft: 'auto', marginRight: 8, fontSize: 12, fontWeight: 600, color: gold, background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, padding: '4px 8px', cursor: 'pointer' }}>
                 <option value="all">All guides</option>
                 <option value="Jen">Jen</option>
                 <option value="Derek">Derek</option>
           <option value="Haley">Haley</option>
               </select>
+              <button type="button" title="Open the tour calendar" aria-label="Open the tour calendar" onClick={function() { navigate('estate-tours'); }}
+                style={{ marginRight: 10, width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', border: '0.5px solid ' + gold, borderRadius: 8, cursor: 'pointer', padding: 0 }}>
+                <svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </button>
+              </>
             }
           >
             {tours === null ? (
