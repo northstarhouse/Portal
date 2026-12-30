@@ -1801,7 +1801,7 @@ function HomeView({ navigate, navigateOp }) {
     });
     (function() {
       var today = new Date(); today.setHours(0,0,0,0);
-      var future = new Date(today.getTime() + 60 * 24 * 60 * 60 * 1000);
+      var future = new Date(today.getTime() + 90 * 24 * 60 * 60 * 1000);
       var todayStr = today.toISOString().slice(0, 10);
       var futureStr = future.toISOString().slice(0, 10);
       fetch(SUPABASE_URL + '/rest/v1/oot_notices?select=*&end_date=gte.' + todayStr + '&start_date=lte.' + futureStr + '&order=start_date.asc', {
@@ -2139,7 +2139,7 @@ function HomeView({ navigate, navigateOp }) {
         {/* Out of Town */}
         <SideCard title="Out of Town" icon={<svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>}>
           {ootNotices === null && <div style={{ fontSize: 12, color: '#aaa' }}>Loading…</div>}
-          {ootNotices !== null && ootNotices.length === 0 && <div style={{ fontSize: 12, color: '#aaa', fontStyle: 'italic' }}>No one out of town in the next 60 days.</div>}
+          {ootNotices !== null && ootNotices.length === 0 && <div style={{ fontSize: 12, color: '#aaa', fontStyle: 'italic' }}>No one out of town in the next 90 days.</div>}
           {ootNotices !== null && ootNotices.map(function(entry, i) {
             var today = new Date(); today.setHours(0,0,0,0);
             var start = new Date(entry.start_date + 'T12:00:00');
