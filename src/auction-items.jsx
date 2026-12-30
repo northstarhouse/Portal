@@ -136,7 +136,6 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
           <label style={lab}>Winning bidder<input style={inp} value={f.winner} onChange={e => set('winner', e.target.value)} /></label>
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}><input type="checkbox" checked={!!f.acknowledged} onChange={e => set('acknowledged', e.target.checked)} /> Donor thanked / acknowledged</label>
-        <label style={lab}>Notes<textarea style={{ ...inp, minHeight: 50 }} value={f.notes} onChange={e => set('notes', e.target.value)} /></label>
         {err && <div style={{ color: '#b3261e', fontSize: 13 }}>{err}</div>}
         <div style={{ display: 'flex', gap: 8 }}>
           <button type="button" disabled={busy} onClick={save} style={{ background: GOLD, color: '#fff', border: 'none', borderRadius: 8, padding: '8px 20px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>{busy ? 'Saving…' : 'Save'}</button>
@@ -273,7 +272,27 @@ function splitContact(c) {
   const phone = (text.match(/\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/) || [])[0] || '';
   return { person, email, phone };
 }
-function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
+// One click-to-edit value: shows the saved text; click it to change it, Enter (or clicking away) saves, Esc cancels.
+function EditCell({ raw, display, kind, options, onSave, multiline }) {
+  const [on, setOn] = React.useState(false);
+  const [v, setV] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const start = () => { setV(raw == null ? '' : String(raw)); setOn(true); };
+  const done = async (commit) => {
+    if (!on) return; setOn(false);
+    if (!commit || v === (raw == null ? '' : String(raw))) return;
+    setBusy(true); try { await onSave(v); } finally { setBusy(false); }
+  };
+  const inp = { width: '100%', boxSizing: 'border-box', padding: '4px 7px', border: '1px solid ' + GOLD, borderRadius: 6, fontSize: 12, fontFamily: 'inherit', background: '#fffdf8' };
+  if (on) {
+    if (kind === 'select') return <select autoFocus value={v} onChange={e => setV(e.target.value)} onBlur={() => done(true)} style={inp}><option value="">—</option>{(options || []).map(o => <option key={o} value={o}>{o}</option>)}</select>;
+    if (multiline) return <textarea autoFocus rows={3} value={v} onChange={e => setV(e.target.value)} onBlur={() => done(true)} onKeyDown={e => { if (e.key === 'Escape') done(false); }} style={{ ...inp, resize: 'vertical' }} />;
+    return <input autoFocus type={kind === 'date' ? 'date' : 'text'} value={v} onChange={e => setV(e.target.value)} onBlur={() => done(true)} onKeyDown={e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); }} style={inp} />;
+  }
+  const has = display !== '' && display != null;
+  return <span onClick={start} title="Click to edit" style={{ cursor: 'pointer', display: 'block', minHeight: 16, borderRadius: 4, opacity: busy ? 0.5 : 1, color: has ? 'inherit' : '#b5a98f', fontStyle: has ? 'normal' : 'italic', whiteSpace: multiline ? 'pre-wrap' : undefined }}>{has ? display : 'Add'}</span>;
+}
+function ItemDetails({ it, sponsors, onEdit, onAttachments, onField, Notes }) {
   const sponsor = it.sponsor_id ? sponsors.find(s => String(s.id) === String(it.sponsor_id)) : null;
   const day = (d) => d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const t = TONE[it.status] || TONE.Pledged;
@@ -283,9 +302,13 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
   const card = { background: '#fff', border: '1px solid #e0d8cc', borderRadius: 10, padding: '14px 18px' };
   const head = (title) => <div style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: '#2a2420', paddingBottom: 8, marginBottom: 2, borderBottom: '2px solid ' + GOLD }}>{title}</div>;
   // label on the left, value on the right, thin line between rows; rows with no value are left out
-  const table = (rows) => rows.filter(([, v]) => v !== '' && v != null && v !== false).map(([k, v], i) =>
+  // Every row can be edited in place: [label, shown text, how to save (field name or a function), kind, raw value for the editor, options]
+  const num = (v) => v === '' || v == null ? null : (isNaN(parseFloat(String(v).replace(/[$,]/g, ''))) ? null : parseFloat(String(v).replace(/[$,]/g, '')));
+  const contactWith = (part, v) => { const c = { person, email, phone }; c[part] = String(v).trim(); return [c.person, c.email, c.phone].filter(Boolean).join(', ') || null; };
+  const table = (rows) => rows.map(([k, shown, save, kind, raw, opts], i) =>
     <div key={k} style={{ display: 'grid', gridTemplateColumns: '130px 1fr', gap: 12, padding: '9px 0', borderTop: i ? '1px solid #efe9de' : 'none', fontSize: 12 }}>
-      <div style={{ color: '#777' }}>{k}</div><div style={{ color: '#2a2420', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{v}</div>
+      <div style={{ color: '#777' }}>{k}</div>
+      <div style={{ color: '#2a2420', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>{save ? <EditCell raw={raw !== undefined ? raw : shown} display={shown} kind={kind} options={opts} multiline={kind === 'area'} onSave={(v) => typeof save === 'function' ? save(v) : onField({ [save]: kind === 'money' ? num(v) : (String(v).trim() || null) })} /> : shown}</div>
     </div>);
   return (
     <div style={{ padding: '2px 20px 20px 30px', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -299,29 +322,31 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments }) {
       </div>
       <div style={card}>
         {head('Gift details')}
-        {table([['Description', it.description || it.item], ['Category', it.category], ['Estimated value', it.est_value != null ? usd(it.est_value) : ''], ['Event / auction', it.event],
-          ['Date received', day(it.received_date)], ['Sold for', it.sold_amount != null ? usd(it.sold_amount) : ''], ['Winning bidder', it.winner]])}
+        {table([['Description', it.description || it.item, 'description', 'area', it.description || it.item], ['Category', it.category || '', 'category', 'select', it.category || '', CATEGORIES.map(c => c[0])], ['Estimated value', it.est_value != null ? usd(it.est_value) : '', 'est_value', 'money', it.est_value], ['Event / auction', it.event || '', 'event', 'text', it.event || ''],
+          ['Date received', day(it.received_date), 'received_date', 'date', it.received_date || ''], ['Sold for', it.sold_amount != null ? usd(it.sold_amount) : '', 'sold_amount', 'money', it.sold_amount], ['Winning bidder', it.winner || '', 'winner', 'text', it.winner || '']])}
       </div>
       <div style={card}>
         {head('Donor')}
-        {table([['Donor', donorName], ['Contact', person], ['Email', email], ['Phone', phone], ['Address', it.donor_address]])}
-        {!donorName && !person && !email && !phone && !it.donor_address && <div style={{ fontSize: 12, color: '#aaa', padding: '9px 0' }}>No donor details yet.</div>}
+        {table([['Donor', donorName, 'donor', 'text', it.donor || donorName], ['Contact', person, (v) => onField({ donor_contact: contactWith('person', v) }), 'text', person], ['Email', email, (v) => onField({ donor_contact: contactWith('email', v) }), 'text', email], ['Phone', phone, (v) => onField({ donor_contact: contactWith('phone', v) }), 'text', phone], ['Address', it.donor_address || '', 'donor_address', 'area', it.donor_address || '']])}
       </div>
       <div style={{ ...card, background: it.donation_id ? '#e3ecd9' : '#fff', borderColor: it.donation_id ? '#cfdcc1' : '#e0d8cc' }}>
         {head('Official item received')}
-        {table([['Item received', it.received_item], ['Cost / value', it.received_cost != null ? usd(it.received_cost) : ''], ['In Donations', it.donation_id ? '✓ Added as an In-Kind gift' : '']])}
+        {table([['Item received', it.received_item || '', 'received_item', 'text', it.received_item || ''], ['Cost / value', it.received_cost != null ? usd(it.received_cost) : '', 'received_cost', 'money', it.received_cost], ...(it.donation_id ? [['In Donations', '✓ Added as an In-Kind gift']] : [])])}
         {!it.donation_id && <div style={{ fontSize: 12, color: '#777', padding: '9px 0 0', borderTop: it.received_item || it.received_cost != null ? '1px solid #efe9de' : 'none', marginTop: it.received_item || it.received_cost != null ? 0 : 0 }}>{canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</div>}
       </div>
       <div style={card}>
-        {head('Notes & attachments')}
-        {it.notes ? <div style={{ fontSize: 12, color: '#4a3f30', whiteSpace: 'pre-wrap', padding: '9px 0' }}>{it.notes}</div> : <div style={{ fontSize: 12, color: '#aaa', padding: '9px 0 0' }}>No notes yet.</div>}
+        {head('Notes')}
+        {Notes ? <Notes itemId={it.id} name={it.item || it.description || donorName} /> : null}
+      </div>
+      <div style={card}>
+        {head('Attachments')}
         <ItemAttachments it={it} onChange={onAttachments} bare />
       </div>
     </div>
   );
 }
 
-export function AuctionItemsPanel({ sponsors, navigate, slot }) {
+export function AuctionItemsPanel({ sponsors, navigate, slot, Notes }) {
   const [items, setItems] = React.useState(null);
   const [err, setErr] = React.useState('');
   const [editing, setEditing] = React.useState(null);
@@ -352,6 +377,18 @@ export function AuctionItemsPanel({ sponsors, navigate, slot }) {
   async function tryPost(row) {
     if (!canPost(row)) return;
     try { await postToDonations(row, sponsors); } catch (e) { setErr(e.message || 'Could not add to Donations.'); }
+  }
+  // Saves one value edited in place on the details page; a received item with its cost still goes to Donations on its own.
+  async function saveField(it, patch) {
+    setItems(prev => prev.map(x => x.id === it.id ? { ...x, ...patch } : x));
+    try {
+      await api('auction_items?id=eq.' + it.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch) });
+      if (it.donation_id && ('event' in patch || 'received_item' in patch)) {
+        const sync = {}; if ('event' in patch) sync.event_name = patch.event; if (patch.received_item) sync.in_kind_description = patch.received_item;
+        try { await api('donations?id=eq.' + it.donation_id, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(sync) }); } catch (e2) { /* the item is saved; the donation can be edited there */ }
+      }
+      await tryPost({ ...it, ...patch }); load();
+    } catch (e) { setErr(e.message); load(); }
   }
   async function setItemStatus(it, value) {
     setItems(prev => prev.map(x => x.id === it.id ? { ...x, status: value } : x));
@@ -419,7 +456,7 @@ export function AuctionItemsPanel({ sponsors, navigate, slot }) {
                 </select>
                 <button type="button" onClick={() => setOpenId(null)} aria-label="Close" style={{ background: '#f0ece6', border: 'none', borderRadius: 8, width: 30, height: 30, fontSize: 16, color: '#666', cursor: 'pointer' }}>×</button>
               </div>
-              <ItemDetails it={open} sponsors={sponsors || []} onEdit={() => setEditing(open)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === open.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === open.id ? { ...x, est_value: v } : x))} />
+              <ItemDetails it={open} sponsors={sponsors || []} onField={(patch) => saveField(open, patch)} Notes={Notes} onEdit={() => setEditing(open)} onAttachments={(next) => setItems(prev => prev.map(x => x.id === open.id ? { ...x, attachments: next } : x))} onValue={(v) => setItems(prev => prev.map(x => x.id === open.id ? { ...x, est_value: v } : x))} />
             </div>
           </div>
         );

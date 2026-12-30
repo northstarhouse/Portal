@@ -17210,7 +17210,7 @@ function SponsorsView({ navigate }) {
       </div>
 
       {/* Auction Items: in-kind items donated for auctions (src/auction-items.jsx) */}
-      {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} navigate={navigate} slot={giftSlot} /> : tab === 'checklist' ? renderChecklist() : <>
+      {tab === 'auction' ? <AuctionItemsPanel sponsors={sponsors || []} navigate={navigate} slot={giftSlot} Notes={AuctionItemNotes} /> : tab === 'checklist' ? renderChecklist() : <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           {tab === 'sponsors' && (
@@ -21942,10 +21942,12 @@ function IdeaUpdatesSection({ ideaId, latestOnly }) {
 
 // Comments on an idea or initiative. Anyone signed in can comment; each comment shows the commenter's first name
 // (from their volunteer record), and only the person who wrote a comment can delete it.
-// Sponsors > in-kind contributions: a small notes thread under each item. Each note shows the writer's profile picture, name and time.
-function InKindNotes({ itemId, sponsorName }) {
+// A small notes thread under an item (sponsor in-kind contributions, auction items). Each note shows the writer's profile picture, name and time.
+// table / fk say where the notes are kept; alwaysOpen shows the thread without the Notes (n) toggle.
+function InKindNotes({ itemId, sponsorName, table, fk, alwaysOpen, what }) {
+  table = table || 'sponsor_inkind_comments'; fk = fk || 'inkind_id'; what = what || 'in-kind item';
   var [items, setItems] = useState(null);
-  var [open, setOpen] = useState(false);
+  var [open, setOpen] = useState(!!alwaysOpen);
   var [text, setText] = useState('');
   var [ek, setEk] = useState(0);
   var [me, setMe] = useState('');
@@ -21954,7 +21956,7 @@ function InKindNotes({ itemId, sponsorName }) {
   var [people, setPeople] = useState([]);
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
   function load() {
-    fetch(SUPABASE_URL + '/rest/v1/sponsor_inkind_comments?inkind_id=eq.' + itemId + '&select=*&order=created_at.asc', { headers: H })
+    fetch(SUPABASE_URL + '/rest/v1/' + table + '?' + fk + '=eq.' + itemId + '&select=*&order=created_at.asc', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setItems(Array.isArray(rows) ? rows : []); }).catch(function() { setItems([]); });
   }
   useEffect(function() { load(); }, [itemId]);
@@ -21985,26 +21987,27 @@ function InKindNotes({ itemId, sponsorName }) {
     if (!me) { alert('We could not tell who you are. Please sign in again.'); return; }
     setSaving(true);
     var html = richClean(text);
-    fetch(SUPABASE_URL + '/rest/v1/sponsor_inkind_comments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ inkind_id: itemId, author: me, content: html }) })
+    var row = { author: me, content: html }; row[fk] = itemId;
+    fetch(SUPABASE_URL + '/rest/v1/' + table, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify(row) })
       .then(function(r) {
         setSaving(false);
         if (!r.ok) { alert('Could not post your note. Please try again.'); return; }
-        logActivity(me + ' added a note on an in-kind item' + (sponsorName ? ' for ' + sponsorName : ''), 'sponsor_inkind_note');
-        notifyMentions({ html: html, people: people, me: me, title: 'in-kind item' + (sponsorName ? ' for ' + sponsorName : ''), where: 'sponsors' });
+        logActivity(me + ' added a note on ' + (what === 'auction item' ? 'an auction item' : 'an in-kind item') + (sponsorName ? ': ' + sponsorName : ''), 'sponsor_inkind_note');
+        notifyMentions({ html: html, people: people, me: me, title: what + (sponsorName ? ': ' + sponsorName : ''), where: 'sponsors' });
         setText(''); setEk(function(k) { return k + 1; }); load();
       }).catch(function() { setSaving(false); alert('Could not post: network error.'); });
   }
   function remove(c) {
     if (String(c.author || '').trim().toLowerCase() !== String(me || '').trim().toLowerCase()) return;
     if (!window.confirm('Delete this note?')) return;
-    fetch(SUPABASE_URL + '/rest/v1/sponsor_inkind_comments?id=eq.' + c.id, { method: 'DELETE', headers: H }).then(function(r) { if (r.ok) load(); });
+    fetch(SUPABASE_URL + '/rest/v1/' + table + '?id=eq.' + c.id, { method: 'DELETE', headers: H }).then(function(r) { if (r.ok) load(); });
   }
   var n = items ? items.length : 0;
   return (
     <div style={{ marginTop: 6 }}>
-      <button type="button" onClick={function() { setOpen(!open); }} style={{ background: 'none', border: 'none', padding: 0, color: '#886c44', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>{open ? 'Hide notes' : (n ? 'Notes (' + n + ')' : '+ Add a note')}</button>
+      {!alwaysOpen && <button type="button" onClick={function() { setOpen(!open); }} style={{ background: 'none', border: 'none', padding: 0, color: '#886c44', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>{open ? 'Hide notes' : (n ? 'Notes (' + n + ')' : '+ Add a note')}</button>}
       {open && (
-        <div style={{ marginTop: 8, paddingLeft: 10, borderLeft: '2px solid #eadfca' }}>
+        <div style={alwaysOpen ? { marginTop: 8 } : { marginTop: 8, paddingLeft: 10, borderLeft: '2px solid #eadfca' }}>
           {(items || []).map(function(c) {
             return (
               <div key={c.id} style={{ display: 'flex', gap: 9, alignItems: 'flex-start', marginBottom: 10 }}>
@@ -22025,6 +22028,9 @@ function InKindNotes({ itemId, sponsorName }) {
     </div>
   );
 }
+
+// Notes on an auction item: updates written as comments by team members.
+function AuctionItemNotes(p) { return <InKindNotes table="auction_item_comments" fk="item_id" itemId={p.itemId} sponsorName={p.name} alwaysOpen what="auction item" />; }
 
 function IdeaCommentsSection({ ideaId, ideaTitle }) {
   var [items, setItems] = useState(null);
