@@ -1540,7 +1540,7 @@ function TopBarTools({ navigate, active }) {
   if (!email) { try { email = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {} }
 
   useEffect(function() {
-    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,description,created_at,action,detail&description=not.ilike.Checkout*error*&order=created_at.desc&limit=8', { headers: H })
+    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,description,created_at,action,detail,volunteer_name&description=not.ilike.Checkout*error*&order=created_at.desc&limit=8', { headers: H })
       .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setActs(Array.isArray(rows) ? rows : []); }).catch(function() { setActs([]); });
   }, []);
   useEffect(function() {
@@ -1659,7 +1659,7 @@ function TopBarTools({ navigate, active }) {
                     onMouseEnter={tgt ? function(e) { e.currentTarget.style.background = '#faf8f4'; } : undefined} onMouseLeave={tgt ? function(e) { e.currentTarget.style.background = ''; } : undefined}
                     style={{ padding: '9px 16px', borderTop: '0.5px solid #f1ebe0', cursor: tgt ? 'pointer' : 'default' }}>
                     <div style={{ fontSize: 13, color: '#2c2418', lineHeight: 1.45 }}>{boldBeforeColon(a.description)}</div>
-                    <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{ago(a.created_at)}</div>
+                    <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{ago(a.created_at)}{a.volunteer_name && !/^a portal user$/i.test(a.volunteer_name) ? ' \u00b7 by ' + String(a.volunteer_name).replace(/\s+/g, ' ').trim() : ''}</div>
                   </div>
                 );
               })}
@@ -8447,6 +8447,7 @@ function BoardView() {
   const [voteNotifResult, setVoteNotifResult] = React.useState(null);
   const [adminExpandedClosedId, setAdminExpandedClosedId] = React.useState(null);
   const [voteNotifConfirmItem, setVoteNotifConfirmItem] = React.useState(null);
+  const [notifPick, setNotifPick] = React.useState({});
   const [replyTo, setReplyTo] = React.useState(null);
   const [typeFilter, setTypeFilter] = React.useState('all');
   const [myName, setMyName] = React.useState('');
@@ -8587,6 +8588,46 @@ function BoardView() {
       if (missingNames.length) parts.push('No email on file for: ' + missingNames.join(', ') + '.');
       setVoteNotifResult({ ok: ok, text: parts.join(' '), forRowId: item.row_id });
     });
+  }
+
+  // Send Notification: one email listing every thread that has not been announced yet; each is then marked sent.
+  function sendThreadsNotification(list) {
+    setSendingVoteId(-1);
+    setVoteNotifResult(null);
+    var recipients = boardMembers.filter(function(m) { return m.email; }).map(function(m) { return m.email; });
+    var missingNames = boardMembers.filter(function(m) { return !m.email; }).map(function(m) { return m.name; });
+    if (!recipients.length) {
+      setSendingVoteId(null);
+      setVoteNotifResult({ ok: false, text: 'No board member emails on file yet — add them above first.' });
+      return;
+    }
+    var one = list.length === 1 ? list[0] : null;
+    var typeLabel = one ? boardItemType(one).label : '';
+    var subject = one ? ('Board ' + typeLabel + ': ' + one.title) : ('Board: ' + list.length + ' new items');
+    var headline = one ? one.title : list.length + ' new items are waiting for you';
+    var bullets = list.map(function(i) { return '\u2022 ' + i.title; }).join('\n');
+    var subtextLine = one
+      ? (boardIsVote(one) ? 'A new item is up for a board vote. Please review the materials and submit your vote inside the portal.' : 'A new ' + typeLabel.toLowerCase() + ' has been posted for the board. Please take a look and respond inside the portal.')
+      : 'These have been posted for the board. Please take a look and respond inside the portal.\n' + bullets;
+    var buttonLine = one && boardIsVote(one) ? 'Click Here to Review Materials & Cast Vote' : 'Click Here to View & Respond';
+    var html = buildBoardNotificationEmailHtml({ headline: headline, subtext: subtextLine, buttonText: buttonLine, buttonUrl: PORTAL_URL + '#board', note: '' });
+    var text = headline + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#board';
+    var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+    fetch(SUPABASE_URL + '/functions/v1/send-email', { method: 'POST', headers: H, body: JSON.stringify({ to: recipients, bcc: [ADMIN_NOTIFY_BCC], subject: subject, body: text, html: html }) })
+      .then(function(r) { return r.ok; }).catch(function() { return false; }).then(function(ok) {
+        var stamp = new Date().toISOString();
+        var ids = list.map(function(i) { return i.row_id; });
+        var mark = ok ? fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board Voting Items') + '?row_id=in.(' + ids.join(',') + ')', { method: 'PATCH', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify({ notified_at: stamp }) }).then(function(r) { return r.ok; }).catch(function() { return false; }) : Promise.resolve(false);
+        return mark.then(function(marked) {
+          setSendingVoteId(null);
+          if (ok) { setItems(function(prev) { return prev.map(function(i) { return ids.indexOf(i.row_id) >= 0 ? Object.assign({}, i, { notified_at: stamp }) : i; }); }); clearCache('Board Voting Items'); }
+          var parts = [];
+          parts.push(ok ? ('Sent ' + list.length + ' thread' + (list.length > 1 ? 's' : '') + ' to ' + recipients.length + ' board member' + (recipients.length > 1 ? 's' : '') + '.') : 'Failed to send.');
+          if (ok && !marked) parts.push('Sent, but could not mark them as sent.');
+          if (missingNames.length) parts.push('No email on file for: ' + missingNames.join(', ') + '.');
+          setVoteNotifResult({ ok: ok, text: parts.join(' ') });
+        });
+      });
   }
 
   React.useEffect(function() { loadBoardMembers(); }, []);
@@ -8847,6 +8888,7 @@ function BoardView() {
     if (db !== da) return db - da;
     return (b.row_id || 0) - (a.row_id || 0);
   })[0];
+  var unsentItems = items.filter(function(i) { return i.status !== 'Closed' && !i.notified_at; });
 
   return (
     <div>
@@ -8860,16 +8902,23 @@ function BoardView() {
             </button>
             <div style={{ position: 'relative' }}>
               <button
-                onClick={function() { if (latestOpenItem) setVoteNotifConfirmItem(latestOpenItem); }}
-                disabled={!latestOpenItem || !!sendingVoteId}
-                style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 12px', fontSize: 11, fontWeight: 600, cursor: (!latestOpenItem || sendingVoteId) ? 'default' : 'pointer', opacity: (!latestOpenItem || sendingVoteId) ? 0.5 : 1 }}
+                onClick={function() { if (unsentItems.length) { var pk = {}; unsentItems.forEach(function(i) { pk[i.row_id] = true; }); setNotifPick(pk); setVoteNotifConfirmItem(true); } }}
+                disabled={!unsentItems.length || !!sendingVoteId}
+                style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 12px', fontSize: 11, fontWeight: 600, cursor: (!unsentItems.length || sendingVoteId) ? 'default' : 'pointer', opacity: (!unsentItems.length || sendingVoteId) ? 0.5 : 1 }}
               >
-                {sendingVoteId ? 'Sending…' : 'Send Notification'}
+                {sendingVoteId ? 'Sending…' : 'Send Notification' + (unsentItems.length ? ' (' + unsentItems.length + ')' : '')}
               </button>
               {voteNotifConfirmItem && (
-                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: 14, width: 260, textAlign: 'left' }}>
+                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: 14, width: 320, textAlign: 'left' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#2a2a2a', marginBottom: 6 }}>Send to {boardMembers.filter(function(m) { return m.email; }).length} board member{boardMembers.filter(function(m) { return m.email; }).length !== 1 ? 's' : ''}?</div>
-                  <div style={{ fontSize: 11, color: '#777', marginBottom: 8 }}>"{voteNotifConfirmItem.title}"</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10, maxHeight: 180, overflowY: 'auto', borderTop: '0.5px solid #eee7dd', borderBottom: '0.5px solid #eee7dd', padding: '8px 0' }}>
+                    {unsentItems.map(function(i) {
+                      return <label key={i.row_id} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: 11.5, color: '#2a2a2a', cursor: 'pointer', lineHeight: 1.4 }}>
+                        <input type="checkbox" checked={!!notifPick[i.row_id]} onChange={function(e) { var on = e.target.checked; setNotifPick(function(pk) { var n = Object.assign({}, pk); n[i.row_id] = on; return n; }); }} style={{ marginTop: 2 }} />
+                        <span>{i.title}</span>
+                      </label>;
+                    })}
+                  </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 10, maxHeight: 120, overflowY: 'auto' }}>
                     {boardMembers.filter(function(m) { return m.email; }).map(function(m) {
                       return <div key={m.id} style={{ fontSize: 11, color: '#555' }}>{m.name} <span style={{ color: '#aaa' }}>({m.email})</span></div>;
@@ -8879,7 +8928,7 @@ function BoardView() {
                     })}
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button onClick={function() { var item = voteNotifConfirmItem; setVoteNotifConfirmItem(null); sendVoteNotification(item); }} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Confirm & Send</button>
+                    <button onClick={function() { var picked = unsentItems.filter(function(i) { return notifPick[i.row_id]; }); setVoteNotifConfirmItem(null); if (picked.length) sendThreadsNotification(picked); }} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Confirm & Send</button>
                     <button onClick={function() { setVoteNotifConfirmItem(null); }} style={{ flex: 1, background: '#f0ece6', color: '#666', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
                   </div>
                 </div>
@@ -9577,6 +9626,7 @@ function DevCommView() {
   const [voteNotifResult, setVoteNotifResult] = React.useState(null);
   const [adminExpandedClosedId, setAdminExpandedClosedId] = React.useState(null);
   const [voteNotifConfirmItem, setVoteNotifConfirmItem] = React.useState(null);
+  const [notifPick, setNotifPick] = React.useState({});
   const [replyTo, setReplyTo] = React.useState(null);
   const [typeFilter, setTypeFilter] = React.useState('all');
   const [myName, setMyName] = React.useState('');
@@ -9715,6 +9765,46 @@ function DevCommView() {
       if (missingNames.length) parts.push('No email on file for: ' + missingNames.join(', ') + '.');
       setVoteNotifResult({ ok: ok, text: parts.join(' '), forRowId: item.row_id });
     });
+  }
+
+  // Send Notification: one email listing every thread that has not been announced yet; each is then marked sent.
+  function sendThreadsNotification(list) {
+    setSendingVoteId(-1);
+    setVoteNotifResult(null);
+    var recipients = boardMembers.filter(function(m) { return m.email; }).map(function(m) { return m.email; });
+    var missingNames = boardMembers.filter(function(m) { return !m.email; }).map(function(m) { return m.name; });
+    if (!recipients.length) {
+      setSendingVoteId(null);
+      setVoteNotifResult({ ok: false, text: 'No team member emails on file yet — add them above first.' });
+      return;
+    }
+    var one = list.length === 1 ? list[0] : null;
+    var typeLabel = one ? boardItemType(one).label : '';
+    var subject = one ? ('Dev Team ' + typeLabel + ': ' + one.title) : ('Dev Team: ' + list.length + ' new items');
+    var headline = one ? one.title : list.length + ' new items are waiting for you';
+    var bullets = list.map(function(i) { return '\u2022 ' + i.title; }).join('\n');
+    var subtextLine = one
+      ? (boardIsVote(one) ? 'A new item is up for a dev team vote. Please review the materials and submit your vote inside the portal.' : 'A new ' + typeLabel.toLowerCase() + ' has been posted for the dev team. Please take a look and respond inside the portal.')
+      : 'These have been posted for the dev team. Please take a look and respond inside the portal.\n' + bullets;
+    var buttonLine = one && boardIsVote(one) ? 'Click Here to Review Materials & Cast Vote' : 'Click Here to View & Respond';
+    var html = buildBoardNotificationEmailHtml({ headline: headline, subtext: subtextLine, buttonText: buttonLine, buttonUrl: PORTAL_URL + '#dev-comm', note: '' });
+    var text = headline + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#dev-comm';
+    var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+    fetch(SUPABASE_URL + '/functions/v1/send-email', { method: 'POST', headers: H, body: JSON.stringify({ to: recipients, bcc: [ADMIN_NOTIFY_BCC], subject: subject, body: text, html: html }) })
+      .then(function(r) { return r.ok; }).catch(function() { return false; }).then(function(ok) {
+        var stamp = new Date().toISOString();
+        var ids = list.map(function(i) { return i.row_id; });
+        var mark = ok ? fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Dev Voting Items') + '?row_id=in.(' + ids.join(',') + ')', { method: 'PATCH', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify({ notified_at: stamp }) }).then(function(r) { return r.ok; }).catch(function() { return false; }) : Promise.resolve(false);
+        return mark.then(function(marked) {
+          setSendingVoteId(null);
+          if (ok) { setItems(function(prev) { return prev.map(function(i) { return ids.indexOf(i.row_id) >= 0 ? Object.assign({}, i, { notified_at: stamp }) : i; }); }); clearCache('Dev Voting Items'); }
+          var parts = [];
+          parts.push(ok ? ('Sent ' + list.length + ' thread' + (list.length > 1 ? 's' : '') + ' to ' + recipients.length + ' team member' + (recipients.length > 1 ? 's' : '') + '.') : 'Failed to send.');
+          if (ok && !marked) parts.push('Sent, but could not mark them as sent.');
+          if (missingNames.length) parts.push('No email on file for: ' + missingNames.join(', ') + '.');
+          setVoteNotifResult({ ok: ok, text: parts.join(' ') });
+        });
+      });
   }
 
   React.useEffect(function() { loadBoardMembers(); }, []);
@@ -9995,6 +10085,7 @@ function DevCommView() {
     if (db !== da) return db - da;
     return (b.row_id || 0) - (a.row_id || 0);
   })[0];
+  var unsentItems = items.filter(function(i) { return i.status !== 'Closed' && !i.notified_at; });
 
   return (
     <div>
@@ -10008,16 +10099,23 @@ function DevCommView() {
             </button>
             <div style={{ position: 'relative' }}>
               <button
-                onClick={function() { if (latestOpenItem) setVoteNotifConfirmItem(latestOpenItem); }}
-                disabled={!latestOpenItem || !!sendingVoteId}
-                style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 12px', fontSize: 11, fontWeight: 600, cursor: (!latestOpenItem || sendingVoteId) ? 'default' : 'pointer', opacity: (!latestOpenItem || sendingVoteId) ? 0.5 : 1 }}
+                onClick={function() { if (unsentItems.length) { var pk = {}; unsentItems.forEach(function(i) { pk[i.row_id] = true; }); setNotifPick(pk); setVoteNotifConfirmItem(true); } }}
+                disabled={!unsentItems.length || !!sendingVoteId}
+                style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 12px', fontSize: 11, fontWeight: 600, cursor: (!unsentItems.length || sendingVoteId) ? 'default' : 'pointer', opacity: (!unsentItems.length || sendingVoteId) ? 0.5 : 1 }}
               >
-                {sendingVoteId ? 'Sending…' : 'Send Notification'}
+                {sendingVoteId ? 'Sending…' : 'Send Notification' + (unsentItems.length ? ' (' + unsentItems.length + ')' : '')}
               </button>
               {voteNotifConfirmItem && (
-                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: 14, width: 260, textAlign: 'left' }}>
+                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: 14, width: 320, textAlign: 'left' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#2a2a2a', marginBottom: 6 }}>Send to {boardMembers.filter(function(m) { return m.email; }).length} team member{boardMembers.filter(function(m) { return m.email; }).length !== 1 ? 's' : ''}?</div>
-                  <div style={{ fontSize: 11, color: '#777', marginBottom: 8 }}>"{voteNotifConfirmItem.title}"</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10, maxHeight: 180, overflowY: 'auto', borderTop: '0.5px solid #eee7dd', borderBottom: '0.5px solid #eee7dd', padding: '8px 0' }}>
+                    {unsentItems.map(function(i) {
+                      return <label key={i.row_id} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: 11.5, color: '#2a2a2a', cursor: 'pointer', lineHeight: 1.4 }}>
+                        <input type="checkbox" checked={!!notifPick[i.row_id]} onChange={function(e) { var on = e.target.checked; setNotifPick(function(pk) { var n = Object.assign({}, pk); n[i.row_id] = on; return n; }); }} style={{ marginTop: 2 }} />
+                        <span>{i.title}</span>
+                      </label>;
+                    })}
+                  </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 10, maxHeight: 120, overflowY: 'auto' }}>
                     {boardMembers.filter(function(m) { return m.email; }).map(function(m) {
                       return <div key={m.id} style={{ fontSize: 11, color: '#555' }}>{m.name} <span style={{ color: '#aaa' }}>({m.email})</span></div>;
@@ -10027,7 +10125,7 @@ function DevCommView() {
                     })}
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button onClick={function() { var item = voteNotifConfirmItem; setVoteNotifConfirmItem(null); sendVoteNotification(item); }} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Confirm & Send</button>
+                    <button onClick={function() { var picked = unsentItems.filter(function(i) { return notifPick[i.row_id]; }); setVoteNotifConfirmItem(null); if (picked.length) sendThreadsNotification(picked); }} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Confirm & Send</button>
                     <button onClick={function() { setVoteNotifConfirmItem(null); }} style={{ flex: 1, background: '#f0ece6', color: '#666', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
                   </div>
                 </div>
@@ -10696,6 +10794,7 @@ function VenueCommView() {
   const [voteNotifResult, setVoteNotifResult] = React.useState(null);
   const [adminExpandedClosedId, setAdminExpandedClosedId] = React.useState(null);
   const [voteNotifConfirmItem, setVoteNotifConfirmItem] = React.useState(null);
+  const [notifPick, setNotifPick] = React.useState({});
   const [replyTo, setReplyTo] = React.useState(null);
   const [typeFilter, setTypeFilter] = React.useState('all');
   const [myName, setMyName] = React.useState('');
@@ -10834,6 +10933,46 @@ function VenueCommView() {
       if (missingNames.length) parts.push('No email on file for: ' + missingNames.join(', ') + '.');
       setVoteNotifResult({ ok: ok, text: parts.join(' '), forRowId: item.row_id });
     });
+  }
+
+  // Send Notification: one email listing every thread that has not been announced yet; each is then marked sent.
+  function sendThreadsNotification(list) {
+    setSendingVoteId(-1);
+    setVoteNotifResult(null);
+    var recipients = boardMembers.filter(function(m) { return m.email; }).map(function(m) { return m.email; });
+    var missingNames = boardMembers.filter(function(m) { return !m.email; }).map(function(m) { return m.name; });
+    if (!recipients.length) {
+      setSendingVoteId(null);
+      setVoteNotifResult({ ok: false, text: 'No team member emails on file yet — add them above first.' });
+      return;
+    }
+    var one = list.length === 1 ? list[0] : null;
+    var typeLabel = one ? boardItemType(one).label : '';
+    var subject = one ? ('Venue Team ' + typeLabel + ': ' + one.title) : ('Venue Team: ' + list.length + ' new items');
+    var headline = one ? one.title : list.length + ' new items are waiting for you';
+    var bullets = list.map(function(i) { return '\u2022 ' + i.title; }).join('\n');
+    var subtextLine = one
+      ? (boardIsVote(one) ? 'A new item is up for a venue team vote. Please review the materials and submit your vote inside the portal.' : 'A new ' + typeLabel.toLowerCase() + ' has been posted for the venue team. Please take a look and respond inside the portal.')
+      : 'These have been posted for the venue team. Please take a look and respond inside the portal.\n' + bullets;
+    var buttonLine = one && boardIsVote(one) ? 'Click Here to Review Materials & Cast Vote' : 'Click Here to View & Respond';
+    var html = buildBoardNotificationEmailHtml({ headline: headline, subtext: subtextLine, buttonText: buttonLine, buttonUrl: PORTAL_URL + '#venue-comm', note: '' });
+    var text = headline + '\n\n' + subtextLine + '\n\n' + buttonLine + ': ' + PORTAL_URL + '#venue-comm';
+    var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+    fetch(SUPABASE_URL + '/functions/v1/send-email', { method: 'POST', headers: H, body: JSON.stringify({ to: recipients, bcc: [ADMIN_NOTIFY_BCC], subject: subject, body: text, html: html }) })
+      .then(function(r) { return r.ok; }).catch(function() { return false; }).then(function(ok) {
+        var stamp = new Date().toISOString();
+        var ids = list.map(function(i) { return i.row_id; });
+        var mark = ok ? fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue Voting Items') + '?row_id=in.(' + ids.join(',') + ')', { method: 'PATCH', headers: Object.assign({}, H, { Prefer: 'return=minimal' }), body: JSON.stringify({ notified_at: stamp }) }).then(function(r) { return r.ok; }).catch(function() { return false; }) : Promise.resolve(false);
+        return mark.then(function(marked) {
+          setSendingVoteId(null);
+          if (ok) { setItems(function(prev) { return prev.map(function(i) { return ids.indexOf(i.row_id) >= 0 ? Object.assign({}, i, { notified_at: stamp }) : i; }); }); clearCache('Venue Voting Items'); }
+          var parts = [];
+          parts.push(ok ? ('Sent ' + list.length + ' thread' + (list.length > 1 ? 's' : '') + ' to ' + recipients.length + ' team member' + (recipients.length > 1 ? 's' : '') + '.') : 'Failed to send.');
+          if (ok && !marked) parts.push('Sent, but could not mark them as sent.');
+          if (missingNames.length) parts.push('No email on file for: ' + missingNames.join(', ') + '.');
+          setVoteNotifResult({ ok: ok, text: parts.join(' ') });
+        });
+      });
   }
 
   React.useEffect(function() { loadBoardMembers(); }, []);
@@ -11134,6 +11273,7 @@ function VenueCommView() {
     if (db !== da) return db - da;
     return (b.row_id || 0) - (a.row_id || 0);
   })[0];
+  var unsentItems = items.filter(function(i) { return i.status !== 'Closed' && !i.notified_at; });
 
   return (
     <div>
@@ -11147,16 +11287,23 @@ function VenueCommView() {
             </button>
             <div style={{ position: 'relative' }}>
               <button
-                onClick={function() { if (latestOpenItem) setVoteNotifConfirmItem(latestOpenItem); }}
-                disabled={!latestOpenItem || !!sendingVoteId}
-                style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 12px', fontSize: 11, fontWeight: 600, cursor: (!latestOpenItem || sendingVoteId) ? 'default' : 'pointer', opacity: (!latestOpenItem || sendingVoteId) ? 0.5 : 1 }}
+                onClick={function() { if (unsentItems.length) { var pk = {}; unsentItems.forEach(function(i) { pk[i.row_id] = true; }); setNotifPick(pk); setVoteNotifConfirmItem(true); } }}
+                disabled={!unsentItems.length || !!sendingVoteId}
+                style={{ background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 7, padding: '6px 12px', fontSize: 11, fontWeight: 600, cursor: (!unsentItems.length || sendingVoteId) ? 'default' : 'pointer', opacity: (!unsentItems.length || sendingVoteId) ? 0.5 : 1 }}
               >
-                {sendingVoteId ? 'Sending…' : 'Send Notification'}
+                {sendingVoteId ? 'Sending…' : 'Send Notification' + (unsentItems.length ? ' (' + unsentItems.length + ')' : '')}
               </button>
               {voteNotifConfirmItem && (
-                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: 14, width: 260, textAlign: 'left' }}>
+                <div style={{ position: 'absolute', top: '100%', right: 0, marginTop: 6, zIndex: 20, background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 10, boxShadow: '0 8px 28px rgba(0,0,0,0.14)', padding: 14, width: 320, textAlign: 'left' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: '#2a2a2a', marginBottom: 6 }}>Send to {boardMembers.filter(function(m) { return m.email; }).length} team member{boardMembers.filter(function(m) { return m.email; }).length !== 1 ? 's' : ''}?</div>
-                  <div style={{ fontSize: 11, color: '#777', marginBottom: 8 }}>"{voteNotifConfirmItem.title}"</div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10, maxHeight: 180, overflowY: 'auto', borderTop: '0.5px solid #eee7dd', borderBottom: '0.5px solid #eee7dd', padding: '8px 0' }}>
+                    {unsentItems.map(function(i) {
+                      return <label key={i.row_id} style={{ display: 'flex', gap: 7, alignItems: 'flex-start', fontSize: 11.5, color: '#2a2a2a', cursor: 'pointer', lineHeight: 1.4 }}>
+                        <input type="checkbox" checked={!!notifPick[i.row_id]} onChange={function(e) { var on = e.target.checked; setNotifPick(function(pk) { var n = Object.assign({}, pk); n[i.row_id] = on; return n; }); }} style={{ marginTop: 2 }} />
+                        <span>{i.title}</span>
+                      </label>;
+                    })}
+                  </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 10, maxHeight: 120, overflowY: 'auto' }}>
                     {boardMembers.filter(function(m) { return m.email; }).map(function(m) {
                       return <div key={m.id} style={{ fontSize: 11, color: '#555' }}>{m.name} <span style={{ color: '#aaa' }}>({m.email})</span></div>;
@@ -11166,7 +11313,7 @@ function VenueCommView() {
                     })}
                   </div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button onClick={function() { var item = voteNotifConfirmItem; setVoteNotifConfirmItem(null); sendVoteNotification(item); }} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Confirm & Send</button>
+                    <button onClick={function() { var picked = unsentItems.filter(function(i) { return notifPick[i.row_id]; }); setVoteNotifConfirmItem(null); if (picked.length) sendThreadsNotification(picked); }} style={{ flex: 1, background: gold, color: '#fff', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Confirm & Send</button>
                     <button onClick={function() { setVoteNotifConfirmItem(null); }} style={{ flex: 1, background: '#f0ece6', color: '#666', border: 'none', borderRadius: 6, padding: '6px 0', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
                   </div>
                 </div>
