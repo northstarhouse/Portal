@@ -29884,7 +29884,7 @@ function BirthdaysView({ navigate }) {
         <button onClick={function() { navigate('home'); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: gold, fontSize: 13, fontWeight: 500, padding: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
           ← Back
         </button>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#2a2a2a', fontFamily: 'Georgia, serif' }}>Volunteer Birthdays</h2>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#2a2a2a', fontFamily: 'Georgia, serif', display: 'flex', alignItems: 'center', gap: 8 }}><svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={gold} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></svg>Volunteer Birthdays</h2>
       </div>
       {vols === null && <div style={{ fontSize: 13, color: '#aaa' }}>Loading…</div>}
       {vols !== null && vols.length === 0 && <div style={{ fontSize: 13, color: '#aaa', fontStyle: 'italic' }}>No birthdays found.</div>}
