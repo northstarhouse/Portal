@@ -30307,12 +30307,14 @@ function PastMessages({ msgs, voicemails }) {
   var [q, setQ] = useState('');
   var all = msgs || [];
   var replies = all.filter(function(m) { return m.direction === 'outgoing'; });
-  var items = all.filter(function(m) { return m.direction !== 'outgoing' && (m.handled_at || !messageIsCurrent(m.created_at)); }).map(function(m) { return { kind: 'msg', m: m, at: m.created_at }; })
-    .concat((voicemails || []).filter(function(v) { return v.action === 'voicemail_handled' || v.resolved === true || !messageIsCurrent(v.created_at); }).map(function(v) { return { kind: 'vm', v: v, at: v.created_at }; }))
+  var items = all.filter(function(m) { return m.direction !== 'outgoing' && (m.handled_at || !messageIsCurrent(m.created_at)); }).map(function(m) { return { kind: 'msg', m: m, at: m.handled_at || m.created_at }; })
+    .concat((voicemails || []).filter(function(v) { return v.action === 'voicemail_handled' || v.resolved === true || !messageIsCurrent(v.created_at); }).map(function(v) { return { kind: 'vm', v: v, at: v.resolved_at || v.created_at }; }))
     .sort(function(a, b) { return String(b.at).localeCompare(String(a.at)); });
   var needle = q.trim().toLowerCase();
   if (needle) items = items.filter(function(it) { var m = it.kind === 'msg' ? it.m : it.v; return JSON.stringify([m.from_name, m.from_email, m.event_title, m.subject, m.body, m.description]).toLowerCase().indexOf(needle) !== -1; });
   function day(iso) { return iso ? new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : ''; }
+  // Newest marked-responded first, so the time it was marked is shown with the date.
+  function dt(iso) { return iso ? day(iso) + ' at ' + new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''; }
   function repliesFor(m) {
     if (!m.handled_at) return [];
     var end = new Date(m.handled_at).getTime() + 60000;
@@ -30334,7 +30336,7 @@ function PastMessages({ msgs, voicemails }) {
                 <div style={{ fontSize: 11, color: '#999', flexShrink: 0 }}>{day(v.created_at)}</div>
               </div>
               <div style={{ fontSize: 13, color: '#444', lineHeight: 1.5 }}>{String(v.description || '').replace(/\s*\n\s*/g, ' ').replace(/\s{2,}/g, ' ').trim()}</div>
-              <div style={{ fontSize: 11, fontWeight: 700, color: done ? '#2e6b4f' : '#b45309', marginTop: 8 }}>{done ? 'Handled' + (v.handled_by ? ' by ' + v.handled_by : '') + (v.resolved_at ? ' · ' + day(v.resolved_at) : '') : 'Older, not marked handled'}</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: done ? '#2e6b4f' : '#b45309', marginTop: 8 }}>{done ? 'Handled' + (v.handled_by ? ' by ' + v.handled_by : '') + (v.resolved_at ? ' · ' + dt(v.resolved_at) : '') : 'Older, not marked handled'}</div>
             </div>
           );
         }
@@ -30359,7 +30361,7 @@ function PastMessages({ msgs, voicemails }) {
               );
             })}
             <PastMessageNote key={'n' + m.id} m={m} />
-            <div style={{ fontSize: 11, fontWeight: 700, color: m.handled_at ? '#2e6b4f' : '#b45309', marginTop: 8 }}>{m.handled_at ? 'Handled' + (m.handled_by ? ' by ' + m.handled_by : '') + ' · ' + day(m.handled_at) + (reps.length ? '' : ' · no email reply sent from here') : 'Older, not marked handled'}</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: m.handled_at ? '#2e6b4f' : '#b45309', marginTop: 8 }}>{m.handled_at ? 'Handled' + (m.handled_by ? ' by ' + m.handled_by : '') + ' · ' + dt(m.handled_at) + (reps.length ? '' : ' · no email reply sent from here') : 'Older, not marked handled'}</div>
           </div>
         );
       })}
