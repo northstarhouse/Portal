@@ -8516,6 +8516,18 @@ function BoardView() {
     }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
   }
 
+  // Thumbs up: adds or removes your name on a comment.
+  function toggleLike(c) {
+    var me = String(myName || '').trim();
+    if (!me) { alert('Sign in first to like a comment.'); return; }
+    var cur = Array.isArray(c.likes) ? c.likes : [];
+    var next = cur.indexOf(me) >= 0 ? cur.filter(function(n) { return n !== me; }) : cur.concat([me]);
+    setVotes(function(p) { return p.map(function(v) { return v.id === c.id ? Object.assign({}, v, { likes: next }) : v; }); });
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board-Votes') + '?id=eq.' + c.id, { method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ likes: next }) })
+      .then(function(r) { if (!r.ok) throw new Error(); clearCache('Board-Votes'); })
+      .catch(function() { setVotes(function(p) { return p.map(function(v) { return v.id === c.id ? Object.assign({}, v, { likes: cur }) : v; }); }); alert('Could not save the thumbs up — please try again.'); });
+  }
+
   function deleteComment(c) {
     if (!window.confirm('Delete this comment' + (votes.some(function(v) { return v.reply_to === c.id; }) ? ' (replies to it will stay)' : '') + '?')) return;
     fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Board-Votes') + '?id=eq.' + c.id, { method: 'DELETE', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
@@ -9157,6 +9169,7 @@ function BoardView() {
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                          {(function() { var lk = Array.isArray(c.likes) ? c.likes : []; var liked = !!myName && lk.indexOf(myName) >= 0; return <button type="button" onClick={function() { toggleLike(c); }} title={lk.length ? 'Liked by ' + lk.join(', ') : 'Thumbs up'} aria-label="Thumbs up" aria-pressed={liked} style={{ background: 'none', border: 'none', padding: 0, color: liked ? '#886c44' : '#a89a78', fontSize: 11, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}><svg width="14" height="14" viewBox="0 0 24 24" fill={liked ? '#886c44' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3zM7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.1 7A2 2 0 0 1 17.6 20H7"/></svg>{lk.length > 0 ? lk.length : ''}</button>; })()}
                           {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
                         </div>
                         </div>
@@ -9694,6 +9707,18 @@ function DevCommView() {
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'dev-comm' });
       refreshVotes();
     }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
+  }
+
+  // Thumbs up: adds or removes your name on a comment.
+  function toggleLike(c) {
+    var me = String(myName || '').trim();
+    if (!me) { alert('Sign in first to like a comment.'); return; }
+    var cur = Array.isArray(c.likes) ? c.likes : [];
+    var next = cur.indexOf(me) >= 0 ? cur.filter(function(n) { return n !== me; }) : cur.concat([me]);
+    setVotes(function(p) { return p.map(function(v) { return v.id === c.id ? Object.assign({}, v, { likes: next }) : v; }); });
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Dev-Votes') + '?id=eq.' + c.id, { method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ likes: next }) })
+      .then(function(r) { if (!r.ok) throw new Error(); clearCache('Dev-Votes'); })
+      .catch(function() { setVotes(function(p) { return p.map(function(v) { return v.id === c.id ? Object.assign({}, v, { likes: cur }) : v; }); }); alert('Could not save the thumbs up — please try again.'); });
   }
 
   function deleteComment(c) {
@@ -10348,6 +10373,7 @@ function DevCommView() {
                         {c.attachment_url && <React.Fragment><InlineImage url={c.attachment_url} /><div style={{ marginTop: isImageUrl(c.attachment_url) ? 8 : 0 }}><a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a></div></React.Fragment>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                          {(function() { var lk = Array.isArray(c.likes) ? c.likes : []; var liked = !!myName && lk.indexOf(myName) >= 0; return <button type="button" onClick={function() { toggleLike(c); }} title={lk.length ? 'Liked by ' + lk.join(', ') : 'Thumbs up'} aria-label="Thumbs up" aria-pressed={liked} style={{ background: 'none', border: 'none', padding: 0, color: liked ? '#886c44' : '#a89a78', fontSize: 11, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}><svg width="14" height="14" viewBox="0 0 24 24" fill={liked ? '#886c44' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3zM7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.1 7A2 2 0 0 1 17.6 20H7"/></svg>{lk.length > 0 ? lk.length : ''}</button>; })()}
                           {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
                         </div>
                         </div>
@@ -10862,6 +10888,18 @@ function VenueCommView() {
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'venue-comm' });
       refreshVotes();
     }).catch(function(err) { alert('Error: ' + err); setVoteSaving(false); });
+  }
+
+  // Thumbs up: adds or removes your name on a comment.
+  function toggleLike(c) {
+    var me = String(myName || '').trim();
+    if (!me) { alert('Sign in first to like a comment.'); return; }
+    var cur = Array.isArray(c.likes) ? c.likes : [];
+    var next = cur.indexOf(me) >= 0 ? cur.filter(function(n) { return n !== me; }) : cur.concat([me]);
+    setVotes(function(p) { return p.map(function(v) { return v.id === c.id ? Object.assign({}, v, { likes: next }) : v; }); });
+    fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Venue-Votes') + '?id=eq.' + c.id, { method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify({ likes: next }) })
+      .then(function(r) { if (!r.ok) throw new Error(); clearCache('Venue-Votes'); })
+      .catch(function() { setVotes(function(p) { return p.map(function(v) { return v.id === c.id ? Object.assign({}, v, { likes: cur }) : v; }); }); alert('Could not save the thumbs up — please try again.'); });
   }
 
   function deleteComment(c) {
@@ -11536,6 +11574,7 @@ function VenueCommView() {
                         {c.attachment_url && <React.Fragment><InlineImage url={c.attachment_url} /><div style={{ marginTop: isImageUrl(c.attachment_url) ? 8 : 0 }}><a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a></div></React.Fragment>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                          {(function() { var lk = Array.isArray(c.likes) ? c.likes : []; var liked = !!myName && lk.indexOf(myName) >= 0; return <button type="button" onClick={function() { toggleLike(c); }} title={lk.length ? 'Liked by ' + lk.join(', ') : 'Thumbs up'} aria-label="Thumbs up" aria-pressed={liked} style={{ background: 'none', border: 'none', padding: 0, color: liked ? '#886c44' : '#a89a78', fontSize: 11, fontWeight: 600, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4 }}><svg width="14" height="14" viewBox="0 0 24 24" fill={liked ? '#886c44' : 'none'} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3zM7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.1 7A2 2 0 0 1 17.6 20H7"/></svg>{lk.length > 0 ? lk.length : ''}</button>; })()}
                           {canPost && <button type="button" onClick={function() { setReplyTo(c); setVoteForm(function(f) { var only = /^@[^\s<]+(\s|&nbsp;)*$/.test(String(f.note || '').trim()); return Object.assign({}, f, { note: (richIsEmpty(f.note) || only) ? '@' + c.voter + ' ' : f.note }); }); }} style={{ background: 'none', border: 'none', padding: 0, color: gold, fontSize: 11, fontWeight: 600, cursor: 'pointer', marginLeft: 'auto' }}>Reply</button>}
                         </div>
                         </div>
