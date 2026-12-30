@@ -16262,6 +16262,7 @@ function SponsorsView({ navigate }) {
                         <div style={{ flex: 1, minWidth: 0 }}>
                           {e.contribution_type && <div style={{ display: 'inline-block', fontSize: 9.5, fontWeight: 700, color: '#886c44', letterSpacing: 0.9, textTransform: 'uppercase', border: '0.5px solid #d8c9aa', background: '#faf6ee', padding: '2px 8px', borderRadius: 3, marginBottom: 5 }}>{e.contribution_type === 'Monetary Value' ? 'Monetary Donation' : e.contribution_type}</div>}
                           <div style={{ fontSize: 12.5, color: '#444', lineHeight: 1.5 }}>{e.description}</div>
+                          <InKindNotes itemId={e.id} sponsorName={selected && selected['Business Name']} />
                         </div>
                         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                         <button type="button" onClick={function() { setEditingInKindId(e.id); setEditInKindForm({ description: e.description || '', date: e.date || '', value: e.value != null ? String(e.value) : '', contribution_type: e.contribution_type || '', sponsor_year: e.sponsor_year_manual && e.sponsor_year ? String(e.sponsor_year) : '' }); }} title="Edit" aria-label="Edit"
@@ -20715,6 +20716,90 @@ function IdeaUpdatesSection({ ideaId, latestOnly }) {
 
 // Comments on an idea or initiative. Anyone signed in can comment; each comment shows the commenter's first name
 // (from their volunteer record), and only the person who wrote a comment can delete it.
+// Sponsors > in-kind contributions: a small notes thread under each item. Each note shows the writer's profile picture, name and time.
+function InKindNotes({ itemId, sponsorName }) {
+  var [items, setItems] = useState(null);
+  var [open, setOpen] = useState(false);
+  var [text, setText] = useState('');
+  var [ek, setEk] = useState(0);
+  var [me, setMe] = useState('');
+  var [saving, setSaving] = useState(false);
+  var [pics, setPics] = useState({});
+  var [people, setPeople] = useState([]);
+  var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY };
+  function load() {
+    fetch(SUPABASE_URL + '/rest/v1/sponsor_inkind_comments?inkind_id=eq.' + itemId + '&select=*&order=created_at.asc', { headers: H })
+      .then(function(r) { return r.ok ? r.json() : []; }).then(function(rows) { setItems(Array.isArray(rows) ? rows : []); }).catch(function() { setItems([]); });
+  }
+  useEffect(function() { load(); }, [itemId]);
+  useEffect(function() {
+    if (!open) return;
+    whoIsSignedIn().then(function(n) { if (n) setMe(n); });
+    loadMentionPeople(cachedSbFetch).then(setPeople);
+    cachedSbFetch('2026 Volunteers', ['First Name', 'Status', 'Picture URL']).then(function(rows) {
+      var m = {};
+      (rows || []).forEach(function(v) {
+        var k = String(v['First Name'] || '').trim().toLowerCase(), u = String(v['Picture URL'] || '');
+        if (!k || !/^https?:/i.test(u)) return;
+        var active = String(v['Status'] || '').trim().toLowerCase() === 'active';
+        if (!m[k] || (active && !m[k].active)) m[k] = { url: u, active: active };
+      });
+      setPics(m);
+    }).catch(function() {});
+  }, [open]);
+  function bubble(name, size) {
+    var first = String(name || '').trim().split(/\s+/)[0].toLowerCase();
+    var pc = pics[first];
+    var st = { width: size, height: size, borderRadius: '50%', flexShrink: 0 };
+    return pc ? <img src={driveImg(pc.url)} alt={name} style={Object.assign({ objectFit: 'cover' }, st)} />
+      : <div style={Object.assign({ background: '#efe6d4', color: '#8b6f43', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: Math.round(size * 0.42), fontWeight: 700 }, st)}>{(String(name || '?').trim()[0] || '?').toUpperCase()}</div>;
+  }
+  function post() {
+    if (richIsEmpty(text)) return;
+    if (!me) { alert('We could not tell who you are. Please sign in again.'); return; }
+    setSaving(true);
+    var html = richClean(text);
+    fetch(SUPABASE_URL + '/rest/v1/sponsor_inkind_comments', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, H), body: JSON.stringify({ inkind_id: itemId, author: me, content: html }) })
+      .then(function(r) {
+        setSaving(false);
+        if (!r.ok) { alert('Could not post your note. Please try again.'); return; }
+        logActivity(me + ' added a note on an in-kind item' + (sponsorName ? ' for ' + sponsorName : ''), 'sponsor_inkind_note');
+        notifyMentions({ html: html, people: people, me: me, title: 'in-kind item' + (sponsorName ? ' for ' + sponsorName : ''), where: 'sponsors' });
+        setText(''); setEk(function(k) { return k + 1; }); load();
+      }).catch(function() { setSaving(false); alert('Could not post: network error.'); });
+  }
+  function remove(c) {
+    if (String(c.author || '').trim().toLowerCase() !== String(me || '').trim().toLowerCase()) return;
+    if (!window.confirm('Delete this note?')) return;
+    fetch(SUPABASE_URL + '/rest/v1/sponsor_inkind_comments?id=eq.' + c.id, { method: 'DELETE', headers: H }).then(function(r) { if (r.ok) load(); });
+  }
+  var n = items ? items.length : 0;
+  return (
+    <div style={{ marginTop: 6 }}>
+      <button type="button" onClick={function() { setOpen(!open); }} style={{ background: 'none', border: 'none', padding: 0, color: '#886c44', fontSize: 11.5, fontWeight: 600, cursor: 'pointer' }}>{open ? 'Hide notes' : (n ? 'Notes (' + n + ')' : '+ Add a note')}</button>
+      {open && (
+        <div style={{ marginTop: 8, paddingLeft: 10, borderLeft: '2px solid #eadfca' }}>
+          {(items || []).map(function(c) {
+            return (
+              <div key={c.id} style={{ display: 'flex', gap: 9, alignItems: 'flex-start', marginBottom: 10 }}>
+                {bubble(c.author, 28)}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.author}<span style={{ fontWeight: 400, color: '#aaa' }}> · {new Date(c.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} at {new Date(c.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+                    {me && String(c.author || '').trim().toLowerCase() === me.trim().toLowerCase() && <button type="button" onClick={function() { remove(c); }} style={{ background: 'none', border: 'none', padding: 0, marginLeft: 10, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
+                  </div>
+                  <RichBody text={c.content} style={{ fontSize: 12.5, color: '#444', marginTop: 2, lineHeight: 1.5, wordBreak: 'break-word' }} />
+                </div>
+              </div>
+            );
+          })}
+          <RichMini key={ek} value={text} onChange={setText} placeholder="Write a note… (@ to mention)" minHeight={44} people={people} />
+          <button type="button" onClick={post} disabled={saving} style={{ marginTop: 6, background: '#886c44', color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>{saving ? 'Posting…' : 'Post note'}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function IdeaCommentsSection({ ideaId, ideaTitle }) {
   var [items, setItems] = useState(null);
   var [text, setText] = useState('');
