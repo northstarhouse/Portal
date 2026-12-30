@@ -4,6 +4,7 @@ import { VenueClientDashboard, BookingsExport, venueYearSummary, buildVenueClien
 import { createAgreementApi, AgreementSigningPage } from './venue-contracts.jsx';
 import { VenuePoliciesView } from './venue-policies.jsx';
 import { PolicyPushForm, findPolicyForThread } from './policy-push.jsx';
+import { QuickAnswers, addAnswerTo } from './quick-answers.jsx';
 import { StarredEmailsView } from './starred-emails.jsx';
 import { EventListView } from './event-list.jsx';
 import { OrgGuideView } from './org-guide.jsx';
@@ -30531,6 +30532,7 @@ function ClientMessageCard({ m, onHandle, onReply, onOpenClient }) {
             <option value="">Use a template…</option>
             {REPLY_TEMPLATES.map(function(t) { return <option key={t.id} value={t.id}>{t.name}</option>; })}
           </select>
+          <div style={{ marginBottom: 6 }}><QuickAnswers onPick={function(a) { var nx = addAnswerTo(reply, a); setReply(nx); setDraftStatus(''); saveDraft(nx); }} /></div>
           <textarea value={reply} onChange={function(e) { setReply(e.target.value); setDraftStatus(''); }} onBlur={function() { saveDraft(reply); }} rows={4} placeholder={'Reply to ' + (m.from_name || 'them') + ' (sent from venue@northstarhouse.org to ' + m.from_email + '). Write your own greeting; none is added.'}
             style={{ width: '100%', boxSizing: 'border-box', padding: '8px 10px', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 13, fontFamily: 'system-ui, sans-serif', resize: 'vertical' }} />
           {draftStatus && <div style={{ fontSize: 11, color: draftStatus.indexOf('Could not') === 0 ? '#b3261e' : '#888', marginTop: 3 }}>{draftStatus}</div>}
