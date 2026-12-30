@@ -33824,6 +33824,7 @@ function EstateToursView() {
   useEffect(function() { load(); }, []);
   // Weddings and events from the venue calendar, shown on the tour calendar so tours are booked around them.
   const [venueEvents, setVenueEvents] = useState([]);
+  const [selectedVenue, setSelectedVenue] = useState(null);
   useEffect(function() { fetchCalendarEvents().then(function(ev) { setVenueEvents(Array.isArray(ev) ? ev : []); }).catch(function() {}); }, []);
 
   function fmtDate(d) { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
@@ -33878,10 +33879,15 @@ function EstateToursView() {
       var isWed = /wedding|rehearsal/i.test(title);
       var timeTxt = '';
       if (!allDay) { var sd = parseIcalDate(ev.DTSTART); if (sd && !isNaN(sd.getTime())) timeTxt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }).format(sd); }
+      // The calendar entry's own notes, as plain text, without HoneyBook's "you can only edit this in HoneyBook" boilerplate.
+      var desc = String(ev.DESCRIPTION || '').replace(/\\n/g, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<hr\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"')
+        .replace(/\\([,;])/g, '$1').split('\n').filter(function(l) { return l.trim() && !/^NOTE:\s*You can/i.test(l.trim()); }).join('\n').trim();
+      var lastKey = keys[keys.length - 1];
       keys.forEach(function(k) {
         var sig = k + '|' + title + '|' + timeTxt;
         if (seen[sig]) return; seen[sig] = 1;
-        (calVenueByDate[k] = calVenueByDate[k] || []).push({ title: title, wedding: isWed, time: timeTxt });
+        (calVenueByDate[k] = calVenueByDate[k] || []).push({ title: title, wedding: isWed, time: timeTxt, allDay: allDay, from: start, to: lastKey, desc: desc });
       });
     });
   })();
@@ -34174,8 +34180,32 @@ function EstateToursView() {
     </div>
   );
 
+  // Pop-out for a wedding or event on the calendar.
+  var venuePanel = !selectedVenue ? null : (function() {
+    var v = selectedVenue;
+    var longD = function(k) { return new Date(k + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); };
+    var when = v.from && v.to && v.to !== v.from ? longD(v.from) + ' to ' + longD(v.to) : (v.from ? longD(v.from) : '');
+    return (
+      <div onClick={function() { setSelectedVenue(null); }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(42,36,32,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        <div onClick={function(e) { e.stopPropagation(); }} style={{ width: '100%', maxWidth: 400, maxHeight: '90vh', overflowY: 'auto', borderRadius: 14, boxShadow: '0 12px 40px rgba(0,0,0,0.25)', background: '#fff' }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, padding: '14px 16px', borderBottom: '0.5px solid #f0ece6' }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>{v.title}</div>
+            <button onClick={function() { setSelectedVenue(null); }} style={{ width: 26, height: 26, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f0e8', border: 'none', borderRadius: 6, cursor: 'pointer', color: '#888', fontSize: 12 }}>✕</button>
+          </div>
+          <div style={{ padding: '12px 16px 16px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span style={{ alignSelf: 'flex-start', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 10, background: v.wedding ? '#f7e6ec' : '#e4edf6', color: v.wedding ? '#8a3a52' : '#2f5f8a' }}>{v.wedding ? 'Wedding' : 'Event'}</span>
+            <div style={{ fontSize: 13, color: '#2a2a2a' }}>{when}</div>
+            <div style={{ fontSize: 12, color: '#666' }}>{v.allDay ? 'All day' : (v.time || '')}</div>
+            {v.desc && <div style={{ fontSize: 12, color: '#555', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{v.desc}</div>}
+          </div>
+        </div>
+      </div>
+    );
+  })();
+
   return (
     <div>
+      {venuePanel}
       {/* --- Week calendar --- */}
       <div style={{ ...cardStyle, padding: 14, marginBottom: 24 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
@@ -34223,7 +34253,7 @@ function EstateToursView() {
                       <div style={{ fontSize: 11, fontWeight: 700, color: isToday ? '#fff' : (inMonth ? '#888' : '#ccc'), background: isToday ? gold : 'transparent', width: 20, height: 20, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>{d.getDate()}</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         {dayVenue.map(function(v, vi) {
-                          return <div key={'v' + vi} title={v.title + (v.time ? ' · ' + v.time : '')} style={{ fontSize: 10, fontWeight: 600, padding: '2px 4px', borderRadius: 4, background: v.wedding ? '#f7e6ec' : '#e4edf6', color: v.wedding ? '#8a3a52' : '#2f5f8a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.time ? v.time + ' ' : ''}{v.title}</div>;
+                          return <div key={'v' + vi} onClick={function() { setSelectedId(null); setSelectedVenue(v); }} title={v.title + (v.time ? ' · ' + v.time : '')} style={{ cursor: 'pointer', fontSize: 10, fontWeight: 600, padding: '2px 4px', borderRadius: 4, background: v.wedding ? '#f7e6ec' : '#e4edf6', color: v.wedding ? '#8a3a52' : '#2f5f8a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.time ? v.time + ' ' : ''}{v.title}</div>;
                         })}
                         {shown.map(function(t) {
                           var colors = tourGuideColor(t);
@@ -34254,7 +34284,7 @@ function EstateToursView() {
                     return (
                       <div key={di} style={{ flex: 1, minWidth: 80, borderLeft: '1px solid #f2ece0', padding: '2px 2px', display: 'flex', flexDirection: 'column', gap: 2 }}>
                         {(calVenueByDate[dateKeyOf(d)] || []).map(function(v, vi) {
-                          return <div key={vi} title={v.title + (v.time ? ' · ' + v.time : '')} style={{ fontSize: 10, fontWeight: 600, padding: '3px 5px', borderRadius: 4, background: v.wedding ? '#f7e6ec' : '#e4edf6', color: v.wedding ? '#8a3a52' : '#2f5f8a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.time ? v.time + ' ' : ''}{v.title}</div>;
+                          return <div key={vi} onClick={function() { setSelectedId(null); setSelectedVenue(v); }} title={v.title + (v.time ? ' · ' + v.time : '')} style={{ cursor: 'pointer', fontSize: 10, fontWeight: 600, padding: '3px 5px', borderRadius: 4, background: v.wedding ? '#f7e6ec' : '#e4edf6', color: v.wedding ? '#8a3a52' : '#2f5f8a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.time ? v.time + ' ' : ''}{v.title}</div>;
                         })}
                       </div>
                     );
