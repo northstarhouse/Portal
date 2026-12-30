@@ -1730,6 +1730,7 @@ function HomeView({ navigate, navigateOp }) {
   const [calEventsError, setCalEventsError] = useState(null);
   const [birthdays, setBirthdays] = useState(null);
   const [ootNotices, setOotNotices] = useState(null);
+  const [ootVols, setOotVols] = useState([]);
   const [sponsors, setSponsors] = useState(null);
   const [inHouseEvents, setInHouseEvents] = useState([]);
   const [iheForm, setIheForm] = useState({ name: '', date: '', cost: '', link: '' });
@@ -1809,6 +1810,7 @@ function HomeView({ navigate, navigateOp }) {
         if (Array.isArray(rows)) setOotNotices(rows);
         else setOotNotices([]);
       }).catch(function() { setOotNotices([]); });
+      cachedSbFetch('2026 Volunteers', ['id', 'First Name', 'Last Name', 'Picture URL']).then(function(rows) { setOotVols(Array.isArray(rows) ? rows : []); }).catch(function() {});
     })();
     fetch(SUPABASE_URL + '/rest/v1/activity_log?select=*&description=not.ilike.Checkout*error*&order=created_at.desc&limit=7', {
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY }
@@ -2145,13 +2147,22 @@ function HomeView({ navigate, navigateOp }) {
             var isActive = start <= today && end >= today;
             var startStr = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             var endStr = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            // Tie the notice to the volunteer's profile (by id, else by name ignoring spacing) so the same person always shows with their own name and picture.
+            var ootSquash = function(t) { return String(t || '').replace(/\s+/g, ' ').trim().toLowerCase(); };
+            var ootVolName = function(v) { return ((v['First Name'] || '') + ' ' + (v['Last Name'] || '')).replace(/\s+/g, ' ').trim(); };
+            var ootVol = (entry.volunteer_id && ootVols.find(function(v) { return v.id === entry.volunteer_id; })) || ootVols.find(function(v) { return ootSquash(ootVolName(v)) === ootSquash(entry.name); }) || null;
+            var ootShownName = ootVol ? ootVolName(ootVol) : String(entry.name || '').replace(/\s+/g, ' ').trim();
             return (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, background: isActive ? '#fffbf0' : 'transparent', border: isActive ? '0.5px solid #e8d9b0' : 'none', borderRadius: isActive ? 8 : 0, padding: isActive ? '8px 10px' : '2px 0' }}>
-                <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#f0ebe2', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: gold, flexShrink: 0 }}>
-                  {(entry.name || '?')[0].toUpperCase()}
-                </div>
+                {ootVol && /^https?:/i.test(String(ootVol['Picture URL'] || '')) ? (
+                  <img src={driveImg(String(ootVol['Picture URL']))} alt={ootShownName} style={{ width: 36, height: 36, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+                ) : (
+                  <div style={{ width: 36, height: 36, borderRadius: '50%', background: '#f0ebe2', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, fontWeight: 600, color: gold, flexShrink: 0 }}>
+                    {(ootShownName || '?')[0].toUpperCase()}
+                  </div>
+                )}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.name}</div>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ootShownName}</div>
                   <div style={{ fontSize: 12, color: '#888', marginTop: 1 }}>{startStr} – {endStr}{isActive ? ' ✈️' : ''}</div>
                   {entry.notes && <div style={{ fontSize: 11, color: '#aaa', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.notes}</div>}
                 </div>
