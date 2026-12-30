@@ -150,10 +150,17 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "Unsupported method" }, 405);
   try {
-    const who = await signedInVolunteer(req);
-    if (!who) return json({ error: "Sign in to the Volunteer Hub to use the Docents inbox." }, 401);
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+
+    // Scheduled import (every 15 minutes): only pulls new mail from people who requested a tour into docent_messages. It returns nothing but a count.
+    if (action === "autosync") {
+      try { return json({ success: true, imported: await syncInbox() }); }
+      catch (e) { return json({ success: false, error: (e as Error).message }, 200); }
+    }
+
+    const who = await signedInVolunteer(req);
+    if (!who) return json({ error: "Sign in to the Volunteer Hub to use the Docents inbox." }, 401);
 
     if (action === "sync") {
       try { return json({ success: true, imported: await syncInbox() }); }

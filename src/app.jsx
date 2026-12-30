@@ -24390,6 +24390,14 @@ function SuFormResponses({ form, onlyId, panel }) {
   var [notified, setNotified] = useState({});
   // Docent tour requests that are really about a wedding or event: a ready-made reply pointing them to the venue tour.
   var [venueReply, setVenueReply] = useState(null); // { id, to, subject, text, busy, err }
+  // Docent tour requests: the email exchange with each requester (Docents mailbox plus replies sent from here), matched by their email.
+  var [docentMsgs, setDocentMsgs] = useState([]);
+  var [openThreads, setOpenThreads] = useState({});
+  useEffect(function() {
+    if (form.id !== DOCENT_TOUR_FORM_ID) return;
+    fetch(SUPABASE_URL + '/rest/v1/docent_messages?select=id,direction,person_email,person_name,subject,body,sent_by,created_at&order=created_at.asc&limit=2000', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setDocentMsgs(Array.isArray(d) ? d : []); }).catch(function() {});
+  }, [form.id]);
   // Main Contact Form: reply to the person from info@ (same idea as the venue reply on tour requests).
   var [infoReply, setInfoReply] = useState(null); // { id, to, subject, text, busy, err }
   var [infoReplied, setInfoReplied] = useState({});
@@ -24630,6 +24638,14 @@ function SuFormResponses({ form, onlyId, panel }) {
       if (!res.ok) throw new Error('send failed');
       setVenueReplied(function(p) { var n = Object.assign({}, p); n[r.id] = true; return n; });
       setVenueReply(null);
+      // file the email in this person's correspondence
+      fetch(SUPABASE_URL + '/rest/v1/rpc/app_session_name', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}' })
+        .then(function(x) { return x.ok ? x.json() : ''; }).catch(function() { return ''; }).then(function(by) {
+          var ra = r.answers || {};
+          var row = { direction: 'outgoing', person_email: String(v.to || '').trim().toLowerCase(), person_name: ((ra.dt_first || '') + ' ' + (ra.dt_last || '')).trim() || v.to, subject: v.subject, body: v.text, sent_by: (by || 'North Star House') + ' (venue@)' };
+          return fetch(SUPABASE_URL + '/rest/v1/docent_messages', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify(row) })
+            .then(function(x) { return x.ok ? x.json() : null; }).then(function(saved) { var m = Array.isArray(saved) ? saved[0] : null; if (m) setDocentMsgs(function(prev) { return prev.concat([m]); }); });
+        }).catch(function() {});
       // record it on the request and mark it handled
       var stamp = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       var note = [r.internal_notes, 'Sent venue tour reply (' + stamp + ').'].filter(Boolean).join('\n');
@@ -25316,6 +25332,40 @@ function SuFormResponses({ form, onlyId, panel }) {
                   </div>
                 </div>
               )}
+              {form.id === DOCENT_TOUR_FORM_ID && (function() {
+                var em = String((r.answers || {}).dt_email || '').trim().toLowerCase();
+                var thread = em ? docentMsgs.filter(function(m) { return String(m.person_email || '').toLowerCase() === em; }) : [];
+                var isOpen = !!openThreads[r.id];
+                return (
+                  <div style={{ marginBottom: 10 }}>
+                    <button onClick={function() { setOpenThreads(function(p) { var n = Object.assign({}, p); n[r.id] = !n[r.id]; return n; }); }}
+                      style={{ background: 'none', border: 'none', padding: 0, cursor: thread.length ? 'pointer' : 'default', fontSize: 12, fontWeight: 700, color: thread.length ? '#7a5f38' : '#aaa' }}>
+                      {thread.length ? (isOpen ? '▾ ' : '▸ ') + 'Correspondence (' + thread.length + ')' : 'Correspondence: no email exchanges yet'}
+                    </button>
+                    {isOpen && thread.length > 0 && (
+                      <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {thread.map(function(m) {
+                          var out = String(m.direction || '').indexOf('out') === 0;
+                          var d = new Date(m.created_at);
+                          var stamp = isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' });
+                          var text = String(m.body || '').trim();
+                          if (text.length > 1800) text = text.slice(0, 1800) + '…';
+                          return (
+                            <div key={m.id} style={{ background: out ? '#f4efe4' : '#fff', border: '0.5px solid #e8e0d5', borderLeft: '3px solid ' + (out ? '#886c44' : '#8aa6c1'), borderRadius: 8, padding: '9px 12px' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: 11, color: '#8a8070', marginBottom: 4 }}>
+                                <span style={{ fontWeight: 700, color: out ? '#7a5f38' : '#4a6a88' }}>{out ? 'Sent' + (m.sent_by ? ' by ' + m.sent_by : '') : 'Received from ' + (m.person_name || m.person_email)}</span>
+                                <span>{stamp}</span>
+                              </div>
+                              {m.subject && <div style={{ fontSize: 12, fontWeight: 600, color: '#3a3128', marginBottom: 4 }}>{m.subject}</div>}
+                              <div style={{ fontSize: 12, color: '#4a4036', lineHeight: 1.5, whiteSpace: 'pre-wrap' }}>{text}</div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
               {form.id === WEDDING_INQUIRY_FORM_ID && inquiryFollowUpAllowed(r, pendingTourEmails) && composingId === r.id && (
                 <div style={{ background: '#faf8f4', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: 14, marginBottom: 10 }}>
                   {composeStep === 'paste' ? (
