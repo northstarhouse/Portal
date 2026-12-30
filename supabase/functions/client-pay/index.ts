@@ -230,7 +230,7 @@ async function saveTimeOnSite(inq: any, start: number, end: number) {
 async function rehearsalFor(inq: any) {
   const r = (await rest(`venue_rehearsals?select=*&inquiry_id=eq.${inq.id}&status=in.(offered,confirmed)`).catch(() => []))?.[0];
   if (!r) return null;
-  return { status: r.status, date: r.rehearsal_date, date_label: longDate(r.rehearsal_date), duration: r.duration, price_cents: r.price_cents, terms: r.terms || '' };
+  return { status: r.status, date: r.rehearsal_date, date_label: longDate(r.rehearsal_date), time_label: r.time_label || '', duration: r.duration, price_cents: r.price_cents, terms: r.terms || '' };
 }
 
 async function walkthroughFor(inq: any) {
