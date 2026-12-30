@@ -34203,7 +34203,7 @@ function EstateToursView() {
         {calView === 'month' ? (
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0, overflowX: 'auto' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', minWidth: 560, borderTop: '1px solid #f2ece0', borderLeft: '1px solid #f2ece0' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', minWidth: 560, borderTop: '1px solid #f2ece0', borderLeft: '1px solid #f2ece0' }}>
                 {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(function(w) {
                   return <div key={w} style={{ textAlign: 'center', padding: '6px 0', fontSize: 10, fontWeight: 700, color: '#aaa', textTransform: 'uppercase', borderRight: '1px solid #f2ece0', borderBottom: '1px solid #f2ece0', background: '#faf8f4' }}>{w}</div>;
                 })}
