@@ -33822,6 +33822,9 @@ function EstateToursView() {
     }).then(function(r) { return r.json(); }).then(function(data) { setRows(Array.isArray(data) ? data : []); });
   }
   useEffect(function() { load(); }, []);
+  // Weddings and events from the venue calendar, shown on the tour calendar so tours are booked around them.
+  const [venueEvents, setVenueEvents] = useState([]);
+  useEffect(function() { fetchCalendarEvents().then(function(ev) { setVenueEvents(Array.isArray(ev) ? ev : []); }).catch(function() {}); }, []);
 
   function fmtDate(d) { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
   function fmtTime(t) { return t ? new Date('2000-01-01T' + t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''; }
@@ -33855,6 +33858,33 @@ function EstateToursView() {
     acc[k] = calToursByDate[k].slice().sort(function(a, b) { return (a.start_time || '') < (b.start_time || '') ? -1 : 1; });
     return acc;
   }, {});
+  // Weddings and other events by day (tours themselves are left out; they come from estate_tours above). An all-day
+  // entry spanning several days shows on each day it covers.
+  var calVenueByDate = {};
+  (function() {
+    var seen = {};
+    venueEvents.forEach(function(ev) {
+      var title = String(ev.SUMMARY || '').replace(/\\([,;])/g, '$1').replace(/\s*\(S\)\s*$/, '').trim();
+      if (!title || /tour|walk.?through/i.test(title)) return;
+      var start = icalDateKey(ev.DTSTART);
+      if (!start) return;
+      var raw = String(ev.DTSTART || '').replace(/[^0-9TZ]/g, '');
+      var allDay = raw.length === 8;
+      var end = allDay ? icalDateKey(ev.DTEND) : start;
+      var keys = [start];
+      if (allDay && end && end > start) {
+        for (var i = 1; i < 14; i++) { var dd = new Date(start + 'T00:00:00'); dd.setDate(dd.getDate() + i); var k = dateKeyOf(dd); if (k >= end) break; keys.push(k); }
+      }
+      var isWed = /wedding|rehearsal/i.test(title);
+      var timeTxt = '';
+      if (!allDay) { var sd = parseIcalDate(ev.DTSTART); if (sd && !isNaN(sd.getTime())) timeTxt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }).format(sd); }
+      keys.forEach(function(k) {
+        var sig = k + '|' + title + '|' + timeTxt;
+        if (seen[sig]) return; seen[sig] = 1;
+        (calVenueByDate[k] = calVenueByDate[k] || []).push({ title: title, wedding: isWed, time: timeTxt });
+      });
+    });
+  })();
   var selectedTour = selectedId ? all.find(function(t) { return t.id === selectedId; }) : null;
 
   // Month grid: a fixed 6-week (42-day) block starting on the Sunday on/before
@@ -34182,13 +34212,17 @@ function EstateToursView() {
                   var dk = dateKeyOf(d);
                   var inMonth = d.getMonth() === calMonthDate.getMonth();
                   var isToday = dk === todayKey;
+                  var dayVenue = calVenueByDate[dk] || [];
                   var dayTours = calToursByDate[dk] || [];
-                  var shown = dayTours.slice(0, 3);
+                  var shown = dayTours.slice(0, Math.max(1, 4 - dayVenue.length));
                   var extra = dayTours.length - shown.length;
                   return (
                     <div key={i} style={{ minHeight: 92, padding: 6, borderRight: '1px solid #f2ece0', borderBottom: '1px solid #f2ece0', background: inMonth ? '#fff' : '#faf8f4' }}>
                       <div style={{ fontSize: 11, fontWeight: 700, color: isToday ? '#fff' : (inMonth ? '#888' : '#ccc'), background: isToday ? gold : 'transparent', width: 20, height: 20, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>{d.getDate()}</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {dayVenue.map(function(v, vi) {
+                          return <div key={'v' + vi} title={v.title + (v.time ? ' · ' + v.time : '')} style={{ fontSize: 10, fontWeight: 600, padding: '2px 4px', borderRadius: 4, background: v.wedding ? '#f7e6ec' : '#e4edf6', color: v.wedding ? '#8a3a52' : '#2f5f8a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{v.time ? v.time + ' ' : ''}{v.title}</div>;
+                        })}
                         {shown.map(function(t) {
                           var colors = tourGuideColor(t);
                           var isSelected = t.id === selectedId;
@@ -34211,6 +34245,20 @@ function EstateToursView() {
         ) : (
           <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
             <div style={{ flex: 1, minWidth: 0, overflowX: 'auto' }}>
+              {calDays.some(function(d) { return (calVenueByDate[dateKeyOf(d)] || []).length > 0; }) && (
+                <div style={{ display: 'flex', minWidth: 650, marginBottom: 6 }} title="Weddings and events at the venue">
+                  <div style={{ width: 46, flexShrink: 0, fontSize: 9, fontWeight: 700, color: '#bbb', textTransform: 'uppercase', paddingTop: 4, textAlign: 'right', paddingRight: 6 }}>Events</div>
+                  {calDays.map(function(d, di) {
+                    return (
+                      <div key={di} style={{ flex: 1, minWidth: 80, borderLeft: '1px solid #f2ece0', padding: '2px 2px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {(calVenueByDate[dateKeyOf(d)] || []).map(function(v, vi) {
+                          return <div key={vi} title={v.title + (v.time ? ' · ' + v.time : '')} style={{ fontSize: 10, fontWeight: 600, padding: '3px 5px', borderRadius: 4, background: v.wedding ? '#f7e6ec' : '#e4edf6', color: v.wedding ? '#8a3a52' : '#2f5f8a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v.time ? v.time + ' ' : ''}{v.title}</div>;
+                        })}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <div style={{ display: 'flex', minWidth: 650 }}>
                 <div style={{ width: 46, flexShrink: 0 }}>
                   <div style={{ height: 40 }} />
@@ -34260,70 +34308,19 @@ function EstateToursView() {
           </div>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 18, paddingTop: 14, borderTop: '0.5px solid #f0ece6' }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>Upcoming Tours</div>
-          <button onClick={function() { setShowAllList(function(v) { return !v; }); }} style={{ padding: '7px 14px', background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 12, fontWeight: 600, color: '#666', cursor: 'pointer' }}>
-            {showAllList ? 'Hide All Tours' : 'View All Tours →'}
-          </button>
-        </div>
       </div>
-
-      {(SHOW_ESTATE_TOURS_UPCOMING_LIST || showAllList) && (
-      <>
-      {/* --- Upcoming tours (booked + requested) --- */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 4 }}>
-        <div style={{ fontSize: 20, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>Upcoming Estate Tours</div>
-        <button onClick={function() { setScheduleOpen(true); }} style={{ flexShrink: 0, padding: '7px 14px', background: gold, color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-          + Schedule a Tour
-        </button>
-      </div>
-      <div style={{ fontSize: 12, color: '#aaa', marginBottom: 16 }}>Booked from the weddings inquiry form, plus anyone who asked for a different date.</div>
-
-      {upcoming.length === 0 ? (
-        <div style={{ ...cardStyle, padding: 30, textAlign: 'center', color: '#bbb', fontSize: 13, marginBottom: 28 }}>No tours booked or requested yet.</div>
-      ) : (
-        <div style={{ ...cardStyle, overflow: 'hidden', marginBottom: 28 }}>
-          {upcoming.map(function(t, i) {
-            const isRequested = t.status === 'requested';
-            return (
-              <div key={t.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 14, padding: '12px 16px', borderBottom: i < upcoming.length - 1 ? '0.5px solid #f5f1eb' : 'none' }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: '#2a2a2a' }}>{t.visitor_name || '(no name)'}</span>
-                    <Badge status={isRequested ? 'Pending' : 'Confirmed'} />
-                  </div>
-                  <div style={{ fontSize: 12, color: '#888', marginTop: 2 }}>{t.visitor_email}{t.visitor_phone ? ' · ' + t.visitor_phone : ''}</div>
-                  {isRequested ? (
-                    <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>
-                      Preferred: {(t.requested_slots || []).map(function(s) { return fmtPreferredDate(s.date) + (s.time_label ? ' (' + s.time_label + ')' : ''); }).join('  ·  ')}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: 12, color: '#666', marginTop: 4 }}>{fmtDate(t.date)} at {fmtTime(t.start_time)} · {guideLabel(t.guide_name)}</div>
-                  )}
-                </div>
-                <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-                  <button onClick={function() { openEmailModal(t); }} style={{ padding: '7px 14px', background: gold, color: '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-                    Email Guide
-                  </button>
-                  <button onClick={function() { deleteTour(t); }} disabled={busyId === t.id}
-                    style={{ padding: '7px 14px', background: '#fff', color: '#c0392b', border: '1px solid #f0d5d0', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: busyId === t.id ? 'default' : 'pointer', opacity: busyId === t.id ? 0.6 : 1 }}>
-                    Delete
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-      </>
-      )}
 
       {/* --- Availability calendar --- */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
         <div style={{ fontSize: 20, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>Availability</div>
-        <button onClick={function() { setAddOpen(function(o) { return !o; }); }} style={{ padding: '7px 14px', background: addOpen ? '#f0ece6' : gold, color: addOpen ? '#666' : '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-          {addOpen ? 'Cancel' : '+ Add a Slot'}
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button onClick={function() { setScheduleOpen(true); }} style={{ padding: '7px 14px', background: '#fff', color: gold, border: '1px solid ' + gold, borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+            + Schedule a Tour
+          </button>
+          <button onClick={function() { setAddOpen(function(o) { return !o; }); }} style={{ padding: '7px 14px', background: addOpen ? '#f0ece6' : gold, color: addOpen ? '#666' : '#fff', border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+            {addOpen ? 'Cancel' : '+ Add a Slot'}
+          </button>
+        </div>
       </div>
       <div style={{ fontSize: 12, color: '#aaa', marginBottom: 16 }}>
         Tour slots auto-book up to 8 weeks out.
