@@ -33831,6 +33831,7 @@ function EstateToursView() {
   // Weddings and events from the venue calendar, shown on the tour calendar so tours are booked around them.
   const [venueEvents, setVenueEvents] = useState([]);
   const [selectedVenue, setSelectedVenue] = useState(null);
+  const [addCalOpen, setAddCalOpen] = useState(false); // the Admin > Add to Calendar form as a pop-out
   useEffect(function() { fetchCalendarEvents().then(function(ev) { setVenueEvents(Array.isArray(ev) ? ev : []); }).catch(function() {}); }, []);
 
   function fmtDate(d) { return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
@@ -34212,6 +34213,17 @@ function EstateToursView() {
   return (
     <div>
       {venuePanel}
+      {addCalOpen && (
+        <div onClick={function() { setAddCalOpen(false); fetchCalendarEvents().then(function(ev) { setVenueEvents(Array.isArray(ev) ? ev : []); }).catch(function() {}); }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(42,36,32,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+          <div onClick={function(e) { e.stopPropagation(); }} style={{ width: '100%', maxWidth: 640, maxHeight: '92vh', overflowY: 'auto', borderRadius: 14, boxShadow: '0 12px 40px rgba(0,0,0,0.25)', background: '#f8f4ec', padding: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+              <div style={{ fontSize: 18, fontWeight: 700, color: '#2a2a2a', fontFamily: "'Cardo', serif" }}>Add to Calendar</div>
+              <button type="button" aria-label="Close" onClick={function() { setAddCalOpen(false); fetchCalendarEvents().then(function(ev) { setVenueEvents(Array.isArray(ev) ? ev : []); }).catch(function() {}); }} style={{ width: 26, height: 26, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 6, cursor: 'pointer', color: '#888', fontSize: 12 }}>✕</button>
+            </div>
+            <AddToCalendarView />
+          </div>
+        </div>
+      )}
       {/* --- Week calendar --- */}
       <div style={{ ...cardStyle, padding: 14, marginBottom: 24 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
@@ -34232,6 +34244,10 @@ function EstateToursView() {
                 );
               })}
             </div>
+            <button type="button" onClick={function() { setAddCalOpen(true); }} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px', background: gold, border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 600, color: '#fff', cursor: 'pointer' }}>
+              <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="14" x2="12" y2="18"/><line x1="10" y1="16" x2="14" y2="16"/></svg>
+              Add to Calendar
+            </button>
             <button style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px', background: '#fff', border: '0.5px solid #e0d8cc', borderRadius: 8, fontSize: 12, fontWeight: 600, color: '#666', cursor: 'pointer' }}>
               <svg width={13} height={13} viewBox="0 0 24 24" fill="none" stroke="#888" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
               Filters
