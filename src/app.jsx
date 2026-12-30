@@ -34090,8 +34090,10 @@ function EstateToursView() {
 
   // Shared between Month and Week views -- whichever block was clicked.
   // With no tour selected there is no panel at all, so the calendar uses the full width.
+  // Clicking a tour opens its details as a pop-out over the calendar (click outside or ✕ to close).
   var sidePanel = !selectedTour ? null : (
-    <div style={{ width: 280, flexShrink: 0 }}>
+    <div onClick={function() { setSelectedId(null); }} style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(42,36,32,0.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+    <div onClick={function(e) { e.stopPropagation(); }} style={{ width: '100%', maxWidth: 400, maxHeight: '90vh', overflowY: 'auto', borderRadius: 14, boxShadow: '0 12px 40px rgba(0,0,0,0.25)', background: '#fff' }}>
       {!selectedTour ? null : (
         <div style={cardStyle}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', padding: '14px 16px', borderBottom: '0.5px solid #f0ece6' }}>
@@ -34168,6 +34170,7 @@ function EstateToursView() {
           </div>
         </div>
       )}
+    </div>
     </div>
   );
 
