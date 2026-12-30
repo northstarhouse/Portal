@@ -29922,7 +29922,7 @@ var TOUR_CATEGORY_COLORS = {
 var TOUR_EVENT_COLOR = { bg: '#c62828', color: '#fff', ring: '#8e1b1b' };
 // Venue Rentals Upcoming Tours (color coding on): guide name tags in the same colors as Google Calendar (Jen Peacock, Derek Banana).
 var CAL_GUIDE_TAG = { Jen: { bg: '#039be5', color: '#fff' }, Derek: { bg: '#f6bf26', color: '#3d3000' } };
-var TOUR_GUIDE_COLORS = { Jen: { bg: '#fde4ee', color: '#b0456f' }, Derek: { bg: '#1f3f73', color: '#fff', ring: '#14294d' } };
+var TOUR_GUIDE_COLORS = { Jen: { bg: '#d6ebfa', color: '#14406b', ring: '#1b4f8a' }, Derek: { bg: '#fff3b0', color: '#5c3a00', ring: '#e67e22' } };
 function tourGuideColor(t) {
   // tours for an Event booking are red, whoever guides them
   if (tourCategoryLabel({ kind: 'Tour', raw: t || {} }) === 'Event') return TOUR_EVENT_COLOR;
@@ -34228,7 +34228,7 @@ function EstateToursView() {
                           var isSelected = t.id === selectedId;
                           return (
                             <div key={t.id} onClick={function() { selectTour(t); }}
-                              style={{ fontSize: 10, fontWeight: 600, padding: '2px 4px', borderRadius: 4, background: colors.bg, color: colors.color, cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxShadow: isSelected ? '0 0 0 1.5px ' + (colors.ring || colors.color) : 'none' }}>
+                              style={{ fontSize: 10, fontWeight: 600, padding: '1px 3px', borderRadius: 4, background: colors.bg, color: colors.color, border: '1px solid ' + (colors.ring || colors.color), cursor: 'pointer', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', boxShadow: isSelected ? '0 0 0 1.5px ' + (colors.ring || colors.color) : 'none' }}>
                               {fmtTime(t.start_time)} {t.visitor_name || 'Visitor'}
                             </div>
                           );
@@ -34292,7 +34292,7 @@ function EstateToursView() {
                           var isSelected = t.id === selectedId;
                           return (
                             <div key={t.id} onClick={function() { selectTour(t); }}
-                              style={{ position: 'absolute', top: top, left: 2, right: 2, height: heightPx, background: colors.bg, borderLeft: '3px solid ' + (colors.ring || colors.color), borderRadius: 5, padding: '3px 6px', fontSize: 10, color: colors.color, cursor: 'pointer', overflow: 'hidden', boxShadow: isSelected ? '0 0 0 2px ' + (colors.ring || colors.color) : 'none' }}>
+                              style={{ position: 'absolute', top: top, left: 2, right: 2, height: heightPx, background: colors.bg, border: '1px solid ' + (colors.ring || colors.color), borderLeft: '3px solid ' + (colors.ring || colors.color), borderRadius: 5, padding: '2px 5px', fontSize: 10, color: colors.color, cursor: 'pointer', overflow: 'hidden', boxShadow: isSelected ? '0 0 0 2px ' + (colors.ring || colors.color) : 'none' }}>
                               <div style={{ fontWeight: 700 }}>{fmtTime(t.start_time)}</div>
                               <div style={{ fontWeight: 600, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{tourTitleFor(t)}</div>
                             </div>
