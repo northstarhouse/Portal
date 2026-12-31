@@ -27399,6 +27399,7 @@ function AcknowledgmentsQueueView({ navigate }) {
   const [genProgress, setGenProgress] = useState(null);
   const [genSummary, setGenSummary] = useState(null);
   const [downloading, setDownloading] = useState(null);
+  const [docResult, setDocResult] = useState(null);
   const [edits, setEdits] = useState({});
   const [savingId, setSavingId] = useState(null);
   const [hideSent, setHideSent] = useState(false);
@@ -27584,6 +27585,24 @@ function AcknowledgmentsQueueView({ navigate }) {
       .catch(function(err){setDownloading(null);window.alert('Could not build combined PDF: '+err.message);});
   }
 
+  // Puts the selected letters into one editable Google Doc (each on its own page) and opens it, for changing or printing together.
+  function openSelectedAsDoc(){
+    var ids=selectedRows.filter(function(r){return r.acknowledgment_type;}).map(function(r){return r.id;});
+    if(ids.length===0){window.alert('Set the type on these gifts first, then try again.');return;}
+    if(ids.length>40){window.alert('Please choose 40 letters or fewer at a time.');return;}
+    var noType=selectedRows.length-ids.length;
+    var win=window.open('','_blank'); // opened right away so the browser does not block it
+    if(win){try{win.document.title='Making your Google Doc...';win.document.body.style.cssText='font-family:sans-serif;color:#6b5e3c;padding:24px';win.document.body.textContent='Putting '+ids.length+(ids.length===1?' letter':' letters')+' into one Google Doc...';}catch(e){}}
+    setDownloading('Doc');setDocResult(null);
+    fetch(SUPABASE_URL+'/functions/v1/combine-letters',{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({donationIds:ids})})
+      .then(function(r){return r.json();}).then(function(d){
+        if(!d.success)throw new Error(d.error||'Please try again.');
+        setDownloading(null);
+        setDocResult({url:d.docUrl,name:d.docName,folder:d.folderPath,skipped:(d.skipped||[]).map(function(x){return x.name+' ('+x.reason+')';}).concat(noType?[noType+' with no type set yet']:[])});
+        if(win&&!win.closed)win.location.href=d.docUrl;
+      }).catch(function(err){setDownloading(null);if(win&&!win.closed)win.close();window.alert('Could not make the Google Doc: '+err.message);});
+  }
+
   function markSelected(status){
     var ids=selectedRows.map(function(r){return r.id;});
     if(ids.length===0)return;
@@ -27632,12 +27651,14 @@ function AcknowledgmentsQueueView({ navigate }) {
           <button onClick={function(){openSelectedDocs('letter_drive_url');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:6,fontSize:12,color:'#444',cursor:'pointer'}}>Open Selected Letters</button>
           <button onClick={function(){openSelectedDocs('envelope_drive_url');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:6,fontSize:12,color:'#444',cursor:'pointer'}}>Open Selected Envelopes</button>
           <button onClick={function(){downloadSelectedMerged('letter_drive_file_id','Letters');}} disabled={!!downloading} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid '+gold,color:gold,borderRadius:6,fontSize:12,fontWeight:500,cursor:'pointer',opacity:downloading?0.7:1}}>{downloading==='Letters'?'Building PDF…':'↓ Download Letters as One PDF'}</button>
+          <button onClick={openSelectedAsDoc} disabled={!!downloading} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid '+gold,color:gold,borderRadius:6,fontSize:12,fontWeight:500,cursor:'pointer',opacity:downloading?0.7:1}}>{downloading==='Doc'?'Making Google Doc…':'Open Letters as One Google Doc'}</button>
           <button onClick={function(){downloadSelectedMerged('envelope_drive_file_id','Envelopes');}} disabled={!!downloading} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid '+gold,color:gold,borderRadius:6,fontSize:12,fontWeight:500,cursor:'pointer',opacity:downloading?0.7:1}}>{downloading==='Envelopes'?'Building PDF…':'↓ Download Envelopes as One PDF'}</button>
           <button onClick={function(){markSelected('printed_mailed');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #e0d8cc',borderRadius:6,fontSize:12,color:'#444',cursor:'pointer'}}>Mark Selected as Printed & Mailed</button>
           <button onClick={function(){markSelected('emailed');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #166534',borderRadius:6,fontSize:12,color:'#166534',cursor:'pointer'}}>✉ Mark Selected as Emailed</button>
           <button onClick={function(){markSelected('done');}} style={{padding:'6px 12px',background:'#fff',border:'0.5px solid #166534',borderRadius:6,fontSize:12,color:'#166534',cursor:'pointer'}}>✓ Mark Selected as Done</button>
         </div>
       )}
+      {docResult && <div style={{fontSize:12,marginBottom:10,padding:'8px 12px',background:'#d1fae5',borderRadius:8,color:'#065f46'}}>Google Doc ready: <button type="button" onClick={function(){window.open(docResult.url,'_blank');}} style={{background:'none',border:'none',padding:0,font:'inherit',color:'#065f46',fontWeight:600,textDecoration:'underline',cursor:'pointer'}}>{docResult.name}</button>. It is saved in {docResult.folder}.{docResult.skipped.length>0&&<div style={{color:'#7f1d1d',marginTop:4}}>Left out: {docResult.skipped.join('; ')}</div>}</div>}
       {genProgress && <div style={{fontSize:12,color:'#888',marginBottom:10}}>Generating {genProgress.i}/{genProgress.total} — {genProgress.name}…</div>}
       {genSummary && <div style={{fontSize:12,marginBottom:10,padding:'8px 12px',background:genSummary.fail?'#fee2e2':'#d1fae5',borderRadius:8,color:genSummary.fail?'#7f1d1d':'#065f46'}}>Generated {genSummary.ok} of {genSummary.total}{genSummary.fail?'; '+genSummary.fail+' failed — check each row\'s error.':'.'}</div>}
       <div style={{fontSize:11,color:'#aaa',marginBottom:10}}>"Download as One PDF" merges the selected rows in the order shown above, so letters and envelopes line up when printed. Rows without a generated document yet are skipped.</div>
