@@ -3,7 +3,8 @@
 // Shared Drive, using the same service account already configured for the
 // Donor Acknowledgment system.
 //
-// POST body: { filename: string, mimeType: string, base64: string }
+// POST body: { filename: string, mimeType: string, base64: string, folder?: "Reimbursements" | "Cash Box" }
+// folder defaults to Reimbursements; Cash Box holds receipts attached to cash box money-out entries.
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -87,7 +88,8 @@ async function getDriveAccessToken(): Promise<string> {
 // Warm cache: survives across invocations of the same function instance, so a
 // batch of receipt uploads back-to-back only resolves the "Reimbursements"
 // folder once.
-let warmReceiptsFolderId: string | null = null;
+const ALLOWED_FOLDERS = ["Reimbursements", "Cash Box"];
+const warmFolderIds: Record<string, string> = {};
 
 async function driveFindOrCreateFolder(name: string, parentId: string, token: string) {
   const escaped = name.replace(/'/g, "\\'");
@@ -108,10 +110,10 @@ async function driveFindOrCreateFolder(name: string, parentId: string, token: st
   return created.id as string;
 }
 
-async function resolveReceiptsFolder(token: string) {
-  if (warmReceiptsFolderId) return warmReceiptsFolderId;
-  warmReceiptsFolderId = await driveFindOrCreateFolder("Reimbursements", RECEIPTS_PARENT_FOLDER_ID, token);
-  return warmReceiptsFolderId;
+async function resolveReceiptsFolder(token: string, folder: string) {
+  if (warmFolderIds[folder]) return warmFolderIds[folder];
+  warmFolderIds[folder] = await driveFindOrCreateFolder(folder, RECEIPTS_PARENT_FOLDER_ID, token);
+  return warmFolderIds[folder];
 }
 
 async function driveUploadFile(filename: string, bytes: Uint8Array, mimeType: string, folderId: string, token: string) {
@@ -154,11 +156,12 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const { filename, mimeType, base64 } = body;
+    const folder = ALLOWED_FOLDERS.includes(body.folder) ? body.folder : "Reimbursements";
     if (!filename || !mimeType || !base64) return json({ error: "filename, mimeType, and base64 are required" }, 400);
 
     const bytes = base64ToBytes(base64);
     const token = await getDriveAccessToken();
-    const folderId = await resolveReceiptsFolder(token);
+    const folderId = await resolveReceiptsFolder(token, folder);
     const uploaded = await driveUploadFile(filename, bytes, mimeType, folderId, token);
 
     return json({ success: true, url: uploaded.webViewLink, fileId: uploaded.id });

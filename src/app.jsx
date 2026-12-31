@@ -5738,17 +5738,17 @@ function bytesToBase64(bytes) {
 }
 
 // Uploads one receipt/attachment to the Reimbursements folder in Drive (shared upload-receipt function); resolves to its link.
-function uploadReceiptToDrive(file) {
+function uploadReceiptToDrive(file, folder) {
   return new Promise(function(resolve, reject) {
     var reader = new FileReader();
     reader.onload = function() {
       var now = new Date();
       var ext = (file.name.split('.').pop() || 'bin');
-      var filename = (now.getMonth() + 1) + '.' + now.getDate() + '.' + now.getFullYear() + ' - Receipt - Portal-' + Math.random().toString(36).slice(2, 6) + '.' + ext;
+      var filename = (now.getMonth() + 1) + '.' + now.getDate() + '.' + now.getFullYear() + ' - Receipt - ' + (folder === 'Cash Box' ? 'Cash Box-' : 'Portal-') + Math.random().toString(36).slice(2, 6) + '.' + ext;
       fetch(SUPABASE_URL + '/functions/v1/upload-receipt', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY },
-        body: JSON.stringify({ filename: filename, mimeType: file.type || 'application/octet-stream', base64: String(reader.result).split(',')[1] })
+        body: JSON.stringify({ filename: filename, mimeType: file.type || 'application/octet-stream', base64: String(reader.result).split(',')[1], folder: folder || undefined })
       }).then(function(r) { return r.json(); }).then(function(d) {
         if (!d.success) reject(new Error(d.error || 'Upload failed')); else resolve(d.url);
       }).catch(reject);
@@ -20179,6 +20179,7 @@ function OfficeCashFlowView({ navigate }) {
   var emptyCashForm = { kind: '', description: '', amount: '', date: new Date().toISOString().slice(0,10), direction: 'Out', area: '', event: '', newEvent: '', eventKind: 'abc' };
   var [cashForm, setCashForm] = useState(emptyCashForm);
   var [showCashForm, setShowCashForm] = useState(false);
+  var [receiptBusy, setReceiptBusy] = useState(null);
   var [cashSaving, setCashSaving] = useState(false);
 
   function loadRentals() {
@@ -20298,6 +20299,21 @@ function OfficeCashFlowView({ navigate }) {
       setCashLog(function(p) { return [newRow].concat(p); });
       setCashForm(emptyCashForm); setShowCashForm(false); setCashSaving(false);
     }).catch(function() { setCashSaving(false); });
+  }
+
+  // Attach a receipt to a money-out entry after the fact: the file goes to Drive (Cash Box folder) and its link is saved on the entry.
+  function attachCashReceipt(c, file) {
+    if (!file) return;
+    setReceiptBusy(c.id);
+    uploadReceiptToDrive(file, 'Cash Box').then(function(url) {
+      return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?id=eq.' + c.id, {
+        method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ receipt_url: url })
+      }).then(function(r) { if (!r.ok) throw new Error('The receipt uploaded but its link could not be saved. Please try again.'); return url; });
+    }).then(function(url) {
+      setCashLog(function(p) { return p.map(function(x) { return x.id === c.id ? Object.assign({}, x, { receipt_url: url }) : x; }); });
+      setReceiptBusy(null);
+    }).catch(function(err) { setReceiptBusy(null); alert(err.message || 'Could not attach the receipt.'); });
   }
 
   function deleteCash(id) {
@@ -20471,6 +20487,12 @@ function OfficeCashFlowView({ navigate }) {
                       <div style={{ fontSize: 13, color: '#2a2a2a' }}>{c.description}</div>
                       <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{c.date}</div>
                     </div>
+                    {!isIn && (c.receipt_url
+                      ? <a href={c.receipt_url} target="_blank" rel="noopener noreferrer" title="View receipt" style={{ display: 'inline-flex', flexShrink: 0, color: '#2e7d32' }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg></a>
+                      : <label title="Attach the receipt for this purchase" style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, color: '#886c44', border: '1px solid #c9aa71', borderRadius: 6, padding: '3px 8px', cursor: receiptBusy === c.id ? 'default' : 'pointer', background: '#fff', whiteSpace: 'nowrap' }}>
+                          {receiptBusy === c.id ? 'Uploading…' : 'Attach receipt'}
+                          <input type="file" accept="image/*,application/pdf" disabled={receiptBusy === c.id} style={{ display: 'none' }} onChange={function(e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; attachCashReceipt(c, f); }} />
+                        </label>)}
                     <div style={{ fontSize: 14, fontWeight: 700, color: isIn ? '#059669' : '#c62828', flexShrink: 0 }}>{isIn ? '+' : '-'}{fmt(parseFloat(c.amount) || 0)}</div>
                     <button onClick={function() { deleteCash(c.id); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ddd', fontSize: 14, padding: '2px 4px', flexShrink: 0 }}>×</button>
                   </div>
