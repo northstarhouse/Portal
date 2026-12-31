@@ -8378,8 +8378,10 @@ function useCloseHistory(area, item) {
   }
   return [hist.key === key ? hist.list : [], addNow];
 }
+// Date and time on comments and on closed/reopened lines, for example: Dec 31, 2026, 10:04 AM
+function commentWhen(ts) { return new Date(ts).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); }
 function CloseEventLine({ ev }) {
-  var when = new Date(ev.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  var when = commentWhen(ev.timestamp);
   var c = ev.closed ? '#8a5a12' : '#2e7d32';
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: ev.closed ? '#fbf6e9' : '#f3f8f3', border: '1px dashed ' + (ev.closed ? '#c9aa71' : '#a5c8a7'), borderRadius: 6, fontSize: 12, color: c }}>
@@ -9234,7 +9236,7 @@ function BoardView() {
                       return (
                         <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: '#fbf6e9', border: '1px dashed #c9aa71', borderRadius: 6, fontSize: 12, color: '#6b5a2e' }}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8842f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {fmtSubmitted(c.timestamp)}</span> : null}</span>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {commentWhen(c.timestamp)}</span> : null}</span>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
                         </div>
                       );
@@ -9244,7 +9246,7 @@ function BoardView() {
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                         {boardAvatar(c.voter, isReply ? 30 : 36)}
                         <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {commentWhen(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
@@ -10448,7 +10450,7 @@ function DevCommView() {
                       return (
                         <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: '#fbf6e9', border: '1px dashed #c9aa71', borderRadius: 6, fontSize: 12, color: '#6b5a2e' }}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8842f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {fmtSubmitted(c.timestamp)}</span> : null}</span>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {commentWhen(c.timestamp)}</span> : null}</span>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
                         </div>
                       );
@@ -10458,7 +10460,7 @@ function DevCommView() {
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                         {boardAvatar(c.voter, isReply ? 30 : 36)}
                         <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {commentWhen(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
                         {c.attachment_url && <React.Fragment><InlineImage url={c.attachment_url} /><div style={{ marginTop: isImageUrl(c.attachment_url) ? 8 : 0 }}><a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a></div></React.Fragment>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -11660,7 +11662,7 @@ function VenueCommView() {
                       return (
                         <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: '#fbf6e9', border: '1px dashed #c9aa71', borderRadius: 6, fontSize: 12, color: '#6b5a2e' }}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8842f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {fmtSubmitted(c.timestamp)}</span> : null}</span>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {commentWhen(c.timestamp)}</span> : null}</span>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
                         </div>
                       );
@@ -11670,7 +11672,7 @@ function VenueCommView() {
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                         {boardAvatar(c.voter, isReply ? 30 : 36)}
                         <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {commentWhen(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
                         {c.attachment_url && <React.Fragment><InlineImage url={c.attachment_url} /><div style={{ marginTop: isImageUrl(c.attachment_url) ? 8 : 0 }}><a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a></div></React.Fragment>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -12889,7 +12891,7 @@ function EventsCommView() {
                       return (
                         <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: '#fbf6e9', border: '1px dashed #c9aa71', borderRadius: 6, fontSize: 12, color: '#6b5a2e' }}>
                           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#a8842f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {fmtSubmitted(c.timestamp)}</span> : null}</span>
+                          <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{c.voter}</strong> {sysWhat}{c.timestamp ? <span style={{ color: '#a89a78' }}> · {commentWhen(c.timestamp)}</span> : null}</span>
                           {mine && <button type="button" onClick={function() { deleteComment(c); }} style={{ background: 'none', border: 'none', padding: 0, color: '#b3261e', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>Delete</button>}
                         </div>
                       );
@@ -12899,7 +12901,7 @@ function EventsCommView() {
                         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                         {boardAvatar(c.voter, isReply ? 30 : 36)}
                         <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {fmtSubmitted(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: '#2a2a2a' }}>{c.voter}{c.timestamp ? <span style={{ fontWeight: 400, color: '#aaa' }}> · {commentWhen(c.timestamp)}</span> : null}{parent && isReply && topOf(c) !== parent ? <span style={{ fontWeight: 400, color: '#aaa' }}> · replying to {parent.voter}</span> : null}</div>
                         <RichBody text={c.note} style={{ fontSize: 13, color: '#444', marginTop: 3, lineHeight: 1.55, wordBreak: 'break-word' }} />
                         {c.attachment_url && <React.Fragment><InlineImage url={c.attachment_url} /><div style={{ marginTop: isImageUrl(c.attachment_url) ? 8 : 0 }}><a href={c.attachment_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: '#8a6d1f', marginTop: 5, textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>View attachment</a></div></React.Fragment>}
                         <div style={{ marginTop: 5, display: 'flex', gap: 12, alignItems: 'center' }}>
