@@ -3,7 +3,10 @@
 // Nothing is written back to the donations rows, and the single PDFs are left alone.
 //
 // POST body: { donationIds: string[] }
+//        or { brickDonationIds: string[] } -> one letter thanking one donor for all of those bricks together, plus an envelope,
+//           each as its own Google Doc.
 
+import JSZip from "npm:jszip@3.10.1";
 import { getDriveAccessToken } from "./google-auth.ts";
 import { buildVariableMap, combineDocx, formatDate, mergeDocxTemplate } from "./letters.ts";
 
@@ -139,11 +142,61 @@ async function combineLetters(ids: string[]) {
   return { docName, docUrl: doc.webViewLink, docFileId: doc.id, folderPath: folder.label, count: letters.length, skipped };
 }
 
+const COUNT_WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+async function brickLetter(ids: string[]) {
+  const wanted = [...new Set(ids.map(String))];
+  if (wanted.length < 2 || wanted.length > 10 || !wanted.every((id) => /^[0-9a-f-]{36}$/i.test(id))) throw new Error("Choose 2 to 10 brick gifts");
+  const [settingsRows, gifts, templates] = await Promise.all([
+    sbGet("acknowledgment_settings?select=*&limit=1"),
+    sbGet(`donations?id=in.(${wanted.join(",")})&type=eq.Brick%20Purchase&select=*`),
+    sbGet("acknowledgment_templates?acknowledgment_type=eq.Brick%20Purchase&select=*"),
+  ]);
+  const settings = settingsRows[0] || {};
+  if (gifts.length !== wanted.length) throw new Error("Some of these are not brick purchases");
+  if (new Set(gifts.map((g: any) => g.donor_id)).size !== 1) throw new Error("These bricks are from different donors");
+  if (new Set(gifts.map((g: any) => g.date)).size !== 1) throw new Error("These bricks were bought on different days");
+  const donor = (await sbGet(`donors?id=eq.${gifts[0].donor_id}&select=*`))[0];
+  const template = templates[0];
+  if (!donor || !template?.letter_storage_path || !template?.envelope_storage_path) throw new Error("Donor or template not found");
+
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+  const total = gifts.reduce((sum: number, g: any) => sum + Number(g.amount || 0), 0);
+  const { vars, addressComplete } = buildVariableMap({ ...gifts[0], amount: total }, donor, settings, { letterDate: today });
+  if (!addressComplete) throw new Error("This donor does not have a complete mailing address");
+  const cityLine = `${donor.mailing_city}, ${donor.mailing_state} ${donor.mailing_zip}`;
+  vars.Address = [donor.mailing_address_line1, donor.mailing_address_line2, cityLine].filter(Boolean).join("\n");
+  vars.RECIPIENT_CITY_STATE_ZIP = cityLine;
+  vars.RETURN_ADDRESS_CITY_STATE_ZIP = `${settings.return_address_city}, ${settings.return_address_state} ${settings.return_address_zip}`;
+
+  const zip = await JSZip.loadAsync((await mergeDocxTemplate(await fetchTemplate(template.letter_storage_path), vars)).bytes);
+  let xml = await zip.file("word/document.xml")!.async("string");
+  const swap = (from: string, to: string) => {
+    if (xml.split(from).length !== 2) throw new Error("The brick letter template wording has changed, so this letter needs to be written by hand");
+    xml = xml.split(from).join(to);
+  };
+  const money = "$" + total.toLocaleString("en-US", { minimumFractionDigits: total % 1 ? 2 : 0 });
+  swap(`with your gift of ${vars.Amount}, received on`, `with ${COUNT_WORDS[gifts.length]} brick purchases totaling ${money}, received`);
+  swap("Your brick represents a lasting", "Your bricks represent a lasting");
+  // the letter's table has white cells and lines that can cover the letterhead photo behind it
+  xml = xml.replace(/w:fill="ffffff"/g, 'w:fill="auto"').replace(/w:color="ffffff" w:space="0" w:sz="8" w:val="single"/g, 'w:val="nil"');
+  zip.file("word/document.xml", xml);
+  const letterBytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  const envelopeBytes = (await mergeDocxTemplate(await fetchTemplate(template.envelope_storage_path), vars)).bytes;
+
+  const token = await getDriveAccessToken();
+  const folder = await monthFolder(settings, today, token);
+  const letter = await uploadAsGoogleDoc(`${today} - ${vars.DonorName} - Letter for ${COUNT_WORDS[gifts.length]} bricks`, letterBytes, folder.id, token);
+  const envelope = await uploadAsGoogleDoc(`${today} - ${vars.DonorName} - Envelope (new)`, envelopeBytes, folder.id, token);
+  return { letterUrl: letter.webViewLink, letterFileId: letter.id, envelopeUrl: envelope.webViewLink, envelopeFileId: envelope.id, folderPath: folder.label };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
   if (req.method !== "POST") return json({ success: false, error: "Unsupported method" }, 405);
   try {
     const body = await req.json();
+    if (Array.isArray(body.brickDonationIds)) return json({ success: true, ...(await brickLetter(body.brickDonationIds)) });
     return json({ success: true, ...(await combineLetters(Array.isArray(body.donationIds) ? body.donationIds : [])) });
   } catch (err: any) {
     return json({ success: false, error: err.message || String(err) }, 500);
