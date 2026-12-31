@@ -156,7 +156,7 @@ const DOCENT_TOUR_FORM_ID = '0635cd26-b0c7-4076-b9b1-bd25d1949467';
 // `limit` as they come in.
 const TOUR_REQUESTS_CUTOFF = '2026-09-28T15:18:31.52054+00:00';
 
-const TOUR_REQUEST_FIELDS = 'id,answers,created_at,tour_status,internal_notes,calendar_event_id,tour_date,archived_at';
+const TOUR_REQUEST_FIELDS = 'id,answers,created_at,tour_status,internal_notes,calendar_event_id,tour_date,tour_time,archived_at';
 
 // Local (Pacific) date as YYYY-MM-DD, for comparing against tour dates.
 function todayYmd() {
@@ -252,11 +252,11 @@ export async function updateTourRequestStatus(id, tourStatus, vol, authUserId) {
 // created, so "Add to Calendar" can show "Added to Calendar" permanently
 // instead of only remembering it for this one page view. The tour date goes
 // with it, so the request moves to Past Tours on its own after the tour.
-export async function setTourRequestCalendarEventId(id, eventId, tourDate) {
+export async function setTourRequestCalendarEventId(id, eventId, tourDate, tourTime) {
   const res = await fetch(`${URL}/rest/v1/nsh_form_responses?id=eq.${id}`, {
     method: 'PATCH',
     headers: await hdr({ Prefer: 'return=minimal' }),
-    body: JSON.stringify({ calendar_event_id: eventId, ...(tourDate ? { tour_date: tourDate } : {}) }),
+    body: JSON.stringify({ calendar_event_id: eventId, ...(tourDate ? { tour_date: tourDate } : {}), ...(tourTime ? { tour_time: tourTime } : {}) }),
   });
   return res.ok;
 }
