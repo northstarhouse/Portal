@@ -107,7 +107,7 @@ function ItemModal({ entry, sponsors, events, onClose, onSaved }) {
           <div style={{ fontFamily: UI, fontSize: 14, fontWeight: 600, color: '#2a2420' }}>Official item received</div>
           <div style={{ fontSize: 12, color: '#7a6a4f', lineHeight: 1.45 }}>Once this and its cost are filled in and the status is Received, the gift is added to Donations as an In-Kind gift, ready for the thank-you letter.</div>
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 10 }}>
-            <label style={lab}>Item received<input style={inp} value={f.received_item} onChange={e => set('received_item', e.target.value)} placeholder="What was actually received" /></label>
+            <label style={lab}>Item description<input style={inp} value={f.received_item} onChange={e => set('received_item', e.target.value)} placeholder="Describe what was actually received" /></label>
             <label style={lab}>Cost / value<input style={inp} value={f.received_cost} onChange={e => set('received_cost', e.target.value)} placeholder="$0" /></label>
           </div>
           {entry && entry.donation_id && <div style={{ fontSize: 12, fontWeight: 700, color: '#2e7d32' }}>✓ Already added to Donations</div>}
@@ -331,7 +331,7 @@ function ItemDetails({ it, sponsors, onEdit, onAttachments, onField, Notes }) {
       </div>
       <div style={{ ...card, background: it.donation_id ? '#e3ecd9' : '#fff', borderColor: it.donation_id ? '#cfdcc1' : '#e0d8cc' }}>
         {head('Official item received')}
-        {table([['Item received', it.received_item || '', 'received_item', 'text', it.received_item || ''], ['Cost / value', it.received_cost != null ? usd(it.received_cost) : '', 'received_cost', 'money', it.received_cost], ...(it.donation_id ? [['In Donations', '✓ Added as an In-Kind gift']] : [])])}
+        {table([['Item description', it.received_item || '', 'received_item', 'text', it.received_item || ''], ['Cost / value', it.received_cost != null ? usd(it.received_cost) : '', 'received_cost', 'money', it.received_cost], ...(it.donation_id ? [['In Donations', '✓ Added as an In-Kind gift']] : [])])}
         {!it.donation_id && <div style={{ fontSize: 12, color: '#777', padding: '9px 0 0', borderTop: it.received_item || it.received_cost != null ? '1px solid #efe9de' : 'none', marginTop: it.received_item || it.received_cost != null ? 0 : 0 }}>{canPost(it) ? 'Adding to Donations…' : 'Fill in the item and cost (Edit) and set the status to Received to add it to Donations.'}</div>}
       </div>
       <div style={card}>
