@@ -8339,6 +8339,55 @@ function boardIsVote(item) { return boardItemType(item).id === 'Vote'; }
 // A decision entered from the board meeting minutes rather than voted on here: only the outcome is kept
 // (item.decision, e.g. "Approved", and item.decision_detail, e.g. "5 in favor, 1 abstention"). No individual votes.
 function boardIsRecorded(item) { return !!(item && item.decision); }
+
+// Who closed or reopened a discussion, and when. Every close and reopen is already written to the activity log
+// (for example: Venue Communication: Derek closed "Venuemasters app"), so the thread reads its history from there.
+// area is 'Board', 'Dev', 'Venue' or 'Events'. Returns [events, addNow].
+function parseCloseEvents(rows, area, title) {
+  var prefix = area + ' Communication: ';
+  return (rows || []).map(function(r) {
+    var d = String(r.description || '');
+    if (d.indexOf(prefix) !== 0) return null;
+    d = d.slice(prefix.length);
+    var closed = ' closed "' + title + '"', reopened = ' reopened "' + title + '"';
+    var end = d.endsWith(closed) ? closed : d.endsWith(reopened) ? reopened : '';
+    if (!end) return null;
+    return { closeEvent: true, id: 'close-' + r.id, who: d.slice(0, -end.length), closed: end === closed, timestamp: r.created_at };
+  }).filter(Boolean);
+}
+function useCloseHistory(area, item) {
+  var key = item ? String(item.row_id) : '', title = item ? item.title : '';
+  var [hist, setHist] = React.useState({ key: '', list: [] });
+  React.useEffect(function() {
+    if (!key || boardIsVote(item)) return;
+    var live = true;
+    fetch(SUPABASE_URL + '/rest/v1/activity_log?select=id,description,created_at&description=like.' + encodeURIComponent(area + ' Communication: *ed "*') + '&action=eq.' + (area === 'Board' ? 'board_vote' : area.toLowerCase() + '_item') + '&order=created_at.desc&limit=1000', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+      .then(function(r) { return r.ok ? r.json() : []; })
+      .then(function(rows) { 
+        if (!live) return;
+        var saved = parseCloseEvents(rows, area, title);
+        // Keep a close made a moment ago on this screen only until its saved copy arrives, so it never shows twice.
+        setHist(function(h) { return { key: key, list: saved.concat(h.key === key ? h.list.filter(function(e) { return e.local && !saved.some(function(v) { return v.who === e.who && v.closed === e.closed && Math.abs(new Date(v.timestamp) - new Date(e.timestamp)) < 120000; }); }) : []) }; });
+      })
+      .catch(function() {});
+    return function() { live = false; };
+  }, [key, title]);
+  function addNow(it, status, who) {
+    var k = String(it.row_id), ev = { closeEvent: true, local: true, id: 'close-now-' + Date.now(), who: who, closed: status === 'Closed', timestamp: new Date().toISOString() };
+    setHist(function(h) { return { key: k, list: (h.key === k ? h.list : []).concat([ev]) }; });
+  }
+  return [hist.key === key ? hist.list : [], addNow];
+}
+function CloseEventLine({ ev }) {
+  var when = new Date(ev.timestamp).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  var c = ev.closed ? '#8a5a12' : '#2e7d32';
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '8px 14px', background: ev.closed ? '#fbf6e9' : '#f3f8f3', border: '1px dashed ' + (ev.closed ? '#c9aa71' : '#a5c8a7'), borderRadius: 6, fontSize: 12, color: c }}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><rect x="4" y="11" width="16" height="10" rx="2" /><path d={ev.closed ? 'M8 11V7a4 4 0 0 1 8 0v4' : 'M8 11V7a4 4 0 0 1 7.5-2'} /></svg>
+      <span style={{ flex: 1, minWidth: 0 }}><strong style={{ fontWeight: 700 }}>{ev.who}</strong> {ev.closed ? 'closed' : 'reopened'} this discussion · {when}</span>
+    </div>
+  );
+}
 function boardDecisionStyle(item) {
   var d = String((item && item.decision) || '').toLowerCase();
   if (/approved|passed|elected|accepted/.test(d)) return { bg: '#e8f5e9', color: '#2e7d32', border: '#a5d6a7' };
@@ -8757,6 +8806,7 @@ function BoardView() {
   }
 
   // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
+  var [closeEvents, addCloseEvent] = useCloseHistory('Board', selected);
   function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
   var [pushing, setPushing] = React.useState(false);
   var [pushedTitle, setPushedTitle] = React.useState('');
@@ -8790,6 +8840,7 @@ function BoardView() {
       if (!r.ok) { alert('Could not update this item. Please try again.'); return; }
       setItems(function(prev) { return prev.map(function(i) { return i.row_id === item.row_id ? Object.assign({}, i, { status: status }) : i; }); });
       setSelected(function(p) { return p && p.row_id === item.row_id ? Object.assign({}, p, { status: status }) : p; });
+      addCloseEvent(item, status, myName || 'Someone');
       logActivity('Board Communication: ' + (myName || 'Someone') + (status === 'Closed' ? ' closed "' : ' reopened "') + item.title + '"', 'board_vote');
     }).catch(function() { setClosingId(null); alert('Could not update this item: network error.'); });
   }
@@ -9208,7 +9259,8 @@ function BoardView() {
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
                       {all.length === 0 && <div style={{ fontSize: 12, color: '#999', padding: '8px 2px' }}>Nobody has said anything yet.</div>}
-                      {tops.map(function(t) {
+                      {tops.concat(closeEvents).sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); }).map(function(t) {
+                        if (t.closeEvent) return <CloseEventLine key={t.id} ev={t} />;
                         var thread = all.filter(function(c) { return c.id !== t.id && topOf(c) === t; });
                         return (
                           <div key={t.id}>
@@ -9955,6 +10007,7 @@ function DevCommView() {
   }
 
   // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
+  var [closeEvents, addCloseEvent] = useCloseHistory('Dev', selected);
   function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
   function setOwnStatus(item, status) {
     if (boardIsVote(item)) return;
@@ -9968,6 +10021,7 @@ function DevCommView() {
       if (!r.ok) { alert('Could not update this item. Please try again.'); return; }
       setItems(function(prev) { return prev.map(function(i) { return i.row_id === item.row_id ? Object.assign({}, i, { status: status }) : i; }); });
       setSelected(function(p) { return p && p.row_id === item.row_id ? Object.assign({}, p, { status: status }) : p; });
+      addCloseEvent(item, status, myName || 'Someone');
       devLog((myName || 'Someone') + (status === 'Closed' ? ' closed "' : ' reopened "') + item.title + '"', 'board_vote');
     }).catch(function() { setClosingId(null); alert('Could not update this item: network error.'); });
   }
@@ -10420,7 +10474,8 @@ function DevCommView() {
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
                       {all.length === 0 && <div style={{ fontSize: 12, color: '#999', padding: '8px 2px' }}>Nobody has said anything yet.</div>}
-                      {tops.map(function(t) {
+                      {tops.concat(closeEvents).sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); }).map(function(t) {
+                        if (t.closeEvent) return <CloseEventLine key={t.id} ev={t} />;
                         var thread = all.filter(function(c) { return c.id !== t.id && topOf(c) === t; });
                         return (
                           <div key={t.id}>
@@ -11144,6 +11199,7 @@ function VenueCommView() {
   }
 
   // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
+  var [closeEvents, addCloseEvent] = useCloseHistory('Venue', selected);
   function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
   function setOwnStatus(item, status) {
     if (boardIsVote(item)) return;
@@ -11157,6 +11213,7 @@ function VenueCommView() {
       if (!r.ok) { alert('Could not update this item. Please try again.'); return; }
       setItems(function(prev) { return prev.map(function(i) { return i.row_id === item.row_id ? Object.assign({}, i, { status: status }) : i; }); });
       setSelected(function(p) { return p && p.row_id === item.row_id ? Object.assign({}, p, { status: status }) : p; });
+      addCloseEvent(item, status, myName || 'Someone');
       venueLog((myName || 'Someone') + (status === 'Closed' ? ' closed "' : ' reopened "') + item.title + '"', 'board_vote');
     }).catch(function() { setClosingId(null); alert('Could not update this item: network error.'); });
   }
@@ -11629,7 +11686,8 @@ function VenueCommView() {
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
                       {all.length === 0 && <div style={{ fontSize: 12, color: '#999', padding: '8px 2px' }}>Nobody has said anything yet.</div>}
-                      {tops.map(function(t) {
+                      {tops.concat(closeEvents).sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); }).map(function(t) {
+                        if (t.closeEvent) return <CloseEventLine key={t.id} ev={t} />;
                         var thread = all.filter(function(c) { return c.id !== t.id && topOf(c) === t; });
                         return (
                           <div key={t.id}>
@@ -12370,6 +12428,7 @@ function EventsCommView() {
   }
 
   // The person who submitted a discussion (or other open-ended item) can close it, and reopen it, themselves.
+  var [closeEvents, addCloseEvent] = useCloseHistory('Events', selected);
   function iSubmitted(item) { var me = String(myName || '').trim().toLowerCase(), by = String(item.submitted_by || '').trim().toLowerCase(); return !!me && !!by && (by === me || by.split(/\s+/)[0] === me); }
   function setOwnStatus(item, status) {
     if (boardIsVote(item)) return;
@@ -12383,6 +12442,7 @@ function EventsCommView() {
       if (!r.ok) { alert('Could not update this item. Please try again.'); return; }
       setItems(function(prev) { return prev.map(function(i) { return i.row_id === item.row_id ? Object.assign({}, i, { status: status }) : i; }); });
       setSelected(function(p) { return p && p.row_id === item.row_id ? Object.assign({}, p, { status: status }) : p; });
+      addCloseEvent(item, status, myName || 'Someone');
       eventsLog((myName || 'Someone') + (status === 'Closed' ? ' closed "' : ' reopened "') + item.title + '"', 'board_vote');
     }).catch(function() { setClosingId(null); alert('Could not update this item: network error.'); });
   }
@@ -12855,7 +12915,8 @@ function EventsCommView() {
                   return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
                       {all.length === 0 && <div style={{ fontSize: 12, color: '#999', padding: '8px 2px' }}>Nobody has said anything yet.</div>}
-                      {tops.map(function(t) {
+                      {tops.concat(closeEvents).sort(function(x, y) { return new Date(x.timestamp || 0) - new Date(y.timestamp || 0); }).map(function(t) {
+                        if (t.closeEvent) return <CloseEventLine key={t.id} ev={t} />;
                         var thread = all.filter(function(c) { return c.id !== t.id && topOf(c) === t; });
                         return (
                           <div key={t.id}>
