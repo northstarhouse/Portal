@@ -8517,6 +8517,14 @@ function BoardView() {
     }).catch(function() {});
   }, [boardMembers]);
 
+  // Opens a discussion with whatever this person had started writing there.
+  function openWithDraft(item) {
+    var d = boardIsVote(item) ? { note: '', reply: null } : readCommentDraft('board', item);
+    setSelected(item); setReplyTo(d.reply);
+    setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: d.note });
+    setCkey(function(k) { return k + 1; });
+  }
+
   function postComment(e) {
     if (e && e.preventDefault) e.preventDefault();
     var who = myName || voteForm.voter, text = richIsEmpty(voteForm.note) ? '' : richClean(voteForm.note);
@@ -8528,7 +8536,7 @@ function BoardView() {
       setVoteSaving(false);
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '' }); }); setCkey(function(k) { return k + 1; });
-      var was = replyTo; setReplyTo(null);
+      var was = replyTo; setReplyTo(null); clearCommentDraft('board', selected);
       if (selected.status === 'Closed' && !boardIsVote(selected)) setOwnStatus(selected, 'Open'); // a new comment reopens a closed discussion
       logActivity(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'board' });
@@ -8719,7 +8727,7 @@ function BoardView() {
         return (b.row_id || 0) - (a.row_id || 0);
       });
       setItems(sorted);
-      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'board') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) setSelected(hitT); } } catch (e) {}
+      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'board') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) openWithDraft(hitT); } } catch (e) {}
       setVotes([]);
       fetchVotesForItems(itemsData).then(function(votesData) {
         if (!Array.isArray(votesData)) {
@@ -9006,7 +9014,7 @@ function BoardView() {
               )}
             <div
               key={item.id}
-              onClick={function() { setSelected(item); setReplyTo(null); setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: '' }); }}
+              onClick={function() { if (selected && selected.row_id === item.row_id) return; openWithDraft(item); }}
               style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '24px 22px 20px 28px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
               onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 12px rgba(0,0,0,0.07)'; }}
               onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}
@@ -9217,7 +9225,7 @@ function BoardView() {
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
                       {selected.status === 'Closed' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: '#8a5a12', marginTop: 3 }}>This discussion is closed. Posting a comment reopens it.</span>}
-                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
+                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); saveCommentDraft('board', selected, voteForm.note, null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
                     {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
                     {myName
@@ -9229,7 +9237,7 @@ function BoardView() {
                             {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
                           </select>
                         </div>}
-                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); saveCommentDraft('board', selected, v, replyTo); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
                     <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
                       style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
                       {voteSaving ? 'Posting…' : (replyTo ? 'Post Reply' : 'Post')}
@@ -9709,6 +9717,14 @@ function DevCommView() {
     }).catch(function() {});
   }, [boardMembers]);
 
+  // Opens a discussion with whatever this person had started writing there.
+  function openWithDraft(item) {
+    var d = boardIsVote(item) ? { note: '', reply: null } : readCommentDraft('dev', item);
+    setSelected(item); setReplyTo(d.reply);
+    setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: d.note });
+    setCkey(function(k) { return k + 1; });
+  }
+
   function postComment(e) {
     if (e && e.preventDefault) e.preventDefault();
     var who = myName || voteForm.voter, text = richIsEmpty(voteForm.note) ? '' : richClean(voteForm.note);
@@ -9721,7 +9737,7 @@ function DevCommView() {
       setVoteSaving(false);
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
-      var was = replyTo; setReplyTo(null);
+      var was = replyTo; setReplyTo(null); clearCommentDraft('dev', selected);
       if (selected.status === 'Closed' && !boardIsVote(selected)) setOwnStatus(selected, 'Open'); // a new comment reopens a closed discussion
       devLog(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'dev-comm' });
@@ -9909,7 +9925,7 @@ function DevCommView() {
         return (b.row_id || 0) - (a.row_id || 0);
       });
       setItems(sorted);
-      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'dev') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) setSelected(hitT); } } catch (e) {}
+      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'dev') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) openWithDraft(hitT); } } catch (e) {}
       setVotes([]);
       fetchVotesForItems(itemsData).then(function(votesData) {
         if (!Array.isArray(votesData)) {
@@ -10216,7 +10232,7 @@ function DevCommView() {
               )}
             <div
               key={item.id}
-              onClick={function() { setSelected(item); setReplyTo(null); setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: '' }); }}
+              onClick={function() { if (selected && selected.row_id === item.row_id) return; openWithDraft(item); }}
               style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '24px 22px 20px 28px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
               onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 12px rgba(0,0,0,0.07)'; }}
               onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}
@@ -10421,7 +10437,7 @@ function DevCommView() {
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
                       {selected.status === 'Closed' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: '#8a5a12', marginTop: 3 }}>This discussion is closed. Posting a comment reopens it.</span>}
-                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
+                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); saveCommentDraft('dev', selected, voteForm.note, null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
                     {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
                     {myName
@@ -10433,7 +10449,7 @@ function DevCommView() {
                             {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
                           </select>
                         </div>}
-                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); saveCommentDraft('dev', selected, v, replyTo); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
                     <CommentAttach url={voteForm.attachment_url} name={voteForm.attachment_name} onChange={function(u, n) { setVoteForm(function(f) { return Object.assign({}, f, { attachment_url: u, attachment_name: n }); }); }} />
                     <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
                       style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
@@ -10890,6 +10906,14 @@ function VenueCommView() {
     }).catch(function() {});
   }, [boardMembers]);
 
+  // Opens a discussion with whatever this person had started writing there.
+  function openWithDraft(item) {
+    var d = boardIsVote(item) ? { note: '', reply: null } : readCommentDraft('venue', item);
+    setSelected(item); setReplyTo(d.reply);
+    setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: d.note });
+    setCkey(function(k) { return k + 1; });
+  }
+
   function postComment(e) {
     if (e && e.preventDefault) e.preventDefault();
     var who = myName || voteForm.voter, text = richIsEmpty(voteForm.note) ? '' : richClean(voteForm.note);
@@ -10902,7 +10926,7 @@ function VenueCommView() {
       setVoteSaving(false);
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
-      var was = replyTo; setReplyTo(null);
+      var was = replyTo; setReplyTo(null); clearCommentDraft('venue', selected);
       if (selected.status === 'Closed' && !boardIsVote(selected)) setOwnStatus(selected, 'Open'); // a new comment reopens a closed discussion
       venueLog(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'venue-comm' });
@@ -11090,7 +11114,7 @@ function VenueCommView() {
         return (b.row_id || 0) - (a.row_id || 0);
       });
       setItems(sorted);
-      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'venuecomm') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) setSelected(hitT); } } catch (e) {}
+      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'venuecomm') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) openWithDraft(hitT); } } catch (e) {}
       setVotes([]);
       fetchVotesForItems(itemsData).then(function(votesData) {
         if (!Array.isArray(votesData)) {
@@ -11417,7 +11441,7 @@ function VenueCommView() {
               )}
             <div
               key={item.id}
-              onClick={function() { setSelected(item); setReplyTo(null); setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: '' }); }}
+              onClick={function() { if (selected && selected.row_id === item.row_id) return; openWithDraft(item); }}
               style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '24px 22px 20px 28px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
               onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 12px rgba(0,0,0,0.07)'; }}
               onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}
@@ -11622,7 +11646,7 @@ function VenueCommView() {
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
                       {selected.status === 'Closed' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: '#8a5a12', marginTop: 3 }}>This discussion is closed. Posting a comment reopens it.</span>}
-                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
+                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); saveCommentDraft('venue', selected, voteForm.note, null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
                     {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
                     {myName
@@ -11634,7 +11658,7 @@ function VenueCommView() {
                             {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
                           </select>
                         </div>}
-                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); saveCommentDraft('venue', selected, v, replyTo); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
                     <CommentAttach url={voteForm.attachment_url} name={voteForm.attachment_name} onChange={function(u, n) { setVoteForm(function(f) { return Object.assign({}, f, { attachment_url: u, attachment_name: n }); }); }} />
                     <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
                       style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
@@ -12108,6 +12132,14 @@ function EventsCommView() {
     }).catch(function() {});
   }, [boardMembers]);
 
+  // Opens a discussion with whatever this person had started writing there.
+  function openWithDraft(item) {
+    var d = boardIsVote(item) ? { note: '', reply: null } : readCommentDraft('events', item);
+    setSelected(item); setReplyTo(d.reply);
+    setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: d.note });
+    setCkey(function(k) { return k + 1; });
+  }
+
   function postComment(e) {
     if (e && e.preventDefault) e.preventDefault();
     var who = myName || voteForm.voter, text = richIsEmpty(voteForm.note) ? '' : richClean(voteForm.note);
@@ -12120,7 +12152,7 @@ function EventsCommView() {
       setVoteSaving(false);
       if (rows && rows.message) { alert('Error posting: ' + rows.message + (/reply_to/.test(rows.message) ? '\n\nThe replies column has not been added to the database yet.' : '')); return; }
       setVoteForm(function(f) { return Object.assign({}, f, { note: '', attachment_url: '', attachment_name: '' }); }); setCkey(function(k) { return k + 1; });
-      var was = replyTo; setReplyTo(null);
+      var was = replyTo; setReplyTo(null); clearCommentDraft('events', selected);
       if (selected.status === 'Closed' && !boardIsVote(selected)) setOwnStatus(selected, 'Open'); // a new comment reopens a closed discussion
       eventsLog(who + (was ? ' replied to ' + was.voter + ' on thread: ' : ' commented on thread: ') + selected.title, 'board_vote_cast');
       notifyMentions({ html: text, people: mentionPeople, me: who, title: selected.title, where: 'events-comm' });
@@ -12308,7 +12340,7 @@ function EventsCommView() {
         return (b.row_id || 0) - (a.row_id || 0);
       });
       setItems(sorted);
-      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'eventscomm') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) setSelected(hitT); } } catch (e) {}
+      try { var wantT = JSON.parse(sessionStorage.getItem('nsh-open-thread') || 'null'); if (wantT && wantT.source === 'eventscomm') { sessionStorage.removeItem('nsh-open-thread'); var hitT = sorted.filter(function(i) { return i.title === wantT.key; })[0]; if (hitT) openWithDraft(hitT); } } catch (e) {}
       setVotes([]);
       fetchVotesForItems(itemsData).then(function(votesData) {
         if (!Array.isArray(votesData)) {
@@ -12635,7 +12667,7 @@ function EventsCommView() {
               )}
             <div
               key={item.id}
-              onClick={function() { setSelected(item); setReplyTo(null); setVoteForm({ voter: BOARD_MEMBERS.indexOf(myName) !== -1 ? myName : '', choice: '', note: '' }); }}
+              onClick={function() { if (selected && selected.row_id === item.row_id) return; openWithDraft(item); }}
               style={{ background: '#fff', border: '0.5px solid #e0d8cc', borderLeft: '4px solid ' + boardItemType(item).edge, borderRadius: 10, padding: '24px 22px 20px 28px', position: 'relative', cursor: 'pointer', transition: 'box-shadow 0.15s' }}
               onMouseEnter={function(e) { e.currentTarget.style.boxShadow = '0 2px 12px rgba(0,0,0,0.07)'; }}
               onMouseLeave={function(e) { e.currentTarget.style.boxShadow = 'none'; }}
@@ -12840,7 +12872,7 @@ function EventsCommView() {
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#2a2a2a', marginBottom: 12 }}>
                       {replyTo ? 'Reply to ' + replyTo.voter : boardItemType(selected).respondTitle}
                       {selected.status === 'Closed' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: '#8a5a12', marginTop: 3 }}>This discussion is closed. Posting a comment reopens it.</span>}
-                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
+                      {replyTo && <button type="button" onClick={function() { setReplyTo(null); saveCommentDraft('events', selected, voteForm.note, null); }} style={{ background: 'none', border: 'none', color: '#888', fontSize: 11, cursor: 'pointer', marginLeft: 10 }}>cancel reply</button>}
                     </div>
                     {replyTo && <div style={{ fontSize: 12, color: '#888', borderLeft: '3px solid #e0d8cc', paddingLeft: 8, marginBottom: 10, maxHeight: 48, overflow: 'hidden' }}>{plainText(replyTo.note)}</div>}
                     {myName
@@ -12852,7 +12884,7 @@ function EventsCommView() {
                             {BOARD_MEMBERS.map(function(m) { return <option key={m} value={m}>{m}</option>; })}
                           </select>
                         </div>}
-                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
+                    <div style={{ marginBottom: 12 }}><RichMini key={(replyTo ? 'r' + replyTo.id : 'n') + '-' + ckey} value={voteForm.note} onChange={function(v) { setVoteForm(function(f) { return Object.assign({}, f, { note: v }); }); saveCommentDraft('events', selected, v, replyTo); }} placeholder={replyTo ? 'Write your reply… (@ to mention)' : 'Write your response… (@ to mention)'} minHeight={replyTo ? 64 : 84} autoFocus={!!replyTo} people={mentionPeople} /></div>
                     <CommentAttach url={voteForm.attachment_url} name={voteForm.attachment_name} onChange={function(u, n) { setVoteForm(function(f) { return Object.assign({}, f, { attachment_url: u, attachment_name: n }); }); }} />
                     <button onClick={postComment} disabled={voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)}
                       style={{ background: gold, color: '#fff', border: 'none', borderRadius: 8, padding: '9px 24px', fontSize: 13, fontWeight: 600, cursor: 'pointer', opacity: (voteSaving || !(myName || voteForm.voter) || richIsEmpty(voteForm.note)) ? 0.5 : 1 }}>
@@ -21735,6 +21767,24 @@ function richClean(t) {
   walk(src, dst);
   return dst.innerHTML;
 }
+// Unposted comments in the Board, Dev, Venue and Events discussions are kept in this browser as they are typed,
+// so a page reload or clicking away does not lose them. One draft per person per discussion; cleared once posted.
+function commentDraftKey(space, item) {
+  var email = ''; try { email = (localStorage.getItem('nsh-app-email') || '').trim().toLowerCase(); } catch (e) {}
+  return 'nsh-comment-draft:' + email + ':' + space + ':' + (item && item.row_id);
+}
+function saveCommentDraft(space, item, note, replyTo) {
+  if (!item) return;
+  try {
+    if (richIsEmpty(note)) localStorage.removeItem(commentDraftKey(space, item));
+    else localStorage.setItem(commentDraftKey(space, item), JSON.stringify({ note: note, reply: replyTo ? { id: replyTo.id, voter: replyTo.voter, note: replyTo.note } : null }));
+  } catch (e) {}
+}
+function readCommentDraft(space, item) {
+  try { var d = JSON.parse(localStorage.getItem(commentDraftKey(space, item)) || 'null'); if (d && d.note) return { note: d.note, reply: d.reply || null }; } catch (e) {}
+  return { note: '', reply: null };
+}
+function clearCommentDraft(space, item) { try { localStorage.removeItem(commentDraftKey(space, item)); } catch (e) {} }
 function richIsEmpty(t) { var d = document.createElement('div'); d.innerHTML = richToHtml(t); return !d.textContent.trim(); }
 var RICH_CSS = '.rich-body ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li{margin:1px 0}.rich-body hr{border:none;border-top:1px solid #d9cdb4;margin:14px 0}';
 function RichBody({ text, style }) {
