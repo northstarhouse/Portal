@@ -31066,6 +31066,7 @@ function VenueRentalsView({ navigate, initialTab }) {
                 <option value="recent">Most recent</option>
                 <option value="past">Past events</option>
                 <option value="notes">With notes</option>
+                {nshIsHaley() && <option value="hidden">Hidden (Haley only)</option>}
               </select>
               <input aria-label="Search clients" placeholder="Search names or dates…" value={clientQuery} onChange={function(e) { setClientQuery(e.target.value); }}
                 style={{ height: 38, boxSizing: 'border-box', border: '1px solid #ded7cb', background: '#fff', borderRadius: 8, padding: '0 12px', fontSize: 13, width: 210 }} />
@@ -31139,7 +31140,7 @@ function VenueRentalsView({ navigate, initialTab }) {
           )}
 
           {venueTab === 'clients' && (
-            !inquiriesError && <VenueClientDashboard statsOpen={statsOpen} onCloseStats={function() { setStatsOpen(false); }} listOpen={eventsListOpen} onCloseList={function() { setEventsListOpen(false); }} bookingsOpen={bookingsOpen} onCloseBookings={function() { setBookingsOpen(false); }} portalOpen={portalListOpen} onClosePortal={function() { setPortalListOpen(false); }} brickOpen={brickListOpen} onCloseBrick={function() { setBrickListOpen(false); }} showSite={siteView} setShowSite={setSiteView} messages={clientMsgs} currentMessages={currentUnhandledMsgs} onHandleMessage={handleClientMsg} onOpenMessages={function() { setVenueTab('messages'); }} submissions={clientSubmissions} loadEvents={loadVenueClientEvents} saveInsurance={saveInsurance} savePayments={savePayments} agreementApi={venueAgreementApi} filter={clientFilter} setFilter={setClientFilter} query={clientQuery} setQuery={setClientQuery} />
+            !inquiriesError && <VenueClientDashboard canHide={nshIsHaley()} statsOpen={statsOpen} onCloseStats={function() { setStatsOpen(false); }} listOpen={eventsListOpen} onCloseList={function() { setEventsListOpen(false); }} bookingsOpen={bookingsOpen} onCloseBookings={function() { setBookingsOpen(false); }} portalOpen={portalListOpen} onClosePortal={function() { setPortalListOpen(false); }} brickOpen={brickListOpen} onCloseBrick={function() { setBrickListOpen(false); }} showSite={siteView} setShowSite={setSiteView} messages={clientMsgs} currentMessages={currentUnhandledMsgs} onHandleMessage={handleClientMsg} onOpenMessages={function() { setVenueTab('messages'); }} submissions={clientSubmissions} loadEvents={loadVenueClientEvents} saveInsurance={saveInsurance} savePayments={savePayments} agreementApi={venueAgreementApi} filter={clientFilter} setFilter={setClientFilter} query={clientQuery} setQuery={setClientQuery} />
           )}
 
           {venueTab === 'messages' && (
