@@ -1618,6 +1618,18 @@ function TopBarTools({ navigate, active }) {
     <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: isMobile ? 2 : 6 }}>
       {open && <div onClick={function() { setOpen(null); }} style={{ position: 'fixed', inset: 0, zIndex: 99 }} />}
 
+      {VENUE_PAGE_IDS.indexOf(active) >= 0 && active !== 'venue' && (
+        <div style={{ position: 'relative', zIndex: 100 }}>
+          <PortalToolsMenu iconOnly={true} label="Venue Rentals tools" items={VENUE_TOOL_LIST.filter(function(t) { return t.page !== active; }).map(function(t) {
+            return { label: t.label, title: t.tip, onClick: function() {
+              if (t.page) { navigate(t.page); return; }
+              try { sessionStorage.setItem('nsh-venue-tool', t.tool); } catch (e) {}
+              navigate('venue');
+            } };
+          })} />
+        </div>
+      )}
+
       {(NSH_VENUE_OK || nshIsHaley()) && (active === 'venue' || active === 'estate-tours' || active === 'venue-policies') && (
         <div style={{ position: 'relative', zIndex: 100 }}>
           <button title="Venue Communication" aria-label="Venue Communication" onClick={function() { navigate('venue-comm'); }} style={iconBtn}>
@@ -30425,6 +30437,18 @@ function VenueRentalsView({ navigate, initialTab }) {
   var [brickListOpen, setBrickListOpen] = useState(false);
   var [sendFormOpen, setSendFormOpen] = useState(false);
   var [movementOpen, setMovementOpen] = useState(false);
+  // Arrived from the wrench menu on another venue page: open the tool that was picked.
+  useE(function() {
+    var k = ''; try { k = sessionStorage.getItem('nsh-venue-tool') || ''; sessionStorage.removeItem('nsh-venue-tool'); } catch (e) {}
+    if (!k) return;
+    if (k === 'addtour') setAddTourOpen(true);
+    else if (k === 'manualform') setManualFormOpen(true);
+    else if (k === 'sendform') setSendFormOpen(true);
+    else if (k === 'movement') setMovementOpen(true);
+    else if (k === 'vendor') setVendorToolOpen(true);
+    else if (k === 'featurereq') setFeatureReqOpen(true);
+    else { setVenueTab('clients'); if (k === 'eventslist') setEventsListOpen(true); else if (k === 'bookings') setBookingsOpen(true); else if (k === 'portallist') setPortalListOpen(true); else if (k === 'bricklist') setBrickListOpen(true); else if (k === 'stats') setStatsOpen(true); }
+  }, []);
   var colorCoding = venueTab === 'clients' ? true : inquiriesColorCoding;
   const [clientFilter, setClientFilter] = useS('attention'); // the Clients view opens on Needs attention
   const [clientQuery, setClientQuery] = useS('');
@@ -32997,6 +33021,24 @@ function VenueInquiriesView({ navigate, clientsOnly }) {
 // themselves (same reminder emails, same calendar).
 // A small "Tools ▾" button that opens a menu of actions. items: [{ label,
 // onClick, disabled?, title? }]. Closes on pick, outside click or Escape.
+// The Venue Rentals tools, for the wrench menu at the top of every venue page. "page" opens another page; "tool" opens that tool on Venue Rentals.
+var VENUE_PAGE_IDS = ['venue', 'estate-tours', 'venue-policies', 'venue-following', 'venue-comm'];
+var VENUE_TOOL_LIST = [
+  { label: 'Following', tip: 'Track couples from tour to wedding', page: 'venue-following' },
+  { label: 'Add a tour to the calendar', tip: 'Schedule a tour and send confirmation', tool: 'addtour' },
+  { label: 'Fill out a pre-booking form', tip: 'For a client who skipped the form', tool: 'manualform' },
+  { label: 'Send out a pre-booking form', tip: 'Email the form to a prospective client', tool: 'sendform' },
+  { label: 'Pending Movement', tip: 'Track sent and pending communications', tool: 'movement' },
+  { label: 'Activity Log', tip: 'Review client and booking activity', page: 'person-activity' },
+  { label: 'Upcoming Events List', tip: 'All events in chronological order', tool: 'eventslist' },
+  { label: 'Bookings & Payments', tip: 'Payment records and QuickBooks export', tool: 'bookings' },
+  { label: 'Portal Access List', tip: 'Old clients and who has been sent the new portal', tool: 'portallist' },
+  { label: 'Brick Wording List', tip: 'Every couple and whether their brick wording is in', tool: 'bricklist' },
+  { label: 'Current Stats', tip: 'Bookings, earnings and event types', tool: 'stats' },
+  { label: 'Policies & Resources', tip: 'Pricing, templates, FAQs and team resources', page: 'venue-policies' },
+  { label: 'Add a vendor recommendation', tip: 'Update the client vendor guides', tool: 'vendor' },
+  { label: 'Feature request or report a bug', tip: 'Suggest improvements or report issues', tool: 'featurereq' }
+];
 function PortalToolsMenu({ items, label, iconOnly }) {
   var [open, setOpen] = useState(false);
   var ref = React.useRef(null);
