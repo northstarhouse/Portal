@@ -35176,7 +35176,7 @@ function AnnouncementsView({ navigate }) {
           filename: filename,
           mimeType: file.type || 'application/octet-stream',
           base64: base64,
-          kind: 'photo',
+          kind: 'general',
           subfolder: 'Announcements',
           makePublic: true,
           driveDescription: 'Announcement flyer'
