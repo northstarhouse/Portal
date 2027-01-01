@@ -126,3 +126,6 @@ begin
     );
   end loop;
 end $$;
+
+-- Applied later: the notes read "Brick size: 4x8 | Wording: <inscription>" instead of "Commemorative Brick Size:4x8 | What would you like to engrave on your brick?:<inscription>".
+-- (sync_brick_purchase_to_donations was updated in place, and the 9 existing brick donations were rewritten to match.)
