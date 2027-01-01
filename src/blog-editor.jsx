@@ -464,7 +464,7 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
             <>
               <div onMouseDown={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} style={{ position: 'fixed', inset: 0, zIndex: 40 }} />
               <div style={{ position: 'absolute', top: menu.y, left: menu.x, zIndex: 41, minWidth: 200, background: '#fff', border: '0.5px solid #d8d0c4', borderRadius: 8, boxShadow: '0 6px 20px rgba(0,0,0,0.18)', padding: 4 }}>
-                {[['🖼  Insert picture', () => pickImage('body')], ['🎞  Insert slideshow', () => pickImage('slide')], ['▶  Insert video', addVideo]].map((it) => (
+                {[['🖼  Insert picture', () => pickImage('body')], ['🎞  Insert slideshow', () => pickImage('slide')], ['▶  Insert video', addVideo], ['🔗  Insert link', addLink]].map((it) => (
                   <button key={it[0]} type="button" onMouseDown={(e) => { e.preventDefault(); setMenu(null); it[1](); }}
                     style={{ display: 'block', width: '100%', textAlign: 'left', background: 'none', border: 'none', borderRadius: 6, padding: '8px 12px', fontSize: 14, cursor: 'pointer', color: '#333', fontFamily: 'inherit' }}
                     onMouseEnter={(e) => { e.currentTarget.style.background = '#f5f0e8'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}>{it[0]}</button>
