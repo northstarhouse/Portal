@@ -21681,7 +21681,7 @@ function ThreadActions({ source, sourceKey, title, where, linkTitle }) {
       .then(function(r) { if (!r.ok) throw new Error('save'); })
       .then(function() {
         setText(''); setDue(''); setAssignee(''); load();
-        if (hit.length) notifyMentions({ html: chosen.length ? body + ' @' + chosen[0].name : body, people: people, me: me || 'Someone', title: title, where: where, headline: 'You Have a New Action Item', lead: ' assigned you an action item on', subjectLead: ' Gave You an Action Item: ' });
+        if (hit.length) notifyMentions({ html: chosen.length ? body + ' @' + chosen[0].name : body, people: people, me: me || 'Someone', title: title, where: where, headline: 'You Have a New Action Item', noSender: true, lead: "You've been assigned an action item on " + ({ idea: 'the initiative titled', board: 'the Board Communication topic', dev: 'the Dev Communication topic', venuecomm: 'the Venue Communication topic', eventscomm: 'the Events Communication topic' }[ownSource] || 'the topic'), subjectFull: 'You Have a New Action Item: ' + title });
       })
       .catch(function() { setErr('Could not add that action item.'); })
       .then(function() { setSaving(false); });
@@ -37226,16 +37226,16 @@ function notifyMentions(opts) {
     var url = PORTAL_URL + '#' + opts.where;
     var html = buildBoardNotificationEmailHtml({
       headline: opts.headline || 'You Were Mentioned',
-      subtext: opts.me + (opts.lead || ' mentioned you in a comment on') + ' "' + String(opts.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '":\n"' + safe + '"',
+      subtext: (opts.noSender ? '' : opts.me) + (opts.lead || ' mentioned you in a comment on') + ' "' + String(opts.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '":\n"' + safe + '"',
       buttonText: 'Click Here to View & Respond',
       buttonUrl: url,
       note: ''
     });
-    var text = opts.me + (opts.lead || ' mentioned you in a comment on') + ' "' + opts.title + '":\n\n' + excerpt + '\n\nView & respond: ' + url + '';
+    var text = (opts.noSender ? '' : opts.me) + (opts.lead || ' mentioned you in a comment on') + ' "' + opts.title + '":\n\n' + excerpt + '\n\nView & respond: ' + url + '';
     fetch(SUPABASE_URL + '/functions/v1/send-email', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: [p.email], subject: opts.subjectLead ? opts.me + opts.subjectLead + opts.title : opts.me + ' Mentioned You: ' + opts.title, body: text, html: html })
+      body: JSON.stringify({ to: [p.email], subject: opts.subjectFull ? opts.subjectFull : opts.subjectLead ? opts.me + opts.subjectLead + opts.title : opts.me + ' Mentioned You: ' + opts.title, body: text, html: html })
     }).catch(function() {});
   });
   return hit.length;

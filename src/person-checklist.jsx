@@ -22,7 +22,7 @@ const SRC = { idea: 'Ideas & Initiatives', board: 'Board Communication', dev: 'D
 // What a task row shows: a one-line title and a small line under it.
 export function taskView(t) {
   const where = t.title || '';
-  if (t.kind === 'action') return { title: clip(plain(t.text), 140), sub: ['Action item', t.who ? 'from ' + t.who : '', where].filter(Boolean).join(' · ') };
+  if (t.kind === 'action') return { title: clip(plain(t.text), 140), sub: ['Action item', where].filter(Boolean).join(' · ') };
   if (t.kind === 'mention') return { title: (t.who || 'Someone') + ' mentioned you', sub: [where, clip(plain(t.text), 110)].filter(Boolean).join(' · ') };
   if (t.kind === 'reply') return { title: (t.who || 'Someone') + ' replied to you', sub: [where, clip(plain(t.text), 110)].filter(Boolean).join(' · ') };
   if (t.kind === 'form') return { title: where, sub: 'Pre-booking form submitted' };
