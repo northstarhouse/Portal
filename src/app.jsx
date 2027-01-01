@@ -21880,7 +21880,7 @@ function trimTrailingBlank(h) {
   do { prev = x; x = x.replace(/(?:\s|&nbsp;|<br\s*\/?>|<div>\s*(?:<br\s*\/?>|&nbsp;)?\s*<\/div>|<p>\s*(?:<br\s*\/?>|&nbsp;)?\s*<\/p>)+$/i, ''); } while (x !== prev);
   return x;
 }
-function richClean(t) {
+function richClean(t, tagIdeas) {
   var src = document.createElement('div');
   src.innerHTML = richToHtml(t);
   function walk(node, out) {
@@ -21893,7 +21893,7 @@ function richClean(t) {
   }
   var dst = document.createElement('div');
   walk(src, dst);
-  tagIdeasIn(dst);
+  if (tagIdeas) tagIdeasIn(dst); // only for showing a comment; never for what gets saved
   return dst.innerHTML;
 }
 // Turns "#Initiative title" (a title that exists) into a clickable tag. Longest titles first so the fullest name wins.
@@ -21948,7 +21948,7 @@ var RICH_CSS = '.rich-body ul{margin:4px 0;padding-left:22px;list-style:disc}.ri
 function RichBody({ text, style }) {
   var [, setTick] = React.useState(0);
   React.useEffect(function() { var f = function() { setTick(function(t) { return t + 1; }); }; window.addEventListener('nsh-ideas-loaded', f); return function() { window.removeEventListener('nsh-ideas-loaded', f); }; }, []);
-  return <div className="rich-body" style={style} dangerouslySetInnerHTML={{ __html: richClean(text) }} />;
+  return <div className="rich-body" style={style} dangerouslySetInnerHTML={{ __html: richClean(text, true) }} />;
 }
 function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }) {
   var ref = React.useRef(null);
