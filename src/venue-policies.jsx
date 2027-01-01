@@ -371,8 +371,8 @@ export function VenuePoliciesView() {
         {cats.map(c => pill(c, active === c, () => setPolCat(active === c ? null : c)))}
       </div>
       {shown.map((c, i) => <section key={c} id={'policy-cat-' + i} style={{ marginBottom: 28, scrollMarginTop: 120 }}>
-        <h2 style={{ ...h2, fontSize: 21, color: GOLD, margin: '0 0 10px 2px' }}>{c}</h2>
-        <div style={{ background: '#fff', border: '1px solid #ebe3d6', borderRadius: 12, overflow: 'hidden' }}>
+        <h2 style={{ ...h2, fontSize: 19, color: '#fff', background: '#5a1f2b', margin: 0, padding: '10px 16px', borderRadius: '12px 12px 0 0' }}>{c}</h2>
+        <div style={{ background: '#fff', border: '1px solid #ebe3d6', borderTop: 'none', borderRadius: '0 0 12px 12px', overflow: 'hidden' }}>
           {list.filter(r => (r.category || 'Other') === c).map((r, n) => <PolicyEntry key={r.id} r={r} first={n === 0} highlight={openId === r.id} onEdit={() => setEditing(r)} onArchive={() => archive(r)} onReviewed={() => reviewed(r)} />)}
         </div>
       </section>)}
