@@ -5759,6 +5759,52 @@ function uploadReceiptToDrive(file, folder) {
 }
 function receiptValue(urls) { return urls.length === 1 ? urls[0] : JSON.stringify(urls); }
 
+// Cash Box money-out entries: who purchased, and one or more receipts (each marked as covering the full amount or only part of it).
+// Files go to Drive (Cash Box folder) and open inside the Portal. Used on Financial Overview > Office Cashflow lists and the Office Cash Flow page.
+var CASH_BUYERS = ['Haley', 'Jen', 'Derek'];
+function CashReceipts(props) {
+  var c = props.c, { useState } = React;
+  var [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  var [who, setWho] = useState(c.purchased_by || ''), [kind, setKind] = useState('full'), [amt, setAmt] = useState('');
+  var list = Array.isArray(c.receipts) ? c.receipts : [];
+  if (!list.length && c.receipt_url) list = [{ url: c.receipt_url, kind: 'full' }];
+  var small = { fontSize: 11, padding: '3px 8px', borderRadius: 6, border: '1px solid #c9aa71', background: '#fff', color: '#886c44', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' };
+  function attach(file) {
+    if (!file) return;
+    if (!who) { alert('Please choose who purchased.'); return; }
+    var part = parseFloat(amt);
+    if (kind === 'partial' && !(part > 0)) { alert('Please enter the amount this receipt covers.'); return; }
+    setBusy(true);
+    uploadReceiptToDrive(file, 'Cash Box').then(function(url) {
+      var next = list.concat([kind === 'partial' ? { url: url, kind: 'partial', amount: part } : { url: url, kind: 'full' }]);
+      return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?id=eq.' + c.id, {
+        method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ receipts: next, receipt_url: next[0].url, purchased_by: who })
+      }).then(function(r) { if (!r.ok) throw new Error('The receipt uploaded but its link could not be saved. Please try again.'); props.onSaved({ receipts: next, receipt_url: next[0].url, purchased_by: who }); });
+    }).then(function() { setBusy(false); setOpen(false); setAmt(''); setKind('full'); }).catch(function(err) { setBusy(false); alert(err.message || 'Could not attach the receipt.'); });
+  }
+  var eye = <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg>;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end', position: 'relative' }}>
+      {c.purchased_by && <span title="Who purchased" style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: '#f6efe2', color: '#886c44' }}>{c.purchased_by}</span>}
+      {list.map(function(r, i) { return <a key={i} href={r.url} target="_blank" rel="noopener noreferrer" title={r.kind === 'partial' ? 'View receipt (covers $' + Number(r.amount).toFixed(2) + ')' : 'View receipt (covers the full amount)'} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#2e7d32', textDecoration: 'none', fontSize: 11, fontWeight: 600 }}>{eye}{r.kind === 'partial' ? '$' + Number(r.amount).toFixed(2) : ''}</a>; })}
+      <button type="button" onClick={function() { setOpen(!open); }} style={small}>{list.length ? 'Add receipt' : 'Attach receipt'}</button>
+      {open && <div style={{ flexBasis: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', background: '#faf8f4', border: '0.5px solid #e0d8cc', borderRadius: 8, padding: '8px 10px', fontSize: 11, color: '#555' }}>
+        <select value={who} onChange={function(e) { setWho(e.target.value); }} aria-label="Who purchased" style={{ fontSize: 12, padding: '4px 6px', borderRadius: 6, border: '1px solid #e0d8cc' }}>
+          <option value="">Who purchased…</option>{CASH_BUYERS.map(function(n) { return <option key={n} value={n}>{n}</option>; })}
+        </select>
+        <select value={kind} onChange={function(e) { setKind(e.target.value); }} aria-label="Receipt covers" style={{ fontSize: 12, padding: '4px 6px', borderRadius: 6, border: '1px solid #e0d8cc' }}>
+          <option value="full">Full receipt</option><option value="partial">Partial receipt</option>
+        </select>
+        {kind === 'partial' && <input type="number" min="0" step="0.01" value={amt} onChange={function(e) { setAmt(e.target.value); }} placeholder="Amount covered" aria-label="Amount this receipt covers" style={{ width: 110, fontSize: 12, padding: '4px 6px', borderRadius: 6, border: '1px solid #e0d8cc' }} />}
+        <label style={Object.assign({}, small, { background: '#886c44', color: '#fff', borderColor: '#886c44', opacity: busy ? 0.6 : 1 })}>{busy ? 'Uploading…' : 'Choose file'}
+          <input type="file" accept="image/*,application/pdf" disabled={busy} style={{ display: 'none' }} onChange={function(e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; attach(f); }} />
+        </label>
+      </div>}
+    </span>
+  );
+}
+
 // The acknowledgment letter (a Google Doc) as email-ready HTML: Drive exports it, then every style is copied onto the elements
 // themselves, because mail apps ignore the stylesheet a Doc export relies on.
 function ackLetterHtml(fileId) {
@@ -19152,7 +19198,7 @@ function FinancialOverviewView({ navigate }) {
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsors') + '?select=*', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Budget') + '?select=id,area,type,amount,date,needs_reimbursement,description,purchased_by,volunteer_name,event_name', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Op Earnings') + '?select=area,event,earning_source,amount,date', hdrs),
-      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?select=amount,date,direction,description,area,linked_budget_id', hdrs),
+      fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?select=id,amount,date,direction,description,area,linked_budget_id,receipt_url,receipts,purchased_by', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Creative Rentals') + '?select=amount,date,name,area,payment_type', hdrs),
       fetchAllPages(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Sponsor In-Kind') + '?select=*', hdrs),
       // Expenses not counted yet: a vendor's flat fee or ticket split until the event has passed, and the alcohol license costs until their checklist step is checked off.
@@ -19885,6 +19931,7 @@ function FinancialOverviewView({ navigate }) {
                   <span style={{ width: 90, color: '#888' }}>{c.date || '—'}</span>
                   <span style={{ width: 50, fontSize: 10, fontWeight: 600, padding: '2px 7px', borderRadius: 20, background: isIn ? '#eaf4ea' : '#fdf0e6', color: isIn ? '#2e7d32' : '#c07040', textAlign: 'center' }}>{c.direction}</span>
                   <span style={{ flex: 1, color: '#2a2a2a' }}>{c.description || '—'}</span>
+                  {!isIn && c.id && <CashReceipts c={c} onSaved={function(f) { setCashLog(function(p) { return p.map(function(x) { return x.id === c.id ? Object.assign({}, x, f) : x; }); }); }} />}
                   <span style={{ fontWeight: 600, color: isIn ? '#2e7d32' : '#c07040' }}>{money(c.amount)}</span>
                 </div>
               );
@@ -20180,7 +20227,6 @@ function OfficeCashFlowView({ navigate }) {
   var emptyCashForm = { kind: '', description: '', amount: '', date: new Date().toISOString().slice(0,10), direction: 'Out', area: '', event: '', newEvent: '', eventKind: 'abc' };
   var [cashForm, setCashForm] = useState(emptyCashForm);
   var [showCashForm, setShowCashForm] = useState(false);
-  var [receiptBusy, setReceiptBusy] = useState(null);
   var [cashSaving, setCashSaving] = useState(false);
 
   function loadRentals() {
@@ -20300,21 +20346,6 @@ function OfficeCashFlowView({ navigate }) {
       setCashLog(function(p) { return [newRow].concat(p); });
       setCashForm(emptyCashForm); setShowCashForm(false); setCashSaving(false);
     }).catch(function() { setCashSaving(false); });
-  }
-
-  // Attach a receipt to a money-out entry after the fact: the file goes to Drive (Cash Box folder) and its link is saved on the entry.
-  function attachCashReceipt(c, file) {
-    if (!file) return;
-    setReceiptBusy(c.id);
-    uploadReceiptToDrive(file, 'Cash Box').then(function(url) {
-      return fetch(SUPABASE_URL + '/rest/v1/' + encodeURIComponent('Cash Log') + '?id=eq.' + c.id, {
-        method: 'PATCH', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify({ receipt_url: url })
-      }).then(function(r) { if (!r.ok) throw new Error('The receipt uploaded but its link could not be saved. Please try again.'); return url; });
-    }).then(function(url) {
-      setCashLog(function(p) { return p.map(function(x) { return x.id === c.id ? Object.assign({}, x, { receipt_url: url }) : x; }); });
-      setReceiptBusy(null);
-    }).catch(function(err) { setReceiptBusy(null); alert(err.message || 'Could not attach the receipt.'); });
   }
 
   function deleteCash(id) {
@@ -20488,12 +20519,7 @@ function OfficeCashFlowView({ navigate }) {
                       <div style={{ fontSize: 13, color: '#2a2a2a' }}>{c.description}</div>
                       <div style={{ fontSize: 11, color: '#aaa', marginTop: 2 }}>{c.date}</div>
                     </div>
-                    {!isIn && (c.receipt_url
-                      ? <a href={c.receipt_url} target="_blank" rel="noopener noreferrer" title="View receipt" style={{ display: 'inline-flex', flexShrink: 0, color: '#2e7d32' }}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" /><circle cx="12" cy="12" r="3" /></svg></a>
-                      : <label title="Attach the receipt for this purchase" style={{ flexShrink: 0, fontSize: 11, fontWeight: 600, color: '#886c44', border: '1px solid #c9aa71', borderRadius: 6, padding: '3px 8px', cursor: receiptBusy === c.id ? 'default' : 'pointer', background: '#fff', whiteSpace: 'nowrap' }}>
-                          {receiptBusy === c.id ? 'Uploading…' : 'Attach receipt'}
-                          <input type="file" accept="image/*,application/pdf" disabled={receiptBusy === c.id} style={{ display: 'none' }} onChange={function(e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; attachCashReceipt(c, f); }} />
-                        </label>)}
+                    {!isIn && <CashReceipts c={c} onSaved={function(f) { setCashLog(function(p) { return p.map(function(x) { return x.id === c.id ? Object.assign({}, x, f) : x; }); }); }} />}
                     <div style={{ fontSize: 14, fontWeight: 700, color: isIn ? '#059669' : '#c62828', flexShrink: 0 }}>{isIn ? '+' : '-'}{fmt(parseFloat(c.amount) || 0)}</div>
                     <button onClick={function() { deleteCash(c.id); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ddd', fontSize: 14, padding: '2px 4px', flexShrink: 0 }}>×</button>
                   </div>
