@@ -36309,6 +36309,46 @@ function TreasurerView({ navigate }) {
   var [backup, setBackup] = useState({ busy: false, msg: '' });
   var [unmatched, setUnmatched] = useState([]);
   var [showUnmatched, setShowUnmatched] = useState(false);
+  // "Attach to...": tie a PayPal payment that has no Portal record to a venue client.
+  var [attach, setAttach] = useState(null); // { tx, inq, pays, pick, note, busy, err }
+  var [inqList, setInqList] = useState(null);
+  function openAttach(u) {
+    setAttach({ tx: u.transaction_id, inq: '', pays: null, pick: '', note: '', busy: false, err: '' });
+    if (inqList) return;
+    fetch(SUPABASE_URL + '/rest/v1/venue_inquiries?select=id,name,email,event_date,event_type&order=event_date.desc.nullslast', { headers: H })
+      .then(function(r) { return r.ok ? r.json() : []; }).then(function(d) { setInqList(Array.isArray(d) ? d : []); }).catch(function() { setInqList([]); });
+  }
+  function pickClient(u, id) {
+    setAttach(function(a) { return Object.assign({}, a, { inq: id, pays: null, pick: '', err: '' }); });
+    if (!id) return;
+    fetch(SUPABASE_URL + '/rest/v1/rpc/treasurer_booking_hb_payments', { method: 'POST', headers: H, body: JSON.stringify({ p_inquiry_id: Number(id) }) })
+      .then(function(r) { return r.ok ? r.json() : []; })
+      .then(function(d) {
+        var pays = Array.isArray(d) ? d : [];
+        var hit = pays.filter(function(p) { return !p.linked && Math.abs(Number(p.amount) - Number(u.gross)) < 0.005; })[0];
+        setAttach(function(a) { return a && String(a.inq) === String(id) ? Object.assign({}, a, { pays: pays, pick: hit ? String(hit.ord) : (pays.length ? '' : 'new') }) : a; });
+      }).catch(function() { setAttach(function(a) { return a ? Object.assign({}, a, { pays: [], pick: 'new' }) : a; }); });
+  }
+  function doAttach(u) {
+    if (!attach || !attach.inq || !attach.pick) return;
+    setAttach(Object.assign({}, attach, { busy: true, err: '' }));
+    whoIsSignedIn().then(function(who) {
+      return fetch(SUPABASE_URL + '/rest/v1/rpc/treasurer_attach_paypal', { method: 'POST', headers: H, body: JSON.stringify({ p_transaction_id: u.transaction_id, p_inquiry_id: Number(attach.inq), p_hb_ord: attach.pick === 'new' ? null : Number(attach.pick), p_by: who || null, p_note: attach.note || null }) });
+    }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); })
+      .then(function(res) {
+        if (!res.ok) { setAttach(function(a) { return Object.assign({}, a, { busy: false, err: (res.d && res.d.message) || 'Could not attach that payment.' }); }); return; }
+        setUnmatched(function(list) { return list.filter(function(x) { return x.transaction_id !== u.transaction_id; }); });
+        setAttach(null); load();
+      }).catch(function() { setAttach(function(a) { return Object.assign({}, a, { busy: false, err: 'Could not attach that payment.' }); }); });
+  }
+  function clientChoices(u) {
+    var em = String(u.payer_email || '').toLowerCase(), words = String(u.payer_name || '').toLowerCase().split(/\s+/).filter(function(w) { return w.length > 2; });
+    return (inqList || []).map(function(i) {
+      var sc = 0; if (em && String(i.email || '').toLowerCase() === em) sc += 2;
+      var nm = String(i.name || '').toLowerCase(); if (words.some(function(w) { return nm.indexOf(w) >= 0; })) sc += 1;
+      return { i: i, sc: sc };
+    }).sort(function(a, b) { return b.sc - a.sc || String(a.i.event_date || '9999').localeCompare(String(b.i.event_date || '9999')); });
+  }
 
   var H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
 
@@ -36457,12 +36497,47 @@ function TreasurerView({ navigate }) {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <tbody>
                   {unmatched.map(function(u) {
-                    return <tr key={u.transaction_id} style={{ borderTop: '0.5px solid #f0ebe2' }}>
+                    var open = attach && attach.tx === u.transaction_id;
+                    var sel = { padding: '6px 8px', border: '0.5px solid #e0d8cc', borderRadius: 7, fontSize: 12, background: '#fff', fontFamily: 'inherit', maxWidth: '100%' };
+                    return <React.Fragment key={u.transaction_id}>
+                    <tr style={{ borderTop: '0.5px solid #f0ebe2' }}>
                       <td style={{ padding: '6px 8px', whiteSpace: 'nowrap' }}>{nice(u.paid_on)}</td>
                       <td style={{ padding: '6px 8px', fontWeight: 600 }}>{u.payer_name || u.payer_email || 'Unknown'}</td>
                       <td style={{ padding: '6px 8px', color: '#888' }}>{u.description || ''}</td>
                       <td style={{ padding: '6px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>{money(u.gross)} <span style={{ color: '#aaa' }}>fee {money(u.fee)}</span></td>
-                    </tr>;
+                      <td style={{ padding: '6px 8px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button type="button" onClick={function() { if (open) setAttach(null); else openAttach(u); }} style={{ background: open ? gold : '#fff', color: open ? '#fff' : gold, border: '1px solid ' + gold, borderRadius: 7, padding: '4px 11px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{open ? 'Cancel' : 'Attach to…'}</button>
+                      </td>
+                    </tr>
+                    {open && <tr><td colSpan={5} style={{ padding: '4px 8px 12px' }}>
+                      <div style={{ background: '#fff', border: '0.5px solid #e8d9b8', borderRadius: 10, padding: 12 }}>
+                        <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Which venue client is this payment from?</div>
+                        <select value={attach.inq} onChange={function(e) { pickClient(u, e.target.value); }} style={Object.assign({}, sel, { width: '100%' })}>
+                          <option value="">{inqList === null ? 'Loading clients…' : 'Choose a client…'}</option>
+                          {clientChoices(u).map(function(c) { return <option key={c.i.id} value={c.i.id}>{(c.sc >= 2 ? '★ ' : '') + (c.i.name || 'Client') + (c.i.event_date ? ' · ' + nice(c.i.event_date) : '')}</option>; })}
+                        </select>
+                        {attach.inq && attach.pays === null && <div style={{ fontSize: 12, color: '#888', marginTop: 8 }}>Loading their payments…</div>}
+                        {attach.inq && attach.pays !== null && <div style={{ marginTop: 10 }}>
+                          <div style={{ fontSize: 11, color: '#888', marginBottom: 4 }}>Which payment is it?</div>
+                          {attach.pays.map(function(p) {
+                            return <label key={p.ord} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '3px 0', color: p.linked ? '#bbb' : '#2a2420' }}>
+                              <input type="radio" name={'att-' + u.transaction_id} disabled={p.linked} checked={attach.pick === String(p.ord)} onChange={function() { setAttach(Object.assign({}, attach, { pick: String(p.ord) })); }} />
+                              Payment {p.ord} of {p.n} · {money(p.amount)} · {nice(p.paid_on)} <span style={{ color: '#aaa' }}>{p.linked ? '(already matched)' : '(already counted in the money lists)'}</span>
+                            </label>;
+                          })}
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, padding: '3px 0', color: '#2a2420' }}>
+                            <input type="radio" name={'att-' + u.transaction_id} checked={attach.pick === 'new'} onChange={function() { setAttach(Object.assign({}, attach, { pick: 'new' })); }} />
+                            None of these: add it as a new {money(u.gross)} payment on this client
+                          </label>
+                          <input value={attach.note} onChange={function(e) { setAttach(Object.assign({}, attach, { note: e.target.value })); }} placeholder="Note (optional), e.g. Payment 2 of 4" style={Object.assign({}, sel, { width: '100%', marginTop: 8, boxSizing: 'border-box' })} />
+                        </div>}
+                        {attach.err && <div style={{ fontSize: 12, color: '#b3402a', marginTop: 8 }}>{attach.err}</div>}
+                        <div style={{ marginTop: 10 }}>
+                          <button type="button" disabled={!attach.inq || !attach.pick || attach.busy} onClick={function() { doAttach(u); }} style={{ background: gold, color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 600, cursor: (!attach.inq || !attach.pick || attach.busy) ? 'default' : 'pointer', opacity: (!attach.inq || !attach.pick || attach.busy) ? 0.5 : 1 }}>{attach.busy ? 'Attaching…' : 'Attach'}</button>
+                        </div>
+                      </div>
+                    </td></tr>}
+                    </React.Fragment>;
                   })}
                 </tbody>
               </table>
