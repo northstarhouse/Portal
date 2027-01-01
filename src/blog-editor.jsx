@@ -344,6 +344,8 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
     delete next._cats; delete next._tags;
     if (status) next.status = status;
     if (next.status === 'scheduled' && !next.scheduled_for) { setMsg({ ok: false, text: 'Pick a date and time to schedule this post.' }); return; }
+    if (next.status === 'scheduled' && new Date(next.scheduled_for) <= new Date()) { setMsg({ ok: false, text: 'That time has already passed. Pick a time ahead, or choose Published and set the publish date to backdate it.' }); return; }
+    if (next.status === 'published' && next.published_at && new Date(next.published_at) > new Date()) { setMsg({ ok: false, text: 'That publish date is in the future. Choose Scheduled to post it then.' }); return; }
     if (!String(next.title || '').trim()) { setMsg({ ok: false, text: 'Add a title first.' }); return; }
     setBusy(true); setMsg(null);
     try {
@@ -532,6 +534,11 @@ export function BlogEditorView({ navigate, supabaseUrl, supabaseKey }) {
           </select>
           {post.status === 'scheduled' && (
             <input type="datetime-local" value={toLocalInput(post.scheduled_for)} onChange={(e) => set('scheduled_for', e.target.value ? new Date(e.target.value).toISOString() : null)} style={{ ...inputStyle, width: 'auto' }} />
+          )}
+          {post.status === 'published' && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#6b6355' }}>Publish date (backdate it)
+              <input type="datetime-local" value={toLocalInput(post.published_at)} onChange={(e) => set('published_at', e.target.value ? new Date(e.target.value).toISOString() : null)} style={{ ...inputStyle, width: 'auto' }} />
+            </label>
           )}
         </div>
 
