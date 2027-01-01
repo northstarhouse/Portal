@@ -25,6 +25,7 @@ import { InquiryFlagNotes } from './flag-notes.jsx';
 import { docentVenueReplyText } from './template-samples.jsx';
 import { AuctionItemsPanel } from './auction-items.jsx';
 import { loadMentionPeople, findMentions, plainText, mentionQuery, matchPeople, MentionList, MentionTextarea, ideaTags, ideaQuery, matchIdeas } from './mentions.jsx';
+import { clientPortalFooter } from './client-footer.jsx';
 import HubEventsCommittee from './hub/entry.jsx';
 import HubReimbursements from './hub/reimbursement-entry.jsx';
 import RsvpPanel, { heads as rsvpHeads } from './hub/pages/RsvpPanel.jsx';
@@ -30325,18 +30326,20 @@ function VenueRentalsView({ navigate, initialTab }) {
   // filed in the client's profile as a reply, and the original message is marked handled by the person replying.
   function replyToClientMsg(m, by, text, note) {
     var stamp = new Date().toISOString();
-    return fetch(SUPABASE_URL + '/functions/v1/send-email', {
+    var cid = String(m.event_uid || '').indexOf('client:') === 0 ? String(m.event_uid).replace('client:', '') : '';
+    // A booked client also gets a link to their client portal and their venue code at the bottom.
+    return (cid ? clientPortalFooter(cid) : Promise.resolve({ text: '', html: '' })).then(function(foot) { return fetch(SUPABASE_URL + '/functions/v1/send-email', {
       method: 'POST',
       headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         to: m.from_email,
         subject: 'Re: Your message to North Star House',
-        body: text + '\n\n' + by + '\nNorth Star House',
-        html: buildClientReplyHtml(m.from_name, text, by),
+        body: text + '\n\n' + by + '\nNorth Star House' + foot.text,
+        html: buildClientReplyHtml(m.from_name, text, by, foot.html),
         sender: by,
         fromEmail: 'venue@northstarhouse.org'
       })
-    }).then(function(r) {
+    }); }).then(function(r) {
       if (!r.ok) throw new Error('The email could not be sent. Please try again.');
       return fetch(SUPABASE_URL + '/rest/v1/venue_messages', {
         method: 'POST',
@@ -31872,7 +31875,7 @@ function VenueMessagesView({ navigate }) {
 }
 
 // Email shown to a couple when the venue team replies to their event-page message (branded like the other venue emails).
-function buildClientReplyHtml(name, text, by) {
+function buildClientReplyHtml(name, text, by, footerHtml) {
   function esc(t) { return String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   var first = String(name || 'there').split(' ')[0];
   var paras = String(text || '').split(/\n{2,}/).map(function(p) {
@@ -31884,6 +31887,7 @@ function buildClientReplyHtml(name, text, by) {
     '<div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>' +
     paras +
     '<p style="margin:8px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:15px;color:#555;text-align:left;">' + esc(by) + '<br>North Star House</p>' +
+    (footerHtml || '') +
     '<p style="margin:26px 0 0;font-family:Georgia,serif;font-size:14px;color:#444;"><i>Just reply to this email to write back to us.</i></p>' +
     '</div></div></div>';
 }

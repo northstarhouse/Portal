@@ -1,6 +1,7 @@
 // Email history for clients booked in the Portal (new clients): every email the Portal knows was sent to or received from
 // the client, newest first. Older HoneyBook clients keep their imported "Original forms, documents & email history" instead.
 import { QuickAnswers, addAnswerTo } from './quick-answers.jsx';
+import { clientPortalFooter } from './client-footer.jsx';
 const SB_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', SB_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
 const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles' }) + ' · ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }); };
 
@@ -29,12 +30,14 @@ export function ComposeToAll({ client }) {
     setBusy(true);
     try {
       const by = await fetch(SB_URL + '/rest/v1/rpc/app_session_name', { method: 'POST', headers: HDR, body: '{}' }).then(r => r.ok ? r.json() : '').catch(() => '');
-      const plain = 'Hi ' + first + ',' + NL2 + cleanText() + NL2 + 'Warmly,' + NL1 + (by || 'The North Star House Team') + NL1 + 'North Star House';
+      const foot = await clientPortalFooter(client.id); // a booked client gets their client portal link and venue code at the bottom
+      const plain = 'Hi ' + first + ',' + NL2 + cleanText() + NL2 + 'Warmly,' + NL1 + (by || 'The North Star House Team') + NL1 + 'North Star House' + foot.text;
       const p = t => '<p style="margin:0 0 18px;font-family:Helvetica,Arial,sans-serif;font-size:15px;color:#555;line-height:1.6;text-align:left;">' + t + '</p>';
       const html = '<div style="background:#e6ded0;padding:32px 16px;font-family:Georgia,serif;"><div style="max-width:560px;margin:0 auto;background:#fdfbf7;overflow:hidden;"><div style="height:14px;background:#886c44;"></div><div style="padding:40px;text-align:center;">'
         + '<h1 style="margin:0 0 24px;font-size:26px;font-weight:400;color:#2a2420;">' + esc(subject.trim()) + '</h1><div style="border-top:1px solid #e5ddcf;width:60%;margin:0 auto 24px;"></div>'
         + p('Hi ' + esc(first) + ',') + cleanText().split(NLRE).map(x => p(esc(x).split(NL1).join('<br>'))).join('')
         + '<p style="margin:8px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:15px;color:#555;text-align:left;">Warmly,<br>' + esc(by || 'The North Star House Team') + '<br>North Star House</p>'
+        + foot.html
         + '<p style="margin:26px 0 0;font-family:Georgia,serif;font-size:14px;color:#444;"><i>Questions? Just reply to this email.</i></p></div></div></div>';
       const r = await fetch(SB_URL + '/functions/v1/send-email', { method: 'POST', headers: HDR, body: JSON.stringify({ to: to.length === 1 ? to[0] : to, subject: subject.trim(), body: plain, html, sender: by || 'North Star House', fromEmail: 'venue@northstarhouse.org' }) });
       if (!r.ok) throw new Error('The email could not be sent. Please try again.');
@@ -99,9 +102,10 @@ function EmailList({ client, api, messages, guideSentAt, onHandleMessage, extra 
       by = String(by || '').trim();
       if (!by) { by = String(window.prompt('Your name, for the signature on the reply?') || '').trim(); if (!by) { setReplySending(false); return; } }
       const subject = /^re:/i.test(r.msgSubject || '') ? r.msgSubject : 'Re: ' + (r.msgSubject || 'Your message to North Star House');
-      const plain = text + '\n\n' + by + '\nNorth Star House';
+      const foot = await clientPortalFooter(client.id); // a booked client gets their client portal link and venue code at the bottom
+      const plain = text + '\n\n' + by + '\nNorth Star House' + foot.text;
       const p = t => '<p style="margin:0 0 14px;font-family:Helvetica,Arial,sans-serif;font-size:15px;color:#333;line-height:1.6;">' + t + '</p>';
-      const html = text.split(new RegExp('(?:\\r?\\n){2,}')).map(x => p(esc(x).split(String.fromCharCode(10)).join('<br>'))).join('') + p(esc(by) + '<br>North Star House');
+      const html = text.split(new RegExp('(?:\\r?\\n){2,}')).map(x => p(esc(x).split(String.fromCharCode(10)).join('<br>'))).join('') + p(esc(by) + '<br>North Star House') + foot.html;
       const res = await fetch(SB_URL + '/functions/v1/send-email', { method: 'POST', headers: HDR, body: JSON.stringify({ to: r.fromEmail, subject, body: plain, html, sender: by, fromEmail: 'venue@northstarhouse.org' }) });
       if (!res.ok) throw new Error('The email could not be sent. Please try again.');
       const stamp = new Date().toISOString();
