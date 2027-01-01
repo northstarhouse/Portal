@@ -24,7 +24,7 @@ import { VenueFollowingView } from './venue-following.jsx';
 import { InquiryFlagNotes } from './flag-notes.jsx';
 import { docentVenueReplyText } from './template-samples.jsx';
 import { AuctionItemsPanel } from './auction-items.jsx';
-import { loadMentionPeople, findMentions, plainText, mentionQuery, matchPeople, MentionList, MentionTextarea } from './mentions.jsx';
+import { loadMentionPeople, findMentions, plainText, mentionQuery, matchPeople, MentionList, MentionTextarea, ideaTags, ideaQuery, matchIdeas } from './mentions.jsx';
 import HubEventsCommittee from './hub/entry.jsx';
 import HubReimbursements from './hub/reimbursement-entry.jsx';
 import RsvpPanel, { heads as rsvpHeads } from './hub/pages/RsvpPanel.jsx';
@@ -204,6 +204,23 @@ function openDriveFileInPortal(fileId, fallbackUrl, win) {
     setTimeout(function() { URL.revokeObjectURL(url); }, 10 * 60 * 1000);
   }).catch(function() { giveUp(); });
 }
+// Tagging initiatives in comments: "#Title" becomes a link that opens that initiative.
+function loadIdeaTags() {
+  fetch(SUPABASE_URL + '/rest/v1/Ideas?select=id,title', { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } })
+    .then(function(r) { return r.json(); })
+    .then(function(rows) { if (Array.isArray(rows) && rows.length) { ideaTags.list = rows.filter(function(i) { return i && i.title; }); try { window.dispatchEvent(new Event('nsh-ideas-loaded')); } catch (e) {} } })
+    .catch(function() {});
+}
+setTimeout(loadIdeaTags, 1200);
+function openIdeaTag(id) {
+  try { sessionStorage.setItem('nsh-open-idea', String(id)); } catch (e) {}
+  try { window.dispatchEvent(new CustomEvent('nsh-open-idea', { detail: String(id) })); } catch (e) {}
+  if (window.location.hash.replace(/^#/, '') !== 'ideas') window.location.hash = 'ideas';
+}
+document.addEventListener('click', function(ev) {
+  var tag = ev.target && ev.target.closest ? ev.target.closest('.idea-tag') : null;
+  if (tag && ev.button === 0) { ev.preventDefault(); ev.stopPropagation(); openIdeaTag(tag.getAttribute('data-idea-id')); return; }
+}, true);
 document.addEventListener('click', function(ev) {
   if (ev.defaultPrevented || ev.button !== 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
   var el = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
@@ -21876,7 +21893,37 @@ function richClean(t) {
   }
   var dst = document.createElement('div');
   walk(src, dst);
+  tagIdeasIn(dst);
   return dst.innerHTML;
+}
+// Turns "#Initiative title" (a title that exists) into a clickable tag. Longest titles first so the fullest name wins.
+function tagIdeasIn(root) {
+  var list = ideaTags.list || [];
+  if (!list.length || (root.textContent || '').indexOf('#') < 0) return;
+  var ideas = list.map(function(i) { return { id: i.id, t: '#' + String(i.title).trim().toLowerCase(), raw: String(i.title).trim() }; })
+    .filter(function(i) { return i.t.length > 1; }).sort(function(a, b) { return b.t.length - a.t.length; });
+  var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [], n;
+  while ((n = w.nextNode())) nodes.push(n);
+  nodes.forEach(function(tn) {
+    var s = tn.nodeValue; if (s.indexOf('#') < 0) return;
+    var low = s.toLowerCase(), frag = document.createDocumentFragment(), pos = 0, hit = false, i = low.indexOf('#');
+    while (i >= 0) {
+      var m = null;
+      for (var k = 0; k < ideas.length; k++) {
+        var t = ideas[k].t;
+        if (low.substr(i, t.length) === t && !/[a-z0-9]/.test(low.charAt(i + t.length) || ' ')) { m = ideas[k]; break; }
+      }
+      if (m) {
+        if (i > pos) frag.appendChild(document.createTextNode(s.slice(pos, i)));
+        var sp = document.createElement('span');
+        sp.className = 'idea-tag'; sp.setAttribute('data-idea-id', String(m.id)); sp.setAttribute('role', 'link'); sp.setAttribute('title', 'Open this initiative');
+        sp.setAttribute('style', 'color:#8a6d2b;font-weight:600;cursor:pointer;border-bottom:1px solid #c9ad66');
+        sp.textContent = s.slice(i, i + m.t.length);
+        frag.appendChild(sp); pos = i + m.t.length; hit = true; i = low.indexOf('#', pos);
+      } else i = low.indexOf('#', i + 1);
+    }
+    if (hit) { if (pos < s.length) frag.appendChild(document.createTextNode(s.slice(pos))); tn.parentNode.replaceChild(frag, tn); }
+  });
 }
 // Unposted comments in the Board, Dev, Venue and Events discussions are kept in this browser as they are typed,
 // so a page reload or clicking away does not lose them. One draft per person per discussion; cleared once posted.
@@ -21899,30 +21946,39 @@ function clearCommentDraft(space, item) { try { localStorage.removeItem(commentD
 function richIsEmpty(t) { var d = document.createElement('div'); d.innerHTML = richToHtml(t); return !d.textContent.trim(); }
 var RICH_CSS = '.rich-body ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li{margin:1px 0}.rich-body hr{border:none;border-top:1px solid #d9cdb4;margin:14px 0}';
 function RichBody({ text, style }) {
+  var [, setTick] = React.useState(0);
+  React.useEffect(function() { var f = function() { setTick(function(t) { return t + 1; }); }; window.addEventListener('nsh-ideas-loaded', f); return function() { window.removeEventListener('nsh-ideas-loaded', f); }; }, []);
   return <div className="rich-body" style={style} dangerouslySetInnerHTML={{ __html: richClean(text) }} />;
 }
 function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }) {
   var ref = React.useRef(null);
-  var [menu, setMenu] = React.useState(null); // @mention picker: { items, idx }
-  // Looks at the text just before the caret; when it is an "@word", offers matching people.
+  var [menu, setMenu] = React.useState(null); // @mention / #initiative picker: { items, idx, kind }
+  // Looks at the text just before the caret; when it is an "@word", offers matching people; a "#word" offers initiatives to tag.
   function checkMention() {
-    if (!people || !people.length) return;
     var sel = window.getSelection();
     if (!sel || !sel.rangeCount || !sel.isCollapsed || !sel.anchorNode || sel.anchorNode.nodeType !== 3 || !ref.current || !ref.current.contains(sel.anchorNode)) { setMenu(null); return; }
-    var q = mentionQuery(sel.anchorNode.nodeValue.slice(0, sel.anchorOffset));
-    if (q === null) { setMenu(null); return; }
-    var items = matchPeople(people, q);
-    setMenu(items.length ? { items: items, idx: 0 } : null);
+    var before = sel.anchorNode.nodeValue.slice(0, sel.anchorOffset);
+    var q = (people && people.length) ? mentionQuery(before) : null;
+    if (q !== null) {
+      var items = matchPeople(people, q);
+      setMenu(items.length ? { items: items, idx: 0 } : null);
+      return;
+    }
+    var iq = ideaQuery(before);
+    if (iq === null) { setMenu(null); return; }
+    var ii = matchIdeas(iq);
+    setMenu(ii.length ? { items: ii, idx: 0, kind: 'idea' } : null);
   }
   function pickMention(p) {
     var sel = window.getSelection();
     if (!sel || !sel.rangeCount || !sel.anchorNode || sel.anchorNode.nodeType !== 3) { setMenu(null); return; }
+    var mark = menu && menu.kind === 'idea' ? '#' : '@';
     var node = sel.anchorNode, off = sel.anchorOffset, before = node.nodeValue.slice(0, off);
-    var at = before.lastIndexOf('@');
+    var at = before.lastIndexOf(mark);
     if (at < 0) { setMenu(null); return; }
     var r = document.createRange(); r.setStart(node, at); r.setEnd(node, off);
     sel.removeAllRanges(); sel.addRange(r);
-    document.execCommand('insertText', false, '@' + p.name + ' ');
+    document.execCommand('insertText', false, mark + p.name + ' ');
     setMenu(null); onChange(ref.current.innerHTML);
   }
   React.useEffect(function() {
@@ -21935,7 +21991,7 @@ function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }
   var tb = { background: 'none', border: '0.5px solid #e0d8cc', borderRadius: 5, padding: '1px 9px', fontSize: 12, cursor: 'pointer', color: '#444', lineHeight: 1.6, minWidth: 28 };
   return (
     <div style={{ position: 'relative' }}>
-    {menu && <MentionList items={menu.items} idx={menu.idx} onPick={pickMention} />}
+    {menu && <MentionList items={menu.items} idx={menu.idx} onPick={pickMention} prefix={menu.kind === 'idea' ? '#' : '@'} />}
     <div style={{ border: '0.5px solid #e0d8cc', borderRadius: 7, overflow: 'hidden', background: '#fff' }}>
       <style>{'.rich-mini:empty:before{content:attr(data-placeholder);color:#aaa;pointer-events:none}.rich-body ul,.rich-mini ul{margin:4px 0;padding-left:22px;list-style:disc}.rich-body ol,.rich-mini ol{margin:4px 0;padding-left:22px;list-style:decimal}.rich-body li,.rich-mini li{margin:1px 0}.rich-body p,.rich-body div{margin:0}.rich-body hr,.rich-mini hr{border:none;border-top:1px solid #d9cdb4;margin:14px 0}'}</style>
       <div style={{ display: 'flex', gap: 4, padding: '4px 8px', borderBottom: '0.5px solid #f0ebe2', background: '#faf8f4' }}>
@@ -21952,8 +22008,8 @@ function RichMini({ value, onChange, placeholder, minHeight, autoFocus, people }
         onBlur={function() { setTimeout(function() { setMenu(null); }, 120); }}
         onKeyDown={function(e) {
           if (!menu) return;
-          if (e.key === 'ArrowDown') { e.preventDefault(); setMenu({ items: menu.items, idx: (menu.idx + 1) % menu.items.length }); }
-          else if (e.key === 'ArrowUp') { e.preventDefault(); setMenu({ items: menu.items, idx: (menu.idx + menu.items.length - 1) % menu.items.length }); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setMenu({ items: menu.items, idx: (menu.idx + 1) % menu.items.length, kind: menu.kind }); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setMenu({ items: menu.items, idx: (menu.idx + menu.items.length - 1) % menu.items.length, kind: menu.kind }); }
           else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickMention(menu.items[menu.idx]); }
           else if (e.key === 'Escape') { setMenu(null); }
         }}
@@ -22404,6 +22460,7 @@ function IdeasView({ navigate }) {
     }).then(function(r) { return r.json(); }).then(function(rows) {
       if (Array.isArray(rows)) {
         setIdeas(rows);
+        ideaTags.list = rows.filter(function(i) { return i && i.title; }).map(function(i) { return { id: i.id, title: i.title }; });
         try {
           var want = sessionStorage.getItem('nsh-open-idea');
           if (want) { sessionStorage.removeItem('nsh-open-idea'); var hit = rows.filter(function(i) { return String(i.id) === want; })[0]; if (hit) { setSelected(hit); setEditing(false); } }
@@ -22411,6 +22468,16 @@ function IdeasView({ navigate }) {
       } else { alert('Ideas table error: ' + JSON.stringify(rows)); }
       setLoading(false);
     }).catch(function() { setLoading(false); });
+  }, []);
+
+  var ideasRef = useRef([]); ideasRef.current = ideas;
+  useEffect(function() {
+    function onOpen(e) {
+      var want = String((e && e.detail) || ''), hit = ideasRef.current.filter(function(i) { return String(i.id) === want; })[0];
+      if (hit) { try { sessionStorage.removeItem('nsh-open-idea'); } catch (x) {} setSelected(hit); setEditing(false); try { window.scrollTo(0, 0); } catch (x) {} }
+    }
+    window.addEventListener('nsh-open-idea', onOpen);
+    return function() { window.removeEventListener('nsh-open-idea', onOpen); };
   }, []);
 
   useEffect(function() {

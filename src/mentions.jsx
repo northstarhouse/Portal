@@ -16,6 +16,26 @@ export function loadMentionPeople(cachedSbFetch) {
   }).catch(function() { return []; });
 }
 
+// Initiatives / ideas that can be tagged with "#" in a comment. app.jsx fills this list ({ id, title }).
+export var ideaTags = { list: [] };
+// "#tas" right before the caret -> "tas"; null when the caret isn't in a # tag.
+export function ideaQuery(before) {
+  var m = /(^|[\s>(])#([^#\n<>]{0,40})$/.exec(before || '');
+  return m ? m[2] : null;
+}
+export function matchIdeas(q) {
+  var s = String(q || '').trim().toLowerCase(), words = s.split(/\s+/).filter(Boolean);
+  var hits = (ideaTags.list || []).filter(function(i) {
+    var t = String(i.title || '').toLowerCase();
+    return t && words.every(function(w) { return t.indexOf(w) >= 0; });
+  });
+  hits.sort(function(a, b) {
+    var as = String(a.title).toLowerCase().indexOf(s) === 0 ? 0 : 1, bs = String(b.title).toLowerCase().indexOf(s) === 0 ? 0 : 1;
+    return as - bs || String(a.title).localeCompare(String(b.title));
+  });
+  return hits.slice(0, 6).map(function(i) { return { name: String(i.title).trim(), id: i.id, email: 'idea-' + i.id }; });
+}
+
 export function plainText(html) {
   var d = document.createElement('div');
   d.innerHTML = String(html || '').replace(/<\/(p|div|li)>|<br\s*\/?>/gi, ' ');
@@ -61,12 +81,12 @@ export function matchPeople(people, q) {
   return (people || []).filter(function(p) { return !s || p.name.toLowerCase().indexOf(s) === 0 || p.first.toLowerCase().indexOf(s) === 0 || p.name.toLowerCase().split(' ').some(function(w) { return w.indexOf(s) === 0; }); }).slice(0, 6);
 }
 
-export function MentionList({ items, idx, onPick }) {
+export function MentionList({ items, idx, onPick, prefix }) {
   if (!items || !items.length) return null;
   return (
     <div style={{ position: 'absolute', left: 8, bottom: '100%', marginBottom: 4, zIndex: 40, background: '#fff', border: '0.5px solid #d9cdb4', borderRadius: 8, boxShadow: '0 4px 14px rgba(0,0,0,0.12)', minWidth: 190, overflow: 'hidden' }}>
       {items.map(function(p, i) {
-        return <div key={p.email} onMouseDown={function(e) { e.preventDefault(); onPick(p); }} style={{ padding: '6px 12px', fontSize: 12, cursor: 'pointer', background: i === idx ? '#f4ecda' : '#fff', color: '#2a2a2a' }}>@{p.name}</div>;
+        return <div key={p.email} onMouseDown={function(e) { e.preventDefault(); onPick(p); }} style={{ padding: '6px 12px', fontSize: 12, cursor: 'pointer', background: i === idx ? '#f4ecda' : '#fff', color: '#2a2a2a' }}>{prefix || '@'}{p.name}</div>;
       })}
     </div>
   );
@@ -79,20 +99,26 @@ export function MentionTextarea({ value, onValue, people, style, rows, placehold
   function check(el) {
     var pos = el.selectionStart, before = el.value.slice(0, pos);
     var q = mentionQuery(before);
-    if (q === null) { setMenu(null); return; }
+    if (q === null) {
+      var iq = ideaQuery(before);
+      if (iq === null) { setMenu(null); return; }
+      var ii = matchIdeas(iq);
+      setMenu(ii.length ? { items: ii, idx: 0, start: pos - iq.length - 1, kind: 'idea' } : null);
+      return;
+    }
     var items = matchPeople(people, q);
     setMenu(items.length ? { items: items, idx: 0, start: pos - q.length - 1 } : null);
   }
   function pick(p) {
     var el = ref.current; if (!el || !menu) return;
-    var pos = el.selectionStart, next = el.value.slice(0, menu.start) + '@' + p.name + ' ' + el.value.slice(pos);
+    var pos = el.selectionStart, next = el.value.slice(0, menu.start) + (menu.kind === 'idea' ? '#' : '@') + p.name + ' ' + el.value.slice(pos);
     onValue(next); setMenu(null);
     var at = menu.start + p.name.length + 2;
     setTimeout(function() { if (ref.current) { ref.current.focus(); ref.current.setSelectionRange(at, at); } }, 0);
   }
   return (
     <div style={{ position: 'relative' }}>
-      {menu && <MentionList items={menu.items} idx={menu.idx} onPick={pick} />}
+      {menu && <MentionList items={menu.items} idx={menu.idx} onPick={pick} prefix={menu.kind === 'idea' ? '#' : '@'} />}
       <textarea ref={ref} value={value} rows={rows} placeholder={placeholder} style={style}
         onChange={function(e) { onValue(e.target.value); check(e.target); }}
         onClick={function(e) { check(e.target); }}
