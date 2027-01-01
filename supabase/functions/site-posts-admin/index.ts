@@ -84,6 +84,7 @@ Deno.serve(async (req) => {
     if (action === 'delete') {
       const id = encodeURIComponent(String(body.id || ''))
       await rest(`site_posts?id=eq.${id}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
+      try { await rest('rpc/schedule_site_post', { method: 'POST', body: JSON.stringify({ p_id: decodeURIComponent(id), p_when: null }) }) } catch { /* timer may not exist */ }
       return json({ deleted: true, refreshed: await refreshSite() })
     }
 
@@ -136,6 +137,8 @@ Deno.serve(async (req) => {
       } else {
         saved = (await rest('site_posts', { method: 'POST', body: JSON.stringify(payload) }))?.[0]
       }
+      // A scheduled post sets its own one-time timer; any older timer for this post is replaced or removed.
+      try { await rest('rpc/schedule_site_post', { method: 'POST', body: JSON.stringify({ p_id: saved.id, p_when: saved.status === 'scheduled' ? saved.scheduled_for : null }) }) } catch { /* the save still works; it goes live on the next save instead */ }
       try {
         await rest('site_post_revisions', {
           method: 'POST', headers: { Prefer: 'return=minimal' },
