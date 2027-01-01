@@ -18916,7 +18916,7 @@ function FinanceLedgerPanel() {
   function money(n) { return '$' + (parseFloat(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   if (rows === null) return <div style={{ textAlign: 'center', padding: 30, color: '#aaa', fontSize: 13 }}>Loading every money entry…</div>;
   var yearOf = function(r) { return r.date ? String(r.date).slice(0, 4) : ''; };
-  var years = Array.from(new Set(rows.map(yearOf).filter(Boolean))).sort().reverse();
+  var years = Array.from(new Set(rows.map(yearOf).filter(Boolean).concat(String(new Date().getFullYear()), '2026'))).sort().reverse();
   var areas = Array.from(new Set(rows.filter(function(r) { return r.direction === 'out' && r.area; }).map(function(r) { return r.area; }))).sort();
   var types = Array.from(new Set(rows.filter(function(r) { return r.type; }).map(function(r) { return r.type; }))).sort();
   var q = f.q.trim().toLowerCase();
@@ -19387,7 +19387,7 @@ function FinancialOverviewView({ navigate }) {
   var card = { background: '#fff', border: '0.5px solid #e8e0d5', borderRadius: 10, padding: '14px 16px' };
   var cardLabel = { fontSize: 10, textTransform: 'uppercase', letterSpacing: 1, color: '#888', fontWeight: 600 };
   var cardValue = { fontSize: 19, fontWeight: 700, marginTop: 5 };
-  var yearOptions = [thisYear];
+  var yearOptions = []; for (var yo = Math.max(thisYear, 2026); yo >= 2026; yo--) yearOptions.push(yo); // 2026 stays viewable after the new year starts
 
   // How each donor wants their thank-you / receipt (their choice on the website, else what is on their donor record).
   var donorFullById = {}; (donorsList || []).forEach(function(x) { donorFullById[x.id] = x; });
@@ -20514,9 +20514,8 @@ function CashInTheBoxCard({ rentals, cashLog, loading }) {
   var [latestCount, setLatestCount] = useState(undefined); // undefined = still loading, null = no count yet
   function fmt(n) { return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
         var num = function(x) { return parseFloat(x) || 0; };
-        // 2026 only (matches the Financials page totals).
-        var BOX_YEAR = '2026';
-        var inYear = function(d) { return String(d || '').slice(0, 4) === BOX_YEAR; };
+        // Everything from 2026 on: the box is one physical pile of cash, so it keeps running across New Year instead of starting over.
+        var inYear = function(d) { return String(d || '').slice(0, 4) >= '2026'; };
         var earnCash = rentals.filter(function(r) { return inYear(r.date) && (!r.payment_type || r.payment_type === 'Cash'); }).reduce(function(s, r) { return s + num(r.amount); }, 0);
         var logIn = cashLog.filter(function(c) { return inYear(c.date) && c.direction === 'In'; }).reduce(function(s, c) { return s + num(c.amount); }, 0);
         var logOut = cashLog.filter(function(c) { return inYear(c.date) && c.direction === 'Out'; }).reduce(function(s, c) { return s + num(c.amount); }, 0);
