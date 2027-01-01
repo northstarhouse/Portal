@@ -88,6 +88,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === 'save') {
+      // Scheduled posts whose time has come go live whenever something is posted (no timer runs in the background).
+      try { await rest('rpc/publish_due_site_posts', { method: 'POST', body: '{}' }) } catch { /* not critical */ }
       const p = body.post || {}
       const title = String(p.title || '').trim()
       if (!title) return json({ error: 'A post needs a title.' }, 400)
