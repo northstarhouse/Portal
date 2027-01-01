@@ -21681,7 +21681,7 @@ function ThreadActions({ source, sourceKey, title, where, linkTitle }) {
       .then(function(r) { if (!r.ok) throw new Error('save'); })
       .then(function() {
         setText(''); setDue(''); setAssignee(''); load();
-        if (hit.length) notifyMentions({ html: chosen.length ? body + ' @' + chosen[0].name : body, people: people, me: me || 'Someone', title: title, where: where, headline: 'You Have a New Action Item', noSender: true, lead: "You've been assigned an action item on " + ({ idea: 'the initiative titled', board: 'the Board Communication topic', dev: 'the Dev Communication topic', venuecomm: 'the Venue Communication topic', eventscomm: 'the Events Communication topic' }[ownSource] || 'the topic'), subjectFull: 'You Have a New Action Item: ' + title });
+        if (hit.length) notifyMentions({ html: chosen.length ? body + ' @' + chosen[0].name : body, people: people, me: me || 'Someone', title: title, where: where, headline: 'You Have a New Action Item', noSender: true, itemBox: true, displayHtml: body, lead: "You've been assigned an action item on " + ({ idea: 'the initiative titled', board: 'the Board Communication topic', dev: 'the Dev Communication topic', venuecomm: 'the Venue Communication topic', eventscomm: 'the Events Communication topic' }[ownSource] || 'the topic'), subjectFull: 'You Have a New Action Item: ' + title });
       })
       .catch(function() { setErr('Could not add that action item.'); })
       .then(function() { setSaving(false); });
@@ -37221,12 +37221,13 @@ function notifyMentions(opts) {
   var me = String(opts.me || '').trim().toLowerCase();
   var hit = findMentions(opts.html, opts.people).filter(function(p) { return p.first.trim().toLowerCase() !== me && p.name.trim().toLowerCase() !== me; });
   hit.forEach(function(p) {
-    var excerpt = plainText(opts.html); if (excerpt.length > 320) excerpt = excerpt.slice(0, 320).replace(/\s+\S*$/, '') + '…';
+    var excerpt = plainText(opts.displayHtml != null ? opts.displayHtml : opts.html); if (excerpt.length > 320) excerpt = excerpt.slice(0, 320).replace(/\s+\S*$/, '') + '…';
     var safe = excerpt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     var url = PORTAL_URL + '#' + opts.where;
     var html = buildBoardNotificationEmailHtml({
       headline: opts.headline || 'You Were Mentioned',
-      subtext: (opts.noSender ? '' : opts.me) + (opts.lead || ' mentioned you in a comment on') + ' "' + String(opts.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '":\n"' + safe + '"',
+      subtext: (opts.noSender ? '' : opts.me) + (opts.lead || ' mentioned you in a comment on') + ' "' + String(opts.title || '').replace(/&/g, '&amp;').replace(/</g, '&lt;') + (opts.itemBox ? '":' : '":\n"' + safe + '"'),
+      itemBox: opts.itemBox ? safe : '',
       buttonText: 'Click Here to View & Respond',
       buttonUrl: url,
       note: ''
@@ -37258,6 +37259,8 @@ function buildBoardNotificationEmailHtml(opts) {
   // apart from the surrounding prose instead of just being another line.
   var boxText = opts.boxText || '';
   var boxCode = opts.boxCode || '';
+  // Optional: one item shown in a tinted box with a gold star as its bullet (an action item).
+  var itemBox = opts.itemBox || '';
   var closing = opts.closing || '';
   // Optional pictures: [{ url, alt, at }] where at is 'top' (full width under the gold bar), 'body' (after the body text) or 'end' (after the closing text).
   var images = (opts.images || []).filter(function(im) { return im && im.url; });
@@ -37294,6 +37297,9 @@ function buildBoardNotificationEmailHtml(opts) {
   }
   var subtextHtml = linesToParagraphs(subtext);
   var closingHtml = linesToParagraphs(closing);
+  var itemHtml = itemBox
+    ? '<div style="background:#f7f3ec;border:1px solid #e5ddcf;border-radius:8px;padding:16px 20px;margin:0 0 20px;text-align:left;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td valign="top" style="font-family:Helvetica,Arial,sans-serif;font-size:17px;color:' + gold + ';padding:0 12px 0 0;line-height:1.4;">&#9733;</td><td valign="top" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;color:#333;line-height:1.5;">' + mdBold(itemBox) + '</td></tr></table></div>'
+    : '';
   var boxHtml = (boxText || boxCode)
     ? '<div style="background:#f7f3ec;border-radius:8px;padding:22px 24px;margin:0 0 16px;text-align:center;">' +
         (boxText ? linesToParagraphs(boxText, 'text-align:center;margin-bottom:10px;') : '') +
@@ -37312,6 +37318,7 @@ function buildBoardNotificationEmailHtml(opts) {
         '<div style="padding:' + (topImgs ? '0' : '0') + ' 40px 32px;text-align:center;">' +
           '<div style="margin:0 0 16px;">' + subtextHtml + '</div>' +
           bodyImgs +
+          itemHtml +
           boxHtml +
           (closingHtml ? '<div style="margin:0 0 16px;">' + closingHtml + '</div>' : '') +
           endImgs +
