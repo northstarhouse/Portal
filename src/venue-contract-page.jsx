@@ -166,3 +166,5 @@ export function ContractsPage({ data, error, reload }) {
 }
 // The booking details and signature lines, which fill in per client and are not editable here.
 function StaticPart({ body }) { return <div className="vc-static"><style>{'.vc-static .va-preview{border:0;box-shadow:none;padding:0!important;margin:0}'}</style><ContractPreview body={body} /></div>; }
+// Shared with the Client emails tab (venue-email-guide.jsx)
+export { Suggestion, LineEditor, Diff, PEOPLE, btn, btnGold, firstName, day };

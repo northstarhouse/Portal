@@ -6,6 +6,7 @@
 import { sampleKindFor, openTemplateSample, TemplateSampleModal } from './template-samples.jsx';
 import { printPricingGuide, pricingGuideHtml } from './pricing-guide.js';
 import { ContractsPage, loadContracts } from './venue-contract-page.jsx';
+import { EmailGuidePage, loadEmailGuide } from './venue-email-guide.jsx';
 const RV_URL = 'https://uvzwhhwzelaelfhfkvdb.supabase.co', RV_KEY = 'sb_publishable_EbFMfEbyEp3gASl-GZm3tQ_LnPEe5do';
 const GOLD = '#886c44';
 const H = { apikey: RV_KEY, Authorization: 'Bearer ' + RV_KEY, 'Content-Type': 'application/json' };
@@ -20,7 +21,7 @@ const KINDS = {
   vc_ref: { label: 'Venue Coordinator', color: '#00838f', tab: 'vc' },
   info: { label: 'Venue Info', color: '#6d4c41', tab: 'docs' },
 };
-const PAGES = [['faq', 'Policies'], ['contracts', 'Contracts'], ['docs', 'Pricing & documents']];
+const PAGES = [['faq', 'Policies'], ['contracts', 'Contracts'], ['emails', 'Client emails'], ['docs', 'Pricing & documents']];
 const SHOWN = ['faq', 'pricing', 'template', 'info'];
 const CATEGORIES = {
   pricing: ['Wedding', 'Rehearsal', 'Private Event', 'Corporate Event', 'Nonprofit', 'Memorial', 'Other'],
@@ -328,6 +329,10 @@ export function VenuePoliciesView() {
   const reloadContracts = () => loadContracts().then(d => { setContracts(d); setContractErr(''); }).catch(e => setContractErr(e.message));
   React.useEffect(() => { reloadContracts(); }, []);
   const waiting = ((contracts && contracts.suggestions) || []).filter(x => x.status === 'open').length;
+  const [emailGuide, setEmailGuide] = React.useState(null), [emailErr, setEmailErr] = React.useState('');
+  const reloadEmails = () => loadEmailGuide().then(d => { setEmailGuide(d); setEmailErr(''); }).catch(e => setEmailErr(e.message));
+  React.useEffect(() => { reloadEmails(); }, []);
+  const waitingEmails = ((emailGuide && emailGuide.suggestions) || []).filter(x => x.status === 'open').length;
 
   const all = (rows || []).filter(r => SHOWN.includes(r.kind) && !(r.kind === 'template' && sampleKindFor(r) === 'contract'));
   const live = all.filter(r => showArchived || r.status !== 'archived');
@@ -388,7 +393,7 @@ export function VenuePoliciesView() {
       <input value={q} onChange={e => setQ(e.target.value)} placeholder="Search policies, pricing and documents" aria-label="Search policies, pricing and documents"
         style={{ width: '100%', boxSizing: 'border-box', padding: '11px 14px', border: '1px solid #ded7cb', borderRadius: 10, fontSize: 14, marginBottom: 12, background: '#fff' }} />
       <div style={{ display: 'flex', gap: 22, overflowX: 'auto', marginBottom: 18, borderBottom: '1px solid #e4dac8' }}>
-        {PAGES.map(([k, t]) => { const on = tab === k && !needle; return <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { setTab(k); setQ(''); }} style={{ flexShrink: 0, background: 'none', border: 'none', borderBottom: '3px solid ' + (on ? GOLD : 'transparent'), padding: '10px 2px', cursor: 'pointer', fontFamily: "'Cardo', Georgia, serif", fontSize: 18, color: on ? GOLD : '#2a2420' }}>{t}{k === 'contracts' && waiting > 0 && <span aria-label={waiting + ' suggestions waiting'} style={{ marginLeft: 7, background: GOLD, color: '#fff', borderRadius: 10, padding: '1px 7px', fontSize: 12, fontFamily: 'system-ui, sans-serif' }}>{waiting}</span>}</button>; })}
+        {PAGES.map(([k, t]) => { const on = tab === k && !needle; return <button key={k} type="button" aria-current={on ? 'page' : undefined} onClick={() => { setTab(k); setQ(''); }} style={{ flexShrink: 0, background: 'none', border: 'none', borderBottom: '3px solid ' + (on ? GOLD : 'transparent'), padding: '10px 2px', cursor: 'pointer', fontFamily: "'Cardo', Georgia, serif", fontSize: 18, color: on ? GOLD : '#2a2420' }}>{t}{(k === 'contracts' ? waiting : k === 'emails' ? waitingEmails : 0) > 0 && <span aria-label={(k === 'contracts' ? waiting : waitingEmails) + ' suggestions waiting'} style={{ marginLeft: 7, background: GOLD, color: '#fff', borderRadius: 10, padding: '1px 7px', fontSize: 12, fontFamily: 'system-ui, sans-serif' }}>{k === 'contracts' ? waiting : waitingEmails}</span>}</button>; })}
       </div>
       {err && <div style={{ color: '#b3261e', fontSize: 13, marginBottom: 10 }}>{err}</div>}
       {rows === null ? <div style={{ color: '#aaa' }}>Loading…</div> : needle ? (
@@ -404,6 +409,8 @@ export function VenuePoliciesView() {
         </div>
       ) : tab === 'contracts' ? (
         <ContractsPage data={contracts} error={contractErr} reload={reloadContracts} />
+      ) : tab === 'emails' ? (
+        <EmailGuidePage data={emailGuide} error={emailErr} reload={reloadEmails} />
       ) : tab === 'docs' && guideOpen ? (
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
@@ -443,7 +450,7 @@ export function VenuePoliciesView() {
           {policyList()}
         </div>
       )}
-      {rows !== null && tab !== 'contracts' && <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', marginTop: 26, paddingTop: 14, borderTop: '1px solid #e4dac8' }}>
+      {rows !== null && tab !== 'contracts' && tab !== 'emails' && <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center', marginTop: 26, paddingTop: 14, borderTop: '1px solid #e4dac8' }}>
         <button type="button" onClick={() => { setTab(tab === 'changes' ? 'faq' : 'changes'); setQ(''); }} style={{ ...act, color: GOLD, fontSize: 13, padding: '6px 0' }}>{tab === 'changes' ? 'Back to policies' : 'Change history'}</button>
         <label style={{ fontSize: 13, color: '#6b5d4a', display: 'flex', alignItems: 'center', gap: 6 }}><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived</label>
       </div>}
