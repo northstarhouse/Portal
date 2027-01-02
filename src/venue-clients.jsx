@@ -1534,7 +1534,8 @@ const BOOKED_REHEARSALS_MONTHLY = { 2027: [0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0], 
 const BOOKED_GOAL_YEAR = 2026; // each month's goal for the live year is that month's number here: meet it or go over it
 const BOOKED_LIVE_YEAR = 2027; // counted live from the Portal's booked events
 const BOOKED_SINCE = '2026-09-01'; // the "Events booked" count starts here: when the Portal replaced HoneyBook
-const bookedOn = c => String((c.hb && c.hb.project && c.hb.project.created_at) || (c.sub && c.sub.created_at) || '').slice(0, 10);
+// A client marked __booked_via_honeybook booked in HoneyBook, so it is not counted among the bookings made in the Portal.
+const bookedOn = c => (c.sub && c.sub.answers && c.sub.answers.__booked_via_honeybook) ? '' : String((c.hb && c.hb.project && c.hb.project.created_at) || (c.sub && c.sub.created_at) || '').slice(0, 10);
 const BOOKED_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 // Homepage Current Stats: events booked this calendar year, and their income without the refundable security deposits.
@@ -1606,7 +1607,7 @@ export function ClientStats({ clients, allClients, onClose, onOpenClient }) {
   // Booked since the Portal replaced HoneyBook (BOOKED_SINCE): the same count as Events Booked under Tour Performance.
   const bookedFromTours = bookedAll.filter(c => bookedOn(c) >= BOOKED_SINCE);
   // Who gave the client's tour (matched by email to the tracked tours); blank when there is no tour on record.
-  const guideFor = c => { const emails = [c.email].concat((c.contacts || []).map(x => x.email)).map(v => String(v || '').trim().toLowerCase()).filter(Boolean); const t = extra ? extra.tours.filter(t => t.status === 'booked' && t.date && emails.includes(String(t.visitor_email || '').trim().toLowerCase())).sort((a, b) => b.date.localeCompare(a.date))[0] : null; const g = t ? String(t.guide_name || '').trim() : ''; return !g || /^default$/i.test(g) ? '' : g; };
+  const guideFor = c => { const set = c.sub && c.sub.answers && String(c.sub.answers.__tour_guide || '').trim(); if (set) return set; const emails = [c.email].concat((c.contacts || []).map(x => x.email)).map(v => String(v || '').trim().toLowerCase()).filter(Boolean); const t = extra ? extra.tours.filter(t => t.status === 'booked' && t.date && emails.includes(String(t.visitor_email || '').trim().toLowerCase())).sort((a, b) => b.date.localeCompare(a.date))[0] : null; const g = t ? String(t.guide_name || '').trim() : ''; return !g || /^default$/i.test(g) ? '' : g; };
   const bookedByType = {};
   bookedFromTours.forEach(c => { const k = typeKey(c.type || ''); if (!bookedByType[k]) bookedByType[k] = { n: 0, label: c.type || 'Other', list: [] }; bookedByType[k].n++; bookedByType[k].list.push(c); });
   const inqRows = inqTypes.map(t => ({ ...t, booked: (bookedByType[typeKey(t.name)] || { n: 0 }).n, list: (bookedByType[typeKey(t.name)] || { list: [] }).list }));
