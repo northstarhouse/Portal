@@ -1602,8 +1602,13 @@ export function ClientStats({ clients, allClients, onClose }) {
   const bookedAll = (allClients || clients).filter(isBooked);
   // Actual bookings by kind of event, lined up with the inquiry types below (a kind with bookings but no inquiries still gets its own row).
   const typeKey = v => /wedding/i.test(v) ? 'w' : /non[- ]?profit/i.test(v) ? 'n' : /memorial/i.test(v) ? 'm' : /public/i.test(v) ? 'pub' : /private|party/i.test(v) ? 'pri' : 'e';
+  // Only clients who came from a tracked tour that has taken place (their email matches that visitor), the same rule as Tour Performance.
+  const emOf = v => String(v || '').trim().toLowerCase();
+  const touredEm = new Set(extra ? extra.tours.filter(t => t.status === 'booked' && t.date && (!!t.toured_at || t.date < todayKey)).map(t => emOf(t.visitor_email)).filter(Boolean) : []);
+  const firstTour = extra ? extra.tours.reduce((m, t) => (t.date && (!m || t.date < m) ? t.date : m), '') : '';
+  const bookedFromTours = bookedAll.filter(c => [c.email].concat((c.contacts || []).map(x => x.email)).some(e => touredEm.has(emOf(e))));
   const bookedByType = {};
-  bookedAll.forEach(c => { const k = typeKey(c.type || ''); if (!bookedByType[k]) bookedByType[k] = { n: 0, label: c.type || 'Other' }; bookedByType[k].n++; });
+  bookedFromTours.forEach(c => { const k = typeKey(c.type || ''); if (!bookedByType[k]) bookedByType[k] = { n: 0, label: c.type || 'Other' }; bookedByType[k].n++; });
   const inqRows = inqTypes.map(t => ({ ...t, booked: (bookedByType[typeKey(t.name)] || { n: 0 }).n }));
   Object.keys(bookedByType).forEach(k => { if (!inqTypes.some(t => typeKey(t.name) === k)) inqRows.push({ name: bookedByType[k].label, n: 0, recent: 0, booked: bookedByType[k].n }); });
   // Everything in the money cards, the by-type table and the availability table is the paid events dated in the chosen year.
@@ -1751,12 +1756,13 @@ export function ClientStats({ clients, allClients, onClose }) {
         <div style={{ padding: '6px 0 2px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 20, marginBottom: 12 }}>
           <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>All-time inquiries</div><div className="vc-cs-big" style={{ fontSize: 38, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{extra.inq.length}</div></div>
           <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Last 30 days</div><div className="vc-cs-big" style={{ fontSize: 38, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2c2418', lineHeight: 1.1, marginTop: 4 }}>{extra.inq.filter(r => String(r.created_at).slice(0, 10) >= monthAgo).length}</div></div>
-          <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Actual bookings</div><div className="vc-cs-big" style={{ fontSize: 38, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2e7d32', lineHeight: 1.1, marginTop: 4 }}>{bookedAll.length}</div></div>
+          <div><div style={{ fontSize: 13, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em', color: '#8a8478' }}>Actual bookings</div><div className="vc-cs-big" style={{ fontSize: 38, fontFamily: 'Cardo,serif', fontWeight: 700, color: '#2e7d32', lineHeight: 1.1, marginTop: 4 }}>{bookedFromTours.length}</div></div>
         </div>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
           <thead><tr><th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Type</th><th style={th}>All time</th><th style={th}>Last 30 days</th><th style={th}>Booked</th></tr></thead>
           <tbody>{inqRows.map(t => <tr key={t.name}><td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 600 }}>{t.name}</td><td style={td}>{t.n}</td><td style={td}>{t.recent}</td><td style={{ ...td, color: t.booked ? '#2e7d32' : undefined, fontWeight: t.booked ? 700 : undefined }}>{t.booked}</td></tr>)}</tbody>
         </table>
+        <div className="vc-muted" style={{ marginTop: 10, fontSize: 12 }}>Booked counts only clients whose email matches a visitor from a tracked tour that has taken place{firstTour ? ' (tours tracked since ' + dateLabel(firstTour) + ')' : ''}.</div>
       </>}
       </div>
       {missing > 0 && <div className="vc-muted" style={{ marginTop: 14 }}>{missing} {missing === 1 ? 'booking has' : 'bookings have'} no payment schedule on file yet, so {missing === 1 ? 'it is' : 'they are'} counted as $0.</div>}
