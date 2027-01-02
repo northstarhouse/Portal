@@ -1684,7 +1684,7 @@ export function ClientStats({ clients, allClients, onClose }) {
             const done = extra.tours.filter(t => t.status === 'booked' && t.date && toured(t));
             const byMonth = {}, totals = {};
             done.forEach(t => { const m = t.date.slice(0, 7), g = who(t.guide_name); (byMonth[m] = byMonth[m] || {})[g] = (byMonth[m][g] || 0) + 1; totals[g] = (totals[g] || 0) + 1; });
-            const names = Object.keys(totals).sort((a, b) => (a === 'Unassigned') - (b === 'Unassigned') || totals[b] - totals[a] || a.localeCompare(b));
+            const names = Object.keys(totals).filter(n => n !== 'Unassigned').sort((a, b) => (a === 'Unassigned') - (b === 'Unassigned') || totals[b] - totals[a] || a.localeCompare(b));
             const months = Object.keys(byMonth).sort().reverse();
             if (!months.length) return null;
             const cell = { ...td, textAlign: 'center' };
@@ -1694,7 +1694,7 @@ export function ClientStats({ clients, allClients, onClose }) {
                 <thead><tr><th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Month</th>{names.map(n => <th key={n} style={{ ...th, textAlign: 'center' }}>{n}</th>)}<th style={{ ...th, textAlign: 'center' }}>Total</th></tr></thead>
                 <tbody>
                   {months.map(m => <tr key={m}><td style={{ ...td, paddingLeft: 0, fontWeight: 600 }}>{MON[Number(m.slice(5, 7)) - 1]} {m.slice(0, 4)}</td>{names.map(n => <td key={n} style={cell}>{byMonth[m][n] || <span style={{ color: '#b8b0a0' }}>0</span>}</td>)}<td style={{ ...cell, fontWeight: 700 }}>{names.reduce((a, n) => a + (byMonth[m][n] || 0), 0)}</td></tr>)}
-                  <tr><td style={{ ...td, paddingLeft: 0, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>All time</td>{names.map(n => <td key={n} style={{ ...cell, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{totals[n]}</td>)}<td style={{ ...cell, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{done.length}</td></tr>
+                  <tr><td style={{ ...td, paddingLeft: 0, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>All time</td>{names.map(n => <td key={n} style={{ ...cell, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{totals[n]}</td>)}<td style={{ ...cell, fontWeight: 700, borderTop: '2px solid #e6dfd3' }}>{names.reduce((a, n) => a + totals[n], 0)}</td></tr>
                 </tbody>
               </table>
             </div>;
