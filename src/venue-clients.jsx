@@ -1409,9 +1409,9 @@ function AvailabilityStats({ clients, year, title }) {
       const deltaText = d => <><span style={{ display: 'inline-block', width: '0.8em', textAlign: 'right' }}>{d > 0 ? '+' : d < 0 ? '−' : ''}</span><span style={{ display: 'inline-block', width: '1.4em', textAlign: 'left' }}>{Math.abs(d)}</span></>;
       const deltaColor = d => d > 0 ? '#2e7d32' : d < 0 ? '#b3261e' : '#999';
       if (view === 'graph') return <MonthLineChart labels={AV_MONTHS} series={[
-        { label: String(year - 2), color: '#c9bfae', values: rows.map(r => prevVal(year - 2, r)) },
-        { label: String(year - 1), color: '#a59a86', values: rows.map(r => prevVal(year - 1, r)) },
-        { label: String(year), color: '#886c44', strong: true, values: rows.map(r => curVal(r)) },
+        { label: String(year - 2), color: '#c62828', values: rows.map(r => prevVal(year - 2, r)) },
+        { label: String(year - 1), color: '#e8871e', values: rows.map(r => prevVal(year - 1, r)) },
+        { label: String(year), color: '#2e7d32', strong: true, values: rows.map(r => curVal(r)) },
       ]} />;
       return <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
