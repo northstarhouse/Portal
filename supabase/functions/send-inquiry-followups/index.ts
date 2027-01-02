@@ -2,7 +2,7 @@
 // two days later, has neither booked nor requested a tour, they get one branded email: the wedding one adds whether their
 // date looks open, pricing basics and common questions; the event, memorial and nonprofit ones are shorter and written for
 // that audience. Every one has the same "Book a Tour" button, which goes to the stand-alone tour scheduler page
-// (/book-a-tour, tagged with the inquiry type). Run a few times a day by pg_cron (see add_inquiry_followups.sql).
+// (/book-a-tour, tagged with the inquiry type). Each inquiry sets its own 48-hour timer when it arrives (see inquiry_followup_timers.sql).
 //
 // Safe to run any number of times: each inquiry is claimed in inquiry_followups (primary key = response id)
 // before the email goes out, and the same email address is never followed up twice.
