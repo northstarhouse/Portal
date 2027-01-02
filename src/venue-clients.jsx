@@ -1000,7 +1000,7 @@ function ClientDetail({ client, onClose, onDelete, onRename, onRetype, onSaveAns
 
 // Tools > "Current stats": a snapshot of the current (not yet finished) bookings, from the same client records the cards use.
 // Tools > Upcoming Events List: just every upcoming event, name and date, in date order. Click one to open its profile.
-function UpcomingEventsList({ clients, onOpen, onClose, title = 'Upcoming Events', empty = 'No upcoming events.' }) {
+function UpcomingEventsList({ clients, onOpen, onClose, title = 'Upcoming Events', empty = 'No upcoming events.', after }) {
   const ref = React.useRef(null);
   React.useEffect(() => { const dialog = ref.current; dialog.showModal(); return () => { if (dialog.open) dialog.close(); }; }, []);
   const rows = clients.slice().sort((a, b) => (a.eventDate || '9999').localeCompare(b.eventDate || '9999') || String(a.name).localeCompare(String(b.name)));
@@ -1010,7 +1010,7 @@ function UpcomingEventsList({ clients, onOpen, onClose, title = 'Upcoming Events
     <div className="vc-modal-body" style={{padding:'4px 24px 20px'}}>
       {rows.length === 0 ? <p className="vc-muted">{empty}</p> : rows.map(c => <button key={c.id} type="button" onClick={() => onOpen(c)} style={{display:'flex',gap:16,alignItems:'baseline',width:'100%',textAlign:'left',background:'none',border:0,borderBottom:'1px solid #eee7dd',padding:'12px 4px',color:'inherit'}}>
         <span style={{width:158,flexShrink:0,fontWeight:700,color:'#886c44',fontSize:13}}>{day(c.eventDate)}</span>
-        <span style={{flex:1,minWidth:0,overflowWrap:'anywhere',fontFamily:'Cardo,Georgia,serif',fontSize:17,fontWeight:700}}>{c.name}</span>
+        <span style={{flex:1,minWidth:0,overflowWrap:'anywhere',fontFamily:'Cardo,Georgia,serif',fontSize:17,fontWeight:700}}>{c.name}{after && after(c) ? <span style={{fontFamily:'inherit',fontSize:13,fontWeight:500,color:'#8a8478',marginLeft:8}}>{'\u00b7 Tour: ' + after(c)}</span> : null}</span>
         <span className="vc-muted" style={{flexShrink:0}}>{c.type}</span>
       </button>)}
     </div>
@@ -1605,6 +1605,8 @@ export function ClientStats({ clients, allClients, onClose, onOpenClient }) {
   const typeKey = v => /wedding/i.test(v) ? 'w' : /non[- ]?profit/i.test(v) ? 'n' : /memorial/i.test(v) ? 'm' : /public/i.test(v) ? 'pub' : /private|party/i.test(v) ? 'pri' : 'e';
   // Booked since the Portal replaced HoneyBook (BOOKED_SINCE): the same count as Events Booked under Tour Performance.
   const bookedFromTours = bookedAll.filter(c => bookedOn(c) >= BOOKED_SINCE);
+  // Who gave the client's tour (matched by email to the tracked tours); blank when there is no tour on record.
+  const guideFor = c => { const emails = [c.email].concat((c.contacts || []).map(x => x.email)).map(v => String(v || '').trim().toLowerCase()).filter(Boolean); const t = extra ? extra.tours.filter(t => t.status === 'booked' && t.date && emails.includes(String(t.visitor_email || '').trim().toLowerCase())).sort((a, b) => b.date.localeCompare(a.date))[0] : null; const g = t ? String(t.guide_name || '').trim() : ''; return !g || /^default$/i.test(g) ? '' : g; };
   const bookedByType = {};
   bookedFromTours.forEach(c => { const k = typeKey(c.type || ''); if (!bookedByType[k]) bookedByType[k] = { n: 0, label: c.type || 'Other', list: [] }; bookedByType[k].n++; bookedByType[k].list.push(c); });
   const inqRows = inqTypes.map(t => ({ ...t, booked: (bookedByType[typeKey(t.name)] || { n: 0 }).n, list: (bookedByType[typeKey(t.name)] || { list: [] }).list }));
@@ -1765,7 +1767,7 @@ export function ClientStats({ clients, allClients, onClose, onOpenClient }) {
       </div>
       {missing > 0 && <div className="vc-muted" style={{ marginTop: 14 }}>{missing} {missing === 1 ? 'booking has' : 'bookings have'} no payment schedule on file yet, so {missing === 1 ? 'it is' : 'they are'} counted as $0.</div>}
     </div>
-    {listOf && <UpcomingEventsList title={listOf.title} empty="No bookings." clients={listOf.clients} onOpen={c => { setListOf(null); if (onOpenClient) onOpenClient(c); }} onClose={() => setListOf(null)} />}
+    {listOf && <UpcomingEventsList title={listOf.title} empty="No bookings." after={guideFor} clients={listOf.clients} onOpen={c => { setListOf(null); if (onOpenClient) onOpenClient(c); }} onClose={() => setListOf(null)} />}
   </div>;
 }
 
