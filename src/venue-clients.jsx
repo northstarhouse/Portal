@@ -1296,11 +1296,48 @@ export function BookingsExport({ clients, onClose, onOpen, inline }) {
 // days last year were already booked on this same calendar date, i.e. are we ahead of pace.
 // A gold four-point star: the bullet in front of each Current stats section heading.
 const StatStar = () => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M12 1.5c.7 6.2 4.3 9.8 10.5 10.5-6.2.7-9.8 4.3-10.5 10.5C11.3 16.3 7.7 12.7 1.5 12 7.7 11.3 11.3 7.7 12 1.5z" fill="#a88b52"/></svg>;
+// A plain line chart (no library): one line per series across the months. A null value leaves a gap in that line.
+// series: [{ label, color, values: [12 numbers or null], strong }]. Hover (or tap) a point to see its number.
+function MonthLineChart({ labels, series }) {
+  const W = 760, H = 340, L = 44, R = 20, T = 20, B = 44;
+  const all = series.flatMap(s => s.values).filter(v => v != null);
+  const top = Math.max(4, ...all), step = top <= 8 ? 2 : top <= 20 ? 5 : 10, yMax = Math.ceil(top / step) * step;
+  const x = i => L + (i * (W - L - R)) / (labels.length - 1);
+  const y = v => T + (1 - v / yMax) * (H - T - B);
+  const ticks = []; for (let v = 0; v <= yMax; v += step) ticks.push(v);
+  const [tip, setTip] = React.useState(null);
+  return <div>
+    <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '0 0 6px 2px', fontSize: 13, fontWeight: 600 }}>
+      {series.map(s => <span key={s.label} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: s.strong ? '#4a3b24' : '#7a7368' }}>
+        <span style={{ width: 22, height: 0, borderTop: (s.strong ? 4 : 2.5) + 'px solid ' + s.color, borderRadius: 2 }} />{s.label}</span>)}
+    </div>
+    <svg viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label="Events booked each month, by year" style={{ width: '100%', height: 'auto', display: 'block', overflow: 'visible' }}>
+      {ticks.map(v => <g key={v}>
+        <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke={v === 0 ? '#d8cfbf' : '#ebe5da'} strokeWidth="1" />
+        <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#8a8478">{v}</text>
+      </g>)}
+      {labels.map((m, i) => <text key={m} x={x(i)} y={H - 16} textAnchor="middle" fontSize="12" fill="#8a8478">{m.slice(0, 3)}</text>)}
+      {series.map(s => {
+        const segs = []; let cur = [];
+        s.values.forEach((v, i) => { if (v == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x(i), y(v)]); });
+        if (cur.length) segs.push(cur);
+        return <g key={s.label}>
+          {segs.map((seg, k) => <polyline key={k} points={seg.map(q => q.join(',')).join(' ')} fill="none" stroke={s.color} strokeWidth={s.strong ? 3.5 : 2.2} strokeLinejoin="round" strokeLinecap="round" />)}
+          {s.values.map((v, i) => v == null ? null : <circle key={i} cx={x(i)} cy={y(v)} r={s.strong ? 5 : 3.5} fill={s.strong ? s.color : '#fff'} stroke={s.color} strokeWidth="2"
+            onMouseEnter={() => setTip({ i, s: s.label, v })} onMouseLeave={() => setTip(null)} onClick={() => setTip(t => t && t.i === i && t.s === s.label ? null : { i, s: s.label, v })} style={{ cursor: 'pointer' }}><title>{s.label + ' · ' + labels[i] + ': ' + v}</title></circle>)}
+        </g>;
+      })}
+      {tip && (() => { const cx = x(tip.i), cy = y(tip.v), w = 150, bx = Math.min(Math.max(cx - w / 2, L), W - R - w);
+        return <g pointerEvents="none"><rect x={bx} y={Math.max(0, cy - 48)} width={w} height="34" rx="8" fill="#2c2418" /><text x={bx + w / 2} y={Math.max(0, cy - 48) + 21} textAnchor="middle" fontSize="13" fontWeight="700" fill="#fff">{tip.s + ' · ' + labels[tip.i].slice(0, 3) + ': ' + tip.v}</text></g>; })()}
+    </svg>
+  </div>;
+}
 const AV_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 function AvailabilityStats({ clients, year, title }) {
   const today = venueDateKey();
   const thisYear = Number(today.slice(0, 4));
   const [typeFilter, setTypeFilter] = React.useState('all'); // 'all' = every event type
+  const [view, setView] = React.useState('table'); // 'table' | 'graph'
   const [pop, setPop] = React.useState(null); // month number whose booked events are open in the popup (-1 = the whole year)
   const typeNames = [...new Set(clients.map(c => c.type).filter(Boolean))].sort((a, b) => (a === 'Wedding' ? -1 : b === 'Wedding' ? 1 : a.localeCompare(b)));
   // Always offer Nonprofit (matches any nonprofit-type event) and Rehearsals (counts only, from the venue team's yearly numbers).
@@ -1344,11 +1381,14 @@ function AvailabilityStats({ clients, year, title }) {
   return <div>
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginTop: 6, marginBottom: 10 }}>
       <div className="vc-cs-h" style={{ fontFamily: 'Cardo,serif', fontSize: 25, fontWeight: 700, color: '#4a4742', display: 'flex', alignItems: 'center', gap: 12 }}><StatStar />{title}</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+      <button type="button" onClick={() => setView(v => v === 'graph' ? 'table' : 'graph')} style={{ border: '1px solid #886c44', borderRadius: 999, padding: '4px 14px', fontSize: 12, fontWeight: 600, color: view === 'graph' ? '#fff' : '#886c44', background: view === 'graph' ? '#886c44' : '#fff', fontFamily: 'inherit', cursor: 'pointer' }}>{view === 'graph' ? 'View as table' : 'View in line graph'}</button>
       <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} aria-label="Event type" style={{ border: '1px solid #886c44', borderRadius: 999, padding: '4px 12px', fontSize: 12, fontWeight: 600, color: '#886c44', background: '#fff', fontFamily: 'inherit', cursor: 'pointer' }}>
         <option value="all">All events</option>
         {typeOptions.map(t => <option key={t} value={t}>{t}</option>)}
         <option value={REHEARSALS}>Rehearsals</option>
       </select>
+      </div>
     </div>
     {(() => {
       // The two earlier years come from the venue team's yearly numbers when we have them (BOOKED_FIXED), otherwise from the portal's bookings.
@@ -1368,6 +1408,11 @@ function AvailabilityStats({ clients, year, title }) {
       const curTot = isReh ? (BOOKED_REHEARSALS[year] != null ? BOOKED_REHEARSALS[year] : null) : sumOrNull(rows.map(r => curVal(r)));
       const deltaText = d => <><span style={{ display: 'inline-block', width: '0.8em', textAlign: 'right' }}>{d > 0 ? '+' : d < 0 ? '−' : ''}</span><span style={{ display: 'inline-block', width: '1.4em', textAlign: 'left' }}>{Math.abs(d)}</span></>;
       const deltaColor = d => d > 0 ? '#2e7d32' : d < 0 ? '#b3261e' : '#999';
+      if (view === 'graph') return <MonthLineChart labels={AV_MONTHS} series={[
+        { label: String(year - 2), color: '#c9bfae', values: rows.map(r => prevVal(year - 2, r)) },
+        { label: String(year - 1), color: '#a59a86', values: rows.map(r => prevVal(year - 1, r)) },
+        { label: String(year), color: '#886c44', strong: true, values: rows.map(r => curVal(r)) },
+      ]} />;
       return <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 15 }}>
         <thead><tr>
