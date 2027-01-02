@@ -1602,11 +1602,8 @@ export function ClientStats({ clients, allClients, onClose }) {
   const bookedAll = (allClients || clients).filter(isBooked);
   // Actual bookings by kind of event, lined up with the inquiry types below (a kind with bookings but no inquiries still gets its own row).
   const typeKey = v => /wedding/i.test(v) ? 'w' : /non[- ]?profit/i.test(v) ? 'n' : /memorial/i.test(v) ? 'm' : /public/i.test(v) ? 'pub' : /private|party/i.test(v) ? 'pri' : 'e';
-  // Only clients who came from a tracked tour that has taken place (their email matches that visitor), the same rule as Tour Performance.
-  const emOf = v => String(v || '').trim().toLowerCase();
-  const touredEm = new Set(extra ? extra.tours.filter(t => t.status === 'booked' && t.date && (!!t.toured_at || t.date < todayKey)).map(t => emOf(t.visitor_email)).filter(Boolean) : []);
-  const firstTour = extra ? extra.tours.reduce((m, t) => (t.date && (!m || t.date < m) ? t.date : m), '') : '';
-  const bookedFromTours = bookedAll.filter(c => [c.email].concat((c.contacts || []).map(x => x.email)).some(e => touredEm.has(emOf(e))));
+  // Booked since the Portal replaced HoneyBook (BOOKED_SINCE): the same count as Events Booked under Tour Performance.
+  const bookedFromTours = bookedAll.filter(c => bookedOn(c) >= BOOKED_SINCE);
   const bookedByType = {};
   bookedFromTours.forEach(c => { const k = typeKey(c.type || ''); if (!bookedByType[k]) bookedByType[k] = { n: 0, label: c.type || 'Other' }; bookedByType[k].n++; });
   const inqRows = inqTypes.map(t => ({ ...t, booked: (bookedByType[typeKey(t.name)] || { n: 0 }).n }));
@@ -1762,7 +1759,7 @@ export function ClientStats({ clients, allClients, onClose }) {
           <thead><tr><th style={{ ...th, textAlign: 'left', paddingLeft: 0 }}>Type</th><th style={th}>All time</th><th style={th}>Last 30 days</th><th style={th}>Booked</th></tr></thead>
           <tbody>{inqRows.map(t => <tr key={t.name}><td style={{ ...td, textAlign: 'left', paddingLeft: 0, fontWeight: 600 }}>{t.name}</td><td style={td}>{t.n}</td><td style={td}>{t.recent}</td><td style={{ ...td, color: t.booked ? '#2e7d32' : undefined, fontWeight: t.booked ? 700 : undefined }}>{t.booked}</td></tr>)}</tbody>
         </table>
-        <div className="vc-muted" style={{ marginTop: 10, fontSize: 12 }}>Booked counts only clients whose email matches a visitor from a tracked tour that has taken place{firstTour ? ' (tours tracked since ' + dateLabel(firstTour) + ')' : ''}.</div>
+        <div className="vc-muted" style={{ marginTop: 10, fontSize: 12 }}>Booked counts clients who booked since {dateLabel(BOOKED_SINCE)}, when the Portal replaced HoneyBook. It is the same number as Events Booked under Tour Performance.</div>
       </>}
       </div>
       {missing > 0 && <div className="vc-muted" style={{ marginTop: 14 }}>{missing} {missing === 1 ? 'booking has' : 'bookings have'} no payment schedule on file yet, so {missing === 1 ? 'it is' : 'they are'} counted as $0.</div>}
